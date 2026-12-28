@@ -25,7 +25,7 @@ pub async fn business_date(ctx: &Ctx) -> Result<Date> {
         .as_deref()
         .and_then(util::parse_date)
         .and_then(Date::next_day);
-    let today = util::today();
+    let today = util::today(ctx).await?;
     Ok(match next {
         Some(d) if d > today => d,
         _ => today,

@@ -271,7 +271,7 @@ async fn chat_send(ctx: Ctx, input: Value) -> Result<Value> {
     let cfg = AgentConfig {
         allow_confirm,
         locale: locale.into(),
-        today: time::OffsetDateTime::now_utc().date().to_string(),
+        today: sarbast_posting::clock::today(&ctx).await?,
         ..AgentConfig::default()
     };
     let out = run_agent(provider.as_ref(), &tools, &cfg, history, &message)

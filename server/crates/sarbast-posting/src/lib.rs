@@ -14,6 +14,7 @@
 //!
 //! See `README.md` in this crate for exact signatures and examples.
 
+pub mod clock;
 pub mod errors;
 pub mod fx;
 pub mod inventory;

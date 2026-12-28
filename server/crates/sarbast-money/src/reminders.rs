@@ -72,7 +72,7 @@ pub async fn send(ctx: &Ctx, input: &Value) -> Result<Value> {
     if !enabled {
         return Ok(json!({ "enabled": false, "sent": 0, "already": 0, "no_phone": 0 }));
     }
-    let on = in_date(input, "date")?;
+    let on = in_date(ctx, input, "date").await?;
     let due = instalments::due(ctx, &json!({ "date": on, "days": days.to_string() })).await?;
     let done: HashSet<(String, String)> = st::list_all(ctx, APP, "instalment_reminder", None, &[])
         .await?

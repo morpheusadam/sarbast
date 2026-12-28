@@ -283,7 +283,7 @@ pub async fn movement(ctx: &Ctx, input: &Value) -> Result<Value> {
             "not that many in stock",
         ));
     }
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     let books = ensure_books(ctx).await?;
     let base = books.base.as_str();
     let trade = matches!(side, "buy" | "sell");
@@ -453,7 +453,7 @@ pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
             "Void coin document {}",
             st::str_of(&rec, "number").unwrap_or("")
         );
-        reverse(ctx, entry, &today(), Some(&memo)).await?;
+        reverse(ctx, entry, &today(ctx).await?, Some(&memo)).await?;
     }
     records::update(
         ctx,

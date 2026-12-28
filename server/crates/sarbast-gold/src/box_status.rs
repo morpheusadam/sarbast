@@ -130,10 +130,10 @@ async fn profit(ctx: &Ctx, from: &str, to: &str) -> Result<(i128, i128)> {
 /// `gold.box.status {from?, to?}`: balances as of `to`, the weight result of `from..to`.
 pub async fn status(ctx: &Ctx, input: &Value) -> Result<Value> {
     let from = match in_str(input, "from") {
-        Some(_) => in_date(input, "from")?,
+        Some(_) => in_date(ctx, input, "from").await?,
         None => "1900-01-01".to_string(),
     };
-    let to = in_date(input, "to")?;
+    let to = in_date(ctx, input, "to").await?;
     // without a `to`, every counted document is in, as on the money account list
     let until = match in_str(input, "to") {
         Some(_) => to.clone(),
@@ -166,11 +166,11 @@ pub async fn status(ctx: &Ctx, input: &Value) -> Result<Value> {
     }
 
     let (income_less_expense, weighed) = profit(ctx, &from, &until).await?;
-    // gold purchases are expensed at base value, so the cost still on hand (moving average, D16)
-    // is added back: the money result is then the real gross profit (F37, F76)
-    let closing = inventory::base_cost(ctx, Some(&until)).await?;
+    // the ledger expenses gold purchases and holds metal only as weight, so the change in the value
+    // of the metal (on hand, owed, opening; D16) is added: the real gross profit (F37, F76)
+    let closing = inventory::holding(ctx, Some(&until)).await?.net();
     let opening = match day_before(&from) {
-        Some(d) => inventory::base_cost(ctx, Some(&d)).await?,
+        Some(d) => inventory::holding(ctx, Some(&d)).await?.net(),
         None => 0,
     };
     let money_profit = income_less_expense + closing - opening;
@@ -182,8 +182,9 @@ pub async fn status(ctx: &Ctx, input: &Value) -> Result<Value> {
         .map(|h| st::minor_of(h, "sell_21_minor"))
         .filter(|r| *r > 0);
     let gold_21 = p.as_ref_karat(gold_profit);
-    // `rate` is money per gram of 21k, so the money profit buys `money / rate` grams.
-    let total_21 = rate.map(|r| gold_21 + div_round(money_profit * 1000, r, Mode::HalfUp));
+    // `rate` is money per gram of 21k, so the money buys `money / rate` grams. The weight result
+    // counts the metal by weight, so it takes the money without the value of that same metal.
+    let total_21 = rate.map(|r| gold_21 + div_round(income_less_expense * 1000, r, Mode::HalfUp));
 
     let bulk = stock::bulk_21(ctx).await?;
     // realised exchange gain (loss when negative) of the whole book to `until`: the gain account
@@ -204,6 +205,7 @@ pub async fn status(ctx: &Ctx, input: &Value) -> Result<Value> {
         "we_owe_21": grams(p.as_ref_karat(we_owe)),
         "we_owe_ref": grams(p.as_ref_karat(we_owe)),
         "money_profit": money(&base, money_profit),
+        "money_net": money(&base, income_less_expense),
         "fx_gain_loss": money(&base, fx_gain_loss),
         "gold_profit_21": grams(gold_21),
         "gold_profit_ref": grams(gold_21),

@@ -8,18 +8,27 @@
 //! relief of the whole position takes B and U exactly (D2). The cost currency value is the typed amount
 //! of the document when it was typed in that currency, else the base value converted at the company
 //! rate table of the document date, so the report never reads today's rate (D3).
+//!
+//! The replay follows the metal lines of the posted entries, so every document is in: tag intakes,
+//! wholesale, workshop losses, opening metal. Metal that moves on account (no price) is valued at
+//! the gold rate of its day, on both sides: the stock and the party's metal balance. A fixing takes
+//! that balance off at the value it was booked at; the difference to the fixed price is the result.
 
 use std::collections::BTreeMap;
 
 use rust_decimal::Decimal;
 use rust_decimal::prelude::ToPrimitive;
-use sarbast_posting::{Code, Mode, div_round, st};
+use sarbast_posting::inventory::Holding;
+use sarbast_posting::{Code, Mode, div_round, sql, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
+use sotun_store::Record;
 use sotun_types::Result;
+use uuid::Uuid;
 
 use crate::common::{
-    APP, Purity, SALE, base_code, company, dec_of, grams, in_str, mg_of, purity, unit_id,
+    APP, Purity, SALE, XAU, base_code, company, dec_of, grams, in_str, mg_of, parse_minor, purity,
+    unit_id,
 };
 
 #[derive(Default, Clone)]
@@ -32,9 +41,11 @@ struct Pos {
     u: i128,
 }
 
-/// One gold line of a posted voucher or counter sale, in replay order.
+/// One gold line of a posted document, in replay order.
 struct Move {
     receive: bool,
+    /// Moved on account: the other side is a party's metal balance, not money.
+    open: bool,
     bp: i128,
     fine: i128,
     unit: String,
@@ -80,6 +91,7 @@ fn sale_moves(rec: &sotun_store::Record, pur: &Purity, date: &str, out: &mut Vec
         }
         out.push(Move {
             receive,
+            open: false,
             bp: div_round(fine * 10_000, weight, Mode::HalfEven),
             fine,
             unit: String::new(),
@@ -100,76 +112,256 @@ fn sale_moves(rec: &sotun_store::Record, pur: &Purity, date: &str, out: &mut Vec
     }
 }
 
-/// The position moves of every posted voucher and counter sale, by date; on one date the vouchers
-/// come first (in number order), so gold bought that day is there to be sold at the counter.
-async fn moves(ctx: &Ctx) -> Result<Vec<Move>> {
-    let mut docs: Vec<(String, String, Vec<Value>)> = Vec::new();
-    for r in st::list_all(ctx, APP, "voucher", None, &[]).await? {
-        if st::str_of(&r, "state") != Some("posted") {
+/// The gold lines of one voucher that go through the stock.
+fn voucher_moves(rec: &Record, date: &str, out: &mut Vec<Move>) {
+    let lines = rec
+        .get("rows")
+        .and_then(|v| v.get("lines"))
+        .and_then(Value::as_array);
+    for l in lines.into_iter().flatten() {
+        let (receive, open) = match l.get("kind").and_then(Value::as_str) {
+            Some("gold_in") => (true, true),
+            Some("buy") => (true, false),
+            Some("gold_out") => (false, true),
+            Some("sell") => (false, false),
+            _ => continue,
+        };
+        let text = |k: &str| l.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+        // handed straight to a third party: it never enters the stock
+        if (open && !text("third").is_empty()) || !matches!(text("metal").as_str(), "" | "gold") {
             continue;
         }
-        let lines = r
-            .get("rows")
-            .and_then(|v| v.get("lines"))
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
-        docs.push((
-            st::str_of(&r, "date").unwrap_or("").to_string(),
-            st::str_of(&r, "number").unwrap_or("").to_string(),
-            lines,
-        ));
+        let weight = int_of(l.get("weight_mg"));
+        let fine = int_of(l.get("fine_mg"));
+        if weight <= 0 || fine <= 0 {
+            continue;
+        }
+        out.push(Move {
+            receive,
+            open,
+            bp: div_round(fine * 10_000, weight, Mode::HalfEven),
+            fine,
+            unit: text("unit"),
+            amount: int_of(l.get("amount_minor")),
+            base: int_of(l.get("base_minor")),
+            cost_unit: text("cost_unit"),
+            cost_minor: int_of(l.get("cost_minor")),
+            date: date.to_string(),
+        });
     }
-    docs.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
-    let mut out = Vec::new();
-    for (date, _, lines) in docs {
-        for l in &lines {
-            let receive = match l.get("kind").and_then(Value::as_str) {
-                Some("gold_in" | "buy") => true,
-                Some("gold_out" | "sell") => false,
-                _ => continue,
-            };
-            if let Some(m) = l.get("metal").and_then(Value::as_str)
-                && m != "gold"
-            {
+}
+
+/// The metal side of one posted entry, in fine milligrams (debit positive).
+#[derive(Default)]
+struct Entry {
+    date: String,
+    /// Order within a date: metal coming in, vouchers, other documents, counter sales.
+    class: u8,
+    number: String,
+    moves: Vec<Move>,
+    /// Each party's metal balance.
+    parties: Vec<(Uuid, i128)>,
+    /// The opening metal capital.
+    opening: i128,
+}
+
+/// The metal lines of every posted entry dated up to `as_of`: (entry, date, number, source kind,
+/// source id, account key, party, net). Reversed entries, their mirrors and the carry-over pairs of
+/// a closing leave the positions as they were, so they are left out.
+async fn metal_lines(ctx: &Ctx, as_of: Option<&str>) -> Result<Vec<[String; 8]>> {
+    let l = sql::table(ctx, "ledger", "journal_line")?;
+    let e = sql::table(ctx, "ledger", "journal_entry")?;
+    let a = sql::table(ctx, "ledger", "account")?;
+    let u = sql::table(ctx, "ledger", "unit")?;
+    let mut tx = sql::read_tx(ctx).await?;
+    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "select e.id::text, e.\"date\"::text, coalesce(e.\"number\"::text, ''), \
+                coalesce(e.source_kind::text, ''), coalesce(e.source_id::text, ''), \
+                a.system_key::text, coalesce(l.party::text, ''), \
+                sum(l.debit_minor - l.credit_minor)::text \
+         from {l} l join {e} e on e.id = l.entry join {a} a on a.id = l.account \
+         join {u} u on u.id = l.unit \
+         where u.code = $1 and e.state::text = 'posted' and e.reverses is null \
+           and coalesce(e.purpose, '') not in ('closing_out', 'closing_in') \
+           and e.archived_at is null and l.archived_at is null \
+           and a.system_key in \
+               ('gold_stock', 'gold_workshop', 'gold_conversion', 'gold_party', 'gold_opening') \
+           and ($2::text is null or e.\"date\" <= $2::text::date) \
+         group by e.id, e.\"date\", e.\"number\", e.source_kind, e.source_id, a.system_key, l.party \
+         order by e.\"date\", e.id"
+    )))
+    .bind(XAU)
+    .bind(as_of)
+    .fetch_all(tx.conn())
+    .await?;
+    tx.commit().await?;
+    rows.iter()
+        .map(|r| {
+            let mut out: [String; 8] = Default::default();
+            for (i, v) in out.iter_mut().enumerate() {
+                *v = sqlx::Row::try_get(r, i)?;
+            }
+            Ok(out)
+        })
+        .collect()
+}
+
+/// Every posted entry that moves gold, in replay order.
+async fn entries(ctx: &Ctx, as_of: Option<&str>) -> Result<Vec<Entry>> {
+    let by_entry = |recs: Vec<Record>| -> BTreeMap<String, Record> {
+        recs.into_iter()
+            .filter_map(|r| Some((st::uuid_of(&r, "journal_entry")?.to_string(), r)))
+            .collect()
+    };
+    let vouchers = by_entry(st::list_all(ctx, APP, "voucher", None, &[]).await?);
+    let sales = by_entry(st::list_all(ctx, APP, SALE.model, None, &[]).await?);
+    let mut weighed = by_entry(st::list_all(ctx, APP, "wholesale_tx", None, &[]).await?);
+    weighed.extend(by_entry(st::list_all(ctx, APP, "intake", None, &[]).await?));
+    let karats: BTreeMap<String, i64> = st::list_all(ctx, APP, "tag", None, &[])
+        .await?
+        .iter()
+        .filter_map(|t| Some((st::id_of(t).ok()?.to_string(), st::int_of(t, "karat")?)))
+        .collect();
+    let pur = purity(ctx).await?;
+
+    let mut out: Vec<Entry> = Vec::new();
+    let mut last = String::new();
+    // net change of the metal the company holds itself, per entry of `out`
+    let mut own: Vec<(i128, String, String, String)> = Vec::new();
+    for [id, date, number, kind, source, account, party, net] in metal_lines(ctx, as_of).await? {
+        if id != last {
+            out.push(Entry {
+                date,
+                number,
+                ..Default::default()
+            });
+            own.push((0, id.clone(), kind, source));
+            last = id;
+        }
+        let net = parse_minor(&net)?;
+        let e = out.last_mut().expect("just pushed");
+        match (account.as_str(), party.parse::<Uuid>()) {
+            ("gold_party", Ok(p)) => e.parties.push((p, net)),
+            ("gold_opening", _) => e.opening += net,
+            _ => own.last_mut().expect("just pushed").0 += net,
+        }
+    }
+    for (e, (net, id, kind, source)) in out.iter_mut().zip(own) {
+        if let Some(v) = vouchers.get(&id) {
+            e.class = 1;
+            voucher_moves(v, &e.date, &mut e.moves);
+        } else if let Some(s) = sales.get(&id) {
+            e.class = 3;
+            sale_moves(s, &pur, &e.date, &mut e.moves);
+        } else {
+            e.class = if net > 0 { 0 } else { 2 };
+            if net == 0 {
                 continue;
             }
-            let weight = int_of(l.get("weight_mg"));
-            let fine = int_of(l.get("fine_mg"));
-            if weight <= 0 || fine <= 0 {
-                continue;
-            }
-            out.push(Move {
-                receive,
-                bp: div_round(fine * 10_000, weight, Mode::HalfEven),
-                fine,
-                unit: l
-                    .get("unit")
-                    .and_then(Value::as_str)
-                    .unwrap_or("")
-                    .to_string(),
-                amount: int_of(l.get("amount_minor")),
-                base: int_of(l.get("base_minor")),
-                cost_unit: l
-                    .get("cost_unit")
-                    .and_then(Value::as_str)
-                    .unwrap_or("")
-                    .to_string(),
-                cost_minor: int_of(l.get("cost_minor")),
-                date: date.clone(),
+            // the purity comes from the document or the tag; else the reference karat
+            let bp = weighed
+                .get(&id)
+                .map(|r| (int_of(r.get("fine_mg")), int_of(r.get("weight_mg"))))
+                .filter(|(f, w)| *f > 0 && *w > 0)
+                .map(|(f, w)| div_round(f * 10_000, w, Mode::HalfEven))
+                .unwrap_or_else(|| {
+                    let karat = (kind == "gold.tag")
+                        .then(|| karats.get(&source).copied())
+                        .flatten();
+                    pur.fine(10_000, karat.unwrap_or(pur.ref_karat))
+                });
+            e.moves.push(Move {
+                receive: net > 0,
+                open: true,
+                bp,
+                fine: net.abs(),
+                unit: String::new(),
+                amount: 0,
+                base: 0,
+                cost_unit: String::new(),
+                cost_minor: 0,
+                date: e.date.clone(),
             });
         }
     }
-    let pur = purity(ctx).await?;
-    let mut sales = st::list_all(ctx, APP, SALE.model, None, &["date", "number"]).await?;
-    sales.retain(|r| st::str_of(r, "state") == Some("posted"));
-    for r in &sales {
-        let date = st::str_of(r, "date").unwrap_or("").to_string();
-        sale_moves(r, &pur, &date, &mut out);
-    }
-    // stable: the order within a date is kept
-    out.sort_by(|a, b| a.date.cmp(&b.date));
+    out.sort_by(|a, b| (&a.date, a.class, &a.number).cmp(&(&b.date, b.class, &b.number)));
     Ok(out)
+}
+
+/// The gold rate of the day: money per gram of the reference karat on the last day with a rate.
+struct DayRates {
+    pur: Purity,
+    rates: Vec<(String, i128)>,
+}
+
+impl DayRates {
+    async fn load(ctx: &Ctx) -> Result<Self> {
+        let rates = crate::rates::history(ctx)
+            .await?
+            .iter()
+            .filter_map(|h| {
+                let rate = [
+                    st::minor_of(h, "buy_21_minor"),
+                    st::minor_of(h, "sell_21_minor"),
+                ]
+                .into_iter()
+                .find(|r| *r > 0)?;
+                Some((st::str_of(h, "date")?.to_string(), rate))
+            })
+            .collect();
+        Ok(Self {
+            pur: purity(ctx).await?,
+            rates,
+        })
+    }
+
+    /// The value of `fine` milligrams on `date`; None before the first rate.
+    fn value(&self, date: &str, fine: i128) -> Option<i128> {
+        let (_, rate) = self.rates.iter().rfind(|(d, _)| d.as_str() <= date)?;
+        // in micrograms, so the karat conversion does not round away money
+        let ref_ug = self.pur.as_ref_karat(fine * 1000);
+        Some(div_round(ref_ug * *rate, 1_000_000, Mode::HalfUp)).filter(|v| *v > 0)
+    }
+}
+
+/// A metal balance and the money value riding on it (debit positive).
+#[derive(Default)]
+struct Account {
+    f: i128,
+    v: i128,
+}
+
+impl Account {
+    /// Move `d` fine milligrams. What brings the balance towards zero leaves at the value it was
+    /// booked at; the rest comes in at `value(fine)`.
+    fn shift(&mut self, d: i128, value: impl Fn(i128) -> i128) {
+        let mut left = d;
+        if self.f != 0 && (self.f > 0) != (d > 0) {
+            let take = d.abs().min(self.f.abs());
+            let v = if take == self.f.abs() {
+                self.v
+            } else {
+                div_round(self.v * take, self.f.abs(), Mode::HalfEven)
+            };
+            self.v -= v;
+            self.f += take * d.signum();
+            left -= take * d.signum();
+        }
+        if left != 0 {
+            self.f += left;
+            self.v += value(left.abs()) * left.signum();
+        }
+    }
+}
+
+/// The result of a replay.
+#[derive(Default)]
+struct Book {
+    stock: BTreeMap<i128, Pos>,
+    parties: BTreeMap<Uuid, Account>,
+    capital: i128,
+    /// Receipts with no price and no rate of their day.
+    unpriced: i64,
 }
 
 /// `amount` of the cost-currency minor units for a base value, at the table rate of `date`.
@@ -236,7 +428,7 @@ pub async fn report(ctx: &Ctx, input: &Value) -> Result<Value> {
         .and_then(|d| d.trunc().to_i128())
         .filter(|b| *b >= 0)
         .unwrap_or(BAND_BP);
-    let (book, unpriced) = replay(
+    let book = replay(
         ctx,
         (&base, &cost),
         (cost_scale, base_scale),
@@ -244,32 +436,59 @@ pub async fn report(ctx: &Ctx, input: &Value) -> Result<Value> {
         in_str(input, "as_of"),
     )
     .await?;
-    finish(book, unpriced, &cost, &base, cost_scale)
+    finish(book.stock, book.unpriced, &cost, &base, cost_scale)
 }
 
-/// Replay every posted gold voucher and counter sale dated up to `as_of` (all when `None`) into the position book.
+/// Replay every posted entry that moves gold, dated up to `as_of` (all when `None`).
 async fn replay(
     ctx: &Ctx,
     (base, cost): (&str, &str),
     (cost_scale, base_scale): (u32, u32),
     band: i128,
     as_of: Option<&str>,
-) -> Result<(BTreeMap<i128, Pos>, i64)> {
-    let mut book: BTreeMap<i128, Pos> = BTreeMap::new();
-    let mut unpriced = 0_i64;
-    for m in moves(ctx).await? {
-        if as_of.is_some_and(|d| m.date.as_str() > d) {
-            continue;
-        }
-        let bp = anchor_of(&mut book, m.bp, band);
-        if m.receive {
-            let pos = book.get_mut(&bp).expect("anchor exists");
-            let base_v = if m.base > 0 {
+) -> Result<Book> {
+    let day = DayRates::load(ctx).await?;
+    let mut book = Book::default();
+    for e in entries(ctx, as_of).await? {
+        // fine weight and base value of what moved on account in this entry
+        let (mut came, mut went) = ((0_i128, 0_i128), (0_i128, 0_i128));
+        for m in &e.moves {
+            let bp = anchor_of(&mut book.stock, m.bp, band);
+            if !m.receive {
+                let mut left = m.fine;
+                let mut b = 0;
+                if let Some(p) = book.stock.get_mut(&bp) {
+                    let r = relieve(p, left);
+                    left -= r.0;
+                    b += r.1;
+                }
+                for (a, p) in book.stock.iter_mut() {
+                    if left <= 0 {
+                        break;
+                    }
+                    if *a != bp {
+                        let r = relieve(p, left);
+                        left -= r.0;
+                        b += r.1;
+                    }
+                }
+                if m.open {
+                    went = (went.0 + m.fine, went.1 + b);
+                }
+                continue;
+            }
+            let pos = book.stock.get_mut(&bp).expect("anchor exists");
+            let priced = if m.base > 0 {
                 m.base
             } else if m.unit.is_empty() || m.unit == base {
                 m.amount
             } else {
                 0
+            };
+            let base_v = if priced == 0 && m.open {
+                day.value(&m.date, m.fine).unwrap_or(0)
+            } else {
+                priced
             };
             let cost_v = if m.cost_unit == cost && m.cost_minor > 0 {
                 Some(m.cost_minor)
@@ -282,45 +501,58 @@ async fn replay(
             } else {
                 None
             };
-            match cost_v {
-                Some(u) => {
-                    pos.f += m.fine;
-                    pos.b += base_v;
-                    pos.u += u;
-                }
+            let (b, u) = match cost_v {
+                Some(u) => (base_v, u),
                 None => {
                     // not priced: valued at the running average, so the average stays put
-                    unpriced += 1;
-                    let (b, u) = if pos.f > 0 {
+                    book.unpriced += 1;
+                    if pos.f > 0 {
                         (
                             div_round(pos.b * m.fine, pos.f, Mode::HalfEven),
                             div_round(pos.u * m.fine, pos.f, Mode::HalfEven),
                         )
                     } else {
                         (0, 0)
-                    };
-                    pos.f += m.fine;
-                    pos.b += b;
-                    pos.u += u;
+                    }
                 }
-            }
-        } else {
-            let mut left = m.fine;
-            if let Some(p) = book.get_mut(&bp) {
-                left -= relieve(p, left).0;
-            }
-            for (a, p) in book.iter_mut() {
-                if left <= 0 {
-                    break;
-                }
-                if *a != bp {
-                    left -= relieve(p, left).0;
-                }
+            };
+            pos.f += m.fine;
+            pos.b += b;
+            pos.u += u;
+            if m.open {
+                came = (came.0 + m.fine, came.1 + b);
             }
         }
+        // the other side takes the value the stock moved at; with no stock move, the day's rate
+        let (hand_f, hand_b) = book
+            .stock
+            .values()
+            .fold((0, 0), |(f, b), p| (f + p.f, b + p.b));
+        let at = |(f, b): (i128, i128), x: i128| {
+            if f > 0 {
+                div_round(b * x, f, Mode::HalfEven)
+            } else if let Some(v) = day.value(&e.date, x) {
+                v
+            } else if hand_f > 0 {
+                div_round(hand_b * x, hand_f, Mode::HalfEven)
+            } else {
+                0
+            }
+        };
+        let mut change = came.1 - went.1;
+        for (p, d) in &e.parties {
+            let side = if *d > 0 { went } else { came };
+            let acc = book.parties.entry(*p).or_default();
+            let before = acc.v;
+            acc.shift(*d, |x| at(side, x));
+            change += acc.v - before;
+        }
+        // opening metal is capital: all of what the entry brought, so it never shows a result
+        if e.opening != 0 {
+            book.capital += change;
+        }
     }
-
-    Ok((book, unpriced))
+    Ok(book)
 }
 
 /// The provider the gold area registers with the ledger reports.
@@ -328,19 +560,25 @@ pub fn provider<'a>(
     ctx: &'a Ctx,
     as_of: Option<&'a str>,
 ) -> sarbast_posting::inventory::Valuation<'a> {
-    Box::pin(inventory_base(ctx, as_of))
+    Box::pin(holding(ctx, as_of))
 }
 
-/// Total base cost of the gold on hand after every voucher dated up to `as_of`: the gold
-/// inventory asset (D16), the same moving average as the position cost report.
-pub async fn inventory_base(ctx: &Ctx, as_of: Option<&str>) -> Result<i128> {
+/// The gold positions in base money after every entry dated up to `as_of`: the gold on hand (D16,
+/// the same moving average as the position cost report), owed by and to parties, and opening capital.
+pub async fn holding(ctx: &Ctx, as_of: Option<&str>) -> Result<Holding> {
     let base = base_code(ctx).await?;
     let Some(id) = unit_id(ctx, &base).await? else {
-        return Ok(0);
+        return Ok(Holding::default());
     };
     let scale = sarbast_money::rates::scale_of(ctx, id).await?;
-    let (book, _) = replay(ctx, (&base, &base), (scale, scale), BAND_BP, as_of).await?;
-    Ok(book.values().filter(|p| p.f > 0).map(|p| p.b).sum())
+    let book = replay(ctx, (&base, &base), (scale, scale), BAND_BP, as_of).await?;
+    let due = |sign: i128| -> i128 { book.parties.values().map(|a| (a.v * sign).max(0)).sum() };
+    Ok(Holding {
+        stock: book.stock.values().filter(|p| p.f > 0).map(|p| p.b).sum(),
+        due_from: due(1),
+        due_to: due(-1),
+        capital: book.capital,
+    })
 }
 
 fn finish(

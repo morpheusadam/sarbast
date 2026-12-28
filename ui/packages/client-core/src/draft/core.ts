@@ -1037,6 +1037,8 @@ export interface CountryProfile {
   mithqal_grams: DecStr;
   rounding_minor: IntStr;
   tax_rate_pct: DecStr;
+  /** IANA name; decides which calendar day it is in the shop. Older profiles have none: the preset's zone applies. */
+  time_zone?: string;
 }
 
 export interface NumberingRule {

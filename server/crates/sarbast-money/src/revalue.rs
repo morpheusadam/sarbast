@@ -51,7 +51,7 @@ fn bad(path: &str, issue: &str, msg: &str) -> sotun_types::Error {
 
 /// The balances to revalue at `date` and `rate`, for the unit in `input.unit`.
 async fn plan(ctx: &Ctx, input: &Value) -> Result<Plan> {
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     let rate = in_rate(input, "rate")?.ok_or_else(|| {
         bad(
             "rate",

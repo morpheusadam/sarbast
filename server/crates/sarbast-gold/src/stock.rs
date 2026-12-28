@@ -174,7 +174,7 @@ pub async fn dashboard(ctx: &Ctx) -> Result<Value> {
         ctx,
         APP,
         "sale",
-        Some(json!({ "date": today(), "state": "posted" })),
+        Some(json!({ "date": today(ctx).await?, "state": "posted" })),
         &[],
     )
     .await?;
@@ -219,10 +219,10 @@ fn col(key: &str, label: &str, kind: &str) -> Value {
 /// Run report `key` (`sb_gold.report.<key>`).
 pub async fn report(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
     let from = match in_str(input, "from") {
-        Some(_) => in_date(input, "from")?,
+        Some(_) => in_date(ctx, input, "from").await?,
         None => "1900-01-01".to_string(),
     };
-    let to = in_date(input, "to")?;
+    let to = in_date(ctx, input, "to").await?;
     if from > to {
         return Err(Code::Validation.with("`from` is after `to`", &[("field", "from".into())]));
     }

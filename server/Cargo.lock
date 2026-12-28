@@ -2855,6 +2855,7 @@ dependencies = [
  "sotun-auth",
  "sotun-core",
  "sotun-db",
+ "sotun-engine",
  "sotun-kernel",
  "sotun-model",
  "sotun-money",

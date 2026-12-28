@@ -50,18 +50,15 @@ pub fn in_minor(v: &Value, k: &str) -> Option<i128> {
 }
 
 /// A required date input, checked by the posting kernel (`YYYY-MM-DD`). Missing means today.
-pub fn in_date(v: &Value, k: &str) -> Result<String> {
+pub async fn in_date(ctx: &Ctx, v: &Value, k: &str) -> Result<String> {
     match in_str(v, k) {
         Some(d) => sarbast_posting::posting::check_date(d)
             .map_err(|_| field_err(Code::Validation, k, "validation", "bad date")),
-        None => Ok(today()),
+        None => today(ctx).await,
     }
 }
 
-/// Today's date (UTC) as `YYYY-MM-DD`.
-pub fn today() -> String {
-    time::OffsetDateTime::now_utc().date().to_string()
-}
+pub use sarbast_posting::clock::today;
 
 /// The `{unit, minor}` money value of the UI contract.
 pub fn money(unit: &str, minor: i128) -> Value {

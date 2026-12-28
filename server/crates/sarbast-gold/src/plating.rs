@@ -117,7 +117,7 @@ pub async fn movement(ctx: &Ctx, input: &Value) -> Result<Value> {
     )
     .await?;
     let pid = st::id_of(&p)?;
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     let books = ensure_books(ctx).await?;
     let base = books.base.as_str();
     let list_price = if side == "sell" {
@@ -200,7 +200,7 @@ pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
             "Void plating document {}",
             st::str_of(&rec, "number").unwrap_or("")
         );
-        reverse(ctx, entry, &today(), Some(&memo)).await?;
+        reverse(ctx, entry, &today(ctx).await?, Some(&memo)).await?;
     }
     records::update(
         ctx,

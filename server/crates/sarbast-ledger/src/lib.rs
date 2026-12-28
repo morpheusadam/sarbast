@@ -62,7 +62,7 @@ impl sotun_kernel::Plugin for Plugin {
                 .describe("Every account with its base-unit balance to date; groups roll up their subtree."),
             handler(|ctx: Ctx, _input: Value| async move { accounts::list(&ctx).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_ledger.account.save",
@@ -306,7 +306,7 @@ impl sotun_kernel::Plugin for Plugin {
                 .describe("Business date, pre-close checks and the status of recent months."),
             handler(|ctx: Ctx, _input: Value| async move { close::get(&ctx).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_ledger.close.day",
@@ -350,7 +350,7 @@ impl sotun_kernel::Plugin for Plugin {
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { close::year(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_ledger.close.period",

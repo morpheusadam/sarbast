@@ -19,7 +19,7 @@ fields:
       label: { en: State },
     } # ANCHOR
   reject_reason: { type: string, max: 500, readonly: true, label: { en: Reject reason, fa: دلیل رد } }
-  reverses: { type: ref, to: journal_entry, on_delete: restrict, label: { en: Reverses } } # ANCHOR
+  reverses: { type: ref, to: journal_entry, on_delete: restrict, index: true, label: { en: Reverses } } # ANCHOR
   posted_at: { type: datetime, readonly: true, label: { en: Posted at } } # ANCHOR
   doc_unit: { type: ref, to: unit, on_delete: restrict, label: { en: Document currency, fa: ارز سند } }
   rate: { type: string, max: 40, label: { en: Rate, fa: نرخ } }

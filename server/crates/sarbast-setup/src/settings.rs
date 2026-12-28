@@ -370,6 +370,18 @@ async fn apply_profile(ctx: &Ctx, p: &Map<String, Value>) -> Result<Map<String, 
         ));
     }
 
+    // the client sends its zone; without one the preset's own applies
+    let zone = match text(p, "time_zone") {
+        z if z.is_empty() => sarbast_posting::clock::preset_zone(&preset).to_string(),
+        z if sarbast_posting::clock::is_zone(ctx, &z).await? => z,
+        _ => {
+            return Err(invalid(
+                "time_zone",
+                "`time_zone` must be an IANA name such as Asia/Baghdad",
+            ));
+        }
+    };
+
     let unit = ensure_currency(ctx, &currency).await?;
     if !second.is_empty() && second != currency {
         ensure_currency(ctx, &second).await?;
@@ -383,6 +395,7 @@ async fn apply_profile(ctx: &Ctx, p: &Map<String, Value>) -> Result<Map<String, 
         "mithqal_grams": mithqal.normalize().to_string(),
         "rounding_minor": rounding.to_string(),
         "tax_rate_pct": tax.normalize().to_string(),
+        "time_zone": zone,
     });
     let name = match preset.as_str() {
         "krg" => "Kurdistan Region",
@@ -943,6 +956,7 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
         "mithqal_grams": "4.608",
         "rounding_minor": "0",
         "tax_rate_pct": "0",
+        "time_zone": sarbast_posting::clock::preset_zone(&preset_code),
     });
     if let (Some(p), Some(Value::Object(data))) = (
         profile.as_object_mut(),
@@ -1725,7 +1739,7 @@ pub async fn fetch_rates(ctx: &Ctx) -> Result<Value> {
             sotun_types::Error::bad_request("fetch.format").detail("the feed refused the request")
         );
     }
-    let today = time::OffsetDateTime::now_utc().date().to_string();
+    let today = sarbast_posting::clock::today(ctx).await?;
     let (out, missing) = merge_feed(&rows, &feed, &today);
     save_rates(ctx, &Value::Array(out)).await?;
     Ok(json!({ "ok": true, "missing": missing, "source": "open.er-api.com" }))

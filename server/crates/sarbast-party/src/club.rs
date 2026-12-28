@@ -111,7 +111,7 @@ pub async fn add_points(ctx: &Ctx, input: Value) -> Result<Value> {
     st::get(ctx, APP, "party", party).await?;
     let record = st::rec(json!({
         "party": party.to_string(),
-        "date": date_input(&input)?,
+        "date": date_input(ctx, &input).await?,
         "points": points.to_string().parse::<i64>().unwrap_or(0),
         "note": note,
         "kind": "adjust",
@@ -326,7 +326,7 @@ pub async fn award(ctx: &Ctx, input: Value) -> Result<Value> {
     st::get(ctx, APP, "party", party).await?;
     let record = st::rec(json!({
         "party": party.to_string(),
-        "date": date_input(&input)?,
+        "date": date_input(ctx, &input).await?,
         "points": i64::try_from(points).unwrap_or(0),
         "note": text(&input, "note").filter(|n| n.chars().count() <= 200),
         "kind": "earn",

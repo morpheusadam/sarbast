@@ -384,7 +384,7 @@ pub async fn intake(ctx: &Ctx, input: &Value) -> Result<Value> {
         ));
     }
     let codes: Vec<&str> = pieces.iter().filter_map(|p| p.tag.as_deref()).collect();
-    let date = today();
+    let date = today(ctx).await?;
     let rec = json!({
         "date": date,
         "party": supplier.map(|p| p.to_string()),
@@ -464,7 +464,7 @@ pub async fn update(ctx: &Ctx, input: &Value) -> Result<Value> {
         post(
             ctx,
             EntryDraft {
-                date: today(),
+                date: today(ctx).await?,
                 memo: match in_str(input, "reason") {
                     Some(r) => format!(
                         "Gold tag {} weight correction: {r}",
@@ -524,7 +524,7 @@ pub async fn delete(ctx: &Ctx, input: &Value) -> Result<Value> {
                 post(
                     ctx,
                     EntryDraft {
-                        date: today(),
+                        date: today(ctx).await?,
                         memo: format!("Gold tag {} deleted", st::str_of(&tag, "tag").unwrap_or("")),
                         source_kind: "gold.tag".into(),
                         source_id: id.to_string(),
@@ -621,7 +621,7 @@ pub async fn repair_finish(ctx: &Ctx, input: &Value) -> Result<Value> {
         post(
             ctx,
             EntryDraft {
-                date: today(),
+                date: today(ctx).await?,
                 memo: format!(
                     "Gold tag {} weight after repair",
                     st::str_of(&tag, "tag").unwrap_or("")

@@ -108,7 +108,7 @@ pub async fn set_status(ctx: &Ctx, input: Value) -> Result<Value> {
     }
     let mut patch = json!({ "status": status });
     if status == "sent" {
-        patch["sent_on"] = json!(date_input(&json!({}))?);
+        patch["sent_on"] = json!(date_input(ctx, &json!({})).await?);
     }
     st::update(
         ctx,

@@ -115,7 +115,7 @@ pub async fn create(ctx: &Ctx, input: &Value) -> Result<Value> {
     let amount = amount_in(input)?;
     let account = in_str(input, "account_ref")
         .ok_or_else(|| bad("account_ref", BAD, "give the account to be paid"))?;
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     // the request is kept in the chosen currency (`unit`, a code or id); absent = the base unit
     let unit = match crate::cash_accounts::unit_input(ctx, input).await? {
         Some(u) => Some(u),
@@ -165,7 +165,7 @@ pub async fn assign(ctx: &Ctx, input: &Value) -> Result<Value> {
         ));
     }
     let amount = amount_in(input)?;
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     let taken: i128 = shares(&rows_of(ctx, rid).await?)
         .values()
         .map(|s| s.assigned - s.cancelled)
@@ -197,7 +197,7 @@ pub async fn announce(ctx: &Ctx, input: &Value) -> Result<Value> {
     let party = party_of(ctx, input).await?;
     let pid = st::id_of(&party)?;
     let amount = amount_in(input)?;
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     let code = in_str(input, "tracking_code")
         .ok_or_else(|| bad("tracking_code", BAD, "give the bank tracking code"))?;
     let all = shares(&rows_of(ctx, rid).await?);
@@ -310,7 +310,7 @@ pub async fn cancel(ctx: &Ctx, input: &Value) -> Result<Value> {
     let request = open_request(ctx, input).await?;
     let rid = st::id_of(&request)?;
     let pid = st::id_of(&party_of(ctx, input).await?)?;
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     let pending = shares(&rows_of(ctx, rid).await?)
         .get(&pid)
         .copied()
@@ -341,7 +341,7 @@ pub async fn cancel(ctx: &Ctx, input: &Value) -> Result<Value> {
 /// withdraw a request with nothing deposited (`id` of the request).
 pub async fn void_entry(ctx: &Ctx, input: &Value) -> Result<Value> {
     let id = in_uuid(input, "id").ok_or_else(|| bad("id", BAD, "choose what to void"))?;
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     match records::get(ctx, &TRANSFER_ASSIGNMENT, id).await {
         Ok(r) => {
             if st::str_of(&r, "kind") != Some("announce") || st::str_of(&r, "state") == Some("void")
@@ -391,7 +391,7 @@ pub async fn correct(ctx: &Ctx, input: &Value) -> Result<Value> {
 
 async fn correct_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
     let id = in_uuid(input, "id").ok_or_else(|| bad("id", BAD, "choose the deposit to correct"))?;
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     let wrong = records::get(ctx, &TRANSFER_ASSIGNMENT, id).await?;
     if st::str_of(&wrong, "kind") != Some("announce") || st::str_of(&wrong, "state") == Some("void")
     {

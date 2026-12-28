@@ -60,7 +60,7 @@ pub async fn wholesale_tx(ctx: &Ctx, input: &Value) -> Result<Value> {
         .filter(|w| *w >= 0)
         .ok_or_else(|| field_err("wage_minor", "validation", "bad amount"))?;
     let books = ensure_books(ctx).await?;
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     let fine = purity(ctx).await?.fine(weight, karat);
     let tax = if direction == "issue" {
         line_tax_checked(wage, rate_unless_exempt(ctx, input).await?)?
@@ -287,7 +287,7 @@ pub async fn fixing_create(ctx: &Ctx, input: &Value) -> Result<Value> {
         ));
     }
     let books = ensure_books(ctx).await?;
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     // the currency the deal is told in: `unit_id` or the code `unit`; absent means the base unit
     let (unit_uuid, unit) = crate::common::pick_unit(ctx, input, &books).await?;
     let amount = match (amount_given, rate_given) {

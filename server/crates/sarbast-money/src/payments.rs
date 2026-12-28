@@ -404,7 +404,7 @@ async fn save_with_in_unit(
     let amount = in_minor(input, "amount_minor")
         .filter(|a| *a > 0)
         .ok_or_else(amount_positive)?;
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     let method = in_str(input, "method").unwrap_or("cash");
     if !METHODS.contains(&method) {
         return Err(field_err(
@@ -677,7 +677,7 @@ async fn save_with_in_unit(
 /// its invoice.
 pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
     let id = need_uuid(input, "id")?;
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     // a cheque keeps its own life: voiding only the money would leave it still due
     let cheques = st::list_all(ctx, APP, "cheque", None, &["number"]).await?;
     if cheques.iter().any(|c| {
@@ -757,7 +757,7 @@ pub async fn transfer_save(ctx: &Ctx, input: &Value) -> Result<Value> {
     let from = cash_acc(ctx, in_uuid(input, "from_account_id"), "from_account_id").await?;
     let to = cash_acc(ctx, in_uuid(input, "to_account_id"), "to_account_id").await?;
     let amount = need_amount(input)?;
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     let fl = from.ledger_or("from_account_id")?;
     let tl = to.ledger_or("to_account_id")?;
     // One chart account may carry two units; it is the same money only when the unit matches too.
@@ -929,7 +929,7 @@ pub async fn transfer_save(ctx: &Ctx, input: &Value) -> Result<Value> {
 /// `sb_money.transfer.void`: reverse a posted transfer.
 pub async fn transfer_void(ctx: &Ctx, input: &Value) -> Result<Value> {
     let id = need_uuid(input, "id")?;
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     let r = records::get(ctx, &TRANSFER, id).await?;
     let state = st::str_of(&r, "state").unwrap_or("");
     if !matches!(state, "posted" | "pending") {

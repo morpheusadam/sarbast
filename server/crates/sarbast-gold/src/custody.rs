@@ -50,7 +50,7 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
         None => None,
     };
     let rec = json!({
-        "date": in_date(input, "date")?,
+        "date": in_date(ctx, input, "date").await?,
         "kind": kind,
         "party": pid.to_string(),
         "name": name,
@@ -89,7 +89,7 @@ pub async fn settle(ctx: &Ctx, input: &Value) -> Result<Value> {
     let date = if undo {
         None
     } else {
-        Some(in_date(input, "date")?)
+        Some(in_date(ctx, input, "date").await?)
     };
     st::update(
         ctx,

@@ -1061,6 +1061,8 @@ export interface GoldBoxStatus {
   we_owe_21: DecStr;
   /** Weight result of the period: metal profit plus money profit bought as 21k at `rate_21`. */
   money_profit: Money;
+  /** Income less purchases and expenses, without the value of the metal: the money side of `result_21`. */
+  money_net: Money;
   gold_profit_21: DecStr;
   rate_21: Money | null;
   result_21: DecStr | null;

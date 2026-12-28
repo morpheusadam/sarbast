@@ -426,7 +426,7 @@ pub async fn charge(ctx: &Ctx, input: &Value) -> Result<Value> {
     let party =
         in_uuid(input, "party_id").ok_or_else(|| bad("party_id", "choose the party who pays"))?;
     st::get(ctx, "party", "party", party).await?;
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     let acc = cash_acc(ctx, st::uuid_of(&terminal, "cash_account"), "terminal_id").await?;
     check_unit(input, &acc, "unit")?;
     let adapter = st::str_of(&terminal, "adapter")
@@ -555,7 +555,10 @@ async fn filtered(ctx: &Ctx, input: &Value) -> Result<Vec<Record>> {
         f.insert("terminal".into(), json!({ "eq": t.to_string() }));
     }
     if input.get("date").and_then(Value::as_str).is_some() {
-        f.insert("date".into(), json!({ "eq": in_date(input, "date")? }));
+        f.insert(
+            "date".into(),
+            json!({ "eq": in_date(ctx, input, "date").await? }),
+        );
     }
     let f = if f.is_empty() {
         None
@@ -589,7 +592,7 @@ pub async fn log_list(ctx: &Ctx, input: &Value) -> Result<Value> {
 /// to match against the bank. Only approved attempts count toward the total; with the bank's figure
 /// the report shows the difference (bank minus terminals).
 pub async fn settlement(ctx: &Ctx, input: &Value) -> Result<Value> {
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     let mut q = json!({ "date": date });
     if let Some(t) = in_uuid(input, "terminal_id") {
         q["terminal_id"] = json!(t.to_string());

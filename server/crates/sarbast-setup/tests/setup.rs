@@ -135,6 +135,57 @@ async fn first_profile_save_creates_the_company() {
     .expect("profile on a tenant without a company");
 }
 
+/// A document without a date belongs to the shop's own day, not to the server's UTC day.
+#[tokio::test]
+async fn today_follows_the_time_zone_of_the_country_profile() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setupzone").await;
+    let ctx = h.ctx(&a);
+    let mut days = Vec::new();
+    // 26 hours apart: never on the same calendar day
+    for zone in [
+        None,
+        Some("Asia/Tehran"),
+        Some("Pacific/Kiritimati"),
+        Some("Etc/GMT+12"),
+    ] {
+        let mut value = profile();
+        if let Some(z) = zone {
+            value["time_zone"] = json!(z);
+        }
+        h.call(
+            &a,
+            "sb_setup.settings.save",
+            json!({ "section": "profile", "value": value }),
+        )
+        .await
+        .expect("profile");
+        let s = h
+            .call(&a, "sb_setup.settings.get", json!({}))
+            .await
+            .expect("settings");
+        // without a zone the preset's own applies
+        assert_eq!(
+            s["profile"]["time_zone"],
+            json!(zone.unwrap_or("Asia/Baghdad"))
+        );
+        days.push(sarbast_posting::clock::today(&ctx).await.expect("today"));
+    }
+    assert!(days[2] > days[3], "{days:?}");
+
+    let mut value = profile();
+    value["time_zone"] = json!("Mars/Olympus");
+    let e = h
+        .call(
+            &a,
+            "sb_setup.settings.save",
+            json!({ "section": "profile", "value": value }),
+        )
+        .await
+        .expect_err("unknown zone");
+    assert_eq!(e.code, "validation", "{e}");
+}
+
 #[tokio::test]
 async fn manual_backup_file_name_carries_business_date_and_label() {
     let Some(h) = harness!() else { return };

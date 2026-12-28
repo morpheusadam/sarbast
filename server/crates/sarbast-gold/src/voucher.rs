@@ -900,7 +900,7 @@ async fn save_in(ctx: &Ctx, input: &Value, mode: Mode) -> Result<Value> {
         .and_then(Value::as_array)
         .filter(|l| !l.is_empty() && l.len() <= 50)
         .ok_or_else(|| field_err("lines", "gold.voucher.no_lines", "1 to 50 lines"))?;
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     let books = ensure_books(ctx).await?;
     let pur = purity(ctx).await?;
     let mut fx = Effect {
@@ -1223,7 +1223,7 @@ async fn void_in(ctx: &Ctx, input: &Value) -> Result<Value> {
             "Void gold voucher {}",
             st::str_of(&rec, "number").unwrap_or("")
         );
-        reverse(ctx, entry, &today(), Some(&memo)).await?;
+        reverse(ctx, entry, &today(ctx).await?, Some(&memo)).await?;
     }
     records::update(
         ctx,

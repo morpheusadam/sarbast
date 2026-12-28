@@ -27,7 +27,7 @@ async fn save(
     let number = next_number(ctx, &format!("gold_tag_{kind}"), "journal").await?;
     let rec = json!({
         "number": number,
-        "date": today(),
+        "date": today(ctx).await?,
         "kind": kind,
         "place": place,
         "person": in_str(input, "person"),

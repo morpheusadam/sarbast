@@ -246,7 +246,7 @@ async fn project(ctx: &Ctx, id: Uuid, event: &str, reference: &str, message: &st
         patch["reference"] = json!(reference);
     }
     if status == "sent" && st::str_of(&cur, "sent_on").is_none() {
-        patch["sent_on"] = json!(date_input(&json!({}))?);
+        patch["sent_on"] = json!(date_input(ctx, &json!({})).await?);
     }
     st::update(
         ctx,

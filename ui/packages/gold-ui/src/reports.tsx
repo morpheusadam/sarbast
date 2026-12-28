@@ -353,6 +353,7 @@ function BoxReport() {
               t("gold.box.result"),
               <>
                 {line(t("gold.box.money_profit"), `${fmt.amount(d.money_profit)} ${d.money_profit.unit}`)}
+                {line(t("gold.box.money_net"), `${fmt.amount(d.money_net)} ${d.money_net.unit}`)}
                 {line(t("gold.box.gold_profit"), g.grams(d.gold_profit_21))}
                 {line(t("gold.rates.sell_21"), d.rate_21 ? fmt.amount(d.rate_21) : "—")}
                 {line(t("gold.box.total"), d.result_21 === null ? "—" : g.grams(d.result_21), true)}

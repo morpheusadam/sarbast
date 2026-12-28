@@ -158,7 +158,7 @@ pub async fn set_status(ctx: &Ctx, input: &Value) -> Result<Value> {
         ));
     }
     if (to == "cleared" || to == "paid") && st::bool_of(&r, "held") {
-        settle_held(ctx, &r, id, to, &in_date(input, "date")?).await?;
+        settle_held(ctx, &r, id, to, &in_date(ctx, input, "date").await?).await?;
     }
     // bounced, or handed back to whoever gave it: the money it recorded is taken back
     if to == "bounced" || to == "returned" {
@@ -172,7 +172,7 @@ pub async fn set_status(ctx: &Ctx, input: &Value) -> Result<Value> {
         {
             let pay = records::get(ctx, &sarbast_posting::records::PAYMENT, p).await?;
             if st::str_of(&pay, "state") == Some("posted") {
-                void_payment(ctx, p, &today(), None).await?;
+                void_payment(ctx, p, &today(ctx).await?, None).await?;
             }
         }
     }
@@ -193,7 +193,7 @@ pub async fn set_status(ctx: &Ctx, input: &Value) -> Result<Value> {
 pub async fn endorse(ctx: &Ctx, input: &Value) -> Result<Value> {
     let id = need_uuid(input, "id")?;
     let party = need_uuid(input, "party_id")?;
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     let r = records::get(ctx, &CHEQUE, id).await?;
     let from = st::str_of(&r, "status").unwrap_or("");
     if from == "endorsed" && st::uuid_of(&r, "endorsed_to") == Some(party) {

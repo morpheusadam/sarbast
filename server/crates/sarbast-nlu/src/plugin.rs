@@ -30,14 +30,15 @@ fn n(v: &Value, keys: &[&str]) -> i128 {
         .unwrap_or(0)
 }
 
-pub fn today() -> Date {
-    let secs = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-    Date::from_unix_days((secs / 86_400) as i64)
-        .or_else(|| Date::new(2026, 1, 1))
-        .expect("valid date")
+/// Today on the calendar of the caller's shop, asked at every call: the server runs for weeks.
+async fn today(ctx: &Ctx) -> Result<Date> {
+    let day = sarbast_posting::clock::today(ctx).await?;
+    let mut parts = day.split('-').filter_map(|x| x.parse::<i64>().ok());
+    let (y, m, d) = (parts.next(), parts.next(), parts.next());
+    y.zip(m)
+        .zip(d)
+        .and_then(|((y, m), d)| Date::new(y as _, m as _, d as _))
+        .ok_or_else(|| sotun_types::Error::internal().detail(format!("bad day `{day}`")))
 }
 
 /// The three lists the tools read. Each one is loaded through the capability a person would call
@@ -190,7 +191,9 @@ impl sotun_kernel::Plugin for Plugin {
 pub fn register_tools(r: &mut Registrar) -> Result<()> {
     {
         // One allow-list per plugin instance: ids returned by find/parse are the only ones accepted.
-        let nlu = Arc::new(Nlu::new(Config::new(today())));
+        let nlu = Arc::new(Nlu::new(Config::new(
+            Date::from_unix_days(0).expect("epoch"),
+        )));
         macro_rules! tool {
             ($name:expr, $title:expr, $desc:expr, $schema:expr, $needs:expr, $lenient:expr, $f:expr) => {{
                 let nlu = nlu.clone();
@@ -207,7 +210,7 @@ pub fn register_tools(r: &mut Registrar) -> Result<()> {
                                 Err(answer) => return Ok(answer),
                             };
                             let f: fn(&Nlu, &Snapshot, &Value) -> Value = $f;
-                            Ok(f(&nlu, &snap, &input))
+                            Ok(f(&nlu.on_day(today(&ctx).await?), &snap, &input))
                         }
                     }),
                 );
@@ -265,9 +268,9 @@ pub fn register_tools(r: &mut Registrar) -> Result<()> {
                 CapabilityDescriptor::query("sb_assist.context.get", "Context", strict(json!({})))
                     .describe("Today, currency, units and limits.")
                     .expose(&[Door::Http, Door::Mcp, Door::Ai]),
-                handler(move |_ctx: Ctx, _input: Value| {
+                handler(move |ctx: Ctx, _input: Value| {
                     let nlu = nlu.clone();
-                    async move { Ok(nlu.context_get("en", "standard")) }
+                    async move { Ok(nlu.on_day(today(&ctx).await?).context_get("en", "standard")) }
                 }),
             );
         }
@@ -311,7 +314,7 @@ pub fn register_tools(r: &mut Registrar) -> Result<()> {
                                 json!({"report": "sales_today"}),
                             ));
                         };
-                        let t = nlu.cfg.today.iso();
+                        let t = today(&ctx).await?.iso();
                         let inp = json!({"from": from.clone().unwrap_or(t.clone()), "to": to.unwrap_or(t)});
                         // The same capability the direct API needs, run as the caller.
                         let cap = format!("sb_trade.report.{key}");

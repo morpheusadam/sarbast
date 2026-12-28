@@ -806,3 +806,30 @@ async fn stock_item_edits_from_excel_use_the_item_command() {
         st::str_of(&before, "cost_minor")
     );
 }
+
+/// One connection saves a record with an empty JSON field and then one with a value: the second
+/// was refused while a null was always sent as text (Sotun a271197).
+#[tokio::test]
+async fn a_json_value_is_saved_after_an_empty_one_on_the_same_connection() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("xsnulljson").await;
+    let ctx = h.ctx(&a);
+    let made = sotun_engine::unit(&ctx, async {
+        for after in [Value::Null, json!({ "name": "x" }), Value::Null] {
+            st::create(
+                &ctx,
+                "excel",
+                "xs_op",
+                &st::rec(json!({
+                    "run_id": "r", "changeset_id": "c", "kind": "apply", "op": "insert",
+                    "model": "party.party", "record_id": "p", "after": after,
+                })),
+                &[],
+            )
+            .await?;
+        }
+        sotun_types::Result::Ok(())
+    })
+    .await;
+    assert!(made.is_ok(), "{made:?}");
+}

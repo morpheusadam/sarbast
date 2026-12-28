@@ -1,6 +1,7 @@
-//! Seam for the gold inventory asset (D16): the moving-average cost of the metal on hand, which the
-//! ledger carries only as weight. The gold area registers its valuation once; the ledger reports
-//! ask for it, so they stay free of a gold dependency. Without a provider the value is 0.
+//! Seam for the gold valuation (D16): the ledger carries metal only as weight, so its money value
+//! comes from here: the moving-average cost of the metal on hand, and the metal owed to and by
+//! parties. The gold area registers its valuation once; the ledger reports ask for it, so they stay
+//! free of a gold dependency. Without a provider every value is 0.
 
 use std::future::Future;
 use std::pin::Pin;
@@ -9,8 +10,28 @@ use std::sync::OnceLock;
 use sotun_kernel::Ctx;
 use sotun_types::Result;
 
-/// Boxed future of a valuation, in base minor units.
-pub type Valuation<'a> = Pin<Box<dyn Future<Output = Result<i128>> + Send + 'a>>;
+/// The metal positions told in money, in base minor units.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Holding {
+    /// Metal on hand at its moving-average cost.
+    pub stock: i128,
+    /// Metal parties owe the company.
+    pub due_from: i128,
+    /// Metal the company owes to parties.
+    pub due_to: i128,
+    /// Metal the company started with: capital, never profit.
+    pub capital: i128,
+}
+
+impl Holding {
+    /// What the metal adds to the result: assets less debts less the opening capital.
+    pub fn net(&self) -> i128 {
+        self.stock + self.due_from - self.due_to - self.capital
+    }
+}
+
+/// Boxed future of a valuation.
+pub type Valuation<'a> = Pin<Box<dyn Future<Output = Result<Holding>> + Send + 'a>>;
 
 /// A valuation of the inventory as of a date (`None` = everything posted).
 pub type Provider = for<'a> fn(&'a Ctx, Option<&'a str>) -> Valuation<'a>;
@@ -22,11 +43,11 @@ pub fn register(p: Provider) {
     let _ = PROVIDER.set(p);
 }
 
-/// Base cost of the inventory on hand as of `as_of` (inclusive), 0 without a provider.
-pub async fn base_cost(ctx: &Ctx, as_of: Option<&str>) -> Result<i128> {
+/// The metal positions as of `as_of` (inclusive), all 0 without a provider.
+pub async fn holding(ctx: &Ctx, as_of: Option<&str>) -> Result<Holding> {
     match PROVIDER.get() {
         Some(p) if crate::modules::is_enabled(ctx, "gold").await? => p(ctx, as_of).await,
-        _ => Ok(0),
+        _ => Ok(Holding::default()),
     }
 }
 

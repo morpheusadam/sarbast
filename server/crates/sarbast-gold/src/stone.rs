@@ -153,7 +153,7 @@ pub async fn breakdown(ctx: &Ctx, input: &Value) -> Result<Value> {
             ));
         }
     }
-    let date = today();
+    let date = today(ctx).await?;
     let code = st::str_of(&tag, "tag").unwrap_or("");
     let set = set_stones(ctx).await?.remove(&id).unwrap_or_default();
     for (sid, n) in set.into_iter().filter(|(_, n)| *n > 0) {
@@ -270,7 +270,7 @@ pub async fn movement(ctx: &Ctx, input: &Value) -> Result<Value> {
             "not that much in stock",
         ));
     }
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     let books = ensure_books(ctx).await?;
     let base = books.base.as_str();
     let price = if trade {
@@ -402,7 +402,7 @@ pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
             "Void stone document {}",
             st::str_of(&rec, "number").unwrap_or("")
         );
-        reverse(ctx, entry, &today(), Some(&memo)).await?;
+        reverse(ctx, entry, &today(ctx).await?, Some(&memo)).await?;
     }
     records::update(
         ctx,

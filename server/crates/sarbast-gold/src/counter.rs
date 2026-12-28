@@ -205,7 +205,7 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
 
     // the sale day: the shop's own day sent by the client (back-dating allowed, exam row 65),
     // else the UTC day; a day after tomorrow is a typo
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     let latest = time::OffsetDateTime::now_utc()
         .date()
         .next_day()

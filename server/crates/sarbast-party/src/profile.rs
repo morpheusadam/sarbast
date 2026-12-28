@@ -245,7 +245,7 @@ pub async fn add_call(ctx: &Ctx, input: Value) -> Result<Value> {
     st::get(ctx, APP, "party", party).await?;
     let record = st::rec(json!({
         "party": party.to_string(),
-        "date": date_input(&input)?,
+        "date": date_input(ctx, &input).await?,
         "request": request,
         "result": result,
     }));

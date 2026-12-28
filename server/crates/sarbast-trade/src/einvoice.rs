@@ -396,7 +396,7 @@ pub async fn set_status(ctx: &Ctx, input: Value) -> Result<Value> {
         }
     }
     if status == "sent" {
-        patch["sent_on"] = json!(date_input(&json!({}))?);
+        patch["sent_on"] = json!(date_input(ctx, &json!({})).await?);
     }
     let reference = text(&input, "reference").unwrap_or_default();
     let event = if status == "sent" {

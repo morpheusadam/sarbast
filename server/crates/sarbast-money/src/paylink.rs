@@ -206,7 +206,7 @@ pub async fn start(ctx: &Ctx, input: &Value) -> Result<Value> {
     let amount = in_minor(input, "amount_minor")
         .filter(|a| *a > 0)
         .ok_or_else(|| bad("amount_minor", "give an amount above zero"))?;
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     if let Some(party) = in_uuid(input, "party_id") {
         st::get(ctx, "party", "party", party).await?;
     }

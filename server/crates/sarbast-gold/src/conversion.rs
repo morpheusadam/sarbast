@@ -83,7 +83,7 @@ pub async fn move_metal(ctx: &Ctx, input: &Value) -> Result<Value> {
         return Err(field_err("account", "validation", "unknown account"));
     }
     let lab = crate::assay::resolve_lab(ctx, input).await?;
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     // `fine` is the record value: positive out/in; for a close, the signed rest it writes off.
     let (weight, bp, fine) = if kind == "close" {
         let all = st::list_all(ctx, APP, "conversion", None, &["date"]).await?;
@@ -260,7 +260,7 @@ pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
         {
             memo = format!("{memo}: {reason}");
         }
-        reverse(ctx, entry, &today(), Some(&memo)).await?;
+        reverse(ctx, entry, &today(ctx).await?, Some(&memo)).await?;
     }
     records::update(
         ctx,

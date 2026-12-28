@@ -11,6 +11,7 @@ use sqlx::Row;
 use time::Date;
 use uuid::Uuid;
 
+use sarbast_posting::inventory::Holding;
 use sarbast_posting::{Code, inventory, sql};
 
 use crate::accounts::{AccRow, operating_sums, sums};
@@ -54,7 +55,7 @@ pub async fn run(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
     let unit = util::base_unit(ctx).await?;
     let body = match key {
         "trial_balance" => {
-            let closing = inventory::base_cost(ctx, Some(&util::fmt_date(to))).await?;
+            let closing = inventory::holding(ctx, Some(&util::fmt_date(to))).await?;
             trial_balance(
                 &unit,
                 &sums(ctx, None, Some(&util::fmt_date(to))).await?,
@@ -62,9 +63,13 @@ pub async fn run(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
             )
         }
         "profit_loss" => {
-            let closing = inventory::base_cost(ctx, Some(&util::fmt_date(to))).await?;
+            let closing = inventory::holding(ctx, Some(&util::fmt_date(to)))
+                .await?
+                .net();
             let opening = match from.previous_day() {
-                Some(d) => inventory::base_cost(ctx, Some(&util::fmt_date(d))).await?,
+                Some(d) => inventory::holding(ctx, Some(&util::fmt_date(d)))
+                    .await?
+                    .net(),
                 None => 0,
             };
             profit_loss(
@@ -75,7 +80,7 @@ pub async fn run(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
             )
         }
         "balance_sheet" => {
-            let closing = inventory::base_cost(ctx, Some(&util::fmt_date(to))).await?;
+            let closing = inventory::holding(ctx, Some(&util::fmt_date(to))).await?;
             balance_sheet(
                 &unit,
                 &sums(ctx, None, Some(&util::fmt_date(to))).await?,
@@ -115,14 +120,20 @@ fn leaves(rows: &[AccRow]) -> impl Iterator<Item = &AccRow> {
 
 /// Name of the asset row that carries the gold on hand at its moving-average cost (D16).
 pub const GOLD_INVENTORY: &str = "Gold inventory (at cost)";
+/// Name of the asset row: metal parties owe the company, at the value it was booked at.
+pub const GOLD_DUE_FROM: &str = "Gold owed by parties";
+/// Name of the liability row: metal the company owes to parties, at the value it was booked at.
+pub const GOLD_DUE_TO: &str = "Gold owed to parties";
+/// Name of the equity row: the metal the shop started with.
+pub const GOLD_CAPITAL: &str = "Gold opening capital (at value)";
 /// Name of the offsetting row: the part of the gold purchases that is not yet a cost of sales.
 pub const GOLD_INVENTORY_OFFSET: &str = "Gold inventory offset (cost of sales)";
 /// Name of the profit and loss row that turns gold purchases into cost of sales.
 pub const GOLD_INVENTORY_CHANGE: &str = "Change in gold inventory";
 
 /// Trial balance as of `to`: every leaf account with a non-zero net, on its debit or credit side,
-/// plus the gold inventory valuation (`inventory`, base minor) as a balanced debit/credit pair.
-pub fn trial_balance(unit: &str, rows: &[AccRow], inventory: i128) -> Value {
+/// plus the metal positions in money (`metal`), balanced by the offset row.
+pub fn trial_balance(unit: &str, rows: &[AccRow], metal: Holding) -> Value {
     let (mut dr, mut cr) = (0i128, 0i128);
     let mut out = Vec::new();
     for a in leaves(rows) {
@@ -140,21 +151,22 @@ pub fn trial_balance(unit: &str, rows: &[AccRow], inventory: i128) -> Value {
             "credit": util::money(unit, c),
         }));
     }
-    if inventory != 0 {
-        let (inv_d, inv_c) = if inventory > 0 {
-            (inventory, 0)
-        } else {
-            (0, -inventory)
-        };
-        dr += inv_d + inv_c;
-        cr += inv_c + inv_d;
+    for (name, net) in [
+        (GOLD_INVENTORY, metal.stock),
+        (GOLD_DUE_FROM, metal.due_from),
+        (GOLD_DUE_TO, -metal.due_to),
+        (GOLD_CAPITAL, -metal.capital),
+        (GOLD_INVENTORY_OFFSET, -metal.net()),
+    ] {
+        if net == 0 {
+            continue;
+        }
+        let (d, c) = (net.max(0), (-net).max(0));
+        dr += d;
+        cr += c;
         out.push(json!({
-            "code": "", "name": GOLD_INVENTORY,
-            "debit": util::money(unit, inv_d), "credit": util::money(unit, inv_c),
-        }));
-        out.push(json!({
-            "code": "", "name": GOLD_INVENTORY_OFFSET,
-            "debit": util::money(unit, inv_c), "credit": util::money(unit, inv_d),
+            "code": "", "name": name,
+            "debit": util::money(unit, d), "credit": util::money(unit, c),
         }));
     }
     json!({
@@ -206,10 +218,10 @@ pub fn profit_loss(unit: &str, rows: &[AccRow], inventory_change: i128) -> Value
 pub const CURRENT_EARNINGS: &str = "Current earnings";
 
 /// Balance sheet as of `to`, grouped by `section` (assets, liabilities, equity): leaf accounts
-/// with a non-zero balance, the gold inventory at cost (`inventory`, base minor) among the assets,
-/// and the unclosed result (income minus expenses, plus the inventory) as equity. `total_assets`
+/// with a non-zero balance, the metal positions in money (`metal`) in their own sections, and the
+/// unclosed result (income minus expenses, plus the net metal value) as equity. `total_assets`
 /// equals `total_liabilities_equity`.
-pub fn balance_sheet(unit: &str, rows: &[AccRow], inventory: i128) -> Value {
+pub fn balance_sheet(unit: &str, rows: &[AccRow], metal: Holding) -> Value {
     let mut out = Vec::new();
     let (mut assets, mut liab, mut equity) = (0i128, 0i128, 0i128);
     for (kind, section) in [
@@ -229,11 +241,21 @@ pub fn balance_sheet(unit: &str, rows: &[AccRow], inventory: i128) -> Value {
             }
             out.push(json!({ "section": section, "name": a.name, "amount": util::money(unit, b) }));
         }
-        if kind == "asset" && inventory != 0 {
-            assets += inventory;
-            out.push(json!({
-                "section": section, "name": GOLD_INVENTORY, "amount": util::money(unit, inventory)
-            }));
+        let valued: &[(&str, i128)] = match kind {
+            "asset" => &[
+                (GOLD_INVENTORY, metal.stock),
+                (GOLD_DUE_FROM, metal.due_from),
+            ],
+            "liability" => &[(GOLD_DUE_TO, metal.due_to)],
+            _ => &[(GOLD_CAPITAL, metal.capital)],
+        };
+        for (name, v) in valued.iter().filter(|(_, v)| *v != 0) {
+            match kind {
+                "asset" => assets += v,
+                "liability" => liab += v,
+                _ => equity += v,
+            }
+            out.push(json!({ "section": section, "name": name, "amount": util::money(unit, *v) }));
         }
     }
     let earnings: i128 = leaves(rows)
@@ -243,7 +265,7 @@ pub fn balance_sheet(unit: &str, rows: &[AccRow], inventory: i128) -> Value {
             _ => 0,
         })
         .sum::<i128>()
-        + inventory;
+        + metal.net();
     if earnings != 0 {
         equity += earnings;
         out.push(json!({
@@ -459,7 +481,7 @@ mod tests {
             acc("4000", "income", 0, 400),
             acc("5000", "expense", 0, 0),
         ];
-        let tb = trial_balance("IQD", &rows, 0);
+        let tb = trial_balance("IQD", &rows, Holding::default());
         assert_eq!(tb["rows"].as_array().unwrap().len(), 2);
         assert_eq!(tb["totals"]["debit"]["minor"], "400");
         assert_eq!(tb["totals"]["credit"]["minor"], "400");
@@ -474,7 +496,7 @@ mod tests {
         ];
         let pl = profit_loss("IQD", &rows, 0);
         assert_eq!(pl["totals"]["amount"]["minor"], "700");
-        let bs = balance_sheet("IQD", &rows, 0);
+        let bs = balance_sheet("IQD", &rows, Holding::default());
         let r = bs["rows"].as_array().unwrap();
         assert_eq!(r.len(), 2);
         assert_eq!(r[1]["name"], CURRENT_EARNINGS);
@@ -496,15 +518,38 @@ mod tests {
         assert_eq!(pl["totals"]["amount"]["minor"], "500");
         let r = pl["rows"].as_array().unwrap();
         assert_eq!(r[2]["name"], GOLD_INVENTORY_CHANGE);
-        let bs = balance_sheet("IRR", &rows, 300);
+        let on_hand = Holding {
+            stock: 300,
+            ..Default::default()
+        };
+        let bs = balance_sheet("IRR", &rows, on_hand);
         assert_eq!(bs["total_assets"]["minor"], "500");
         assert_eq!(bs["total_liabilities_equity"]["minor"], "500");
-        let tb = trial_balance("IRR", &rows, 300);
+        let tb = trial_balance("IRR", &rows, on_hand);
         assert_eq!(
             tb["totals"]["debit"]["minor"],
             tb["totals"]["credit"]["minor"]
         );
         assert_eq!(tb["rows"].as_array().unwrap().len(), 5);
+    }
+
+    #[test]
+    fn metal_owed_and_opening_metal_are_not_profit() {
+        // 700 on hand: 400 of it owed to a supplier, 300 the shop started with; 50 lent out from it
+        let metal = Holding {
+            stock: 650,
+            due_from: 50,
+            due_to: 400,
+            capital: 300,
+        };
+        assert_eq!(metal.net(), 0);
+        let bs = balance_sheet("IRR", &[], metal);
+        assert_eq!(bs["total_assets"]["minor"], "700");
+        assert_eq!(bs["total_liabilities"]["minor"], "400");
+        assert_eq!(bs["total_equity"]["minor"], "300");
+        let tb = trial_balance("IRR", &[], metal);
+        assert_eq!(tb["totals"]["debit"]["minor"], "700");
+        assert_eq!(tb["totals"]["credit"]["minor"], "700");
     }
 
     #[test]

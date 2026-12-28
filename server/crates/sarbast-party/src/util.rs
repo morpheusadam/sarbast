@@ -204,16 +204,13 @@ pub fn dec_input(input: &Value, k: &str, field: &str) -> Result<Option<Decimal>>
     s.parse::<Decimal>().map(Some).map_err(|_| bad())
 }
 
-/// Today's date (UTC) as `YYYY-MM-DD`.
-pub fn today() -> String {
-    time::OffsetDateTime::now_utc().date().to_string()
-}
+pub use sarbast_posting::clock::today;
 
 /// A `YYYY-MM-DD` date field of the input, or today when absent. A malformed date is a
 /// `validation` error on `date`.
-pub fn date_input(input: &Value) -> Result<String> {
+pub async fn date_input(ctx: &Ctx, input: &Value) -> Result<String> {
     match text(input, "date") {
-        None => Ok(today()),
+        None => today(ctx).await,
         Some(d) => sarbast_posting::posting::check_date(&d)
             .map_err(|_| field_err("date", "validation", "`date` must be YYYY-MM-DD")),
     }

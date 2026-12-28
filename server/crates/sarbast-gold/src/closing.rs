@@ -600,7 +600,7 @@ async fn apply_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
         }
     }
     let archived_documents = vouchers.len() + tag_docs.len();
-    let date = today();
+    let date = today(ctx).await?;
     let rec = json!({
         "number": number,
         "date": date,

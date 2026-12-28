@@ -80,7 +80,7 @@ pub async fn get(ctx: &Ctx, _input: Value) -> Result<Value> {
             st::id_of(c)?.to_string(),
             st::str_of(c, "date").unwrap_or("").to_string(),
         ),
-        None => ("new".to_string(), today()),
+        None => ("new".to_string(), today(ctx).await?),
     };
     Ok(json!({ "id": id, "date": date, "status": "open", "lines": lines }))
 }
@@ -147,8 +147,12 @@ async fn store_counts(
             .await
         }
         None => {
+            let date = match date {
+                Some(d) => d,
+                None => today(ctx).await?,
+            };
             let r = st::rec(json!({
-                "date": date.unwrap_or_else(today),
+                "date": date,
                 "status": "open",
                 "counts": counts,
             }));
@@ -170,7 +174,7 @@ pub async fn save(ctx: &Ctx, input: Value) -> Result<Value> {
     let lines = parse_lines(&input, &items)?;
     let date = match input.get("date") {
         None | Some(Value::Null) => None,
-        Some(_) => Some(date_input(&input)?),
+        Some(_) => Some(date_input(ctx, &input).await?),
     };
     let open = open_count(ctx).await?;
     let mut counts = counts_of(open.as_ref());
