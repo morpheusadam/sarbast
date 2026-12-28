@@ -82,6 +82,23 @@ fn starts_from_nothing_restarts_and_leaves_a_backup_that_restores() {
     let tables = "select count(*) from pg_class where relkind = 'r'";
     let count = |db: &str| pg("psql", &["-d", db, "-tAc", tables]);
     assert_eq!(count("back"), count("sarbast"));
+    // and over the live one while the server runs, as docs/deployment.md says
+    pg(
+        "psql",
+        &["-d", "sarbast", "-c", "create table stray (id int)"],
+    );
+    let over = [
+        "--clean",
+        "--if-exists",
+        "--exit-on-error",
+        "-d",
+        "sarbast",
+        file,
+    ];
+    pg("pg_restore", &over);
+    assert!(get(&url, "/healthz").contains("200 OK"));
+    pg("psql", &["-d", "sarbast", "-c", "drop table stray"]);
+    assert_eq!(count("back"), count("sarbast"));
 
     host.stop().expect("stop");
     assert!(
