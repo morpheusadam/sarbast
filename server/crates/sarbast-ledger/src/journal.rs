@@ -211,6 +211,14 @@ async fn reverse_journal_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
         .and_then(Value::as_str)
         .unwrap_or_default();
     let memo = input.get("memo").and_then(Value::as_str);
+    let cur = st::get(ctx, "ledger", "journal_entry", id).await?;
+    if st::str_of(&cur, "state") == Some("draft") {
+        // refusing a held entry is the approver's decision: `sb_ledger.journal.reject`
+        return Err(Code::BadTransition.with(
+            "a held entry cannot be reversed",
+            &[("from", "draft".into()), ("to", "reversed".into())],
+        ));
+    }
     let entry = reverse(ctx, id, date, memo).await?;
     Ok(json!({ "id": entry.id, "number": entry.number.unwrap_or_default() }))
 }
@@ -218,6 +226,11 @@ async fn reverse_journal_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
 /// `sb_ledger.journal.approve` (FLOW-7.4): approve held entries, the listed ones or every held
 /// entry (`all`). Answers `{approved, skipped}`; an entry already approved counts as skipped.
 pub async fn approve_entries(ctx: &Ctx, input: &Value) -> Result<Value> {
+    // one transaction: every entry and its document are approved together or not at all
+    sotun_engine::unit(ctx, approve_in_unit(ctx, input)).await
+}
+
+async fn approve_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
     let mut ids: Vec<uuid::Uuid> = Vec::new();
     if input.get("all").and_then(Value::as_bool) == Some(true) {
         for r in st::list_all(
@@ -256,6 +269,24 @@ pub async fn approve_entries(ctx: &Ctx, input: &Value) -> Result<Value> {
         }
     }
     Ok(json!({ "approved": approved, "skipped": skipped }))
+}
+
+/// `sb_ledger.journal.reject {entry_id, reason?}` (FLOW-7.4): refuse a held manual entry. An entry
+/// that belongs to a document is refused by voiding the document, which also takes back its goods
+/// and settled amounts.
+pub async fn reject_entry(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let id = util::uuid_field(input, "entry_id")?;
+    let e = st::get(ctx, "ledger", "journal_entry", id).await?;
+    let kind = st::str_of(&e, "source_kind").unwrap_or("");
+    if !kind.is_empty() && kind != SOURCE_KIND {
+        return Err(Code::BadTransition.with(
+            "this entry belongs to a document; void the document instead",
+            &[("from", kind.to_string()), ("to", "rejected".into())],
+        ));
+    }
+    let reason = input.get("reason").and_then(Value::as_str).map(str::trim);
+    sarbast_posting::reject(ctx, id, reason).await?;
+    Ok(json!({ "ok": true }))
 }
 
 /// FLOW-7.4: a trade invoice, receipt/payment or transfer posted while its entry was held waits in

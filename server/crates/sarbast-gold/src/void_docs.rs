@@ -41,7 +41,7 @@ pub async fn void(ctx: &Ctx, m: &records::Model, label: &str, input: &Value) -> 
         {
             memo = format!("{memo}: {reason}");
         }
-        let r = reverse(ctx, entry, &today(), Some(&memo)).await?;
+        let r = reverse(ctx, entry, &today(ctx).await?, Some(&memo)).await?;
         reversal = json!({ "id": r.id, "number": r.number });
     }
     for (tag, version) in pieces {

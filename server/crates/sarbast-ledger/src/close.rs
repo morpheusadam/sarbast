@@ -25,7 +25,7 @@ pub async fn business_date(ctx: &Ctx) -> Result<Date> {
         .as_deref()
         .and_then(util::parse_date)
         .and_then(Date::next_day);
-    let today = util::today();
+    let today = util::today(ctx).await?;
     Ok(match next {
         Some(d) if d > today => d,
         _ => today,
@@ -180,14 +180,13 @@ pub async fn day(ctx: &Ctx, input: &Value) -> Result<Value> {
 /// `sb_ledger.close.unlock`: the owner reopens the latest locked day (one step back). The
 /// change is audited with the model; posted entries are untouched. Answers the new lock.
 pub async fn unlock(ctx: &Ctx) -> Result<Value> {
-    let rows = st::list(ctx, "ledger", "day_close", None, &["-date"], 60).await?;
-    if let Some(r) = rows.iter().find(|r| !st::bool_of(r, "reopened")) {
+    if let Some(r) = sarbast_posting::last_locked_day(ctx).await? {
         st::update(
             ctx,
             "ledger",
             "day_close",
-            st::id_of(r)?,
-            st::version_of(r),
+            st::id_of(&r)?,
+            st::version_of(&r),
             &st::rec(json!({ "reopened": true })),
             &[],
         )
@@ -212,7 +211,7 @@ async fn year_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
         ctx,
         "ledger",
         "journal_entry",
-        Some(json!({ "purpose": "closing", "state": "posted" })),
+        Some(json!({ "purpose": sarbast_posting::CLOSING, "state": "posted" })),
         &[],
     )
     .await?;
@@ -271,7 +270,7 @@ async fn year_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
             memo: "Year closing".into(),
             source_kind,
             source_id,
-            purpose: "closing".into(),
+            purpose: sarbast_posting::CLOSING.into(),
             number: None,
             lines,
             ..Default::default()

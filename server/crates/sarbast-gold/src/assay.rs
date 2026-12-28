@@ -107,7 +107,7 @@ pub async fn receive(ctx: &Ctx, input: &Value) -> Result<Value> {
         ));
     }
     let lab = resolve_lab(ctx, input).await?;
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     ensure_books(ctx).await?;
 
     let mut rec = json!({
@@ -201,7 +201,7 @@ pub async fn result(ctx: &Ctx, input: &Value) -> Result<Value> {
     };
     let fine = fine_at(after, bp, pur.basis);
     let diff = fine - st::minor_of(&rec, "claimed_fine_mg");
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     let pid = st::uuid_of(&rec, "party");
     let number = st::str_of(&rec, "number").unwrap_or("").to_string();
 
@@ -289,7 +289,7 @@ pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
     );
     for field in ["fee_entry", "result_entry", "journal_entry"] {
         if let Some(entry) = st::uuid_of(&rec, field) {
-            reverse(ctx, entry, &today(), Some(&memo)).await?;
+            reverse(ctx, entry, &today(ctx).await?, Some(&memo)).await?;
         }
     }
     records::update(

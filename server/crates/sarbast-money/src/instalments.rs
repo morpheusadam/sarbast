@@ -199,9 +199,9 @@ pub async fn create(ctx: &Ctx, input: &Value) -> Result<Value> {
                 .collect()
         })
         .unwrap_or_default();
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     let first = match in_str(input, "first_due") {
-        Some(_) => date_of(&in_date(input, "first_due")?)?,
+        Some(_) => date_of(&in_date(ctx, input, "first_due").await?)?,
         None => date_of(&date)?.saturating_add(Duration::days(30)),
     };
     // flat interest on the whole open amount, e.g. 400 = 4 %
@@ -290,7 +290,7 @@ pub async fn pay(ctx: &Ctx, input: &Value) -> Result<Value> {
     }
     let plan_id = st::uuid_of(&line, "plan").ok_or_else(Error::internal)?;
     let plan = records::get(ctx, &INSTALMENT_PLAN, plan_id).await?;
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     let principal = left_of(&line);
     let interest = st::minor_of(&line, "interest_minor");
     let computed = charge_for(&plan, &line, &date)?;
@@ -557,7 +557,7 @@ pub async fn cancel(ctx: &Ctx, input: &Value) -> Result<Value> {
 
 /// `sb_money.instalment.list`: plans, newest first, with their lines as of `date`.
 pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
-    let on = in_date(input, "date")?;
+    let on = in_date(ctx, input, "date").await?;
     let plans = st::list_all(ctx, APP, "instalment_plan", None, &["-date"]).await?;
     let pids: Vec<Uuid> = plans
         .iter()
@@ -620,7 +620,7 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
 /// next `days` (default 30); `party_id` narrows both to one party. Nothing is sent: this is
 /// what a reminder would be built from.
 pub async fn due(ctx: &Ctx, input: &Value) -> Result<Value> {
-    let on = in_date(input, "date")?;
+    let on = in_date(ctx, input, "date").await?;
     let today = date_of(&on)?;
     let ahead = i64::try_from(in_count(input, "days", 30, 3660)?).unwrap_or(30);
     let horizon = today.saturating_add(Duration::days(ahead));

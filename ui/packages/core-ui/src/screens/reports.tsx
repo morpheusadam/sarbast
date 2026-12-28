@@ -304,6 +304,9 @@ export function ReportsHubScreen() {
 const SYNTHETIC_ROWS: Readonly<Record<string, MessageKey>> = {
   "Current earnings": "core.report.synthetic.current_earnings",
   "Gold inventory (at cost)": "core.report.synthetic.gold_inventory",
+  "Gold owed by parties": "core.report.synthetic.gold_due_from",
+  "Gold owed to parties": "core.report.synthetic.gold_due_to",
+  "Gold opening capital (at value)": "core.report.synthetic.gold_capital",
   "Gold inventory offset (cost of sales)": "core.report.synthetic.gold_inventory_offset",
   "Change in gold inventory": "core.report.synthetic.gold_inventory_change",
 };

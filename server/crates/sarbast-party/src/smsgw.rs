@@ -68,7 +68,7 @@ pub async fn notify(ctx: &sotun_kernel::Ctx, party: uuid::Uuid, body: &str) -> R
         "phone": phone,
         "body": body,
         "status": "sent",
-        "sent_on": crate::util::today(),
+        "sent_on": crate::util::today(ctx).await?,
     }));
     st::create(ctx, "party", "sms", &record, &[]).await?;
     Ok(())

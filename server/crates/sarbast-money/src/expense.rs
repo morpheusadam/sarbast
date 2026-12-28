@@ -83,7 +83,7 @@ async fn party_transfer_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
     }
     let amount = need_amount(input)?;
     sarbast_posting::limits::check_amount(ctx, amount).await?;
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     let base = base_unit(ctx).await?.ok_or_else(|| {
         field_err(
             Code::Validation,
@@ -215,7 +215,7 @@ async fn save_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
         )
     };
     sarbast_posting::limits::check_amount(ctx, base_minor).await?;
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     let other = match in_uuid(input, "ledger_account_id") {
         Some(id) => {
             let a = st::get(ctx, "ledger", "account", id).await?;

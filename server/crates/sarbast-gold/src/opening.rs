@@ -29,7 +29,7 @@ async fn post_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
         .and_then(Value::as_array)
         .filter(|l| !l.is_empty() && l.len() <= MAX_LINES)
         .ok_or_else(|| field_err("lines", "gold.voucher.no_lines", "1 to 200 lines"))?;
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     ensure_books(ctx).await?;
     let pur = purity(ctx).await?;
     let mut lines = Vec::with_capacity(items.len() + 3);

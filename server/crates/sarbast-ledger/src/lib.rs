@@ -62,7 +62,7 @@ impl sotun_kernel::Plugin for Plugin {
                 .describe("Every account with its base-unit balance to date; groups roll up their subtree."),
             handler(|ctx: Ctx, _input: Value| async move { accounts::list(&ctx).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_ledger.account.save",
@@ -220,6 +220,28 @@ impl sotun_kernel::Plugin for Plugin {
         sarbast_posting::strict::capability(
             r,
             CapabilityDescriptor::command(
+                "sb_ledger.journal.reject",
+                "Reject a held journal entry",
+                Tier::Admin,
+                json!({
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["entry_id"],
+                    "properties": {
+                        "entry_id": { "type": "string", "format": "uuid" },
+                        "reason": { "type": "string", "maxLength": 500 }
+                    }
+                }),
+            )
+            .describe("Refuses a manual entry held for approval. It never enters the books. The entry of a document is refused by voiding that document.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move {
+                journal::reject_entry(&ctx, &input).await
+            }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
                 "sb_ledger.journal.reverse",
                 "Reverse a journal entry",
                 Tier::Post,
@@ -284,7 +306,7 @@ impl sotun_kernel::Plugin for Plugin {
                 .describe("Business date, pre-close checks and the status of recent months."),
             handler(|ctx: Ctx, _input: Value| async move { close::get(&ctx).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_ledger.close.day",
@@ -328,7 +350,7 @@ impl sotun_kernel::Plugin for Plugin {
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { close::year(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_ledger.close.period",

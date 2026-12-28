@@ -62,7 +62,7 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
     };
     let mut rec = json!({
         "number": number,
-        "date": in_date(input, "date")?,
+        "date": in_date(ctx, input, "date").await?,
         "lines": lines,
         "base": in_str(input, "base"),
         "ingot": in_str(input, "ingot"),

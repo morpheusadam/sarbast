@@ -258,6 +258,7 @@ export const PRESETS: Record<"krg" | "iran", Omit<CountryProfile, "preset">> = {
     mithqal_grams: decStr("5"),
     rounding_minor: intStr("250"),
     tax_rate_pct: decStr("0"),
+    time_zone: "Asia/Baghdad",
   },
   iran: {
     currency: "IRR",
@@ -267,8 +268,18 @@ export const PRESETS: Record<"krg" | "iran", Omit<CountryProfile, "preset">> = {
     mithqal_grams: decStr("4.608"),
     rounding_minor: intStr("1000"),
     tax_rate_pct: decStr("10"),
+    time_zone: "Asia/Tehran",
   },
 };
+
+function isTimeZone(zone: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function useSave() {
   const t = useT();
@@ -498,6 +509,8 @@ function CountrySection({ settings }: { settings: Settings }) {
   const mithqalBad = !isDecimal(v.mithqal_grams) || v.mithqal_grams.startsWith("-");
   const taxBad = !isDecimal(v.tax_rate_pct) || v.tax_rate_pct.startsWith("-");
   const roundBad = !/^\d+$/.test(v.rounding_minor);
+  const zone = v.time_zone ?? (v.preset === "custom" ? "UTC" : PRESETS[v.preset].time_zone) ?? "UTC";
+  const zoneBad = !isTimeZone(zone);
   const preset = (p: string) => {
     if (p === "krg" || p === "iran") setV({ preset: p, ...PRESETS[p] });
     else setV((s) => ({ ...s, preset: "custom" }));
@@ -578,11 +591,21 @@ function CountrySection({ settings }: { settings: Settings }) {
           dir="ltr"
           error={taxBad ? t("core.validation.number") : null}
         />
+        <TextField
+          label={t("core.settings.country.time_zone")}
+          hint={t("core.settings.country.time_zone_hint")}
+          value={zone}
+          onChange={(x) => custom({ time_zone: x.trim() })}
+          dir="ltr"
+          error={zoneBad ? t("core.settings.country.time_zone_bad") : null}
+        />
       </div>
       <SaveBar
         dirty={dirty}
         pending={save.pending}
-        onSave={() => (mithqalBad || taxBad || roundBad ? undefined : save.run({ section: "profile", value: v }))}
+        onSave={() =>
+          mithqalBad || taxBad || roundBad || zoneBad ? undefined : save.run({ section: "profile", value: v })
+        }
       />
     </Panel>
   );

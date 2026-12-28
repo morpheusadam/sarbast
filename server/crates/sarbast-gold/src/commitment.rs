@@ -51,7 +51,7 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
             "the rate must be above zero",
         )
     })?;
-    let due = in_date(input, "due_date")?;
+    let due = in_date(ctx, input, "due_date").await?;
     if input.get("due_date").is_none_or(Value::is_null) {
         return Err(field_err(
             "due_date",
@@ -59,7 +59,7 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
             "say when it falls due",
         ));
     }
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     // the agreed rate may be told in another currency: freeze the whole deal's base value once
     let books = crate::common::ensure_books(ctx).await?;
     let (unit_uuid, unit_code) = crate::common::pick_unit(ctx, input, &books).await?;
@@ -141,7 +141,7 @@ pub async fn settle(ctx: &Ctx, input: &Value) -> Result<Value> {
         json!({ "settled_date": null, "settled_ref": null })
     } else {
         json!({
-            "settled_date": in_date(input, "date")?,
+            "settled_date": in_date(ctx, input, "date").await?,
             "settled_ref": in_str(input, "ref").map(|r| r.chars().take(80).collect::<String>()),
         })
     };
@@ -250,7 +250,7 @@ fn days_between(a: &str, b: &str) -> Option<i64> {
 
 /// `gold.commitment.list {as_of?}`: open ones first (soonest due first), then settled ones.
 pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
-    let as_of = in_date(input, "as_of")?;
+    let as_of = in_date(ctx, input, "as_of").await?;
     let mut all = rows(ctx, &as_of).await?;
     all.sort_by_key(|r| !r.open);
     Ok(Value::Array(all.into_iter().map(|r| r.value).collect()))
@@ -259,7 +259,7 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
 /// `gold.commitment.report {as_of?}`: what is still promised, by direction and karat, and what is
 /// overdue. Amounts are weight times the agreed rate and are not in the books.
 pub async fn report(ctx: &Ctx, input: &Value) -> Result<Value> {
-    let as_of = in_date(input, "as_of")?;
+    let as_of = in_date(ctx, input, "as_of").await?;
     let unit = base_code(ctx).await?;
     let all = rows(ctx, &as_of).await?;
     let mut groups: Vec<(String, i64, i128, i128, i64)> = Vec::new();

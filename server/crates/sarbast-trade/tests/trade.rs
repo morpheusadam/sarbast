@@ -1694,4 +1694,31 @@ async fn approval_required_holds_invoices_until_approved() {
         .expect("approve all");
     assert_eq!(done["approved"], json!(1), "{done}");
     assert_eq!(status_of(&held["id"]).await, json!("posted"));
+
+    // voiding a held purchase refuses it: the received goods and the debt are gone again
+    let supplier = party(&ctx, "S-A", "supplier").await;
+    let ring = item(&ctx, "RING", "goods", 1500).await;
+    let buy = draft(
+        "purchase",
+        &supplier,
+        vec![line(&ring, "4", Some(100))],
+        true,
+    );
+    let held = h
+        .call(&clerk, "sb_trade.invoice.save", buy)
+        .await
+        .expect("member purchase");
+    assert_eq!(status_of(&held["id"]).await, json!("pending"));
+    assert_eq!(stock(&ctx, &ring).await, Decimal::from(4));
+    h.call(&owner, "sb_trade.invoice.void", json!({"id": held["id"]}))
+        .await
+        .expect("refuse the held purchase");
+    assert_eq!(status_of(&held["id"]).await, json!("void"));
+    assert_eq!(stock(&ctx, &ring).await, Decimal::ZERO);
+    assert_eq!(party_bal(&ctx, &supplier).await, 0);
+    let late = h
+        .call(&owner, "sb_ledger.journal.approve", json!({"all": true}))
+        .await
+        .expect("nothing left to approve");
+    assert_eq!(late["approved"], json!(0), "{late}");
 }

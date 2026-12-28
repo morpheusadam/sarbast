@@ -182,7 +182,7 @@ impl sotun_kernel::Plugin for Plugin {
                 rates::rate_today(&ctx).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.rate.set",
@@ -220,7 +220,7 @@ impl sotun_kernel::Plugin for Plugin {
                 stock::tag_list(&ctx).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.tag.intake",
@@ -252,7 +252,7 @@ impl sotun_kernel::Plugin for Plugin {
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { intake::intake(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.tag.update",
@@ -304,7 +304,7 @@ impl sotun_kernel::Plugin for Plugin {
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { intake::update(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.tag.delete",
@@ -323,7 +323,7 @@ impl sotun_kernel::Plugin for Plugin {
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { intake::delete(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.tag.set_rfid",
@@ -334,7 +334,7 @@ impl sotun_kernel::Plugin for Plugin {
             .describe("Ties an RFID chip to a piece, or unties it."),
             handler(|ctx: Ctx, input: Value| async move { intake::set_rfid(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.tag.bulk_update",
@@ -349,7 +349,7 @@ impl sotun_kernel::Plugin for Plugin {
                 |ctx: Ctx, input: Value| async move { intake::bulk_update(&ctx, &input).await },
             ),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.tag.repair_start",
@@ -362,7 +362,7 @@ impl sotun_kernel::Plugin for Plugin {
                 |ctx: Ctx, input: Value| async move { intake::repair_start(&ctx, &input).await },
             ),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.tag.repair_finish",
@@ -375,7 +375,7 @@ impl sotun_kernel::Plugin for Plugin {
                 |ctx: Ctx, input: Value| async move { intake::repair_finish(&ctx, &input).await },
             ),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.tag.move",
@@ -390,7 +390,7 @@ impl sotun_kernel::Plugin for Plugin {
                 tag_doc::move_tags(&ctx, &input).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.tag.count",
@@ -446,7 +446,7 @@ impl sotun_kernel::Plugin for Plugin {
                 sarbast_party::util::photo(&ctx, AREA, "tag", id).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.tag.set_photo",
@@ -462,7 +462,7 @@ impl sotun_kernel::Plugin for Plugin {
                 sarbast_party::util::set_photo(&ctx, AREA, "tag", id, &input).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.tag.breakdown",
@@ -481,7 +481,7 @@ impl sotun_kernel::Plugin for Plugin {
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { stone::breakdown(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.counter.complete",
@@ -521,7 +521,7 @@ impl sotun_kernel::Plugin for Plugin {
                 trade::fixing_book(&ctx).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.fixing.create",
@@ -572,7 +572,7 @@ impl sotun_kernel::Plugin for Plugin {
                 trade::wholesale_list(&ctx).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.wholesale.tx",
@@ -622,7 +622,7 @@ impl sotun_kernel::Plugin for Plugin {
                 credit::get(&ctx, &input).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.party.limit_set",
@@ -677,7 +677,7 @@ impl sotun_kernel::Plugin for Plugin {
                 trade::party_balance(&ctx, &input).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.opening.post",
@@ -701,7 +701,7 @@ impl sotun_kernel::Plugin for Plugin {
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { opening::post(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.voucher.save",
@@ -713,7 +713,7 @@ impl sotun_kernel::Plugin for Plugin {
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { voucher::save(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.voucher.save_draft",
@@ -727,7 +727,7 @@ impl sotun_kernel::Plugin for Plugin {
                 |ctx: Ctx, input: Value| async move { voucher::save_draft(&ctx, &input).await },
             ),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.voucher.post_draft",
@@ -748,7 +748,7 @@ impl sotun_kernel::Plugin for Plugin {
                 |ctx: Ctx, input: Value| async move { voucher::post_draft(&ctx, &input).await },
             ),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.voucher.discard_draft",
@@ -782,7 +782,7 @@ impl sotun_kernel::Plugin for Plugin {
                 voucher::drafts(&ctx).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.voucher.void",
@@ -801,7 +801,7 @@ impl sotun_kernel::Plugin for Plugin {
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { voucher::void(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.voucher.describe",
@@ -832,7 +832,7 @@ impl sotun_kernel::Plugin for Plugin {
                 closing::preview(&ctx, &input).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.closing.apply",
@@ -894,7 +894,7 @@ impl sotun_kernel::Plugin for Plugin {
                 voucher::party_account(&ctx, &input).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.conversion.post",
@@ -912,7 +912,7 @@ impl sotun_kernel::Plugin for Plugin {
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { conversion::move_metal(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.conversion.void",
@@ -944,7 +944,7 @@ impl sotun_kernel::Plugin for Plugin {
                 conversion::list(&ctx).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.assay.receive",
@@ -959,7 +959,7 @@ impl sotun_kernel::Plugin for Plugin {
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { assay::receive(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.assay.result",
@@ -974,7 +974,7 @@ impl sotun_kernel::Plugin for Plugin {
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { assay::result(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.assay.void",
@@ -1006,7 +1006,7 @@ impl sotun_kernel::Plugin for Plugin {
                 assay::list(&ctx).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.lab.save",
@@ -1034,7 +1034,7 @@ impl sotun_kernel::Plugin for Plugin {
                 assay::labs(&ctx).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.item.save",
@@ -1049,7 +1049,7 @@ impl sotun_kernel::Plugin for Plugin {
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { item::save(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.item.set_active",
@@ -1073,7 +1073,7 @@ impl sotun_kernel::Plugin for Plugin {
                 item::list(&ctx).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.item.link_tags",
@@ -1088,7 +1088,7 @@ impl sotun_kernel::Plugin for Plugin {
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { item::link_tags(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.item.migrate",
@@ -1113,7 +1113,7 @@ impl sotun_kernel::Plugin for Plugin {
                 sarbast_party::util::photo(&ctx, AREA, "item", id).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.item.set_photo",
@@ -1129,7 +1129,7 @@ impl sotun_kernel::Plugin for Plugin {
                 sarbast_party::util::set_photo(&ctx, AREA, "item", id, &input).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.coin.save",
@@ -1176,7 +1176,7 @@ impl sotun_kernel::Plugin for Plugin {
                 coin::list(&ctx).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.coin.move",
@@ -1215,7 +1215,7 @@ impl sotun_kernel::Plugin for Plugin {
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { coin::movement(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.coin.void",
@@ -1239,7 +1239,7 @@ impl sotun_kernel::Plugin for Plugin {
                 coin::history(&ctx).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.price.save",
@@ -1278,7 +1278,7 @@ impl sotun_kernel::Plugin for Plugin {
                 worksheet::price_list(&ctx).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.worksheet.save",
@@ -1321,7 +1321,7 @@ impl sotun_kernel::Plugin for Plugin {
                 worksheet::list(&ctx).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.worksheet.apply",
@@ -1349,7 +1349,7 @@ impl sotun_kernel::Plugin for Plugin {
                 einvoice::list(&ctx).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.einvoice.queue",
@@ -1389,7 +1389,7 @@ impl sotun_kernel::Plugin for Plugin {
                 einvoice::quarterly(&ctx, &input).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.commitment.save",
@@ -1404,7 +1404,7 @@ impl sotun_kernel::Plugin for Plugin {
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { commitment::save(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.commitment.settle",
@@ -1447,7 +1447,7 @@ impl sotun_kernel::Plugin for Plugin {
                 commitment::report(&ctx, &input).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.custody.save",
@@ -1473,7 +1473,7 @@ impl sotun_kernel::Plugin for Plugin {
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { custody::save(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.custody.settle",
@@ -1516,7 +1516,7 @@ impl sotun_kernel::Plugin for Plugin {
                 sarbast_party::util::photo(&ctx, AREA, "custody", id).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.custody.set_photo",
@@ -1532,7 +1532,7 @@ impl sotun_kernel::Plugin for Plugin {
                 sarbast_party::util::set_photo(&ctx, AREA, "custody", id, &input).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.plater_fee.save",
@@ -1568,7 +1568,7 @@ impl sotun_kernel::Plugin for Plugin {
                 plating::fee_list(&ctx).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.alloy.save",
@@ -1615,7 +1615,7 @@ impl sotun_kernel::Plugin for Plugin {
                 alloy::list(&ctx).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.plating.save",
@@ -1651,7 +1651,7 @@ impl sotun_kernel::Plugin for Plugin {
                 plating::list(&ctx).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.plating.move",
@@ -1686,7 +1686,7 @@ impl sotun_kernel::Plugin for Plugin {
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { plating::movement(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.plating.void",
@@ -1710,7 +1710,7 @@ impl sotun_kernel::Plugin for Plugin {
                 plating::history(&ctx).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.stone.save",
@@ -1755,7 +1755,7 @@ impl sotun_kernel::Plugin for Plugin {
                 stone::list(&ctx).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.stone.move",
@@ -1795,7 +1795,7 @@ impl sotun_kernel::Plugin for Plugin {
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { stone::movement(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.stone.void",
@@ -1819,7 +1819,7 @@ impl sotun_kernel::Plugin for Plugin {
                 stone::history(&ctx).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.workshop.move",
@@ -1854,7 +1854,7 @@ impl sotun_kernel::Plugin for Plugin {
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { workshop::movement(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.document.void",
@@ -1865,7 +1865,7 @@ impl sotun_kernel::Plugin for Plugin {
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { void_docs::by_entry(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.fixing.void",
@@ -1876,7 +1876,7 @@ impl sotun_kernel::Plugin for Plugin {
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { void_docs::fixing(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.wholesale.void",
@@ -1887,7 +1887,7 @@ impl sotun_kernel::Plugin for Plugin {
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { void_docs::wholesale(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.intake.void",
@@ -1898,7 +1898,7 @@ impl sotun_kernel::Plugin for Plugin {
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { void_docs::intake(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.sale.void",
@@ -1909,7 +1909,7 @@ impl sotun_kernel::Plugin for Plugin {
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { void_docs::sale(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.workshop.void",
@@ -1946,7 +1946,7 @@ impl sotun_kernel::Plugin for Plugin {
                 settings::get(&ctx).await
             }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_gold.settings.save",

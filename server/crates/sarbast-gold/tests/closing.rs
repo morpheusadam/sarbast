@@ -458,7 +458,7 @@ async fn carried_kinds(pick: (bool, bool, bool), want: Vec<(&str, i128)>) {
     .await;
     let stock = bal(&ctx, "gold_stock", "XAU-MG", None).await;
     assert_eq!(stock, 3_000 + 10_000 + 4_500 + 7_500);
-    let cutoff = sarbast_gold::common::today();
+    let cutoff = sarbast_gold::common::today(&ctx).await.expect("today");
     let only = |tags: bool, made: bool, melted: bool| {
         opts(
             json!({"cutoff": cutoff, "carry": {"party_balances": false, "bank_balances": false,

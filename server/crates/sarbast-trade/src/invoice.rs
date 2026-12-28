@@ -61,10 +61,6 @@ fn in_uuid(v: &Value, k: &str) -> Option<Uuid> {
     in_str(v, k).and_then(|s| Uuid::parse_str(s).ok())
 }
 
-fn today() -> String {
-    time::OffsetDateTime::now_utc().date().to_string()
-}
-
 /// A minor-unit amount of a line: `Ok(None)` when absent or blank, `Err(())` when malformed or
 /// outside `0..=MAX_MINOR`.
 fn line_minor(v: &Value, k: &str) -> std::result::Result<Option<i128>, ()> {
@@ -462,10 +458,10 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
                     "validation",
                     "date must be YYYY-MM-DD",
                 ));
-                today()
+                sarbast_posting::clock::today(ctx).await?
             }
         },
-        None => today(),
+        None => sarbast_posting::clock::today(ctx).await?,
     };
     let due_date = match in_str(input, "due_date") {
         Some(d) => match sarbast_posting::posting::check_date(d) {
@@ -1347,7 +1343,7 @@ async fn void_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
     let date = match in_str(&input, "date") {
         Some(d) => sarbast_posting::posting::check_date(d)
             .map_err(|_| field_err(Code::Validation, "date", "validation", "bad date"))?,
-        None => today(),
+        None => sarbast_posting::clock::today(ctx).await?,
     };
     let state = st::str_of(&inv, "state").unwrap_or("draft").to_string();
     let bad = |why: &str| {
@@ -1358,7 +1354,8 @@ async fn void_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
     };
     match state.as_str() {
         "draft" => {}
-        "posted" => {
+        // a pending invoice moved its stock already; `reverse` rejects its held entry
+        "posted" | "pending" => {
             if st::minor_of(&inv, "paid_minor") > 0 {
                 return Err(bad(": void its payments first"));
             }
@@ -1408,7 +1405,7 @@ async fn void_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
         _ => return Err(bad("")),
     }
     records::modify(ctx, &INVOICE, id, |_| st::rec(json!({ "state": "void" }))).await?;
-    if state == "posted"
+    if state != "draft"
         && let Some(party) = st::uuid_of(&inv, "party")
     {
         let src = match (st::str_of(&inv, "kind"), st::uuid_of(&inv, "return_of")) {
@@ -1440,7 +1437,7 @@ pub async fn deliver(ctx: &Ctx, input: Value) -> Result<Value> {
     let date = match in_str(&input, "date") {
         Some(d) => sarbast_posting::posting::check_date(d)
             .map_err(|_| field_err(Code::Validation, "date", "validation", "bad date"))?,
-        None => today(),
+        None => sarbast_posting::clock::today(ctx).await?,
     };
     records::modify(ctx, &INVOICE, id, |_| {
         st::rec(json!({ "delivery_pending": false, "delivered_date": date }))

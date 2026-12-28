@@ -6,7 +6,10 @@ use crate::norm::{display, fold};
 use crate::parse::{Config, parse};
 use crate::resolve::*;
 use serde_json::{Value, json};
-use std::{collections::HashSet, sync::Mutex};
+use std::{
+    collections::HashSet,
+    sync::{Arc, Mutex},
+};
 
 pub fn ok(data: Value, hint: &str) -> Value {
     json!({"ok": true, "data": data, "hint": hint})
@@ -17,7 +20,7 @@ pub fn err(code: &str, message: &str, expected: Value, example: Value) -> Value 
 
 pub struct Nlu {
     pub cfg: Config,
-    allow: Mutex<HashSet<String>>,
+    allow: Arc<Mutex<HashSet<String>>>,
 }
 
 fn collect_ids(v: &Value, out: &mut Vec<String>) {
@@ -66,10 +69,18 @@ fn limit_in(input: &Value, def: usize, max: usize) -> Result<usize, Value> {
 }
 
 impl Nlu {
+    /// The same tools (and allow-list) on another day.
+    pub fn on_day(&self, today: Date) -> Nlu {
+        Nlu {
+            cfg: Config { today, ..self.cfg },
+            allow: self.allow.clone(),
+        }
+    }
+
     pub fn new(cfg: Config) -> Nlu {
         Nlu {
             cfg,
-            allow: Mutex::new(HashSet::new()),
+            allow: Arc::new(Mutex::new(HashSet::new())),
         }
     }
     fn remember(&self, v: &Value) {

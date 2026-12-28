@@ -3092,6 +3092,7 @@ export function coreHandlers(store: Store): CoreHandlers {
     },
     // the mock desk has one admin user, so nothing is ever held: approving is a no-op
     "core.journal.approve": () => ({ approved: 0, skipped: 0 }),
+    "core.journal.reject": () => fail("bad_transition", "entry_id"),
     "core.journal.get": ({ entry_id }) => {
       const entry = store.journals.find((j) => j.id === entry_id);
       if (!entry) fail("not_found", "entry_id");

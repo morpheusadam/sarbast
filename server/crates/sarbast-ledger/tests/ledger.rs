@@ -989,4 +989,158 @@ async fn approval_required_holds_a_members_entry_until_an_admin_approves() {
         .await
         .expect("replay");
     assert_eq!(again["approved"], 0, "{again}");
+
+    // a held entry can be refused, by an admin only, and never reaches the books
+    let bad = h
+        .call(&acct, "sb_ledger.journal.post", entry)
+        .await
+        .expect("member posts");
+    let reject = json!({"entry_id": bad["id"], "reason": "wrong account"});
+    let e = h
+        .call(&acct, "sb_ledger.journal.reject", reject.clone())
+        .await
+        .expect_err("member cannot reject");
+    assert_eq!(e.status.as_u16(), 403, "{e}");
+    let e = h
+        .call(
+            &acct,
+            "sb_ledger.journal.reverse",
+            json!({"entry_id": bad["id"], "date": "2026-03-10"}),
+        )
+        .await
+        .expect_err("a held entry is not reversed");
+    assert_eq!(e.code.as_str(), "bad_transition", "{e}");
+    h.call(&owner, "sb_ledger.journal.reject", reject.clone())
+        .await
+        .expect("reject");
+    let got = h
+        .call(
+            &owner,
+            "sb_ledger.journal.get",
+            json!({"entry_id": bad["id"]}),
+        )
+        .await
+        .expect("get");
+    assert_eq!(got["state"], "rejected", "{got}");
+    let late = h
+        .call(
+            &owner,
+            "sb_ledger.journal.approve",
+            json!({"entry_ids": [bad["id"]]}),
+        )
+        .await
+        .expect("approve after reject");
+    assert_eq!(late["approved"], 0, "{late}");
+    let e = h
+        .call(&owner, "sb_ledger.journal.reject", json!({"entry_id": id}))
+        .await
+        .expect_err("a posted entry is not rejected");
+    assert_eq!(e.code.as_str(), "bad_transition", "{e}");
+}
+
+/// The year is closed after its last day was closed; an ordinary entry stays refused on that day.
+#[tokio::test]
+async fn the_year_can_be_closed_after_its_days_were() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("ledger").await;
+    let books = basic_books(&h.ctx(&a)).await;
+    let sale = |date: &str| {
+        json!({ "date": date, "memo": "sale",
+            "lines": [line(books.account("cash"), 900, 0), line(books.account("sales"), 0, 900)] })
+    };
+    h.call(&a, "sb_ledger.journal.post", sale("2024-12-30"))
+        .await
+        .expect("sale");
+    h.call(&a, "sb_ledger.close.day", json!({"date": "2024-12-31"}))
+        .await
+        .expect("day closed");
+    let e = h
+        .call(&a, "sb_ledger.journal.post", sale("2024-12-31"))
+        .await
+        .expect_err("the day is closed");
+    assert_eq!(e.code, "period_closed", "{e}");
+    h.call(&a, "sb_ledger.close.year", json!({"date": "2024-12-31"}))
+        .await
+        .expect("the year closes");
+}
+
+/// More than sixty reopened days in a row do not hide the older day that is still closed.
+#[tokio::test]
+async fn an_old_day_lock_survives_many_reopened_days() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("ledger").await;
+    let ctx = h.ctx(&a);
+    basic_books(&ctx).await;
+    h.call(&a, "sb_ledger.close.day", json!({"date": "2025-01-01"}))
+        .await
+        .expect("day closed");
+    for n in 0..61 {
+        let date = format!("2025-{:02}-{:02}", 2 + n / 28, 1 + n % 28);
+        st::create(
+            &ctx,
+            "ledger",
+            "day_close",
+            &st::rec(json!({ "date": date, "reopened": true })),
+            &[],
+        )
+        .await
+        .expect("reopened day");
+    }
+    let state = h
+        .call(&a, "sb_ledger.close.get", json!({}))
+        .await
+        .expect("state");
+    assert_eq!(state["lock_date"], "2025-01-01", "{state}");
+    let open = h
+        .call(&a, "sb_ledger.close.unlock", json!({}))
+        .await
+        .expect("unlock");
+    assert_eq!(open["lock_date"], Value::Null, "{open}");
+}
+
+/// Approving several held entries is all or nothing: one that cannot be posted leaves the rest held.
+#[tokio::test]
+async fn approving_many_entries_is_one_unit() {
+    let Some(h) = harness!() else { return };
+    let owner = h.actor("ledger-appr").await;
+    let ctx = h.ctx(&owner);
+    let books = basic_books(&ctx).await;
+    let acct = h.member(&owner, "acct", &["ledger.accountant"]).await;
+    h.call(
+        &owner,
+        "sb_setup.settings.save",
+        json!({"section": "company", "value": {"name": "Gold Ltd", "legal_name": "", "tax_id": "",
+               "phone": "", "address": "", "city": "", "approval_required": true}}),
+    )
+    .await
+    .expect("switch on");
+    let mut ids = Vec::new();
+    for date in ["2026-03-12", "2026-03-10"] {
+        let held = h
+            .call(
+                &acct,
+                "sb_ledger.journal.post",
+                json!({ "date": date, "memo": "held",
+                    "lines": [line(books.account("cash"), 700, 0), line(books.account("sales"), 0, 700)] }),
+            )
+            .await
+            .expect("held");
+        ids.push(held["id"].as_str().expect("id").to_string());
+    }
+    h.call(&owner, "sb_ledger.close.day", json!({"date": "2026-03-11"}))
+        .await
+        .expect("day closed");
+    let e = h
+        .call(
+            &owner,
+            "sb_ledger.journal.approve",
+            json!({ "entry_ids": ids }),
+        )
+        .await
+        .expect_err("the second entry is on a closed day");
+    assert_eq!(e.code, "period_closed", "{e}");
+    let first = st::get(&ctx, "ledger", "journal_entry", ids[0].parse().expect("id"))
+        .await
+        .expect("entry");
+    assert_eq!(st::str_of(&first, "state"), Some("draft"), "{first:?}");
 }

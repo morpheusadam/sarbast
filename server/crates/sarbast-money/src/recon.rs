@@ -240,7 +240,7 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
                 "the counted amount must be zero or more",
             )
         })?;
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     let ledger = acc.ledger_or("account_id")?;
     let unit_id = acc.unit_or()?;
     let expected = acc_balance(ctx, &acc).await?;

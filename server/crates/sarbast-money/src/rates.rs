@@ -387,7 +387,7 @@ pub async fn resolve(
         }
         return Ok(f);
     }
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     let missing = || {
         Code::RateMissing.with(
             format!("no {unit} rate on {date}; set it in Settings or give base_minor"),
@@ -476,7 +476,7 @@ pub async fn quote(ctx: &Ctx, input: &Value) -> Result<Value> {
             "at": now_stamp(), "from": "base", "rate_date": null, "stale": false }),
         );
     }
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     if input["live"].as_bool() == Some(true) {
         let (r, src) = fetch_live(in_str(input, "source"), &base_code, &unit).await?;
         return Ok(

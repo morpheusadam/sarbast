@@ -117,7 +117,7 @@ pub async fn rate_today(ctx: &Ctx) -> Result<Value> {
         "0.00".into()
     };
     Ok(json!({
-        "date": today(),
+        "date": today(ctx).await?,
         "karats": karats,
         "metals": metal_rates,
         "as_of_ms": as_of.to_string(),
@@ -198,9 +198,10 @@ pub async fn rate_set(ctx: &Ctx, input: &Value) -> Result<Value> {
     }
     // An optional `date` (exam row 54): a past date writes only that day's history row and leaves
     // the live rates alone; a future date is refused.
-    let d = in_date(input, "date")?;
-    let backdated = d < today();
-    if d > today() {
+    let d = in_date(ctx, input, "date").await?;
+    let day = today(ctx).await?;
+    let backdated = d < day;
+    if d > day {
         return Err(field_err(
             "date",
             "validation",

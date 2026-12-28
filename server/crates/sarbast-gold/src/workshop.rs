@@ -69,7 +69,7 @@ pub async fn movement(ctx: &Ctx, input: &Value) -> Result<Value> {
     } else {
         0
     };
-    let date = in_date(input, "date")?;
+    let date = in_date(ctx, input, "date").await?;
     let group = label_ref(ctx, input, "group_id", "work_group").await?;
     let kind = label_ref(ctx, input, "kind_id", "work_kind").await?;
     let books = ensure_books(ctx).await?;
@@ -152,7 +152,7 @@ pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
             "Void workshop document {}",
             st::str_of(&rec, "number").unwrap_or("")
         );
-        reverse(ctx, entry, &today(), Some(&memo)).await?;
+        reverse(ctx, entry, &today(ctx).await?, Some(&memo)).await?;
     }
     records::update(
         ctx,

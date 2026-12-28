@@ -39,6 +39,7 @@ fields:
       to: ledger.journal_entry,
       on_delete: set_null,
       readonly: true,
+      index: true,
       label: { en: Journal entry },
     } # ANCHOR
   doc_unit: { type: ref, to: ledger.unit, on_delete: restrict, label: { en: Document currency, fa: ارز سند } }

@@ -3,7 +3,7 @@
 
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
-use sotun_types::Result;
+use sotun_types::{Error, Result};
 use time::{Date, Month};
 use uuid::Uuid;
 
@@ -105,9 +105,10 @@ pub fn fmt_date(d: Date) -> String {
     format!("{:04}-{:02}-{:02}", d.year(), u8::from(d.month()), d.day())
 }
 
-/// Today in UTC.
-pub fn today() -> Date {
-    time::OffsetDateTime::now_utc().date()
+/// Today on the shop's calendar.
+pub async fn today(ctx: &Ctx) -> Result<Date> {
+    let day = sarbast_posting::clock::today(ctx).await?;
+    parse_date(&day).ok_or_else(|| Error::internal().detail(format!("bad day `{day}`")))
 }
 
 /// First day of the month of `d`.

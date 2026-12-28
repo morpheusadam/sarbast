@@ -336,7 +336,10 @@ pub async fn settle_across(ctx: &Ctx, c: Cross<'_>) -> Result<Vec<LineDraft>> {
     } else {
         (-bal, -cost)
     };
-    let carried = if bal > 0 && cost > 0 {
+    let carried = if c.s_code == c.base_code {
+        // an amount of the base unit is its own value, also above what the party owes
+        c.s
+    } else if bal > 0 && cost > 0 {
         if c.s <= bal {
             ratio(c.s, cost, bal)?
         } else {

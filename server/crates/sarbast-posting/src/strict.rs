@@ -77,6 +77,18 @@ pub fn capability(r: &mut Registrar<'_>, desc: CapabilityDescriptor, h: HandlerF
     r.capability(desc, wrap(schema, h));
 }
 
+/// [`capability`] for a command that saves several records: it runs as one unit of work, so an
+/// error or a lost connection half-way leaves nothing behind. Not for commands that call a network
+/// service: the transaction would stay open for the whole call.
+pub fn atomic(r: &mut Registrar<'_>, desc: CapabilityDescriptor, h: HandlerFn) {
+    let schema = desc.input_schema.clone();
+    let in_unit: HandlerFn = std::sync::Arc::new(move |ctx: Ctx, input: Value| {
+        let h = h.clone();
+        Box::pin(async move { sotun_engine::unit(&ctx, h(ctx.clone(), input)).await })
+    });
+    r.capability(desc, wrap(schema, in_unit));
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;

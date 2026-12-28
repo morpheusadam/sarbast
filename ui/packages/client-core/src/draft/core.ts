@@ -1037,6 +1037,8 @@ export interface CountryProfile {
   mithqal_grams: DecStr;
   rounding_minor: IntStr;
   tax_rate_pct: DecStr;
+  /** IANA name; decides which calendar day it is in the shop. Older profiles have none: the preset's zone applies. */
+  time_zone?: string;
 }
 
 export interface NumberingRule {
@@ -2025,6 +2027,8 @@ export interface CoreCapabilityTable {
     { entry_ids?: string[]; all?: boolean },
     { approved: number; skipped: number }
   >;
+  /** Refuse a manual entry held for approval; a document's entry is refused by voiding the document. */
+  "core.journal.reject": CapabilitySpec<{ entry_id: string; reason?: string }, { ok: boolean }>;
   "core.journal.reverse": CapabilitySpec<{ entry_id: string; date: IsoDate; reason?: string }, Done>;
   "core.journal.get": CapabilitySpec<{ entry_id: string }, JournalDetail>;
   "core.payment.void": CapabilitySpec<{ id: string; date: IsoDate; reason?: string }, { ok: boolean }>;

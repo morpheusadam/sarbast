@@ -7,7 +7,7 @@ fields:
   number: { type: string, max: 60, index: true, label: { en: Number } } # ANCHOR
   party: { type: ref, to: party.party, on_delete: restrict, index: true, label: { en: Party } } # ANCHOR
   date: { type: date, required: true, index: true, label: { en: Date } } # ANCHOR
-  cash_account: { type: ref, to: cash_account, on_delete: restrict, label: { en: Cash account } } # ANCHOR
+  cash_account: { type: ref, to: cash_account, on_delete: restrict, index: true, label: { en: Cash account } } # ANCHOR
   unit: { type: ref, to: ledger.unit, on_delete: restrict, label: { en: Unit } } # ANCHOR
   amount_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Amount minor } } # ANCHOR
   state: {
@@ -23,10 +23,11 @@ fields:
       to: ledger.journal_entry,
       on_delete: set_null,
       readonly: true,
+      index: true,
       label: { en: Journal entry },
     } # ANCHOR
   source_kind: { type: string, max: 60, label: { en: Source kind } } # ANCHOR
-  source_id: { type: string, max: 100, label: { en: Source id } } # ANCHOR
+  source_id: { type: string, max: 100, index: true, label: { en: Source id } } # ANCHOR
   method: { type: enum, values: [cash, card, transfer, cheque], default: cash, label: { en: Method } }
   reference: { type: string, max: 120, label: { en: Reference } }
   invoice: { type: ref, to: trade.invoice, on_delete: set_null, index: true, label: { en: Invoice } }

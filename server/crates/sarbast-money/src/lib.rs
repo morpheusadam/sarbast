@@ -115,7 +115,7 @@ impl sotun_kernel::Plugin for Plugin {
             .describe("The configured card terminals (POS)."),
             handler(|ctx: Ctx, input: Value| async move { pos::terminals(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_money.pos.terminal_save",
@@ -189,7 +189,7 @@ impl sotun_kernel::Plugin for Plugin {
             ),
             handler(|ctx: Ctx, input: Value| async move { banks::list(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_money.bank.save",
@@ -339,7 +339,7 @@ impl sotun_kernel::Plugin for Plugin {
                 |ctx: Ctx, input: Value| async move { payments::transfer_save(&ctx, &input).await },
             ),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_money.transfer.void",
@@ -478,7 +478,7 @@ impl sotun_kernel::Plugin for Plugin {
             .describe("Received and issued cheques by due date."),
             handler(|ctx: Ctx, _input: Value| async move { cheques::list(&ctx).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_money.cheque.set_status",
@@ -564,7 +564,7 @@ impl sotun_kernel::Plugin for Plugin {
                 |ctx: Ctx, input: Value| async move { instalments::create(&ctx, &input).await },
             ),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_money.instalment.pay",

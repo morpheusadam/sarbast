@@ -264,6 +264,38 @@ async fn dollar_debt_paid_in_base_clears_in_dollars_with_an_fx_difference() {
     assert_eq!(e.code, "rate_missing", "{e}");
 }
 
+/// The typed base amount may be above what the party owes (even nothing at all): the party is
+/// credited with exactly that amount and the difference to the money's value is an exchange loss.
+#[tokio::test]
+async fn dollars_received_settle_a_typed_base_amount_above_the_balance() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let ctx = h.ctx(&h.admin);
+    let cust = party(&h, "C022", "customer").await;
+    let usd_box = make(
+        &ctx,
+        "money",
+        "cash_account",
+        json!({"code": "U1", "name": "Dollar box", "kind": "cash",
+               "unit": s.books.usd.to_string(), "account": s.books.account("cash").to_string()}),
+    )
+    .await;
+    // 100.00 USD worth 61,000 taken as 70,000, twice: first with no balance, then above one
+    for (n, fx) in [(1, 9_000), (2, 18_000)] {
+        exec(
+            &h,
+            &h.admin,
+            "sb_money.payment.save",
+            json!({"kind": "receipt", "party_id": cust, "account_id": usd_box,
+                   "date": "2026-03-04", "amount_minor": "10000", "base_minor": "61000",
+                   "settle_unit": "IQD", "settle_minor": "70000"}),
+        )
+        .await;
+        assert_eq!(ledger(&h, &s.books, "ar").await, -70_000 * n);
+        assert_eq!(ledger(&h, &s.books, "fx_gain_loss").await, fx);
+    }
+}
+
 /// A count of a dollar box, and a count with no party at all, post a difference to cash over/short.
 #[tokio::test]
 async fn cash_count_difference_posts_without_a_party() {
@@ -2236,8 +2268,8 @@ async fn approval_required_holds_money_documents_until_approved() {
                           "date": "2026-03-02", "amount_minor": "300", "memo": "dep"});
     let r = exec(&h, &clerk, "sb_money.payment.save", receipt.clone()).await;
     let t = exec(&h, &clerk, "sb_money.transfer.save", transfer.clone()).await;
-    let own = exec(&h, &owner, "sb_money.payment.save", receipt).await;
-    let own_t = exec(&h, &owner, "sb_money.transfer.save", transfer).await;
+    let own = exec(&h, &owner, "sb_money.payment.save", receipt.clone()).await;
+    let own_t = exec(&h, &owner, "sb_money.transfer.save", transfer.clone()).await;
     let state_of = async |cap: &str, id: &Value| -> Value {
         let list = exec(&h, &owner, cap, json!({})).await;
         list.as_array()
@@ -2282,6 +2314,31 @@ async fn approval_required_holds_money_documents_until_approved() {
         json!("posted")
     );
     assert_eq!(xfer_state(&t["id"]).await, json!("posted"));
+
+    // voiding a held document refuses it: its entry is rejected and no mirror is posted
+    let entries = async || {
+        st::list_all(&ctx, "ledger", "journal_entry", None, &[])
+            .await
+            .expect("entries")
+    };
+    let r = exec(&h, &clerk, "sb_money.payment.save", receipt).await;
+    let t = exec(&h, &clerk, "sb_money.transfer.save", transfer).await;
+    let before = entries().await.len();
+    let on = |id: &Value| json!({"id": id, "date": "2026-03-03"});
+    exec(&h, &owner, "sb_money.payment.void", on(&r["id"])).await;
+    exec(&h, &owner, "sb_money.transfer.void", on(&t["id"])).await;
+    assert_eq!(
+        state_of("sb_money.payment.list", &r["id"]).await,
+        json!("void")
+    );
+    assert_eq!(xfer_state(&t["id"]).await, json!("void"));
+    let after = entries().await;
+    assert_eq!(after.len(), before);
+    let rejected = after
+        .iter()
+        .filter(|e| st::str_of(e, "state") == Some("rejected"))
+        .count();
+    assert_eq!(rejected, 2);
 }
 
 /// A deposit announced in a foreign currency is worth its rate of the day in the books, and none

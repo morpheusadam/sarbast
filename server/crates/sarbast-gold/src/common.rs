@@ -137,17 +137,14 @@ pub fn metal_value(weight_mg: i128, rate: i128) -> i128 {
     div_round(weight_mg * rate, 1000, Mode::HalfUp)
 }
 
-/// Today's date (UTC) as `YYYY-MM-DD`.
-pub fn today() -> String {
-    time::OffsetDateTime::now_utc().date().to_string()
-}
+pub use sarbast_posting::clock::today;
 
 /// A date input checked by the posting kernel (`YYYY-MM-DD`). Missing means today.
-pub fn in_date(v: &Value, k: &str) -> Result<String> {
+pub async fn in_date(ctx: &Ctx, v: &Value, k: &str) -> Result<String> {
     match in_str(v, k) {
         Some(d) => sarbast_posting::posting::check_date(d)
             .map_err(|_| field_err(k, "validation", "bad date")),
-        None => Ok(today()),
+        None => today(ctx).await,
     }
 }
 

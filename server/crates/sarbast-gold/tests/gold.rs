@@ -635,7 +635,9 @@ async fn counter_sale_posts_money_and_metal() {
     .await;
     let b = exec(&h, &h.admin, "sb_gold.box.status", json!({})).await;
     assert_eq!(b["money"][0]["balance"]["minor"], json!("1000000"));
-    assert_eq!(b["money_profit"]["minor"], json!("1050000"));
+    // 1,050,000 less the 950,000 the piece cost at the buy rate of its day
+    assert_eq!(b["money_profit"]["minor"], json!("100000"));
+    assert_eq!(b["money_net"]["minor"], json!("1050000"));
     assert_eq!(b["gold_profit_21"], json!("-10"));
     // 1,050,000 at 105,000 per gram buys 10 g: the piece was sold at the day's rate
     assert_eq!(b["result_21"], json!("0"));
@@ -4820,6 +4822,161 @@ async fn box_status_profit_is_zero_when_gold_is_only_bought() {
     .await;
     let b = exec(&h, &h.admin, "sb_gold.box.status", json!({})).await;
     assert_eq!(b["money_profit"]["minor"], json!("0"), "{b}");
+}
+
+/// The balance sheet of the whole period, checked against the trial balance: the amount of `name`
+/// (0 when the row is missing).
+async fn metal_row(h: &Harness, name: &str) -> i128 {
+    let period = json!({"from": "2000-01-01", "to": "2099-12-31"});
+    let tb = exec(
+        h,
+        &h.admin,
+        "sb_ledger.report.trial_balance",
+        period.clone(),
+    )
+    .await;
+    assert_eq!(
+        tb["totals"]["debit"]["minor"],
+        tb["totals"]["credit"]["minor"]
+    );
+    let bs = exec(h, &h.admin, "sb_ledger.report.balance_sheet", period).await;
+    assert_eq!(
+        bs["total_assets"]["minor"], bs["total_liabilities_equity"]["minor"],
+        "{bs}"
+    );
+    bs["rows"]
+        .as_array()
+        .expect("rows")
+        .iter()
+        .find(|r| r["name"] == name)
+        .map_or(0, |r| {
+            r["amount"]["minor"]
+                .as_str()
+                .expect("minor")
+                .parse()
+                .expect("number")
+        })
+}
+
+async fn money_profit(h: &Harness) -> Value {
+    exec(h, &h.admin, "sb_gold.box.status", json!({})).await["money_profit"]["minor"].clone()
+}
+
+async fn set_rate_21(h: &Harness, rate: &str) {
+    exec(
+        h,
+        &h.admin,
+        "sb_gold.rate.set",
+        json!({"karats": [{"karat": 21, "buy_minor": rate, "sell_minor": rate}]}),
+    )
+    .await;
+}
+
+const ON_HAND: &str = "Gold inventory (at cost)";
+const DUE_FROM: &str = "Gold owed by parties";
+const DUE_TO: &str = "Gold owed to parties";
+const CAPITAL: &str = "Gold opening capital (at value)";
+
+/// Metal taken on account is stock and a debt of the same value, never a profit; the fixing then
+/// shows only the difference between the fixed price and the value it was booked at.
+#[tokio::test]
+async fn metal_on_account_is_a_debt_and_only_the_fixing_difference_is_a_result() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    set_rate_21(&h, "100000").await;
+    let smith = party(&ctx, "VAL1", "supplier").await;
+    // 8.75 g of 24k = 10 g of 21k: 1,000,000 at the rate of the day
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": smith, "lines": [
+            {"kind": "gold_in", "weight": "8.75", "karat": 24, "wage_minor": "0"}]}),
+    )
+    .await;
+    assert_eq!(metal_row(&h, ON_HAND).await, 1_000_000);
+    assert_eq!(metal_row(&h, DUE_TO).await, 1_000_000);
+    assert_eq!(money_profit(&h).await, json!("0"));
+
+    // fixed at 90,000 a gram: the debt of 1,000,000 is settled for 900,000
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.fixing.create",
+        json!({"party_id": smith, "grams_21": "10", "rate_minor": "90000"}),
+    )
+    .await;
+    assert_eq!(metal_row(&h, ON_HAND).await, 1_000_000);
+    assert_eq!(metal_row(&h, DUE_TO).await, 0);
+    assert_eq!(money_profit(&h).await, json!("100000"));
+}
+
+/// Wholesale metal: what is given out on account leaves at its cost and is owed at that cost.
+#[tokio::test]
+async fn wholesale_metal_given_on_account_is_owed_at_its_cost() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    set_rate_21(&h, "100000").await;
+    let from = party(&ctx, "VAL2", "supplier").await;
+    let to = party(&ctx, "VAL3", "customer").await;
+    for (p, dir, weight) in [(&from, "receive", "20"), (&to, "issue", "5")] {
+        exec(
+            &h,
+            &h.admin,
+            "sb_gold.wholesale.tx",
+            json!({"party_id": p, "direction": dir, "weight": weight, "karat": 21,
+                   "wage_minor": "0"}),
+        )
+        .await;
+    }
+    assert_eq!(metal_row(&h, ON_HAND).await, 1_500_000);
+    assert_eq!(metal_row(&h, DUE_FROM).await, 500_000);
+    assert_eq!(metal_row(&h, DUE_TO).await, 2_000_000);
+    assert_eq!(money_profit(&h).await, json!("0"));
+}
+
+/// Opening metal is capital and a tag intake from a supplier is a debt: neither is a profit.
+#[tokio::test]
+async fn opening_metal_is_capital_and_a_tag_intake_is_a_debt() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    set_rate_21(&h, "100000").await;
+    let owes = party(&ctx, "VAL4", "customer").await;
+    let owed = party(&ctx, "VAL5", "supplier").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.opening.post",
+        json!({"lines": [
+            {"weight": "10", "karat": 21},
+            {"weight": "2", "karat": 21, "party_id": owes, "side": "owes_us"},
+            {"weight": "1", "karat": 21, "party_id": owed, "side": "we_owe"}
+        ]}),
+    )
+    .await;
+    assert_eq!(metal_row(&h, ON_HAND).await, 1_000_000);
+    assert_eq!(metal_row(&h, DUE_FROM).await, 200_000);
+    assert_eq!(metal_row(&h, DUE_TO).await, 100_000);
+    assert_eq!(metal_row(&h, CAPITAL).await, 1_100_000);
+    assert_eq!(money_profit(&h).await, json!("0"));
+
+    // from a supplier: a debt; without one: opening stock
+    for (p, weight) in [(Some(&owed), "4"), (None, "3")] {
+        exec(
+            &h,
+            &h.admin,
+            "sb_gold.tag.intake",
+            json!({"party_id": p, "rows": [{"name": "Ring", "karat": 21, "weight": weight}]}),
+        )
+        .await;
+    }
+    assert_eq!(metal_row(&h, ON_HAND).await, 1_700_000);
+    assert_eq!(metal_row(&h, DUE_TO).await, 500_000);
+    assert_eq!(metal_row(&h, CAPITAL).await, 1_400_000);
+    assert_eq!(money_profit(&h).await, json!("0"));
 }
 
 /// Eqtesad Phase 2: counter sale and wholesale refuse a header key the server does not read.

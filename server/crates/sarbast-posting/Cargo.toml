@@ -10,6 +10,7 @@ publish.workspace = true
 sotun-money = { workspace = true }
 sotun-types = { workspace = true }
 sotun-kernel = { workspace = true }
+sotun-engine = { workspace = true }
 sotun-db = { workspace = true }
 sotun-model = { workspace = true }
 sotun-store = { workspace = true }
