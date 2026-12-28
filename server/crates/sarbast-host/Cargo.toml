@@ -1,0 +1,19 @@
+[package]
+name = "sarbast-host"
+description = "Runs Sarbast on one computer: a private PostgreSQL, the server next to it, and backups"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+getrandom = "0.3"
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+time = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+tempfile = "3"

@@ -76,6 +76,7 @@ sarbast-stock = { path = "crates/sarbast-stock" }
 sarbast-trade = { path = "crates/sarbast-trade" }
 sarbast-money = { path = "crates/sarbast-money" }
 sarbast-gold = { path = "crates/sarbast-gold" }
+sarbast-host = { path = "crates/sarbast-host" }
 sarbast-aidraft = { path = "crates/sarbast-aidraft" }
 sarbast-excel = { path = "crates/sarbast-excel" }
 sarbast-nlu = { path = "crates/sarbast-nlu" }
