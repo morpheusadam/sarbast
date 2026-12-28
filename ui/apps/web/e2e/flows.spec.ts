@@ -1015,7 +1015,7 @@ test("first-run setup asks the business type and lands on that menu", async ({ p
   await page.getByTestId("setup-company").fill("Test Shop");
   await page.getByTestId("setup-next").click();
   await page.getByTestId("setup-next").click();
-  await expect(page.getByTestId("setup-edition-list").getByRole("radio")).toHaveCount(3);
+  await expect(page.getByTestId("setup-edition-list").getByRole("radio")).toHaveCount(2);
   await page.getByTestId("setup-edition-gold").click();
   await page.getByTestId("setup-next").click();
   await expect(page.getByTestId("setup-step-done")).toBeVisible();

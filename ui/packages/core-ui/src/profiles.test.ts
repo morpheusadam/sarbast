@@ -115,38 +115,22 @@ describe("inventory profile", () => {
       expect(paths).toContain(p);
     expect(reps).toContain("stock_valuation");
   });
-  it("hides the finance screens and financial reports", () => {
+  it("carries the money, the books and the financial reports a shop needs", () => {
     for (const p of [
+      "/pos",
       "/money",
       "/money?new=receipt",
       "/money?new=payment",
       "/cheques",
-      "/instalments",
       "/expenses",
-      "/transfer-reading",
       "/bank-rec",
       "/cash-count",
       "/accounts",
       "/ledger",
       "/journal",
-      "/journal/new",
-      "/close",
-      "/tax-portal",
     ])
-      expect(paths).not.toContain(p);
-    for (const r of [
-      "profit_loss",
-      "balance_sheet",
-      "trial_balance",
-      "daybook",
-      "vat",
-      "cash_flow",
-      "aged_receivables",
-      "bank_accounts",
-      "cheque_status",
-      "currency_split",
-      "value_dates",
-    ])
-      expect(reps).not.toContain(r);
+      expect(paths).toContain(p);
+    for (const r of ["profit_loss", "balance_sheet", "trial_balance", "cash_flow", "aged_receivables", "cheque_status"])
+      expect(reps).toContain(r);
   });
 });

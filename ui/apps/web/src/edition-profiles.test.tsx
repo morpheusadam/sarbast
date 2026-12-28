@@ -58,7 +58,7 @@ describe("edition profile manifests", () => {
     expect(paths("gold")).toContain("/gold/counter");
     expect(paths("general").some((p) => p.startsWith("/gold"))).toBe(false);
     expect(paths("inventory").some((p) => p.startsWith("/gold"))).toBe(false);
-    expect(paths("inventory")).not.toContain("/cheques");
+    expect(paths("inventory")).toContain("/cheques");
     expect(paths("general")).toContain("/cheques");
   });
 });
@@ -147,12 +147,12 @@ describe("the shell follows the active profile", () => {
     expect(has("/cheques")).toBe(true);
     expect(has("/gold/counter")).toBe(false);
   });
-  it("renders the inventory tree without treasury screens", async () => {
+  it("renders the sales and inventory tree with stock and treasury screens", async () => {
     act(() => usePrefs.getState().setEditionProfile("inventory"));
     mount();
     await screen.findByTestId("profile-menu");
-    expect(has("/items")).toBe(true);
-    expect(has("/cheques")).toBe(false);
+    expect(has("/stock/count")).toBe(true);
+    expect(has("/cheques")).toBe(true);
     expect(has("/gold/counter")).toBe(false);
   });
   it("renders the gold edition as a top menu bar with a short quick list", async () => {
@@ -219,9 +219,8 @@ describe("the shell follows the active profile", () => {
     fireEvent.click(screen.getByTestId("setup-next"));
     fireEvent.click(await screen.findByTestId("setup-next"));
     const list = await screen.findByTestId("setup-edition-list");
-    expect(list.querySelectorAll('[role="radio"]')).toHaveLength(3);
-    expect(screen.getByTestId("setup-edition-general").getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(screen.getByTestId("setup-edition-inventory"));
+    expect(list.querySelectorAll('[role="radio"]')).toHaveLength(2);
+    expect(screen.queryByTestId("setup-edition-general")).toBeNull();
     expect(screen.getByTestId("setup-edition-inventory").getAttribute("aria-checked")).toBe("true");
     fireEvent.click(screen.getByTestId("setup-next"));
     await waitFor(() => expect(usePrefs.getState().editionProfile).toBe("inventory"));

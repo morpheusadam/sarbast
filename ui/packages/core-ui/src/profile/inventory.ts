@@ -2,9 +2,9 @@ import type { EditionProfile } from "@sarbast/sdk";
 import { cmd, reportGroup, route, section } from "./nodes";
 
 /**
- * Inventory (انبارگردانی): stock first. Items, stock levels and counts, the receipts and issues
- * that move stock, the parties named on those documents and the stock reports. Treasury, the
- * chart of accounts, journals, tax and the financial statements are left out.
+ * Sales & inventory (فروش و انبار): the shop edition. Selling, buying, goods and warehouses first,
+ * then the money, the parties, the books behind them and every report. Its id stays `inventory`, so
+ * companies set up before the edition grew keep opening.
  */
 export const inventoryProfile: EditionProfile = {
   id: "inventory",
@@ -16,26 +16,59 @@ export const inventoryProfile: EditionProfile = {
       route("dashboard", "/dashboard"),
       route("inbox", "/inbox"),
     ]),
+    section("sales", "core.menu.sales", [
+      route("sales", "/sales"),
+      cmd("new-sale", "core.action.new_sale"),
+      cmd("pos", "core.paylink.pos_title"),
+    ]),
+    section("purchases", "core.menu.purchases", [
+      route("purchases", "/purchases"),
+      cmd("new-purchase", "core.action.new_purchase"),
+      route("expenses", "/expenses"),
+    ]),
     section("items", "core.menu.items", [
       route("items", "/items"),
       cmd("new-item", "core.action.new_item"),
       route("stock", "/stock"),
       route("stock-count", "/stock/count"),
+      cmd("barcode-manager", "core.barcode.title"),
     ]),
-    section("receipts", "core.menu.receipts", [
-      route("purchases", "/purchases"),
-      cmd("new-purchase", "core.action.new_purchase"),
-    ]),
-    section("issues", "core.menu.issues", [route("sales", "/sales"), cmd("new-sale", "core.action.new_sale")]),
     section("parties", "core.menu.parties", [
       route("contacts", "/contacts"),
       cmd("new-contact", "core.action.new_contact"),
     ]),
-    section("documents", "core.menu.documents", [route("documents", "/documents"), route("opening", "/opening")]),
+    section("treasury", "core.menu.treasury", [
+      route("money", "/money"),
+      cmd("receive", "core.action.receive"),
+      cmd("pay", "core.action.pay"),
+      route("cheques", "/cheques"),
+      route("instalments", "/instalments"),
+      route("bank-rec", "/bank-rec"),
+      route("cash-count", "/cash-count"),
+    ]),
+    section("accounting", "shell.nav.group.accounting", [
+      route("documents", "/documents"),
+      route("journal", "/journal"),
+      route("accounts", "/accounts"),
+      route("ledger", "/ledger"),
+      route("opening", "/opening"),
+      route("close", "/close"),
+    ]),
     section("reports", "core.menu.reports", [
       route("reports", "/reports", "core.menu.all_reports"),
+      reportGroup("sales", ["sales_daily", "sales_by_item", "sales_by_customer", "item_performance", "party_list"]),
       reportGroup("stock", ["stock_valuation", "price_archive"]),
-      reportGroup("sales", ["sales_by_item", "item_performance", "party_list"]),
+      reportGroup("financial", [
+        "profit_loss",
+        "balance_sheet",
+        "trial_balance",
+        "daybook",
+        "vat",
+        "cash_flow",
+        "aged_receivables",
+        "bank_accounts",
+        "cheque_status",
+      ]),
     ]),
     section("system", "shell.nav.group.system", [
       route("settings", "/settings"),
