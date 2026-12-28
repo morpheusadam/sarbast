@@ -3,10 +3,12 @@ import { createJSONStorage, persist } from "zustand/middleware";
 
 export type Theme = "light" | "dark" | "hc";
 export type Density = "comfortable" | "compact";
+export type TextSize = "normal" | "large" | "xlarge";
 
 interface PrefsState {
   theme: Theme;
   density: Density;
+  textSize: TextSize;
   railExpanded: boolean;
   /** Main-window background picture (small data URL, this device only). Empty = none. */
   backgroundImage: string;
@@ -31,6 +33,7 @@ interface PrefsState {
   setClassicLayout: (on: boolean) => void;
   setTheme: (theme: Theme) => void;
   setDensity: (density: Density) => void;
+  setTextSize: (textSize: TextSize) => void;
   toggleRail: () => void;
 }
 
@@ -65,6 +68,7 @@ export const usePrefs = create<PrefsState>()(
     (set) => ({
       theme: "light",
       density: "compact",
+      textSize: "normal",
       railExpanded: true,
       backgroundImage: "",
       setBackgroundImage: (backgroundImage) => set({ backgroundImage }),
@@ -88,6 +92,7 @@ export const usePrefs = create<PrefsState>()(
       setClassicLayout: (classicLayout) => set({ classicLayout }),
       setTheme: (theme) => set({ theme }),
       setDensity: (density) => set({ density }),
+      setTextSize: (textSize) => set({ textSize }),
       toggleRail: () => set((s) => ({ railExpanded: !s.railExpanded })),
     }),
     {
@@ -96,6 +101,7 @@ export const usePrefs = create<PrefsState>()(
       partialize: (s) => ({
         theme: s.theme,
         density: s.density,
+        textSize: s.textSize,
         railExpanded: s.railExpanded,
         backgroundImage: s.backgroundImage,
         closedGroups: s.closedGroups,

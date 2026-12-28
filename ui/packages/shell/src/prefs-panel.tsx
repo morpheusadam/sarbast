@@ -27,7 +27,7 @@ import {
 } from "@sarbast/ui-kit";
 import { SlidersHorizontal } from "lucide-react";
 import { ChoiceGroup } from "./choice-group";
-import { type Density, type Theme, usePrefs } from "./prefs";
+import { type Density, type TextSize, type Theme, usePrefs } from "./prefs";
 
 /** Display settings: language (live, UXR-R27), theme, density, digit set. */
 export function PrefsPanel() {
@@ -35,8 +35,18 @@ export function PrefsPanel() {
   const locale = useLocale();
   const digits = useDigitSet();
   const calendar = useCalendar();
-  const { theme, density, setTheme, setDensity, backgroundImage, setBackgroundImage, classicLayout, setClassicLayout } =
-    usePrefs();
+  const {
+    textSize,
+    setTextSize,
+    theme,
+    density,
+    setTheme,
+    setDensity,
+    backgroundImage,
+    setBackgroundImage,
+    classicLayout,
+    setClassicLayout,
+  } = usePrefs();
   const afterSave = useAfterSave();
   const weightDecimals = useWeightDecimals();
   const side = dirOf(locale) === "rtl" ? "left" : "right";
@@ -85,6 +95,17 @@ export function PrefsPanel() {
           options={[
             { value: "comfortable", label: t("shell.prefs.density_comfortable") },
             { value: "compact", label: t("shell.prefs.density_compact") },
+          ]}
+        />
+        <ChoiceGroup<TextSize>
+          label={t("shell.prefs.text_size")}
+          value={textSize}
+          onChange={setTextSize}
+          testId="prefs-text-size"
+          options={[
+            { value: "normal", label: t("shell.prefs.text_size_normal") },
+            { value: "large", label: t("shell.prefs.text_size_large") },
+            { value: "xlarge", label: t("shell.prefs.text_size_xlarge") },
           ]}
         />
         <ChoiceGroup<DigitSet>

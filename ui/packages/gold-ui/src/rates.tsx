@@ -12,6 +12,7 @@ import {
   StatusChip,
   useToast,
 } from "@sarbast/ui-kit";
+import { type UiModule, useModules } from "@sarbast/sdk";
 import { Coins, Save, Scale, TrendingUp } from "lucide-react";
 import { useId, useState } from "react";
 import {
@@ -42,6 +43,49 @@ function centsText(minor: string | undefined): string {
   if (!minor || minor === "0") return "";
   const n = BigInt(minor);
   return `${n / 100n}.${String(n % 100n).padStart(2, "0")}`;
+}
+
+type PriceHook = NonNullable<UiModule["useMetalPrice"]>;
+
+/** The live world price beside the ounce box. It only fills the box; the owner still saves. */
+function WorldOunce(props: { current: string; onUse: (usd: string) => void }) {
+  const hook = useModules().enabled.find((m) => m.useMetalPrice)?.useMetalPrice;
+  return hook ? <WorldOunceOffer {...props} usePrice={hook} /> : null;
+}
+
+export function WorldOunceOffer({
+  current,
+  onUse,
+  usePrice,
+}: {
+  current: string;
+  onUse: (usd: string) => void;
+  usePrice: PriceHook;
+}) {
+  const t = useGoldT();
+  const fmt = useFormat();
+  const live = usePrice("XAU");
+  if (!live) return null;
+  const at = new Date(live.updatedAt);
+  const clock = `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
+  const day = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}`;
+  // a price of another day (closed market, no internet) says so
+  const time = day === workingDay() ? clock : `${fmt.date(day)} ${clock}`;
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-small" data-testid="world-ounce">
+      <span>{t("gold.rates.world_now", { price: live.usd, time })}</span>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={current === live.usd}
+        onClick={() => onUse(live.usd)}
+        data-testid="world-ounce-use"
+      >
+        {t("gold.rates.world_use")}
+      </Button>
+    </div>
+  );
 }
 
 function RatesForm({
@@ -320,6 +364,7 @@ function RatesForm({
             className="tabular-nums"
             data-testid="rate-ounce"
           />
+          <WorldOunce current={oz} onUse={setOz} />
           <p className="text-caption text-muted-foreground">{t("gold.rates.ounce_hint")}</p>
           {tried && ozErr ? <p className="text-caption text-destructive">{t(ozErr)}</p> : null}
         </div>

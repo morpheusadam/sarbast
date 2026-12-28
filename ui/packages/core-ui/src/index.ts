@@ -1,4 +1,5 @@
 import type { ModuleCommand, ModuleReport, ModuleRoute, NavGroup, NavItem, UiModule } from "@sarbast/sdk";
+import { useMetalPrice } from "./market/live";
 import {
   CalendarClock,
   CalendarDays,
@@ -323,6 +324,7 @@ const commands: ModuleCommand[] = [
 /** Edition 1, general accounting: always on. */
 export const coreModule: UiModule = {
   id: "core",
+  useMetalPrice,
   labelKey: "core.module.name",
   descriptionKey: "core.module.description",
   nav,

@@ -76,6 +76,13 @@ export function useMetals(): Live<MetalsData> {
   );
 }
 
+/** `UiModule.useMetalPrice`: the last price really read from the chosen source. */
+export function useMetalPrice(code: "XAU" | "XAG" | "XPT"): { usd: string; updatedAt: number } | null {
+  const live = useMetals();
+  const usd = live.data?.prices[code];
+  return usd && live.data ? { usd: usd.toFixed(2), updatedAt: live.data.updatedAt } : null;
+}
+
 export function useFx(): Live<FxData> {
   const s = useMarketSettings();
   return useLive("fx", `${s.fx}:${s.keys[s.fx] ?? ""}`, s, fetchFx, (d) => recordLive(undefined, d.rates));

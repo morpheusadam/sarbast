@@ -73,15 +73,22 @@ export function StatementTab({
   const [period, setPeriod] = useState<PeriodChoice>("all");
   const [custom, setCustom] = useState({ from: "", to: "" });
   const [printing, setPrinting] = useState(false);
+  const fileName = `statement-${statement.party.code}-${workingDate()}`;
 
   // The sheet is mounted first, then printed; it is dropped when the dialog closes.
   useEffect(() => {
     if (!printing) return;
     const done = () => setPrinting(false);
     window.addEventListener("afterprint", done);
+    // "Save as PDF" takes the file name from the page title
+    const title = document.title;
+    document.title = fileName;
     window.print();
-    return () => window.removeEventListener("afterprint", done);
-  }, [printing]);
+    return () => {
+      document.title = title;
+      window.removeEventListener("afterprint", done);
+    };
+  }, [printing, fileName]);
 
   const from = period === "custom" ? custom.from : period === "all" ? "" : periodStart(workingDate(), period, locale);
   const to = period === "custom" ? custom.to : "";
@@ -179,7 +186,7 @@ export function StatementTab({
         <div className="ms-auto flex gap-2">
           <Button size="sm" variant="outline" onClick={() => askPrint(() => setPrinting(true))}>
             <Printer aria-hidden />
-            {t("core.invoice.print")}
+            {t("core.contact.statement_print")}
           </Button>
           <Button size="sm" variant="outline" onClick={exportCsv}>
             <Download aria-hidden />
