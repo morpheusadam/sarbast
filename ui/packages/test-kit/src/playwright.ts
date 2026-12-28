@@ -16,6 +16,13 @@ export async function measureGeo(page: Page): Promise<GeoBox[]> {
 
 /** Run axe with WCAG 2.2 AA rules and return the violations. */
 export async function axeViolations(page: Page) {
+  // A popup that is still fading in has half-transparent text and half-applied aria-hidden: let every
+  // finite animation end first (a spinner never ends, so it is skipped).
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((a) => a.playState !== "running" || a.effect?.getComputedTiming().endTime === Infinity),
+  );
   const result = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();

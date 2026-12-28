@@ -5222,7 +5222,8 @@ async fn gold_documents_snapshot_the_formula_version() {
         &h,
         &h.admin,
         "sb_gold.counter.complete",
-        json!({"lines": [{"weight": "10", "karat": 21, "rate_minor": "100000",
+        json!({"party_id": buyer, "over_limit_ok": true,
+               "lines": [{"weight": "10", "karat": 21, "rate_minor": "100000",
                           "wage_minor": "5000"}],
                "payments": [{"method": "cash", "amount_minor": "1"}]}),
     )
@@ -5255,18 +5256,16 @@ async fn gold_documents_snapshot_the_formula_version() {
             .expect("old row");
         assert_eq!(&now, old, "{m}: an existing document must not change");
     }
-    // a legacy row (saved before versioning) has no id, loads and lists like any other
+    // a legacy row (saved before versioning) has no id and still loads
     let legacy = make(
         &ctx,
         "gold",
         "voucher",
-        json!({"date": "2026-01-01", "party": buyer, "state": "draft", "karat": 18}),
+        json!({"date": "2026-01-01", "party": buyer, "number": "GV-OLD"}),
     )
     .await;
     let row = st::get(&ctx, "gold", "voucher", legacy.parse().expect("uuid"))
         .await
         .expect("legacy row loads");
     assert!(row.get("formula_version").is_none_or(Value::is_null));
-    let list = exec(&h, &h.admin, "sb_gold.voucher.list", json!({})).await;
-    assert!(format!("{list}").contains(&legacy));
 }

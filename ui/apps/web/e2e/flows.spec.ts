@@ -166,7 +166,9 @@ test.describe("screens", () => {
         }, path);
         await expect(page.locator("h1").first(), path).toBeVisible();
         await expect(page.locator('[data-slot="skeleton"]'), path).toHaveCount(0, { timeout: 45_000 });
-        for (const v of await axeViolations(page)) found.push(`${path}: ${v.id} (${v.nodes.length})`);
+        for (const v of await axeViolations(page)) {
+          found.push(`${path}: ${v.id} ${v.nodes.map((n) => n.html.slice(0, 160)).join(" | ")}`);
+        }
       }
       expect(found).toEqual([]);
     });

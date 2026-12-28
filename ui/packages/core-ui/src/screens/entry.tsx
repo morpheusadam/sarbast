@@ -130,6 +130,7 @@ function RestoreLink() {
           window.location.assign("/");
         }}
         testPrefix="setup-restore"
+        canAcceptUnverified
       />
     </>
   );
