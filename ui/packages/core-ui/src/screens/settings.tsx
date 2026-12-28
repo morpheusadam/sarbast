@@ -603,7 +603,9 @@ function CountrySection({ settings }: { settings: Settings }) {
       <SaveBar
         dirty={dirty}
         pending={save.pending}
-        onSave={() => (mithqalBad || taxBad || roundBad || zoneBad ? undefined : save.run({ section: "profile", value: v }))}
+        onSave={() =>
+          mithqalBad || taxBad || roundBad || zoneBad ? undefined : save.run({ section: "profile", value: v })
+        }
       />
     </Panel>
   );

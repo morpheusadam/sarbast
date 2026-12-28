@@ -22,4 +22,11 @@ fields:
       label: { en: State },
     }
   journal_entry:
-    { type: ref, to: ledger.journal_entry, on_delete: set_null, readonly: true, index: true, label: { en: Journal entry } }
+    {
+      type: ref,
+      to: ledger.journal_entry,
+      on_delete: set_null,
+      readonly: true,
+      index: true,
+      label: { en: Journal entry },
+    }
