@@ -6,6 +6,7 @@
 import { type CallOptions, errorEnvelope, type ErrorEnvelope, type Result, type Transport } from "@sarbast/client-core";
 import { coreHandlers, MOCK_BACKEND_MARKER, MockFailure } from "./core-handlers";
 import { goldHandlers } from "./gold-handlers";
+import { addBackStore } from "./stock-mock";
 import { createStore } from "./store";
 
 export { MOCK_BACKEND_MARKER };
@@ -43,6 +44,7 @@ export class MockTransport implements Transport {
     } else if (options.edition) {
       store.editionProfile = options.edition;
       store.goldEnabled = options.edition === "gold";
+      if (options.edition === "inventory") addBackStore(store);
     }
     this.#handlers = { ...coreHandlers(store), ...goldHandlers(store) } as unknown as Record<string, Handler>;
   }

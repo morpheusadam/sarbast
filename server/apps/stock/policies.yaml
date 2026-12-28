@@ -31,3 +31,8 @@ forbid:
       - "stock.warehouse.restore"
       - "stock.warehouse.import"
       - "stock.stock_move.create"
+      - "stock.stock_transfer.create"
+      - "stock.stock_transfer.update"
+      - "stock.stock_transfer.delete"
+      - "stock.stock_transfer.restore"
+      - "stock.stock_transfer.import"

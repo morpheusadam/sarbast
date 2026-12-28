@@ -10,7 +10,7 @@ use std::collections::HashMap;
 
 use rust_decimal::Decimal;
 use rust_decimal::prelude::ToPrimitive;
-use sarbast_party::util::{dec_of, dec_str};
+use sarbast_party::util::{dec_of, dec_str, field_err, text};
 use sarbast_posting::num::div_round_decimal;
 use sarbast_posting::records::{self, STOCK_ITEM, STOCK_MOVE};
 use sarbast_posting::{Code, Mode, st};
@@ -20,10 +20,16 @@ use sotun_store::Record;
 use sotun_types::Result;
 use uuid::Uuid;
 
-use crate::item::{on_hand, tracked};
+use crate::item::{on_hand, on_hand_in, tracked};
 
 /// `source_kind` of stock-count adjustments.
 pub const COUNT_SOURCE: &str = "stock.count";
+/// `source_kind` of stock booked with a new item.
+pub const OPENING_SOURCE: &str = "stock.opening";
+/// `source_kind` of the two moves of a transfer line.
+pub const TRANSFER_SOURCE: &str = "stock.transfer";
+/// `source_kind` of the moves that undo a transfer.
+pub const TRANSFER_VOID_SOURCE: &str = "stock.transfer.void";
 
 /// One move to write.
 #[derive(Debug, Clone)]
@@ -36,6 +42,8 @@ pub struct Move<'a> {
     pub source_kind: &'a str,
     pub source_id: &'a str,
     pub doc_no: &'a str,
+    /// Where the goods are; `None` = the default warehouse.
+    pub warehouse: Option<Uuid>,
 }
 
 /// What a move did.
@@ -47,8 +55,13 @@ pub struct Moved {
     pub value_minor: i128,
 }
 
-/// The id of the default warehouse `MAIN`, created on first use.
+/// The warehouse a document uses when it names none: the one marked default, else `MAIN`,
+/// created on first use.
 pub async fn main_warehouse(ctx: &Ctx) -> Result<Uuid> {
+    let marked = json!({ "is_default": true });
+    if let Some(w) = st::find_one(ctx, "stock", "warehouse", marked).await? {
+        return st::id_of(&w);
+    }
     for _ in 0..3 {
         if let Some(w) = st::find_one(ctx, "stock", "warehouse", json!({ "code": "MAIN" })).await? {
             return st::id_of(&w);
@@ -91,8 +104,21 @@ async fn existing(ctx: &Ctx, m: &Move<'_>) -> Result<Option<Record>> {
     .await
 }
 
-async fn write(ctx: &Ctx, m: &Move<'_>, direction: &str, unit_cost: i128) -> Result<Record> {
-    let warehouse = main_warehouse(ctx).await?;
+pub(crate) async fn place(ctx: &Ctx, m: &Move<'_>) -> Result<Uuid> {
+    match m.warehouse {
+        Some(w) => Ok(w),
+        None => main_warehouse(ctx).await,
+    }
+}
+
+/// Write one move as it is: no cost change and no check of the stock (the callers do both).
+pub(crate) async fn write(
+    ctx: &Ctx,
+    m: &Move<'_>,
+    direction: &str,
+    unit_cost: i128,
+) -> Result<Record> {
+    let warehouse = place(ctx, m).await?;
     records::create(
         ctx,
         &STOCK_MOVE,
@@ -159,6 +185,23 @@ pub async fn negative_allowed(ctx: &Ctx) -> Result<bool> {
         .is_some_and(|c| st::bool_of(c, "allow_negative_stock")))
 }
 
+/// `insufficient_stock` with params `item`, `on_hand` and `requested`.
+pub fn short_stock(item: &Record, have: Decimal, want: Decimal) -> sotun_types::Error {
+    let code = st::str_of(item, "code").unwrap_or("").to_string();
+    Code::InsufficientStock.with(
+        format!(
+            "only {} of item `{code}` in stock, {} requested",
+            dec_str(have),
+            dec_str(want)
+        ),
+        &[
+            ("item", code),
+            ("on_hand", dec_str(have)),
+            ("requested", dec_str(want)),
+        ],
+    )
+}
+
 /// Stock out at the item's current cost. Not enough stock of a tracked item is
 /// `insufficient_stock` with params `item`, `on_hand` and `requested`.
 pub async fn issue(ctx: &Ctx, m: &Move<'_>) -> Result<Moved> {
@@ -174,21 +217,9 @@ pub async fn issue(ctx: &Ctx, m: &Move<'_>) -> Result<Moved> {
             value_minor: value_of(m.qty, cost),
         });
     }
-    let have = on_hand(ctx, m.item).await?;
+    let have = on_hand_in(ctx, m.item, place(ctx, m).await?).await?;
     if have < m.qty && !negative_allowed(ctx).await? {
-        return Err(Code::InsufficientStock.with(
-            format!(
-                "only {} of item `{}` in stock, {} requested",
-                dec_str(have),
-                st::str_of(&item, "code").unwrap_or(""),
-                dec_str(m.qty)
-            ),
-            &[
-                ("item", st::str_of(&item, "code").unwrap_or("").to_string()),
-                ("on_hand", dec_str(have)),
-                ("requested", dec_str(m.qty)),
-            ],
-        ));
+        return Err(short_stock(&item, have, m.qty));
     }
     Ok(moved(write(ctx, m, "out", cost).await?))
 }
@@ -224,13 +255,15 @@ pub async fn reverse_move(ctx: &Ctx, mv: &Record, source_kind: &str, date: &str)
         source_kind,
         source_id: &source_id,
         doc_no: &doc_no,
+        warehouse: st::uuid_of(mv, "warehouse"),
     };
     if st::str_of(mv, "direction") == Some("in") {
         if let Some(r) = existing(ctx, &m).await? {
             return Ok(moved(r));
         }
         let have = on_hand(ctx, item).await?;
-        if have < m.qty {
+        let here = on_hand_in(ctx, item, place(ctx, &m).await?).await?;
+        if here < m.qty {
             let code = st::get(ctx, "stock", "item", item)
                 .await
                 .ok()
@@ -240,7 +273,7 @@ pub async fn reverse_move(ctx: &Ctx, mv: &Record, source_kind: &str, date: &str)
                 format!("the stock received for item `{code}` has already gone out"),
                 &[
                     ("item", code),
-                    ("on_hand", dec_str(have)),
+                    ("on_hand", dec_str(here)),
                     ("requested", dec_str(m.qty)),
                 ],
             ));
@@ -270,19 +303,10 @@ pub async fn reverse_move(ctx: &Ctx, mv: &Record, source_kind: &str, date: &str)
     }
 }
 
-/// `sb_stock.stock.moves` -> `StockMove[]`: the 80 most recent posted moves.
-pub async fn recent(ctx: &Ctx, _input: Value) -> Result<Value> {
-    let moves = st::list(
-        ctx,
-        "stock",
-        "stock_move",
-        Some(json!({ "state": "posted" })),
-        &["-date", "-created_at"],
-        80,
-    )
-    .await?;
-    let items = st::list_all(ctx, "stock", "item", None, &[]).await?;
-    let names: HashMap<Uuid, String> = items
+/// Ids and names of every record of a stock model.
+pub(crate) async fn names(ctx: &Ctx, model: &str) -> Result<HashMap<Uuid, String>> {
+    Ok(st::list_all(ctx, "stock", model, None, &[])
+        .await?
         .iter()
         .filter_map(|r| {
             Some((
@@ -290,32 +314,86 @@ pub async fn recent(ctx: &Ctx, _input: Value) -> Result<Value> {
                 st::str_of(r, "name").unwrap_or("").to_string(),
             ))
         })
-        .collect();
+        .collect())
+}
+
+/// `sb_stock.stock.moves` `{item_id?, warehouse_id?, from?, to?, limit?}` -> `StockMove[]`: posted
+/// moves, newest first (80 unless `limit` says otherwise, 1000 at most).
+pub async fn recent(ctx: &Ctx, input: Value) -> Result<Value> {
+    let mut f = json!({ "state": "posted" });
+    for (key, field) in [("item_id", "item"), ("warehouse_id", "warehouse")] {
+        if let Some(id) = id_input(&input, key)? {
+            f[field] = json!(id.to_string());
+        }
+    }
+    let mut range = serde_json::Map::new();
+    for (key, op) in [("from", "gte"), ("to", "lte")] {
+        if let Some(d) = text(&input, key) {
+            let d = sarbast_posting::posting::check_date(&d)
+                .map_err(|_| field_err(key, "validation", "the date must be YYYY-MM-DD"))?;
+            range.insert(op.into(), json!(d));
+        }
+    }
+    if !range.is_empty() {
+        f["date"] = Value::Object(range);
+    }
+    let limit = input
+        .get("limit")
+        .and_then(Value::as_u64)
+        .unwrap_or(80)
+        .clamp(1, 1000) as usize;
+    let sort = ["-date", "-created_at"];
+    let mut moves = if limit <= 80 {
+        st::list(ctx, "stock", "stock_move", Some(f), &sort, 80).await?
+    } else {
+        st::list_all(ctx, "stock", "stock_move", Some(f), &sort).await?
+    };
+    moves.truncate(limit);
+    let (items, places) = (names(ctx, "item").await?, names(ctx, "warehouse").await?);
+    let of = |m: &HashMap<Uuid, String>, id: Option<Uuid>| {
+        id.and_then(|i| m.get(&i)).cloned().unwrap_or_default()
+    };
     let out: Vec<Value> = moves
         .iter()
         .map(|r| {
-            let item = st::uuid_of(r, "item");
+            let (item, place) = (st::uuid_of(r, "item"), st::uuid_of(r, "warehouse"));
             let qty = dec_of(r, "qty");
             let out_dir = st::str_of(r, "direction") == Some("out");
-            let (kind, qty) = if st::str_of(r, "source_kind") == Some(COUNT_SOURCE) {
-                ("adjust", if out_dir { -qty } else { qty })
-            } else if out_dir {
-                ("out", qty)
-            } else {
-                ("in", qty)
+            let source = st::str_of(r, "source_kind").unwrap_or("");
+            let signed = if out_dir { -qty } else { qty };
+            let (kind, qty) = match source {
+                COUNT_SOURCE => ("adjust", signed),
+                TRANSFER_SOURCE | TRANSFER_VOID_SOURCE => ("transfer", signed),
+                _ if out_dir => ("out", qty),
+                _ => ("in", qty),
             };
+            let doc = st::str_of(r, "source_id")
+                .and_then(|s| s.split(':').next())
+                .filter(|_| source.starts_with("trade.invoice"))
+                .unwrap_or("");
             json!({
                 "id": st::id_of(r).map(|i| i.to_string()).unwrap_or_default(),
                 "date": st::str_of(r, "date").unwrap_or(""),
                 "item_id": item.map(|i| i.to_string()).unwrap_or_default(),
-                "item_name": item.and_then(|i| names.get(&i)).cloned().unwrap_or_default(),
+                "item_name": of(&items, item),
+                "warehouse_id": place.map(|i| i.to_string()).unwrap_or_default(),
+                "warehouse_name": of(&places, place),
                 "doc_no": st::str_of(r, "doc_no").unwrap_or(""),
+                "invoice_id": doc,
                 "kind": kind,
                 "qty": dec_str(qty),
             })
         })
         .collect();
     Ok(Value::Array(out))
+}
+
+/// An optional record id of the input; anything that is not an id is a `validation` error on it.
+pub(crate) fn id_input(input: &Value, k: &str) -> Result<Option<Uuid>> {
+    text(input, k)
+        .map(|s| Uuid::parse_str(&s))
+        .transpose()
+        .map_err(|_| field_err(k, "validation", "this is not an id"))
 }
 
 #[cfg(test)]

@@ -14,6 +14,8 @@ mod import;
 pub mod item;
 pub mod moves;
 pub mod reports;
+pub mod transfer;
+pub mod warehouse;
 
 /// The area key used in output of `health.ping`.
 pub const AREA: &str = "stock";
@@ -82,7 +84,19 @@ impl sotun_kernel::Plugin for Plugin {
                         "price_unit": { "type": ["string", "null"] },
                         "cost_unit": { "type": ["string", "null"] },
                         "reorder_level": { "type": ["string", "number"] },
-                        "barcode": { "type": ["string", "null"] }
+                        "barcode": { "type": ["string", "null"] },
+                        "opening_qty": { "type": ["string", "number", "null"] },
+                        "warehouse_id": { "type": ["string", "null"] },
+                        "description": { "type": ["string", "null"] },
+                        "tax_rate": { "type": ["string", "number", "null"] },
+                        "unit_label": { "type": ["string", "null"] },
+                        "wholesale_price_minor": { "type": ["string", "integer", "null"] },
+                        "pack_label": { "type": ["string", "null"] },
+                        "pack_size": { "type": ["string", "number", "null"] },
+                        "pack_price_minor": { "type": ["string", "integer", "null"] },
+                        "pack_barcode": { "type": ["string", "null"] },
+                        "service": { "type": "boolean" },
+                        "tracked": { "type": "boolean" }
                     }
                 }),
             )
@@ -111,7 +125,17 @@ impl sotun_kernel::Plugin for Plugin {
                         "cost_unit": { "type": ["string", "null"] },
                         "reorder_level": { "type": ["string", "number"] },
                         "barcode": { "type": ["string", "null"] },
-                        "active": { "type": "boolean" }
+                        "active": { "type": "boolean" },
+                        "description": { "type": ["string", "null"] },
+                        "tax_rate": { "type": ["string", "number", "null"] },
+                        "unit_label": { "type": ["string", "null"] },
+                        "wholesale_price_minor": { "type": ["string", "integer", "null"] },
+                        "pack_label": { "type": ["string", "null"] },
+                        "pack_size": { "type": ["string", "number", "null"] },
+                        "pack_price_minor": { "type": ["string", "integer", "null"] },
+                        "pack_barcode": { "type": ["string", "null"] },
+                        "service": { "type": "boolean" },
+                        "tracked": { "type": "boolean" }
                     }
                 }),
             )
@@ -125,17 +149,107 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::query(
                 "sb_stock.stock.moves",
                 "Recent stock moves",
+                json!({ "type": "object", "additionalProperties": false, "properties": {
+                    "item_id": { "type": ["string", "null"] },
+                    "warehouse_id": { "type": ["string", "null"] },
+                    "from": { "type": ["string", "null"] },
+                    "to": { "type": ["string", "null"] },
+                    "limit": { "type": "integer" }
+                } }),
+            )
+            .describe("Posted stock moves, newest first: 80 unless `limit` says otherwise."),
+            handler(|ctx: Ctx, input: Value| async move { moves::recent(&ctx, input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query(
+                "sb_stock.stock.levels",
+                "Stock by warehouse",
                 json!({ "type": "object", "additionalProperties": false, "properties": {} }),
             )
-            .describe("The 80 most recent posted stock moves, newest first."),
-            handler(|ctx: Ctx, input: Value| async move { moves::recent(&ctx, input).await }),
+            .describe("Stock on hand per item and warehouse; zero is left out."),
+            handler(|ctx: Ctx, input: Value| async move { item::levels(&ctx, input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query(
+                "sb_stock.warehouse.list",
+                "List warehouses",
+                json!({ "type": "object", "additionalProperties": false, "properties": {} }),
+            )
+            .describe("The warehouses, default first, with item count and stock value."),
+            handler(|ctx: Ctx, input: Value| async move { warehouse::list(&ctx, input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_stock.warehouse.save",
+                "Save a warehouse",
+                Tier::Draft,
+                json!({ "type": "object", "required": ["name"], "additionalProperties": false, "properties": {"id": { "type": ["string", "null"] }, "name": { "type": "string" }, "code": { "type": ["string", "null"] }, "address": { "type": ["string", "null"] }, "active": { "type": "boolean" }, "is_default": { "type": "boolean" }} }),
+            )
+            .describe("Create or change a warehouse; without a code it gets the next WH-nn."),
+            handler(|ctx: Ctx, input: Value| async move { warehouse::save(&ctx, input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query(
+                "sb_stock.transfer.list",
+                "List transfers",
+                json!({ "type": "object", "additionalProperties": false, "properties": {} }),
+            )
+            .describe("Transfers between warehouses, newest first."),
+            handler(|ctx: Ctx, input: Value| async move { transfer::list(&ctx, input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_stock.transfer.save",
+                "Move goods between warehouses",
+                Tier::Post,
+                json!({ "type": "object", "required": ["from_id", "to_id", "lines"], "additionalProperties": false, "properties": {"from_id": { "type": "string" }, "to_id": { "type": "string" }, "date": { "type": ["string", "null"] }, "notes": { "type": ["string", "null"] }, "idem_key": { "type": ["string", "null"] }, "lines": { "type": "array", "items": { "type": "object" } }} }),
+            )
+            .describe("Move goods from one warehouse to another at their cost."),
+            handler(|ctx: Ctx, input: Value| async move { transfer::save(&ctx, input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_stock.transfer.void",
+                "Undo a transfer",
+                Tier::Post,
+                json!({ "type": "object", "required": ["id"], "additionalProperties": false, "properties": {"id": { "type": "string" }} }),
+            )
+            .describe("Bring the goods of a transfer back."),
+            handler(|ctx: Ctx, input: Value| async move { transfer::void(&ctx, input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query(
+                "sb_stock.count.list",
+                "Past stock counts",
+                json!({ "type": "object", "additionalProperties": false, "properties": {} }),
+            )
+            .describe("The 80 most recent posted counts and corrections."),
+            handler(|ctx: Ctx, input: Value| async move { count::list(&ctx, input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_stock.count.quick",
+                "Correct the stock of one item",
+                Tier::Post,
+                json!({ "type": "object", "required": ["item_id"], "additionalProperties": false, "properties": {"item_id": { "type": "string" }, "warehouse_id": { "type": ["string", "null"] }, "change": { "type": ["string", "number", "null"] }, "counted": { "type": ["string", "number", "null"] }, "reason": { "type": ["string", "null"] }, "date": { "type": ["string", "null"] }} }),
+            )
+            .describe("Change the stock of one item (damage, a gift, a mistake) and book the difference."),
+            handler(|ctx: Ctx, input: Value| async move { count::quick(&ctx, input).await }),
         );
         sarbast_posting::strict::capability(
             r,
             CapabilityDescriptor::query(
                 "sb_stock.count.get",
                 "Open stock count",
-                json!({ "type": "object", "additionalProperties": false, "properties": {} }),
+                json!({ "type": "object", "additionalProperties": false, "properties": { "warehouse_id": { "type": ["string", "null"] } } }),
             )
             .describe("The open stock count with expected and counted quantity per item."),
             handler(|ctx: Ctx, input: Value| async move { count::get(&ctx, input).await }),
@@ -153,6 +267,7 @@ impl sotun_kernel::Plugin for Plugin {
                     "properties": {
                         "lines": { "type": "array", "items": { "type": "object" } },
                         "post": { "type": "boolean" },
+                        "warehouse_id": { "type": ["string", "null"] },
                         "date": { "type": ["string", "null"] }
                     }
                 }),

@@ -1,0 +1,15 @@
+title: { en: Stock transfer, fa: انتقال بین انبارها }
+audit_values: true
+display: number
+sort: [-date, -number]
+fields:
+  number: { type: string, max: 60, required: true, unique: true, label: { en: Number, fa: شماره } }
+  date: { type: date, required: true, index: true, label: { en: Date, fa: تاریخ } }
+  from_warehouse:
+    { type: ref, to: warehouse, required: true, on_delete: restrict, index: true, label: { en: From, fa: از } }
+  to_warehouse:
+    { type: ref, to: warehouse, required: true, on_delete: restrict, index: true, label: { en: To, fa: به } }
+  lines: { type: json, label: { en: Lines, fa: ردیف‌ها } }
+  notes: { type: string, max: 500, label: { en: Notes, fa: توضیح } }
+  state: { type: enum, values: [posted, void], default: posted, index: true, label: { en: State, fa: وضعیت } }
+  idem_key: { type: string, max: 200, unique: true, label: { en: Idempotency key } }

@@ -9,6 +9,7 @@ import {
   type Currency,
   type AuditEvent,
   type Cheque,
+  type DecStr,
   type DocStatus,
   type Invoice,
   type InvoiceLine,
@@ -24,7 +25,10 @@ import {
   type PaymentDoc,
   type ReportCell,
   type Settings,
+  type StockCountSummary,
   type StockMove,
+  type StockTransfer,
+  type Warehouse,
   decStr,
   isoDate,
 } from "@sarbast/client-core";
@@ -55,6 +59,12 @@ export interface Store {
   parties: Party[];
   items: Item[];
   moves: StockMove[];
+  /** The first one is the default and holds what the others do not. */
+  warehouses: Warehouse[];
+  /** Stock of the other warehouses by `<warehouse>:<item>`. */
+  levels: Map<string, DecStr>;
+  transfers: StockTransfer[];
+  stockCounts: StockCountSummary[];
   invoices: Invoice[];
   payments: PaymentDoc[];
   moneyAccounts: MoneyAccount[];
@@ -755,6 +765,21 @@ export function createStore(now: () => Date): Store {
     parties,
     items,
     moves: moves.reverse(),
+    warehouses: [
+      {
+        id: "wh-1",
+        code: "MAIN",
+        name: "Main warehouse",
+        address: "",
+        is_default: true,
+        active: true,
+        items: 0,
+        value: iqd(0),
+      },
+    ],
+    levels: new Map(),
+    transfers: [],
+    stockCounts: [],
     invoices,
     payments,
     moneyAccounts,

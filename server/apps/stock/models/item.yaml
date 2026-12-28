@@ -16,3 +16,11 @@ fields:
   cost_unit: { type: string, max: 10, label: { en: Cost currency } }
   category: { type: string, max: 100, label: { en: Category } }
   reorder_level: { type: decimal, scale: 3, default: 0, min: 0, label: { en: Reorder level } }
+  description: { type: text, label: { en: Description, fa: توضیح } }
+  tax_rate: { type: decimal, scale: 4, min: 0, max: 100, label: { en: Tax percent, fa: درصد مالیات } }
+  unit_label: { type: string, max: 40, label: { en: Unit name, fa: نام واحد } }
+  wholesale_price_minor: { type: decimal, scale: 0, min: 0, label: { en: Wholesale price, fa: قیمت عمده } }
+  pack_label: { type: string, max: 40, label: { en: Pack name, fa: نام بسته } }
+  pack_size: { type: decimal, scale: 3, min: 0, label: { en: Units in a pack, fa: تعداد در بسته } }
+  pack_price_minor: { type: decimal, scale: 0, min: 0, label: { en: Pack price, fa: قیمت بسته } }
+  pack_barcode: { type: string, max: 60, index: true, label: { en: Pack barcode, fa: بارکد بسته } }

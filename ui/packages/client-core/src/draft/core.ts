@@ -488,6 +488,17 @@ export interface Item {
   reorder_level: DecStr;
   barcode: string;
   active: boolean;
+  /** Its stock is counted (missing = yes). */
+  tracked?: boolean;
+  service?: boolean;
+  description?: string;
+  /** Percent; null = the company's rate. */
+  tax_rate?: DecStr | null;
+  /** A unit name of the shop's own ("roll"); empty = `unit`. */
+  unit_label?: string;
+  wholesale_price?: Money | null;
+  /** The bigger unit it is also sold in: a carton of 12. */
+  pack?: { label: string; size: DecStr; price: Money | null; barcode: string } | null;
 }
 
 export interface ItemInput {
@@ -502,6 +513,78 @@ export interface ItemInput {
   cost_unit?: string;
   reorder_level: DecStr;
   barcode: string;
+  /** The rest is for the shop edition; a missing key leaves the field as it is, null clears it. */
+  service?: boolean;
+  tracked?: boolean;
+  description?: string | null;
+  tax_rate?: DecStr | null;
+  unit_label?: string | null;
+  wholesale_price_minor?: IntStr | null;
+  pack_label?: string | null;
+  pack_size?: DecStr | null;
+  pack_price_minor?: IntStr | null;
+  pack_barcode?: string | null;
+  /** New items only: what is already on the shelf, booked against the opening balance. */
+  opening_qty?: DecStr | null;
+  warehouse_id?: string | null;
+}
+
+/** A place that holds goods. `code` MAIN is the one every company starts with. */
+export interface Warehouse {
+  id: string;
+  code: string;
+  name: string;
+  address: string;
+  is_default: boolean;
+  active: boolean;
+  /** Items in stock there, and their value at cost. */
+  items: number;
+  value: Money;
+}
+
+export interface WarehouseInput {
+  id?: string;
+  name: string;
+  address?: string | null;
+  active?: boolean;
+  is_default?: boolean;
+}
+
+export interface StockLevel {
+  item_id: string;
+  warehouse_id: string;
+  on_hand: DecStr;
+}
+
+export interface StockTransfer {
+  id: string;
+  number: string;
+  date: IsoDate;
+  from_id: string;
+  from_name: string;
+  to_id: string;
+  to_name: string;
+  notes: string;
+  voided: boolean;
+  lines: { item_id: string; item_name: string; qty: DecStr }[];
+}
+
+export interface StockTransferInput {
+  from_id: string;
+  to_id: string;
+  date?: IsoDate;
+  notes?: string | null;
+  lines: { item_id: string; qty: DecStr }[];
+}
+
+/** A posted count or one-off correction. */
+export interface StockCountSummary {
+  id: string;
+  date: IsoDate;
+  warehouse_id: string;
+  warehouse_name: string;
+  reason: string;
+  items: number;
 }
 
 export interface StockMove {
@@ -510,8 +593,21 @@ export interface StockMove {
   item_id: string;
   item_name: string;
   doc_no: string;
-  kind: "in" | "out" | "adjust";
+  /** `adjust` and `transfer` carry their sign in `qty`. */
+  kind: "in" | "out" | "adjust" | "transfer";
   qty: DecStr;
+  warehouse_id?: string;
+  warehouse_name?: string;
+  /** The invoice behind the move, when there is one. */
+  invoice_id?: string;
+}
+
+export interface StockMoveQuery {
+  item_id?: string;
+  warehouse_id?: string;
+  from?: IsoDate;
+  to?: IsoDate;
+  limit?: number;
 }
 
 export interface InvoiceLine {
@@ -1546,6 +1642,7 @@ export interface StockCount {
   id: string;
   date: IsoDate;
   status: "open" | "posted";
+  warehouse_id?: string;
   lines: StockCountLine[];
 }
 
@@ -1998,7 +2095,13 @@ export interface CoreCapabilityTable {
   "core.item.list": CapabilitySpec<Empty, Item[]>;
   "core.item.create": CapabilitySpec<ItemInput, Item>;
   "core.item.update": CapabilitySpec<ItemInput & { id: string; active?: boolean }, Item>;
-  "core.stock.moves": CapabilitySpec<Empty, StockMove[]>;
+  "core.stock.moves": CapabilitySpec<StockMoveQuery, StockMove[]>;
+  "core.stock.levels": CapabilitySpec<Empty, StockLevel[]>;
+  "core.warehouse.list": CapabilitySpec<Empty, Warehouse[]>;
+  "core.warehouse.save": CapabilitySpec<WarehouseInput, { id: string }>;
+  "core.stocktransfer.list": CapabilitySpec<Empty, StockTransfer[]>;
+  "core.stocktransfer.save": CapabilitySpec<StockTransferInput, { id: string; number: string }>;
+  "core.stocktransfer.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "core.invoice.list": CapabilitySpec<{ kind: InvoiceKind }, InvoiceSummary[]>;
   "core.invoice.get": CapabilitySpec<{ id: string }, Invoice>;
   "core.invoice.save": CapabilitySpec<InvoiceDraft, Done>;
@@ -2147,9 +2250,15 @@ export interface CoreCapabilityTable {
   "core.bankrec.match": CapabilitySpec<{ statement_id: string; book_id: string | null }, { ok: boolean }>;
   "core.cashcount.setup": CapabilitySpec<Empty, CashCountSetup>;
   "core.cashcount.save": CapabilitySpec<{ counted_minor: IntStr; note: string }, Done>;
-  "core.stockcount.get": CapabilitySpec<Empty, StockCount>;
+  "core.stockcount.get": CapabilitySpec<{ warehouse_id?: string }, StockCount>;
   "core.stockcount.save": CapabilitySpec<
-    { lines: { item_id: string; counted: DecStr }[]; post: boolean },
+    { lines: { item_id: string; counted: DecStr | null }[]; post: boolean; warehouse_id?: string },
+    { ok: boolean }
+  >;
+  "core.stockcount.list": CapabilitySpec<Empty, StockCountSummary[]>;
+  /** Correct the stock of one item (damage, a gift, a mistake) without a full count. */
+  "core.stockcount.quick": CapabilitySpec<
+    { item_id: string; change?: DecStr; counted?: DecStr; warehouse_id?: string; reason?: string; date?: IsoDate },
     { ok: boolean }
   >;
   "core.close.get": CapabilitySpec<Empty, CloseState>;

@@ -5,9 +5,9 @@
  *   - core.item.list
  *   - core.item.create
  *   - core.item.update
- *   - core.stock.moves
- *   - core.stockcount.get
- *   - core.stockcount.save
+ *   - core.stock.moves, core.stock.levels
+ *   - core.warehouse.*, core.stocktransfer.*
+ *   - core.stockcount.*
  *   - core.import.preview
  *   - core.import.commit
  *
@@ -36,8 +36,16 @@ export const adapters: AdapterMap = {
   "core.item.list": (_input, api) => api.cap("sb_stock.item.list", {}),
   "core.item.create": (input, api) => api.cap("sb_stock.item.create", input),
   "core.item.update": (input, api) => api.cap("sb_stock.item.update", input),
-  "core.stock.moves": (_input, api) => api.cap("sb_stock.stock.moves", {}),
-  "core.stockcount.get": (_input, api) => api.cap("sb_stock.count.get", {}),
+  "core.stock.moves": (input, api) => api.cap("sb_stock.stock.moves", input ?? {}),
+  "core.stock.levels": (_input, api) => api.cap("sb_stock.stock.levels", {}),
+  "core.warehouse.list": (_input, api) => api.cap("sb_stock.warehouse.list", {}),
+  "core.warehouse.save": (input, api) => api.cap("sb_stock.warehouse.save", input),
+  "core.stocktransfer.list": (_input, api) => api.cap("sb_stock.transfer.list", {}),
+  "core.stocktransfer.save": (input, api) => api.cap("sb_stock.transfer.save", input),
+  "core.stocktransfer.void": (input, api) => api.cap("sb_stock.transfer.void", input),
+  "core.stockcount.get": (input, api) => api.cap("sb_stock.count.get", input ?? {}),
+  "core.stockcount.list": (_input, api) => api.cap("sb_stock.count.list", {}),
+  "core.stockcount.quick": (input, api) => api.cap("sb_stock.count.quick", input),
   "core.stockcount.save": (input, api) => api.cap("sb_stock.count.save", input),
   "core.import.preview": (input: ImportInput, api) => importCap(input, "preview", api),
   "core.import.commit": (input: ImportInput, api) => importCap(input, "commit", api),

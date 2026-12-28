@@ -1,4 +1,5 @@
 import type { EditionProfile } from "@sarbast/sdk";
+import { ArrowLeftRight, Warehouse } from "lucide-react";
 import { cmd, reportGroup, route, section } from "./nodes";
 
 /**
@@ -30,7 +31,9 @@ export const inventoryProfile: EditionProfile = {
       route("items", "/items"),
       cmd("new-item", "core.action.new_item"),
       route("stock", "/stock"),
+      { ...route("transfers", "/stock/transfers"), icon: ArrowLeftRight },
       route("stock-count", "/stock/count"),
+      { ...route("warehouses", "/warehouses"), icon: Warehouse },
       cmd("barcode-manager", "core.barcode.title"),
     ]),
     section("parties", "core.menu.parties", [

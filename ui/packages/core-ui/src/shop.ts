@@ -1,0 +1,21 @@
+import { type Item, type ItemUnit, type Warehouse } from "@sarbast/client-core";
+import { type MessageKey, useT } from "@sarbast/i18n";
+import { useModules } from "@sarbast/sdk";
+
+export const ITEM_UNITS: readonly ItemUnit[] = ["piece", "gram", "box", "kg", "meter"];
+
+/** True in the Sales & Inventory edition. Shared screens keep what they show in the other editions. */
+export function useShop(): boolean {
+  return useModules().profile?.id === "inventory";
+}
+
+/** The name of an item's unit: the shop's own word for it, else the translated one. */
+export function useUnitName(): (item: Pick<Item, "unit" | "unit_label">) => string {
+  const t = useT();
+  return (item) => item.unit_label || t(`core.unit.${item.unit}`);
+}
+
+/** The first warehouse keeps its seeded English name until the owner renames it; show it translated. */
+export function warehouseName(w: Pick<Warehouse, "name">, t: (key: MessageKey) => string): string {
+  return w.name === "Main warehouse" ? t("core.warehouse.main") : w.name;
+}

@@ -48,12 +48,13 @@ async fn seed_series(ctx: &Ctx, key: &str) -> Result<sotun_store::Record> {
             &[("series", key.to_string())],
         )
     };
-    // only the journal and payment base series are seeded (invoices number themselves without a
+    // only the journal, payment and transfer series are seeded (invoices number themselves without a
     // series); a specific one (e.g. `gold_voucher`) stays missing so its
     // caller falls back to the base series
     let prefix = match key {
         "journal" => "J-",
         "payment" => "PAY-",
+        "transfer" => "TR-",
         _ => return Err(not_found()),
     };
     let rec = json!({ "key": key, "prefix": prefix, "next": 1, "padding": 6 });

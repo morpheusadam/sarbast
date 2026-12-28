@@ -87,6 +87,7 @@ pub async fn commit(ctx: &Ctx, input: Value) -> Result<Value> {
             cost_unit: None,
             reorder_level: Decimal::ZERO,
             barcode: None,
+            extra: Default::default(),
         };
         if insert(ctx, &it).await.is_ok() {
             imported += 1;
