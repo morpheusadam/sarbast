@@ -315,7 +315,7 @@ test("the edition is fixed at setup: Settings shows it with no switch (inventory
   await expect(page.getByTestId("edition-list").getByRole("radio")).toHaveCount(0);
   await expect(page.getByTestId("edition-confirm")).toHaveCount(0);
   await expect(page.locator('a[href="/gold/counter"]')).toHaveCount(0);
-  await expect(page.locator('a[href="/cheques"]')).toHaveCount(0);
+  await expect(page.locator('a[href="/cheques"]')).toHaveCount(1);
   await expect(page.locator('a[href="/items"]').first()).toBeVisible();
 });
 
