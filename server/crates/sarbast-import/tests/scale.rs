@@ -7,11 +7,11 @@ use base64::Engine as _;
 use sarbast_testkit::harness;
 use serde_json::{Value, json};
 
-const INVOICES: usize = 8_000;
-const PRODUCTS: usize = 3_000;
-const CUSTOMERS: usize = 300;
+const INVOICES: usize = 20_000;
+const PRODUCTS: usize = 8_000;
+const CUSTOMERS: usize = 800;
 /// The run is given up here; how far it got is the answer then.
-const DEADLINE: Duration = Duration::from_secs(12 * 60);
+const DEADLINE: Duration = Duration::from_secs(30 * 60);
 
 fn shop() -> Vec<u8> {
     let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
