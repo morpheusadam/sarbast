@@ -5,6 +5,7 @@
 //! the inbox and the keyword assistant. DB tests live in `tests/*.rs`. Decisions:
 //! `docs/decisions/setup-desk.md`.
 
+pub mod art;
 pub mod assistant;
 pub mod attachment;
 pub mod audit;
@@ -239,6 +240,23 @@ impl sotun_kernel::Plugin for Plugin {
                  customers and monthly cash flow.",
             ),
             handler(|ctx: Ctx, _input: Value| async move { desk::dashboard(&ctx).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query("sb_setup.art.get", "Company pictures", empty())
+                .describe("The company's logo, signature and stamp as data URLs."),
+            handler(|ctx: Ctx, _input: Value| async move { art::get(&ctx).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_setup.art.save",
+                "Save a company picture",
+                Tier::Admin,
+                object(&["kind", "data"], &["kind", "data"]),
+            )
+            .describe("Sets the logo, signature or stamp from a data URL; empty removes it."),
+            handler(|ctx: Ctx, input: Value| async move { art::save(&ctx, &input).await }),
         );
         sarbast_posting::strict::capability(
             r,

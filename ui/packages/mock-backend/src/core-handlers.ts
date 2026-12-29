@@ -25,6 +25,7 @@ import {
   vatOf,
 } from "@sarbast/client-core";
 import { aiHandlers } from "./ai-mock";
+import { artHandlers } from "./art-mock";
 import { excelImportHandlers } from "./excel-import-mock";
 import { itemExtras, openItem, stockHandlers } from "./stock-mock";
 import { inUnits } from "./shop-mock";
@@ -3305,6 +3306,7 @@ export function coreHandlers(store: Store): CoreHandlers {
     },
     ...excelImportHandlers(fail, mockStamp),
     ...stockHandlers(store, fail),
+    ...artHandlers(store, fail),
     "core.excel.export": ({ as }) => ({
       export_id: "mock-export",
       folder: "Sarbast-Excel/mock",

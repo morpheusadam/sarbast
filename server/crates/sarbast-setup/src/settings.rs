@@ -58,7 +58,7 @@ const COMPANY_FIELDS: [(&str, usize); 6] = [
 /// Paper layouts of invoices and receipts; `80mm` is a thermal roll.
 const PAPERS: [&str; 3] = ["A4", "A5", "80mm"];
 /// Print switches and their defaults.
-const PRINT_FLAGS: [(&str, bool); 8] = [
+const PRINT_FLAGS: [(&str, bool); 20] = [
     ("auto_print", false),
     ("auto_print_invoices", true),
     ("auto_print_receipts", true),
@@ -67,9 +67,22 @@ const PRINT_FLAGS: [(&str, bool); 8] = [
     ("show_reference", true),
     ("show_signatures", true),
     ("show_tax_id", true),
+    // the parts of the Sales & Inventory papers
+    ("show_logo", true),
+    ("show_stamp", true),
+    ("show_phone", true),
+    ("show_address", true),
+    ("show_buyer_contact", true),
+    ("show_item_code", true),
+    ("show_unit", true),
+    ("show_discount", true),
+    ("show_tax", true),
+    ("show_words", true),
+    ("show_payments", true),
+    ("show_page_numbers", true),
 ];
 /// Free text printed on every page, with its maximum length.
-const PRINT_TEXTS: [(&str, usize); 3] = [("header_note", 200), ("footer_note", 300), ("lock", 64)];
+const PRINT_TEXTS: [(&str, usize); 3] = [("header_note", 200), ("footer_note", 2000), ("lock", 64)];
 /// Currencies with two decimal places; every other new currency unit gets scale 0.
 const SCALE_2: [&str; 5] = ["USD", "EUR", "GBP", "TRY", "AED"];
 
@@ -156,6 +169,10 @@ fn optional_company_texts(c: &Map<String, Value>, out: &mut Map<String, Value>) 
     for (key, max) in [
         ("fiscal_year_start", 5),
         ("default_cash_box", 60),
+        ("registration_number", 60),
+        ("email", 200),
+        ("website", 200),
+        ("brand_color", 7),
         ("default_doc_currency", 20),
         ("live_rates", 8000),
     ] {
@@ -175,6 +192,15 @@ fn optional_company_texts(c: &Map<String, Value>, out: &mut Map<String, Value>) 
                 "the fiscal year start must be a month and day as MM-DD",
             ));
         }
+        if key == "email" && !valid_email(&v) {
+            return Err(invalid(key, "this is not an e-mail address"));
+        }
+        if key == "website" && !valid_website(&v) {
+            return Err(invalid(key, "this is not a web address"));
+        }
+        if key == "brand_color" && !valid_color(&v) {
+            return Err(invalid(key, "the colour is written as #rrggbb"));
+        }
         if key == "default_doc_currency" && !v.chars().all(|ch| ch.is_ascii_alphanumeric()) {
             return Err(invalid(key, "a currency code is letters and digits only"));
         }
@@ -187,6 +213,41 @@ fn optional_company_texts(c: &Map<String, Value>, out: &mut Map<String, Value>) 
         out.insert(key.into(), Value::String(v));
     }
     Ok(())
+}
+
+/// Empty, or `name@domain.tld` without spaces.
+pub fn valid_email(s: &str) -> bool {
+    s.is_empty()
+        || (!s.contains(char::is_whitespace)
+            && s.split_once('@')
+                .is_some_and(|(name, host)| !name.is_empty() && valid_host(host)))
+}
+
+/// Empty, or a web address with a dotted host; `http(s)://` may be left out.
+pub fn valid_website(s: &str) -> bool {
+    if s.is_empty() {
+        return true;
+    }
+    let rest = match s.split_once("://") {
+        Some((scheme, rest)) if ["http", "https"].contains(&scheme) => rest,
+        Some(_) => return false,
+        None => s,
+    };
+    !s.contains(char::is_whitespace) && valid_host(rest.split(['/', '?', '#']).next().unwrap_or(""))
+}
+
+fn valid_host(h: &str) -> bool {
+    let h = h.split_once(':').map_or(h, |(host, _)| host);
+    h.contains('.')
+        && h.split('.')
+            .all(|p| !p.is_empty() && p.chars().all(|c| c.is_alphanumeric() || c == '-'))
+}
+
+/// Empty, or `#rrggbb`.
+pub fn valid_color(s: &str) -> bool {
+    s.is_empty()
+        || s.strip_prefix('#')
+            .is_some_and(|h| h.len() == 6 && h.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
 /// `MM-DD` naming a real day of a leap year (29 February is allowed).
@@ -954,7 +1015,15 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
         "archived".into(),
         Value::Bool(company.as_ref().is_some_and(|c| st::bool_of(c, "archived"))),
     );
-    for key in ["default_cash_box", "default_doc_currency", "live_rates"] {
+    for key in [
+        "default_cash_box",
+        "default_doc_currency",
+        "live_rates",
+        "registration_number",
+        "email",
+        "website",
+        "brand_color",
+    ] {
         company_json.insert(key.into(), Value::String(field(key)));
     }
     let fiscal = field("fiscal_year_start");

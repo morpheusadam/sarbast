@@ -9,7 +9,7 @@ import {
   type PrintSettings,
 } from "@sarbast/client-core";
 import { usePrintLocked } from "../print-lock";
-import { baseUnit, dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
+import { baseUnit, dirOf, useDigitSet, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
   Button,
   Checkbox,
@@ -26,9 +26,16 @@ import {
   SheetTitle,
 } from "@sarbast/ui-kit";
 import { Link, useParams } from "@tanstack/react-router";
-import { ArrowLeft, Printer } from "lucide-react";
+import { ArrowLeft, FileDown, Printer } from "lucide-react";
 import { Fragment, type ReactNode, useId, useState } from "react";
+import { flushSync } from "react-dom";
 import { useCoreQuery, useErrorText, useMoney } from "../lib";
+import { PaperFrame } from "../papers/frame";
+import { ShopInvoice } from "../papers/invoice";
+import { ShopPage } from "../papers/page";
+import { usePrintGate } from "../print-lock";
+import { savePaperAsPdf } from "../report-print";
+import { useShop } from "../shop";
 
 export const PAPERS = ["A4", "A5", "80mm"] as const;
 const COPIES = [1, 2, 3, 4, 5] as const;
@@ -55,6 +62,21 @@ export const DEFAULT_PRINT: PrintSettings = {
 const pageRule = (paper: Paper) =>
   paper === "80mm" ? "@page { size: 80mm auto; margin: 3mm; }" : `@page { size: ${paper}; margin: 12mm; }`;
 
+/** Page numbers of the shop's sheets, in the digits of the app; a roll has no pages. */
+function useShopPageRule() {
+  const shop = useShop();
+  const locale = useLocale();
+  const digits = useDigitSet();
+  const style = digits === "latn" ? "decimal" : locale === "fa" ? "persian" : "arabic-indic";
+  return (layout: PrintSettings, copies: number) => {
+    const rule = pageRule(layout.paper);
+    // the count runs over everything sent to the printer, so it only makes sense for one copy
+    if (!shop || layout.paper === "80mm" || copies > 1 || layout.show_page_numbers === false) return rule;
+    const counters = `counter(page, ${style}) " / " counter(pages, ${style})`;
+    return rule.replace("}", `@bottom-center { content: ${counters}; font-size: 8pt; } }`);
+  };
+}
+
 /** One printed page: letterhead, the document's own heading and body, then the footer. */
 function Page({
   layout,
@@ -72,7 +94,12 @@ function Page({
   children: ReactNode;
 }) {
   const t = useT();
+  const shop = useShop();
   const roll = layout.paper === "80mm";
+  if (shop) {
+    const props = { layout, company, heading, signatures, className };
+    return <ShopPage {...props}>{children}</ShopPage>;
+  }
   return (
     <article
       data-paper={layout.paper}
@@ -143,7 +170,11 @@ export function InvoiceDocument({
   const t = useT();
   const fmt = useFormat();
   const money = useMoney();
+  const shop = useShop();
   const roll = layout.paper === "80mm";
+  if (shop) {
+    return <ShopInvoice invoice={d} company={company} layout={layout} className={className} />;
+  }
   const heading = (
     <>
       <p className="text-h3 font-semibold">
@@ -401,7 +432,10 @@ function PreviewSheet({
   hasBalance,
   page,
   testId,
+  name,
 }: {
+  /** What "Save as PDF" calls the file. */
+  name: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   hasBalance: boolean;
@@ -423,6 +457,18 @@ function PreviewSheet({
   const change = (patch: Partial<PrintSettings>) => setPicked((p) => ({ ...p, ...patch }));
   const company = settings?.company;
   const doPrint = usePrintLocked(layout.lock);
+  const shop = useShop();
+  const gate = usePrintGate(layout.lock);
+  const rule = useShopPageRule();
+  // a PDF holds one copy, whatever the number set for the printer
+  const [asPdf, setAsPdf] = useState(false);
+  const copies = asPdf ? 1 : layout.copies;
+  const savePdf = () =>
+    gate(() => {
+      flushSync(() => setAsPdf(true));
+      window.addEventListener("afterprint", () => setAsPdf(false), { once: true });
+      savePaperAsPdf(name);
+    });
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -435,7 +481,7 @@ function PreviewSheet({
       >
         <SheetHeader>
           <SheetTitle>{t("core.print.preview")}</SheetTitle>
-          <SheetDescription>{t("core.print.pdf_hint")}</SheetDescription>
+          <SheetDescription>{t(shop ? "core.papers.pdf_hint" : "core.print.pdf_hint")}</SheetDescription>
         </SheetHeader>
         <div className="flex flex-wrap items-end gap-4 px-4">
           <label className="flex flex-col gap-1 text-small" htmlFor={paperId}>
@@ -476,18 +522,30 @@ function PreviewSheet({
               {t("core.print.show_balance")}
             </label>
           ) : null}
-          <Button className="ms-auto" onClick={doPrint}>
+          {shop ? (
+            <Button variant="outline" className="ms-auto" onClick={savePdf} data-testid="paper-pdf">
+              <FileDown aria-hidden />
+              {t("core.papers.save_pdf")}
+            </Button>
+          ) : null}
+          <Button className={shop ? undefined : "ms-auto"} onClick={doPrint}>
             <Printer aria-hidden />
             {t("core.invoice.print")}
           </Button>
         </div>
-        <div className="bg-muted/40 p-4">{page(layout, company, cn())}</div>
+        <div className="bg-muted/40 p-4">
+          {shop ? (
+            <PaperFrame paper={layout.paper}>{page(layout, company, cn())}</PaperFrame>
+          ) : (
+            page(layout, company, cn())
+          )}
+        </div>
       </SheetContent>
       {open ? (
         <PrintPortal>
-          <style>{pageRule(layout.paper)}</style>
-          {COPIES.slice(0, layout.copies).map((n) => (
-            <Fragment key={n}>{page(layout, company, cn(n < layout.copies && PAGE_BREAK))}</Fragment>
+          <style>{rule(layout, copies)}</style>
+          {COPIES.slice(0, copies).map((n) => (
+            <Fragment key={n}>{page(layout, company, cn(n < copies && PAGE_BREAK))}</Fragment>
           ))}
         </PrintPortal>
       ) : null}
@@ -511,6 +569,7 @@ export function PrintSheet({
       open={open}
       onOpenChange={onOpenChange}
       hasBalance={!!partyBalance}
+      name={`invoice-${invoice.number}`}
       testId="invoice-print-sheet"
       page={(layout, company, className) => (
         <InvoiceDocument
@@ -533,6 +592,7 @@ export function ReceiptSheet({ doc, onClose }: { doc: PaymentDoc; onClose: () =>
       open
       onOpenChange={(o) => (o ? undefined : onClose())}
       hasBalance={!!balance}
+      name={`receipt-${doc.number}`}
       testId="receipt-print-sheet"
       page={(layout, company, className) => (
         <ReceiptDocument
@@ -558,6 +618,9 @@ export function PrintScreen() {
   const c = settings.data?.company;
   const layout = settings.data?.print ?? DEFAULT_PRINT;
   const doPrint = usePrintLocked(layout.lock);
+  const shop = useShop();
+  const gate = usePrintGate(layout.lock);
+  const rule = useShopPageRule();
   const back = d ? `${d.kind.startsWith("sale") ? "/sales" : "/purchases"}/${d.id}` : "/sales";
 
   return (
@@ -567,10 +630,23 @@ export function PrintScreen() {
           <DirectionalIcon icon={ArrowLeft} mirror className="size-4" />
           {t("core.print.back")}
         </Button>
-        <Button onClick={doPrint} disabled={!d}>
-          <Printer aria-hidden />
-          {t("core.invoice.print")}
-        </Button>
+        <div className="flex gap-2">
+          {shop ? (
+            <Button
+              variant="outline"
+              disabled={!d}
+              onClick={() => gate(() => savePaperAsPdf(`invoice-${d?.number}`))}
+              data-testid="paper-pdf"
+            >
+              <FileDown aria-hidden />
+              {t("core.papers.save_pdf")}
+            </Button>
+          ) : null}
+          <Button onClick={doPrint} disabled={!d}>
+            <Printer aria-hidden />
+            {t("core.invoice.print")}
+          </Button>
+        </div>
       </div>
       <QueryState
         pending={inv.isPending}
@@ -580,8 +656,16 @@ export function PrintScreen() {
       >
         {d ? (
           <>
-            <style>{pageRule(layout.paper)}</style>
-            <InvoiceDocument invoice={d} company={c} layout={layout} className="my-6" />
+            <style>{rule(layout, 1)}</style>
+            {shop ? (
+              <div className="px-2">
+                <PaperFrame paper={layout.paper}>
+                  <InvoiceDocument invoice={d} company={c} layout={layout} className="my-6" />
+                </PaperFrame>
+              </div>
+            ) : (
+              <InvoiceDocument invoice={d} company={c} layout={layout} className="my-6" />
+            )}
           </>
         ) : null}
       </QueryState>

@@ -90,6 +90,9 @@ import {
   TrendingUp,
   Users,
 } from "lucide-react";
+import { badEmail, badWebsite } from "../papers/checks";
+import { ShopCompanyFields } from "../papers/company-fields";
+import { PapersSection } from "../papers/settings";
 import { ExcelExportPanel } from "./excel-export";
 import { ExcelImportPanel } from "./excel-import";
 import { AiSection } from "./settings-ai";
@@ -338,6 +341,7 @@ function isMonthDay(s: string): boolean {
 
 function CompanySection({ settings }: { settings: Settings }) {
   const t = useT();
+  const shop = useShop();
   const [v, setV] = useState<Company>(settings.company);
   const [tried, setTried] = useState(false);
   const [askNegative, setAskNegative] = useState(false);
@@ -403,6 +407,7 @@ function CompanySection({ settings }: { settings: Settings }) {
           example={t("core.example.address")}
         />
       </div>
+      {shop ? <ShopCompanyFields value={v} onChange={(patch) => setV((s) => ({ ...s, ...patch }))} /> : null}
       <div className="mt-4 grid gap-4 md:grid-cols-3">
         <div data-pref="company.fiscal_year_start">
           <TextField
@@ -509,7 +514,8 @@ function CompanySection({ settings }: { settings: Settings }) {
         pending={save.pending}
         onSave={() => {
           setTried(true);
-          if (v.name.trim() && !fiscalBad) save.run({ section: "company", value: v });
+          const bad = fiscalBad || badEmail(v.email) || badWebsite(v.website);
+          if (v.name.trim() && !bad) save.run({ section: "company", value: v });
         }}
       />
     </Panel>
@@ -1921,6 +1927,7 @@ export function SettingsScreen() {
   const section =
     resolveSection(rawSection, (id) => CORE_SECTION_IDS.includes(id) || modulePages.some((p) => p.id === id)) ??
     rawSection;
+  const shop = useShop();
   const coreRows = coreSearchRows();
   const allEntries: Entry[] = [
     {
@@ -1934,7 +1941,7 @@ export function SettingsScreen() {
     ...SETTINGS_GROUPS.flatMap((g) =>
       g.sections.map((id) => ({
         id,
-        label: t(`core.settings.section.${id as CoreSection}`),
+        label: id === "print" && shop ? t("core.papers.title") : t(`core.settings.section.${id as CoreSection}`),
         icon: CORE_SECTIONS.find((c) => c.id === id)?.icon ?? Puzzle,
         group: t(`core.settings.group.${g.id}`),
         advanced: g.id === "advanced",
@@ -2037,7 +2044,11 @@ export function SettingsScreen() {
       ) : section === "numbering" ? (
         <NumberingSection key={k(s.numbering)} settings={s} />
       ) : section === "print" ? (
-        <PrintSection key={k(s.print)} settings={s} />
+        shop ? (
+          <PapersSection key={k(s.print)} settings={s} />
+        ) : (
+          <PrintSection key={k(s.print)} settings={s} />
+        )
       ) : section === "users" ? (
         <UsersSection settings={s} />
       ) : section === "devices" ? (

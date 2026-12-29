@@ -1198,6 +1198,18 @@ export interface Company {
   default_doc_currency?: string;
   /** The company's live-rate list as the JSON text the Home strip reads; empty = use the device list. */
   live_rates?: string;
+  registration_number?: string;
+  email?: string;
+  website?: string;
+  /** `#rrggbb` accent of printed papers and the customer's page; empty = none. */
+  brand_color?: string;
+}
+
+/** The company's pictures as data URLs; "" = not set. */
+export interface CompanyArt {
+  logo: string;
+  signature: string;
+  stamp: string;
 }
 
 export interface CountryProfile {
@@ -1456,6 +1468,19 @@ export interface PrintSettings {
   show_reference: boolean;
   show_signatures: boolean;
   show_tax_id: boolean;
+  // parts of the Sales & Inventory papers; left out = shown
+  show_logo?: boolean;
+  show_stamp?: boolean;
+  show_phone?: boolean;
+  show_address?: boolean;
+  show_buyer_contact?: boolean;
+  show_item_code?: boolean;
+  show_unit?: boolean;
+  show_discount?: boolean;
+  show_tax?: boolean;
+  show_words?: boolean;
+  show_payments?: boolean;
+  show_page_numbers?: boolean;
   header_note: string;
   footer_note: string;
   /** SHA-256 hex of the print password; empty = printing is not locked. */
@@ -2274,6 +2299,8 @@ export interface CoreCapabilityTable {
   >;
   "core.audit.list": CapabilitySpec<AuditQuery, AuditPage>;
   "core.settings.get": CapabilitySpec<Empty, Settings>;
+  "core.art.get": CapabilitySpec<Empty, CompanyArt>;
+  "core.art.save": CapabilitySpec<{ kind: keyof CompanyArt; data: string }, { ok: boolean }>;
   "core.settings.save": CapabilitySpec<SettingsPatch, { ok: boolean }>;
   /** Sign another device out: its session is revoked server-side. */
   "core.device.revoke": CapabilitySpec<{ id: string }, { ok: boolean }>;

@@ -1,0 +1,5 @@
+title: { en: Company image, fa: تصویر شرکت }
+display: kind
+fields:
+  kind: { type: enum, values: [logo, signature, stamp], required: true, unique: true, label: { en: Kind } }
+  data: { type: text, label: { en: Image } } # a checked data URL; empty = removed
