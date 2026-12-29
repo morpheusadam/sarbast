@@ -224,12 +224,12 @@ export function WarehousesScreen() {
                         disabled={remove.isPending}
                         onClick={() =>
                           askDelete(w.name, () =>
-                          remove.mutate(
-                            { id: w.id },
-                            {
-                              onSuccess: () => toast.add({ title: t("core.warehouse.deleted"), type: "success" }),
-                              onError: (e) => toast.add({ title: errorText(e), type: "error" }),
-                            },
+                            remove.mutate(
+                              { id: w.id },
+                              {
+                                onSuccess: () => toast.add({ title: t("core.warehouse.deleted"), type: "success" }),
+                                onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+                              },
                             ),
                           )
                         }
