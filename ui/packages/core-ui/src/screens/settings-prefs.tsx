@@ -13,6 +13,7 @@ import {
   SHEET_PREF,
   useSheetPrefs,
 } from "@sarbast/ui-kit";
+import { useShop } from "../shop";
 import { Panel } from "../ui";
 import { ExcelSyncStatus } from "./settings-excel";
 import { VOICE_PREF } from "../voice/voice-entry";
@@ -48,6 +49,7 @@ export const PREF = {
   reportRange: "setup.reportRange",
   excelDecimal: "setup.excelDecimal",
   printLang: "setup.printLang",
+  vatMethod: "setup.vatMethod",
   fullYear: "setup.fullYear",
   hideTransferNote: "setup.hideTransferNote",
   editCodes: "setup.editCodes",
@@ -234,6 +236,7 @@ export function PreferencesSection() {
 /** Sales and document: reports, VAT, weights, base fineness and costing (8 controls). */
 export function SetupPrefsSection() {
   const t = useT();
+  const shop = useShop();
   return (
     <PrefPanel id="setupprefs">
       <PrefGroup title={t("core.prefs.setup.title")}>
@@ -247,6 +250,18 @@ export function SetupPrefsSection() {
             { value: "all", label: t("core.prefs.setup.range_all") },
           ]}
         />
+        {/* a shop has the real tax setting under "sales" instead */}
+        {shop ? null : (
+          <PrefChoice
+            name={PREF.vatMethod}
+            label={t("core.prefs.setup.vat_method")}
+            fallback="line"
+            options={[
+              { value: "line", label: t("core.prefs.setup.vat_line") },
+              { value: "total", label: t("core.prefs.setup.vat_total") },
+            ]}
+          />
+        )}
         <PrefNumber name={PREF.weightDigits} label={t("core.prefs.setup.weight_digits")} min={0} max={4} fallback={3} />
         <PrefNumber name={PREF.baseGold} label={t("core.prefs.setup.base_gold")} min={1} max={1000} fallback={750} />
         <PrefNumber

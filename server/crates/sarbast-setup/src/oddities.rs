@@ -116,7 +116,7 @@ pub async fn find(ctx: &Ctx) -> Result<Vec<Value>> {
     .await?;
     for r in &rows {
         found.push(Found {
-            code: "negative_stock",
+            code: "stock_below_zero",
             key: r.get("key"),
             params: json!({
                 "name": r.get::<String, _>("name"),
