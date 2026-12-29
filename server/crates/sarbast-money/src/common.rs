@@ -360,7 +360,7 @@ pub const CASH_COUNT: sarbast_posting::records::Model = sarbast_posting::records
 pub const INSTALMENT_PLAN: sarbast_posting::records::Model = sarbast_posting::records::Model {
     app: "money",
     model: "instalment_plan",
-    engine_fields: &["state"],
+    engine_fields: &["state", "returned_before_minor"],
 };
 /// One instalment of a plan; written only by Rust.
 pub const INSTALMENT: sarbast_posting::records::Model = sarbast_posting::records::Model {
@@ -373,6 +373,7 @@ pub const INSTALMENT: sarbast_posting::records::Model = sarbast_posting::records
         "paid_date",
         "charge_minor",
         "paid_part_minor",
+        "returned_minor",
     ],
 };
 /// One partial receipt of an instalment; written only by Rust.

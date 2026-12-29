@@ -1123,17 +1123,17 @@ export function ContactsScreen() {
           {full ? (
             <>
               <Button variant="outline" onClick={() => setPhonebook(true)} data-testid="phonebook-open">
-            <Phone aria-hidden className="size-3.5" />
-            {t("gold.ppeople.phonebook.open")}
-          </Button>
-          <Button variant="outline" onClick={() => setCityList(true)} data-testid="cities-open">
-            <MapPin aria-hidden className="size-3.5" />
-            {t(shop ? "core.people.cities" : "gold.ppeople.city.title")}
-          </Button>
-          <Button variant="outline" onClick={() => setSectionList(true)} data-testid="sections-open">
-            <Layers aria-hidden className="size-3.5" />
-            {t(shop ? "core.people.sections" : "gold.ppeople.section.open")}
-          </Button>
+                <Phone aria-hidden className="size-3.5" />
+                {t("gold.ppeople.phonebook.open")}
+              </Button>
+              <Button variant="outline" onClick={() => setCityList(true)} data-testid="cities-open">
+                <MapPin aria-hidden className="size-3.5" />
+                {t(shop ? "core.people.cities" : "gold.ppeople.city.title")}
+              </Button>
+              <Button variant="outline" onClick={() => setSectionList(true)} data-testid="sections-open">
+                <Layers aria-hidden className="size-3.5" />
+                {t(shop ? "core.people.sections" : "gold.ppeople.section.open")}
+              </Button>
               <Button variant="outline" onClick={() => setTransferring(true)} data-testid="party-transfer-open">
                 {t("core.party.transfer")}
               </Button>

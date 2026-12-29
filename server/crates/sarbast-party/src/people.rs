@@ -538,7 +538,8 @@ pub async fn followups(ctx: &Ctx, input: Value) -> Result<Value> {
          late as (select party, unit, sum(n) as overdue, sum(n * bd / d) as worth, min(due) as since, min(date) as born \
              from open where n > 0 and due < $1::date group by party, unit), \
          ahead as (select pl.party, coalesce(u.code::text, $2) as unit, \
-             sum(i.principal_minor - least(i.paid_part_minor, i.principal_minor)) as n \
+             sum(i.principal_minor - least(i.paid_part_minor + coalesce(i.returned_minor, 0), \
+             i.principal_minor)) as n \
              from {part} i join {plan} pl on pl.id = i.plan left join {un} u on u.id = pl.unit \
              where i.archived_at is null and pl.archived_at is null and i.state = 'open' \
                and pl.state = 'active' and i.due_date >= $1::date group by 1, 2), \

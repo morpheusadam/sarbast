@@ -17,3 +17,4 @@ fields:
   is_down: { type: bool, default: false, label: { en: Down payment } }
   paid_part_minor: { type: decimal, scale: 0, default: 0, readonly: true, label: { en: Received in parts } }
   charge_minor: { type: decimal, scale: 0, default: 0, readonly: true, label: { en: Charge } }
+  returned_minor: { type: decimal, scale: 0, default: 0, readonly: true, label: { en: Taken off by returns } }
