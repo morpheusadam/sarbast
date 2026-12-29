@@ -1,8 +1,8 @@
 // Shared harness for the Eqtesad API replay: cookie fetch, call logger (jsonl + md), fresh account.
-import { readFileSync, appendFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { appendFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 
-export const ORIGIN = process.env.SARBAST_ORIGIN ?? "http://10.50.254.73:8731";
+export const ORIGIN = process.env.SARBAST_ORIGIN ?? "http://127.0.0.1:8731";
 export const LOGDIR = process.env.EQ_LOGDIR ?? "./eqtesad-run-log";
 mkdirSync(LOGDIR, { recursive: true });
 export const JSONL = `${LOGDIR}/api-replay.jsonl`;
@@ -92,7 +92,8 @@ export async function must(id, input, note) {
   return r;
 }
 export async function signup(slugWanted) {
-  const pw = readFileSync("C:/Projects/Obsidian/morpheus/Data/defaultpass.txt", "utf8").split(/\r?\n/)[0].trim();
+  const pw = process.env.SARBAST_TEST_PASSWORD;
+  if (!pw) throw new Error("set SARBAST_TEST_PASSWORD");
   const suffix = randomBytes(3).toString("hex");
   const email = `eqapi-${suffix}@example.com`;
   let r = await raw("/v1/auth/signup", { email, password: pw, display_name: "EqApi" });

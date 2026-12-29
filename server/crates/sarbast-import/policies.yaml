@@ -1,0 +1,8 @@
+# Rules for the `sb_import.*` capabilities of this crate, merged by sarbast-server; every pattern
+# here must start with `sb_import.`. Taking over the books of another program is for whoever runs
+# the company (owner and admin may call anything).
+permit:
+  - roles: ["*"]
+    capabilities: ["sb_import.health.ping"]
+  - roles: [setup.manager]
+    capabilities: ["sb_import.*"]

@@ -80,3 +80,28 @@ test("a part-paid sale asks who owes the rest and shows up among the unpaid", as
   await page.getByTestId("view-open").click();
   await expect(page.getByTestId("invoice-table").getByText("بخشی پرداخت‌شده").first()).toBeVisible();
 });
+
+const zhmeryarFile = { name: "backup.sql", mimeType: "application/sql", buffer: Buffer.from("-- demo") };
+
+test("a shop from Zhmeryar is taken over at first setup", async ({ page }) => {
+  await openApp(page, "fa", "/setup");
+  await page.getByTestId("setup-zhmeryar").click();
+  await page.getByTestId("import-file").setInputFiles(zhmeryarFile);
+  await expect(page.getByTestId("import-preview")).toContainText("فروشگاه نمونه");
+  await page.getByTestId("import-start").click();
+  await expect(page.getByTestId("import-done")).toContainText("همهٔ مانده‌ها با ژمیریار یکی است");
+  await page.getByTestId("import-open").click();
+  await expect(page.locator('a[href="/stock/transfers"]').first()).toBeVisible();
+});
+
+test("an existing shop finds the Zhmeryar import in Settings", async ({ page }) => {
+  await open(page, "/settings/backup");
+  await page.getByTestId("import-link").click();
+  await expect(page.getByTestId("import-choose")).toBeVisible();
+});
+
+test("the gold edition has no Zhmeryar import in Settings", async ({ page }) => {
+  await openApp(page, "fa", "/settings/backup", "light", "gold");
+  await expect(page.getByText("پشتیبان").first()).toBeVisible();
+  await expect(page.getByTestId("import-link")).toHaveCount(0);
+});

@@ -1,0 +1,12 @@
+title: { en: Import from another program, fa: ورود از برنامه‌ی دیگر }
+audit_values: false
+display: shop
+sort: [-date]
+fields:
+  # which shop of which program, so that the same books are never taken over twice
+  key: { type: string, max: 200, required: true, unique: true, label: { en: Key } }
+  source: { type: string, max: 40, required: true, label: { en: Program } }
+  shop: { type: string, max: 200, required: true, label: { en: Shop } }
+  file_hash: { type: string, max: 64, required: true, label: { en: File fingerprint } }
+  date: { type: date, required: true, label: { en: Date } }
+  report: { type: json, label: { en: Report } }

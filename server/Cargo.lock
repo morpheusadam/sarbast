@@ -2735,6 +2735,41 @@ dependencies = [
 ]
 
 [[package]]
+name = "sarbast-import"
+version = "0.2.0"
+dependencies = [
+ "axum",
+ "base64 0.22.1",
+ "flate2",
+ "rust_decimal",
+ "sarbast-ledger",
+ "sarbast-money",
+ "sarbast-party",
+ "sarbast-posting",
+ "sarbast-stock",
+ "sarbast-testkit",
+ "sarbast-trade",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sotun-auth",
+ "sotun-db",
+ "sotun-engine",
+ "sotun-kernel",
+ "sotun-sqldump",
+ "sotun-store",
+ "sotun-tenancy",
+ "sotun-types",
+ "sqlx",
+ "thiserror",
+ "time",
+ "tokio",
+ "tower",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "sarbast-ledger"
 version = "0.2.0"
 dependencies = [
@@ -2893,6 +2928,7 @@ dependencies = [
  "sarbast-excel",
  "sarbast-gold",
  "sarbast-host",
+ "sarbast-import",
  "sarbast-ledger",
  "sarbast-money",
  "sarbast-nlu",
@@ -3584,6 +3620,14 @@ dependencies = [
  "tower-http 0.7.1",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "sotun-sqldump"
+version = "0.1.0"
+dependencies = [
+ "sotun-types",
+ "thiserror",
 ]
 
 [[package]]

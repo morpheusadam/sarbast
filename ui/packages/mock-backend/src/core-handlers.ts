@@ -12,6 +12,8 @@ import {
   type InvoiceLine,
   intStr,
   type IsoDate,
+  type ImportReport,
+  type ImportShop,
   isoDate,
   type LedgerLine,
   type Money,
@@ -170,6 +172,54 @@ export function fail(code: string, path?: string): never {
   if (path) envelope.issues.push({ path, code, params: {} });
   throw new MockFailure(envelope);
 }
+
+/** The demo takes over an invented shop; no book of the demo changes. */
+let importPolls = 0;
+const demoImportShop: ImportShop = {
+  id: "1",
+  name: "فروشگاه نمونه",
+  from: isoDate("2026-03-21"),
+  to: isoDate("2026-12-20"),
+  counts: {
+    customers: 38,
+    products: 64,
+    warehouses: 2,
+    sales: 57,
+    purchases: 9,
+    payments: 41,
+    expenses: 12,
+    accounts: 5,
+    journals: 3,
+  },
+  sums: { owed_by_customers: "48250000", owed_on_purchases: "21700000", sales: "312400000", purchases: "188600000" },
+  dollars: true,
+  rate: "95000",
+  notes: { drafts: 2, unknown_payer: 1 },
+};
+const demoImportReport: ImportReport = {
+  shop: { name: demoImportShop.name },
+  unit: "IRT",
+  differences: 0,
+  customers: {
+    same: 38,
+    rounded: 0,
+    different: 0,
+    rows: [
+      {
+        name: "پخش مهر",
+        unit: "IRT",
+        state: "same",
+        zhmeryar_minor: "0",
+        purchases_minor: "-21700000",
+        sarbast_minor: "-21700000",
+      },
+    ],
+  },
+  stock: { same: 96, rounded: 0, different: 0, rows: [] },
+  accounts: { same: 5, rounded: 0, different: 0, rows: [] },
+  trial: { debit_minor: "918300000", credit_minor: "918300000", balanced: true },
+  notes: { unknown_payer: { count: 1, samples: ["REC-000029"] } },
+};
 
 const listItems: Out<"core.list.list"> = [];
 const notebook: Out<"core.notebook.list"> = [];
@@ -3279,6 +3329,18 @@ export function coreHandlers(store: Store): CoreHandlers {
         target_empty: store.journals.length === 0,
         confirm_word: "RESTORE",
       };
+    },
+    "core.zhmeryar.read": () => {
+      importPolls = 0;
+      return { token: "demo", shops: [demoImportShop] };
+    },
+    "core.zhmeryar.commit": () => ({ ok: true }),
+    "core.zhmeryar.status": () => {
+      importPolls = Math.min(importPolls + 1, 4);
+      const total = 182;
+      if (importPolls < 4)
+        return { state: "running" as const, done: importPolls * 50, total, report: null, error: null };
+      return { state: "done" as const, done: total, total, report: demoImportReport, error: null };
     },
     "core.backup.restore": ({ content: file, password, confirm }) => {
       if (confirm !== "RESTORE") fail("backup.confirm", "confirm");

@@ -1,15 +1,16 @@
-import type { Company, CountryProfile, EditionProfileId } from "@sarbast/client-core";
+import { type Company, type CountryProfile, type EditionProfileId, intStr, decStr } from "@sarbast/client-core";
 import { dirOf, type Locale, locales, setAppLocale, useFormat, useLocale, useT } from "@sarbast/i18n";
 import { useModules } from "@sarbast/sdk";
 import { Button, cn, DirectionalIcon, PinPad, setUiMode, Stepper, useToast } from "@sarbast/ui-kit";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, Check, LockKeyhole } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, ArrowRight, Check, LockKeyhole } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useCoreMutation, useCoreQuery, useDynamicT, useErrorText } from "../lib";
 import { SelectField, TextField } from "../ui";
 import { CORE_COA_TEMPLATES, defaultTemplate, resolveCoa, templatesFor } from "./coa-templates";
 import { type PickedBackup, RestoreDialog } from "./restore-dialog";
 import { backupRows, MAX_RESTORE_BYTES, PRESETS, saveFile } from "./settings";
+import { ZhmeryarImport } from "./zhmeryar-import";
 import { coreSystemNames, effectiveProfile, goldSystemNames, profileForLocale } from "./setup-defaults";
 
 function EntryFrame({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
@@ -145,6 +146,7 @@ export function SetupScreen() {
   const registry = useModules();
   const complete = useCoreMutation("core.setup.complete");
   const [step, setStep] = useState(0);
+  const [moving, setMoving] = useState(false);
   const [tried, setTried] = useState(false);
   const [company, setCompany] = useState<Company>({
     name: "",
@@ -172,35 +174,40 @@ export function SetupScreen() {
 
   /** The chosen business type is saved with the company, so the user lands on the right menu. */
   const finish = (id: string) =>
-    complete.mutate(
-      {
-        company,
-        profile: effectiveProfile(profile, id),
-        gold: false,
-        edition_profile: id as EditionProfileId,
-        cash_box_name: t("core.setup.cash_box_name"),
-        system_names: {
-          ...coreSystemNames(t),
-          fx_clearing: t("core.setup.sys.fx_clearing"),
-          cheques_on_hand: t("core.setup.sys.cheques_on_hand"),
-          cheques_payable: t("core.setup.sys.cheques_payable"),
-          general_expense: t("core.setup.sys.general_expense"),
-          other_income: t("core.setup.sys.other_income"),
-          fx_gain_loss: t("core.setup.sys.fx_gain_loss"),
-          ...(id === "gold" ? goldSystemNames(t) : {}),
-        },
-        coa: resolveCoa(coaTemplate, (k) => dt(k)),
+    complete.mutate(setupOf(id, company, profile), {
+      onSuccess: () => {
+        opened(id);
+        setStep(3);
       },
-      {
-        onSuccess: () => {
-          registry.setProfile(id);
-          // D12: a new company starts in Simple mode; the owner can switch in Settings.
-          setUiMode("simple");
-          setStep(3);
-        },
-        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
-      },
-    );
+      onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+    });
+
+  const setupOf = (id: string, of: Company, country: CountryProfile) => ({
+    company: of,
+    profile: effectiveProfile(country, id),
+    gold: false,
+    edition_profile: id as EditionProfileId,
+    cash_box_name: t("core.setup.cash_box_name"),
+    system_names: {
+      ...coreSystemNames(t),
+      fx_clearing: t("core.setup.sys.fx_clearing"),
+      cheques_on_hand: t("core.setup.sys.cheques_on_hand"),
+      cheques_payable: t("core.setup.sys.cheques_payable"),
+      general_expense: t("core.setup.sys.general_expense"),
+      other_income: t("core.setup.sys.other_income"),
+      fx_gain_loss: t("core.setup.sys.fx_gain_loss"),
+      ...(id === "gold" ? goldSystemNames(t) : {}),
+    },
+    coa: resolveCoa(
+      templatesFor(coaAll, id).includes(coaTemplate as never) ? coaTemplate : defaultTemplate(coaAll, id),
+      (k) => dt(k),
+    ),
+  });
+  const opened = (id: string) => {
+    registry.setProfile(id);
+    // D12: a new company starts in Simple mode; the owner can switch in Settings.
+    setUiMode("simple");
+  };
 
   const next = () => {
     if (step === 0) {
@@ -225,6 +232,37 @@ export function SetupScreen() {
     }
   };
 
+  if (moving)
+    return (
+      <EntryFrame wide>
+        <div className="flex flex-col gap-1">
+          <h1 className="text-h2 font-bold">{t("core.zhmeryar.title")}</h1>
+          <p className="text-small text-muted-foreground">{t("core.zhmeryar.description")}</p>
+        </div>
+        <ZhmeryarImport
+          // Zhmeryar keeps its books in Toman, for shops in Iran; the rest comes with the file
+          prepare={async (shop) => {
+            const country = {
+              preset: "iran",
+              ...PRESETS.iran,
+              rounding_minor: intStr("0"),
+              tax_rate_pct: decStr("0"),
+            } as const;
+            await complete.mutateAsync(
+              setupOf("inventory", { ...company, name: company.name.trim() || shop.name }, country),
+            );
+          }}
+          onDone={() => {
+            opened("inventory");
+            void navigate({ to: "/" });
+          }}
+        />
+        <Button type="button" variant="link" onClick={() => setMoving(false)}>
+          {t("core.zhmeryar.no_import")}
+        </Button>
+      </EntryFrame>
+    );
+
   return (
     <EntryFrame wide>
       <div className="flex flex-col items-center gap-2 text-center">
@@ -246,7 +284,11 @@ export function SetupScreen() {
         <StepList current={step} onPick={setStep} />
         <div className="flex min-w-0 flex-1 flex-col gap-6">
           {step === 0 ? (
-            <div className="flex justify-end">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Button type="button" variant="outline" onClick={() => setMoving(true)} data-testid="setup-zhmeryar">
+                <ArrowLeftRight aria-hidden className="size-4" />
+                {t("core.zhmeryar.from_setup")}
+              </Button>
               <RestoreLink />
             </div>
           ) : null}
@@ -298,7 +340,7 @@ export function SetupScreen() {
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg bg-muted/50 p-4 text-small">
                   <dt className="text-muted-foreground">{t("core.settings.country.currency")}</dt>
                   <dd>
-                    <bdi dir="ltr">{profile.currency}</bdi>
+                    <bdi dir="ltr">{effectiveProfile(profile, edition).currency}</bdi>
                   </dd>
                   <dt className="text-muted-foreground">{t("core.settings.country.second_currency")}</dt>
                   <dd>

@@ -1,4 +1,4 @@
-//! The server boots (kernel + router) and answers; all seven area pings respond.
+//! The server boots (kernel + router) and answers; all area pings respond.
 
 use sarbast_testkit::harness;
 use serde_json::json;
@@ -12,13 +12,13 @@ async fn healthz_is_200() {
 }
 
 #[tokio::test]
-async fn all_seven_pings_respond() {
+async fn all_area_pings_respond() {
     let Some(h) = harness!() else { return };
     let areas = h.ping_all(&h.admin).await;
     assert_eq!(
         areas,
         [
-            "party", "ledger", "setup", "stock", "trade", "money", "gold"
+            "party", "ledger", "setup", "stock", "trade", "money", "gold", "import"
         ]
     );
 }

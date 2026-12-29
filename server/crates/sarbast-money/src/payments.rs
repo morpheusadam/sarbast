@@ -580,7 +580,12 @@ async fn save_with_in_unit(
         .map_err(map_store)?;
     let id = st::id_of(&rec)?;
 
-    let number = match next_number(ctx, kind).await {
+    // only an import sends `number` (no capability takes it): the number the other program gave
+    let number = match in_str(input, "number") {
+        Some(n) => Ok(n.to_string()),
+        None => next_number(ctx, kind).await,
+    };
+    let number = match number {
         Ok(n) => n,
         Err(e) => {
             discard(ctx, "payment", &rec).await;

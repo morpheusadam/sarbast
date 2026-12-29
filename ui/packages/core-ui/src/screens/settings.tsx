@@ -120,6 +120,8 @@ import { CompaniesSection } from "./companies";
 import { AccountSection, InviteUser, ResetPassword, TotpSection, UserAccess } from "./users";
 import { type PickedBackup, RestoreDialog } from "./restore-dialog";
 import { WallpaperPanel } from "./settings-wallpaper";
+import { ZhmeryarImportCard } from "./zhmeryar-import";
+import { useShop } from "../shop";
 import { DocDescriptions } from "./settings-doc-descriptions";
 
 type CoreSection =
@@ -547,18 +549,18 @@ function CountrySection({ settings }: { settings: Settings }) {
           label={t("core.settings.country.currency")}
           value={v.currency}
           onChange={(c) => custom({ currency: c })}
-          options={["IQD", "USD", "IRR"].map((c) => ({
+          options={["IQD", "USD", "IRR", "IRT"].map((c) => ({
             value: c,
-            label: t(`kit.currency.${c.toLowerCase() as "iqd" | "usd" | "irr"}`),
+            label: t(`kit.currency.${c.toLowerCase() as "iqd" | "usd" | "irr" | "irt"}`),
           }))}
         />
         <SelectField
           label={t("core.settings.country.second_currency")}
           value={v.second_currency}
           onChange={(c) => custom({ second_currency: c })}
-          options={["USD", "IQD", "IRR"].map((c) => ({
+          options={["USD", "IQD", "IRR", "IRT"].map((c) => ({
             value: c,
-            label: t(`kit.currency.${c.toLowerCase() as "iqd" | "usd" | "irr"}`),
+            label: t(`kit.currency.${c.toLowerCase() as "iqd" | "usd" | "irr" | "irt"}`),
           }))}
         />
         <SelectField
@@ -1290,163 +1292,167 @@ function BackupSection({ settings }: { settings: Settings }) {
     setPicked(null);
     toast.add({ title: t("core.settings.restore.done"), type: "success" });
   };
+  const shop = useShop();
   return (
-    <Panel title={t("core.settings.section.backup")}>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted/50 p-3">
-        <div className="flex flex-col">
-          <span className="text-small text-muted-foreground">{t("core.settings.backup.last")}</span>
-          <span className="font-medium">{last ? stamp(last) : t("core.common.none")}</span>
+    <>
+      {shop ? <ZhmeryarImportCard /> : null}
+      <Panel title={t("core.settings.section.backup")}>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted/50 p-3">
+          <div className="flex flex-col">
+            <span className="text-small text-muted-foreground">{t("core.settings.backup.last")}</span>
+            <span className="font-medium">{last ? stamp(last) : t("core.common.none")}</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              disabled={backup.isPending}
+              onClick={run}
+              data-testid="backup-now"
+              data-view="create"
+            >
+              <DatabaseBackup aria-hidden />
+              {t("core.settings.backup.now")}
+            </Button>
+            <Button variant="outline" onClick={() => picker.current?.click()} data-view="restore">
+              {t("core.settings.restore.open")}
+            </Button>
+            <input
+              ref={picker}
+              type="file"
+              accept=".ndjson,.sealed"
+              className="hidden"
+              data-testid="restore-file"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) void pick(file);
+              }}
+            />
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            disabled={backup.isPending}
-            onClick={run}
-            data-testid="backup-now"
-            data-view="create"
-          >
-            <DatabaseBackup aria-hidden />
-            {t("core.settings.backup.now")}
-          </Button>
-          <Button variant="outline" onClick={() => picker.current?.click()} data-view="restore">
-            {t("core.settings.restore.open")}
-          </Button>
-          <input
-            ref={picker}
-            type="file"
-            accept=".ndjson,.sealed"
-            className="hidden"
-            data-testid="restore-file"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = "";
-              if (file) void pick(file);
-            }}
+        <p className="text-small text-muted-foreground">{t("core.settings.backup.hint")}</p>
+        <ExcelExportPanel />
+        <ExcelImportPanel />
+        <TextField
+          example={t("core.example.backup_label")}
+          className="max-w-sm"
+          label={t("core.settings.backup.label")}
+          hint={t("core.settings.backup.label_hint")}
+          value={label}
+          onChange={setLabel}
+          data-testid="backup-label"
+        />
+        <div data-view="encryption" className="max-w-sm">
+          <TextField
+            type="password"
+            dir="ltr"
+            label={t("core.settings.backup.password")}
+            hint={t("core.settings.backup.password_hint")}
+            value={password}
+            onChange={setPassword}
+            error={passwordBad ? t("core.settings.backup.password_short") : null}
+            data-testid="backup-password"
           />
         </div>
-      </div>
-      <p className="text-small text-muted-foreground">{t("core.settings.backup.hint")}</p>
-      <ExcelExportPanel />
-      <ExcelImportPanel />
-      <TextField
-        example={t("core.example.backup_label")}
-        className="max-w-sm"
-        label={t("core.settings.backup.label")}
-        hint={t("core.settings.backup.label_hint")}
-        value={label}
-        onChange={setLabel}
-        data-testid="backup-label"
-      />
-      <div data-view="encryption" className="max-w-sm">
-        <TextField
-          type="password"
-          dir="ltr"
-          label={t("core.settings.backup.password")}
-          hint={t("core.settings.backup.password_hint")}
-          value={password}
-          onChange={setPassword}
-          error={passwordBad ? t("core.settings.backup.password_short") : null}
-          data-testid="backup-password"
-        />
-      </div>
-      <label className="flex min-h-touch items-center justify-between gap-3">
-        <span className="flex flex-col">
-          <span className="font-medium">{t("core.settings.backup.auto")}</span>
-          <span className="text-small text-muted-foreground">{t("core.settings.backup.auto_hint")}</span>
-        </span>
-        <Switch checked={v.auto} onCheckedChange={(on) => setV((s) => ({ ...s, auto: on }))} />
-      </label>
-      <div className="flex flex-wrap gap-3">
-        <TextField
-          className="md:w-48"
-          label={t("core.settings.backup.interval")}
-          value={String(v.interval_hours)}
-          onChange={(x) =>
-            setV((s) => ({
-              ...s,
-              interval_hours: Number.parseInt(x || "0", 10) || 0,
-            }))
-          }
-          inputMode="numeric"
-          dir="ltr"
-          error={everyBad ? t("core.validation.number") : null}
-          testId="backup-interval"
-        />
-        <TextField
-          className="md:w-48"
-          label={t("core.settings.backup.keep_count")}
-          value={String(v.keep_count)}
-          onChange={(x) =>
-            setV((s) => ({
-              ...s,
-              keep_count: Number.parseInt(x || "0", 10) || 0,
-            }))
-          }
-          inputMode="numeric"
-          dir="ltr"
-          error={keepBad ? t("core.validation.number") : null}
-          testId="backup-keep-count"
-        />
-      </div>
-      <div className="flex flex-col gap-1 text-small text-muted-foreground" data-testid="backup-status">
-        <span>
-          {t("core.settings.backup.last_auto")}: {lastAuto ? stamp(lastAuto) : t("core.common.none")}
-        </span>
-        {lastError ? (
-          <span className="text-destructive" data-testid="backup-last-error">
-            {t("core.settings.backup.last_error", { why: lastError })}
+        <label className="flex min-h-touch items-center justify-between gap-3">
+          <span className="flex flex-col">
+            <span className="font-medium">{t("core.settings.backup.auto")}</span>
+            <span className="text-small text-muted-foreground">{t("core.settings.backup.auto_hint")}</span>
           </span>
-        ) : null}
-        {settings.backup.folder ? (
-          <span dir="ltr" className="break-all text-start">
-            {t("core.settings.backup.folder")}: {settings.backup.folder}
+          <Switch checked={v.auto} onCheckedChange={(on) => setV((s) => ({ ...s, auto: on }))} />
+        </label>
+        <div className="flex flex-wrap gap-3">
+          <TextField
+            className="md:w-48"
+            label={t("core.settings.backup.interval")}
+            value={String(v.interval_hours)}
+            onChange={(x) =>
+              setV((s) => ({
+                ...s,
+                interval_hours: Number.parseInt(x || "0", 10) || 0,
+              }))
+            }
+            inputMode="numeric"
+            dir="ltr"
+            error={everyBad ? t("core.validation.number") : null}
+            testId="backup-interval"
+          />
+          <TextField
+            className="md:w-48"
+            label={t("core.settings.backup.keep_count")}
+            value={String(v.keep_count)}
+            onChange={(x) =>
+              setV((s) => ({
+                ...s,
+                keep_count: Number.parseInt(x || "0", 10) || 0,
+              }))
+            }
+            inputMode="numeric"
+            dir="ltr"
+            error={keepBad ? t("core.validation.number") : null}
+            testId="backup-keep-count"
+          />
+        </div>
+        <div className="flex flex-col gap-1 text-small text-muted-foreground" data-testid="backup-status">
+          <span>
+            {t("core.settings.backup.last_auto")}: {lastAuto ? stamp(lastAuto) : t("core.common.none")}
           </span>
-        ) : null}
-      </div>
-      <SaveBar
-        dirty={dirty}
-        pending={save.pending}
-        onSave={() => (keepBad || everyBad ? undefined : save.run({ section: "backup", value: v }))}
-      />
-      <div className="flex flex-col gap-2" data-testid="backup-files" data-view="emergency">
-        <span className="text-small font-medium">{t("core.settings.backup.files")}</span>
-        {settings.backup.files?.length ? null : (
-          <span className="text-small text-muted-foreground">{t("core.common.none")}</span>
-        )}
-        {(settings.backup.files ?? []).map((file) => (
-          <div key={file.name} className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 p-3">
-            <span className="flex-1">{stamp(file.at)}</span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={fetchKept.isPending}
-              onClick={() => download(file.name)}
-              aria-label={`${t("core.settings.backup.download")} ${stamp(file.at)}`}
-            >
-              {t("core.settings.backup.download")}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={fetchKept.isPending}
-              onClick={() => restoreKept(file.name)}
-              aria-label={`${t("core.settings.backup.restore_kept")} ${stamp(file.at)}`}
-              data-testid="backup-restore-kept"
-            >
-              {t("core.settings.backup.restore_kept")}
-            </Button>
-          </div>
-        ))}
-      </div>
-      <RestoreDialog
-        key={picked?.name ?? "none"}
-        picked={picked}
-        onClose={() => setPicked(null)}
-        onDone={restored}
-        testPrefix="restore"
-        canAcceptUnverified
-      />
-    </Panel>
+          {lastError ? (
+            <span className="text-destructive" data-testid="backup-last-error">
+              {t("core.settings.backup.last_error", { why: lastError })}
+            </span>
+          ) : null}
+          {settings.backup.folder ? (
+            <span dir="ltr" className="break-all text-start">
+              {t("core.settings.backup.folder")}: {settings.backup.folder}
+            </span>
+          ) : null}
+        </div>
+        <SaveBar
+          dirty={dirty}
+          pending={save.pending}
+          onSave={() => (keepBad || everyBad ? undefined : save.run({ section: "backup", value: v }))}
+        />
+        <div className="flex flex-col gap-2" data-testid="backup-files" data-view="emergency">
+          <span className="text-small font-medium">{t("core.settings.backup.files")}</span>
+          {settings.backup.files?.length ? null : (
+            <span className="text-small text-muted-foreground">{t("core.common.none")}</span>
+          )}
+          {(settings.backup.files ?? []).map((file) => (
+            <div key={file.name} className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 p-3">
+              <span className="flex-1">{stamp(file.at)}</span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={fetchKept.isPending}
+                onClick={() => download(file.name)}
+                aria-label={`${t("core.settings.backup.download")} ${stamp(file.at)}`}
+              >
+                {t("core.settings.backup.download")}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={fetchKept.isPending}
+                onClick={() => restoreKept(file.name)}
+                aria-label={`${t("core.settings.backup.restore_kept")} ${stamp(file.at)}`}
+                data-testid="backup-restore-kept"
+              >
+                {t("core.settings.backup.restore_kept")}
+              </Button>
+            </div>
+          ))}
+        </div>
+        <RestoreDialog
+          key={picked?.name ?? "none"}
+          picked={picked}
+          onClose={() => setPicked(null)}
+          onDone={restored}
+          testPrefix="restore"
+          canAcceptUnverified
+        />
+      </Panel>
+    </>
   );
 }
 

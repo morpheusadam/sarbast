@@ -29,6 +29,7 @@ uuid = { version = "1", features = ["v4", "v7", "serde"] }
 time = { version = "0.3", features = ["serde", "formatting", "parsing"] }
 sha2 = "0.11"
 base64 = "0.22"
+flate2 = "1"
 rust_xlsxwriter = "0.106"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 calamine = "0.40"
@@ -63,6 +64,7 @@ sotun-store = { path = "../../sotun/crates/sotun-store" }
 sotun-engine = { path = "../../sotun/crates/sotun-engine" }
 sotun-server = { path = "../../sotun/crates/sotun-server" }
 sotun-mcp = { path = "../../sotun/crates/sotun-mcp" }
+sotun-sqldump = { path = "../../sotun/crates/sotun-sqldump" }
 sotun-files = { path = "../../sotun/crates/sotun-files" }
 
 # Our crates
@@ -77,6 +79,7 @@ sarbast-trade = { path = "crates/sarbast-trade" }
 sarbast-money = { path = "crates/sarbast-money" }
 sarbast-gold = { path = "crates/sarbast-gold" }
 sarbast-host = { path = "crates/sarbast-host" }
+sarbast-import = { path = "crates/sarbast-import" }
 sarbast-aidraft = { path = "crates/sarbast-aidraft" }
 sarbast-excel = { path = "crates/sarbast-excel" }
 sarbast-nlu = { path = "crates/sarbast-nlu" }

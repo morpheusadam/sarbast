@@ -177,6 +177,9 @@ export const adapters: AdapterMap = {
   "core.backup.get": cap("sb_setup.backup.get"),
   "core.backup.check": cap("sb_setup.backup.check"),
   "core.backup.restore": cap("sb_setup.backup.restore"),
+  "core.zhmeryar.read": cap("sb_import.file.read"),
+  "core.zhmeryar.commit": cap("sb_import.file.commit"),
+  "core.zhmeryar.status": cap("sb_import.file.status"),
   // Sotun routes, not capabilities: passwords and invite tokens never reach idempotency records.
   "core.member.invite": async (input: never, api: Api) =>
     api.rest(`/v1/t/${encodeURIComponent(api.workspace()?.slug ?? "")}/invites`, input),

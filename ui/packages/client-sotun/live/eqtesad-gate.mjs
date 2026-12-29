@@ -1,5 +1,5 @@
 // Eqtesad regression gate: replays the exercise on a FRESH tenant of the live test backend, then prints pass/fail per family.
-// Usage: node live/eqtesad-gate.mjs [--verbose]   env: SARBAST_ORIGIN (default http://10.50.254.73:8731), EQ_SLUG (tenant prefix)
+// Usage: node live/eqtesad-gate.mjs [--verbose]   env: SARBAST_ORIGIN (default http://127.0.0.1:8731), SARBAST_TEST_PASSWORD, EQ_SLUG (tenant prefix)
 // Exit 0 only when every family is green. Families with no API surface are covered by e2e specs and listed as "e2e".
 import { spawnSync } from "node:child_process";
 import { readFileSync, mkdtempSync, existsSync } from "node:fs";
