@@ -31,6 +31,8 @@ permit:
       - "sb_money.account.list"
       - "sb_money.payment.list"
       - "sb_money.payment.save"
+      - "sb_money.payment.page"
+      - "sb_money.payment.record"
       - "sb_money.rate.quote"
       - "sb_money.instalment.list"
       - "sb_money.instalment.due"

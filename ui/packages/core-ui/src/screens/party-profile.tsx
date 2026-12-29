@@ -6,6 +6,7 @@ import { Fragment, useState } from "react";
 import { useAskDelete } from "./ask-delete";
 import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, workingDate } from "../lib";
 import { useShop } from "../shop";
+import { useSeesCost } from "./staff";
 import { Panel, SelectField, TextField } from "../ui";
 
 type ProfileForm = Record<(typeof PROFILE_FIELDS)[number], string>;
@@ -224,6 +225,7 @@ export function CallLog({ partyId }: { partyId: string }) {
   const add = useCoreMutation("core.party.add_call");
   const remove = useCoreMutation("core.party.delete_call");
   const [ask, askDialog] = useAskDelete();
+  const mayRemove = useSeesCost();
   const server = useFieldErrors(add.error);
   const [date, setDate] = useState<string>(workingDate());
   const [request, setRequest] = useState("");
@@ -293,14 +295,16 @@ export function CallLog({ partyId }: { partyId: string }) {
                       {t("core.people.promised_on", { date: format.date(c.promised_on) })}
                     </StatusChip>
                   ) : null}
-                  <Button
-                    variant="ghost"
-                    className="ms-auto"
-                    disabled={remove.isPending}
-                    onClick={() => ask(c.request, () => remove.mutate({ id: c.id }, { onError }))}
-                  >
-                    {t("core.calls.remove")}
-                  </Button>
+                  {mayRemove ? (
+                    <Button
+                      variant="ghost"
+                      className="ms-auto"
+                      disabled={remove.isPending}
+                      onClick={() => ask(c.request, () => remove.mutate({ id: c.id }, { onError }))}
+                    >
+                      {t("core.calls.remove")}
+                    </Button>
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -322,6 +326,8 @@ export function ClubPoints({ partyId }: { partyId: string }) {
   const errorText = useErrorText();
   const club = useCoreQuery("core.club.points", { id: partyId });
   const add = useCoreMutation("core.club.add_points");
+  // a seller reads the points; giving and taking them is the owner's
+  const mayAdd = useSeesCost();
   const server = useFieldErrors(add.error);
   const [date, setDate] = useState<string>(workingDate());
   const [points, setPoints] = useState("");
@@ -330,47 +336,49 @@ export function ClubPoints({ partyId }: { partyId: string }) {
   return (
     <Panel testId="contact-club">
       <h3 className="mb-2 text-sm font-semibold">{t("core.club.title")}</h3>
-      <form
-        className="grid items-end gap-3 md:grid-cols-[10rem_10rem_1fr_auto]"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!points.trim()) return;
-          add.mutate(
-            { id: partyId, points: points.trim(), date: isoDate(date || todayIso()), note },
-            {
-              onSuccess: () => {
-                setPoints("");
-                setNote("");
+      {mayAdd ? (
+        <form
+          className="grid items-end gap-3 md:grid-cols-[10rem_10rem_1fr_auto]"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!points.trim()) return;
+            add.mutate(
+              { id: partyId, points: points.trim(), date: isoDate(date || todayIso()), note },
+              {
+                onSuccess: () => {
+                  setPoints("");
+                  setNote("");
+                },
+                onError,
               },
-              onError,
-            },
-          );
-        }}
-      >
-        <TextField label={t("core.calls.date")} type="date" value={date} onChange={setDate} error={server.date} />
-        <TextField
-          label={t("core.club.points")}
-          hint={t("core.club.points_hint")}
-          inputMode="decimal"
-          entry="number"
-          signed
-          example={t("core.example.club_points")}
-          value={points}
-          onChange={setPoints}
-          error={server.points}
-          testId="club-points"
-        />
-        <TextField
-          label={t("core.club.note")}
-          value={note}
-          onChange={setNote}
-          example={t("core.example.note")}
-          error={server.note}
-        />
-        <Button type="submit" disabled={add.isPending || !points.trim()}>
-          {t("core.club.add")}
-        </Button>
-      </form>
+            );
+          }}
+        >
+          <TextField label={t("core.calls.date")} type="date" value={date} onChange={setDate} error={server.date} />
+          <TextField
+            label={t("core.club.points")}
+            hint={t("core.club.points_hint")}
+            inputMode="decimal"
+            entry="number"
+            signed
+            example={t("core.example.club_points")}
+            value={points}
+            onChange={setPoints}
+            error={server.points}
+            testId="club-points"
+          />
+          <TextField
+            label={t("core.club.note")}
+            value={note}
+            onChange={setNote}
+            example={t("core.example.note")}
+            error={server.note}
+          />
+          <Button type="submit" disabled={add.isPending || !points.trim()}>
+            {t("core.club.add")}
+          </Button>
+        </form>
+      ) : null}
       <QueryState pending={club.isPending} error={club.error ? errorText(club.error) : null}>
         {club.data ? (
           <>

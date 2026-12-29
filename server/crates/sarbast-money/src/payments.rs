@@ -415,16 +415,49 @@ async fn bump_paid(ctx: &Ctx, invoice: Uuid, delta: i128) -> Result<()> {
     Ok(())
 }
 
+/// A restricted shop role takes money from customers for what was sold, and nothing else: no money
+/// out, no supplier, no purchase return, no correcting of a saved document, and the invoice amount a
+/// foreign receipt covers comes from the rate, not from what is typed.
+pub(crate) async fn customer_money_only(ctx: &Ctx, input: &Value) -> Result<()> {
+    if !sarbast_posting::shop_roles::restricted(ctx) {
+        return Ok(());
+    }
+    let refused = |why: &str| Err(Code::Forbidden.with(why, &[]));
+    if input.get("kind").is_some_and(|k| k != "receipt") {
+        return refused("your role can take money, not pay it out");
+    }
+    if ["replaces", "settle_minor"]
+        .iter()
+        .any(|k| input.get(*k).is_some_and(|v| !v.is_null()))
+    {
+        return refused("your role cannot correct a saved receipt or set what it settles");
+    }
+    if let Some(party) = in_uuid(input, "party_id") {
+        let party = st::get(ctx, "party", "party", party).await?;
+        if st::str_of(&party, "kind") == Some("supplier") {
+            return refused("your role takes money from customers only");
+        }
+    }
+    let listed = input.get("invoice_ids").and_then(Value::as_array);
+    let ids = listed
+        .into_iter()
+        .flatten()
+        .filter_map(|v| v.as_str()?.parse::<Uuid>().ok())
+        .chain(in_uuid(input, "invoice_id"));
+    for id in ids {
+        let invoice = st::get(ctx, "trade", "invoice", id).await?;
+        if st::str_of(&invoice, "kind") != Some("sale") {
+            return refused("your role takes money for sales only");
+        }
+    }
+    Ok(())
+}
+
 /// `core.money.save`: record and post a receipt or a payment. A receipt is Dr cash / Cr
 /// receivable (or payable); a payment the reverse. Settles `invoice_id` when given; method
 /// `cheque` also files a cheque.
 pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
-    // a restricted shop role takes money; paying it out is for the people who keep the books
-    if sarbast_posting::shop_roles::restricted(ctx)
-        && input.get("kind").and_then(Value::as_str) != Some("receipt")
-    {
-        return Err(Code::Forbidden.with("your role can take money, not pay it out", &[]));
-    }
+    customer_money_only(ctx, input).await?;
     save_with(ctx, input, true, true, None).await
 }
 

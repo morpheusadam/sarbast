@@ -367,11 +367,11 @@ function InvoiceView({ kind }: { kind: Kind }) {
   const [confirm, setConfirm] = useState(act === "void");
   const [preview, setPreview] = useState(act === "print");
   const parties = useCoreQuery("core.party.list", { kind: "all" });
-  const einvoice = useCoreQuery("core.einvoice.settings", {});
   const d = inv.data;
   const shop = useShop();
   // a seller posts and reads; taking a posted invoice back (void, edit, proforma) is not theirs
   const mayUndo = useSeesCost();
+  const einvoice = useCoreQuery("core.einvoice.settings", {}, mayUndo);
   const voidPayment = useCoreMutation("core.payment.void");
   const [takeBack, setTakeBack] = useState<{ id: string; number: string } | null>(null);
   const [finalizing, setFinalizing] = useState(false);

@@ -134,6 +134,7 @@ async fn a_seller_and_a_keeper_read_no_cost_anywhere() {
         "sb_stock.item.list",
         "sb_stock.stock.levels",
         "sb_stock.warehouse.list",
+        "sb_stock.item.query",
         "sb_setup.home.desk",
         "sb_setup.dashboard.shop",
         "sb_setup.system.hello",
@@ -159,14 +160,15 @@ async fn a_seller_and_a_keeper_read_no_cost_anywhere() {
         }
         let hello = call(&h, who, "sb_setup.system.hello", json!({})).await;
         assert_eq!(hello["sees_cost"], false);
+        // the item's own card is part of both jobs, without what it cost
+        let card = call(&h, who, "sb_stock.item.get", json!({"id": s.item})).await;
+        let text = card.to_string();
+        assert!(!text.contains(COST) && !text.contains(VALUE), "{text}");
         for cap in [
-            "sb_stock.item.get",
-            "sb_stock.item.query",
             "sb_stock.price.batches",
             "sb_stock.reorder.suggest",
             "sb_stock.reorder.idle",
             "sb_stock.report.stock_valuation",
-            "sb_stock.warehouse.goods",
             "sb_trade.report.sales_by_item",
             "sb_ledger.report.profit_loss",
             "sb_setup.dashboard.get",

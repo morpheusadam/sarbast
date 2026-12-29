@@ -89,6 +89,16 @@ pub async fn page(ctx: &Ctx, input: &Value) -> Result<Value> {
     let transfers = sql::table(ctx, APP, "transfer")?;
     let parties = sql::table(ctx, "party", "party")?;
     let invoices = sql::table(ctx, "trade", "invoice")?;
+    // a restricted shop role sees money taken from customers, not what was paid for goods
+    let (mine, moved) = if sarbast_posting::shop_roles::restricted(ctx) {
+        (
+            "and p.kind = 'receipt' and coalesce(pa.kind::text, '') <> 'supplier' \
+             and coalesce(i.kind::text, '') <> 'purchase_return'",
+            "and false",
+        )
+    } else {
+        ("", "")
+    };
     let found = format!(
         "with x as ( \
            select p.id, false as moved, p.\"date\" as d, p.number as n, p.created_at as c, \
@@ -99,12 +109,12 @@ pub async fn page(ctx: &Ctx, input: &Value) -> Result<Value> {
                   concat_ws(' ', p.number, pa.name, p.reference, p.memo, i.number) as words \
            from {payments} p left join {parties} pa on pa.id = p.party \
                 left join {invoices} i on i.id = p.invoice \
-           where p.archived_at is null \
+           where p.archived_at is null {mine} \
            union all \
            select t.id, true, t.\"date\", t.number, t.created_at, 'transfer', 'transfer', \
                   t.state::text, t.from_account::text, t.to_account::text, '', t.amount_minor, '', '', \
                   concat_ws(' ', t.number, t.memo) \
-           from {transfers} t where t.archived_at is null \
+           from {transfers} t where t.archived_at is null {moved} \
          ), f as ( \
            select * from x \
            where ($1 = '' or d >= nullif($1, '')::date) and ($2 = '' or d <= nullif($2, '')::date) \

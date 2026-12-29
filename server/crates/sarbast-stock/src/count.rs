@@ -333,7 +333,8 @@ async fn quick_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
             let msg = "the cost cannot be negative";
             return Err(field_err("unit_cost_minor", "validation", msg));
         }
-        Some(c) if counted > now => c,
+        // whoever may not see costs may not set one either
+        Some(c) if counted > now && sarbast_posting::shop_roles::sees_cost(ctx, true).await? => c,
         _ => st::minor_of(&item, "cost_minor"),
     };
     let diff = (id, counted - now, cost);

@@ -1928,6 +1928,10 @@ pub(crate) async fn void_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
         "draft" => {}
         // a pending invoice moved its stock already; `reverse` rejects its held entry
         "posted" | "pending" => {
+            // taking back an extra cost paid from a box puts money into it again
+            if st::uuid_of(&inv, "extra_account").is_some() {
+                sarbast_posting::shop_roles::require_money(ctx, "sb_money.payment.void").await?;
+            }
             // cancelling a paid invoice can take its payments back in the same step
             let mut inv = inv.clone();
             if input.get("with_payments").and_then(Value::as_bool) == Some(true) {
