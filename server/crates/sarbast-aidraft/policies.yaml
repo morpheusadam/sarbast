@@ -6,7 +6,6 @@ permit:
   - roles: ["*"]
     capabilities:
       - "sb_assist.draft.create"
-      - "sb_assist.purchase.read"
       - "sb_assist.draft.create_receipt_payment"
       - "sb_assist.draft.create_expense"
       - "sb_assist.draft.create_invoice"
@@ -18,6 +17,9 @@ permit:
       - "sb_assist.draft.confirm"
       - "sb_assist.settings.get"
       - "sb_assist.providers.get"
+  # Reading a purchase photo spends the company's AI key and is only a step of buying.
+  - roles: [trade.manager]
+    capabilities: ["sb_assist.purchase.read"]
   - roles: [setup.manager]
     capabilities:
       - "sb_assist.settings.save"
