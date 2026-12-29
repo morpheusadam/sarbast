@@ -1,9 +1,10 @@
 import { isoDate, type Party, type PartyProfile, PROFILE_FIELDS, toUserDecimal } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
-import { Button, QueryState, useToast } from "@sarbast/ui-kit";
+import { StatusChip, Button, QueryState, useToast } from "@sarbast/ui-kit";
 import { useModules } from "@sarbast/sdk";
 import { Fragment, useState } from "react";
 import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, workingDate } from "../lib";
+import { useShop } from "../shop";
 import { Panel, SelectField, TextField } from "../ui";
 
 type ProfileForm = Record<(typeof PROFILE_FIELDS)[number], string>;
@@ -221,6 +222,8 @@ export function CallLog({ partyId }: { partyId: string }) {
   const [date, setDate] = useState<string>(workingDate());
   const [request, setRequest] = useState("");
   const [result, setResult] = useState("");
+  const shop = useShop();
+  const [promise, setPromise] = useState("");
   const onError = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
   return (
     <Panel testId="contact-calls">
@@ -230,11 +233,18 @@ export function CallLog({ partyId }: { partyId: string }) {
           e.preventDefault();
           if (!request.trim()) return;
           add.mutate(
-            { id: partyId, date: isoDate(date || todayIso()), request, result },
+            {
+              id: partyId,
+              date: isoDate(date || todayIso()),
+              request,
+              result,
+              ...(shop && promise ? { promised_on: isoDate(promise) } : {}),
+            },
             {
               onSuccess: () => {
                 setRequest("");
                 setResult("");
+                setPromise("");
               },
               onError,
             },
@@ -257,6 +267,7 @@ export function CallLog({ partyId }: { partyId: string }) {
           example={t("core.example.note")}
           testId="call-result"
         />
+        {shop ? <TextField type="date" label={t("core.people.promise")} value={promise} onChange={setPromise} /> : null}
         <Button type="submit" disabled={add.isPending || !request.trim()}>
           {t("core.calls.add")}
         </Button>
@@ -271,6 +282,11 @@ export function CallLog({ partyId }: { partyId: string }) {
                   <span className="text-muted-foreground">{format.date(c.date)}</span>
                   <span className="font-medium">{c.request}</span>
                   <span className="text-muted-foreground">{c.result}</span>
+                  {c.promised_on ? (
+                    <StatusChip tone="info">
+                      {t("core.people.promised_on", { date: format.date(c.promised_on) })}
+                    </StatusChip>
+                  ) : null}
                   <Button
                     variant="ghost"
                     className="ms-auto"
