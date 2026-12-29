@@ -104,7 +104,7 @@ const GOODS: readonly [string, readonly string[]][] = [
       "سیفون روشویی|400|3",
       "دوش حمام|1400|2",
       "چسب آکواریوم|220|5",
-      "بست فلزی|20|20",
+      "بست فلزی|60|20",
     ],
   ],
 ];
@@ -228,7 +228,8 @@ export function* shopDemo(today: string, base: string, scale: number): DemoRun {
   const perDollar = PER_DOLLAR[base] ?? 1;
   const unit = 10 ** scale;
   const step = perDollar >= 1000 ? 500 : 1;
-  const money = (cents: number) => BigInt(Math.round((cents * perDollar) / 100 / step) * step * unit);
+  // never rounded down to nothing: goods bought at no cost would show as all profit
+  const money = (cents: number) => BigInt(Math.max(1, Math.round((cents * perDollar) / 100 / step)) * step * unit);
   const day = (ago: number) => addDays(today, -ago);
   const made = function* (id: string, input: Record<string, unknown>): Generator<DemoCall, { id: string }, unknown> {
     return (yield { id, input }) as { id: string };

@@ -6,6 +6,7 @@ test("a new account goes straight to the setup, locks with its password and sign
   browser,
   baseURL,
 }) => {
+  // several full page loads, and it runs first: the dev server is still cold
   test.setTimeout(180_000);
   const password = "first-run-pass-for-e2e-1";
   // same stored language as the other specs, without their session
@@ -45,31 +46,26 @@ test("a new account goes straight to the setup, locks with its password and sign
 });
 
 test("a key is made, shown once and revoked", async ({ browser, baseURL }) => {
-  test.setTimeout(180_000);
-  // keys are part of Sales & Inventory only, so this needs a shop of its own
+  test.setTimeout(120_000);
   const ctx = await browser.newContext({ storageState: STORAGE_STATE, baseURL });
-  await ctx.clearCookies();
+  // keys belong to the shop edition, and the shared company is a gold one
   const slug = `keys-${Date.now().toString(36)}`;
-  const post = async (path: string, data: unknown) => {
-    const answer = await ctx.request.post(`/api/v1/${path}`, { headers: newClient(), data });
-    expect(answer.ok(), `${path}: ${await answer.text()}`).toBe(true);
-  };
-  await post("auth/signup", { email: `${slug}@example.test`, password: `Pw-${slug}`, display_name: "Shop Owner" });
-  await post("tenants", { slug, name: slug });
-  await post(`t/${slug}/cap/sb_setup.setup.complete`, {
-    company: { name: slug, city: "Erbil" },
-    profile: {
-      preset: "krg",
-      currency: "IQD",
-      second_currency: "USD",
-      calendar: "gregorian",
-      weight_unit: "gram",
-      mithqal_grams: "4.608",
-      rounding_minor: "250",
-      tax_rate_pct: "0",
-    },
-    edition_profile: "inventory",
+  const headers = newClient();
+  const signup = await ctx.request.post("/api/v1/auth/signup", {
+    headers,
+    data: { email: `${slug}@example.test`, password: `Pw-${slug}-keys`, display_name: "Owner" },
   });
+  expect(signup.ok(), await signup.text()).toBe(true);
+  expect((await ctx.request.post("/api/v1/tenants", { headers, data: { slug, name: slug } })).ok()).toBe(true);
+  const setup = await ctx.request.post(`/api/v1/t/${slug}/cap/sb_setup.setup.complete`, {
+    headers,
+    data: {
+      company: { name: slug, city: "Erbil" },
+      profile: { preset: "krg", currency: "IQD", second_currency: "USD", calendar: "gregorian", rounding_minor: "250" },
+      edition_profile: "inventory",
+    },
+  });
+  expect(setup.ok(), await setup.text()).toBe(true);
   await ctx.addInitScript((s) => localStorage.setItem("sarbast.sotun.workspace", s), slug);
   const page = await ctx.newPage();
   await page.goto("/settings/account");

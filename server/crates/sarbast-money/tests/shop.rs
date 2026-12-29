@@ -161,6 +161,17 @@ async fn a_dollar_invoice_is_paid_from_the_dinar_till() {
     .await;
     assert_eq!(paid(&h, &second).await, 5_000);
     assert_eq!(balance(&h, &s, "cash", s.books.iqd).await, 196_500);
+    // a screen may tell how much of the invoice the amount pays; that is kept, not the rate's sum
+    let third = sale(&h, &s, "S-3", "2026-01-03", s.books.usd, "10000").await;
+    exec(
+        &h,
+        "sb_money.payment.record",
+        json!({"kind": "receipt", "party_id": s.customer, "account_id": s.till,
+               "date": "2026-03-04", "amount_minor": "65500", "settle_rate": "1310",
+               "settle_minor": "5100", "invoice_ids": [third]}),
+    )
+    .await;
+    assert_eq!(paid(&h, &third).await, 5_100);
 }
 
 #[tokio::test]

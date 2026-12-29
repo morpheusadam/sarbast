@@ -91,7 +91,8 @@ export class SearchRunner<T> {
   query(raw: string): void {
     const query = raw.trim();
     // the recent people are already on their way: asking again would only throw that answer away
-    if (query === "" && this.state.query === "" && this.state.status === "loading") return;
+    // a cancelled call (an effect run twice) leaves no `ctl`, so it is asked again
+    if (query === "" && this.state.query === "" && this.state.status === "loading" && this.ctl) return;
     this.cancel();
     const need = this.opts.minChars();
     if (query !== "" && Array.from(query).length < need) {

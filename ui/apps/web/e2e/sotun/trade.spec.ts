@@ -41,6 +41,8 @@ test.describe("trade (real backend)", () => {
     // the sale is entered and posted on the screen
     await page.goto("/sales/new");
     await page.getByTestId("invoice-party").fill("E2E Trade buyer");
+    // the search is on the server: Enter only once it has answered
+    await expect(page.getByRole("option", { name: /E2E Trade buyer/ })).toBeVisible();
     await page.getByTestId("invoice-party").press("Enter");
     await page.getByTestId("line-item-0").fill(`E2E-G${stamp}`);
     await page.getByTestId("line-item-0").press("Enter");
