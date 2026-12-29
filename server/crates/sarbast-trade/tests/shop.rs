@@ -197,6 +197,8 @@ impl Shop {
 async fn lines_in_words_by_the_pack_with_their_own_tax_and_warehouse() {
     let Some(h) = harness!() else { return };
     let s = Shop::open(h).await;
+    // words-only lines belong to Sales & Inventory
+    s.as_shop_edition().await;
     let inv = s
         .save(json!({"kind": "sale", "party_id": s.customer, "post": true,
         "discount_minor": "1000",

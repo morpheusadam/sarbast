@@ -94,7 +94,7 @@ impl Shop {
         if shop.main.is_empty() {
             // the main warehouse is made by the first movement
             let inv = shop.buy("1", "1").await;
-            shop.call("sb_trade.invoice.void", json!({"id": inv["id"]}))
+            shop.call("sb_trade.invoice.void", json!({"id": inv["id"], "reason": "wrong"}))
                 .await
                 .expect("void");
             let back = shop.back.clone();
@@ -205,7 +205,14 @@ impl Shop {
 
     /// Balance of an account in base money.
     async fn base(&self, key: &str) -> i128 {
-        let filter = json!({"account": self.books.account(key).to_string()});
+        // the cheque accounts are not in the fixture: the books make them on first use
+        let ctx = self.h.ctx(&self.h.admin);
+        let found = Some(json!({ "system_key": key }));
+        let account = st::list(&ctx, "ledger", "account", found, &[], 1)
+            .await
+            .expect("accounts");
+        let account = st::id_of(account.first().expect("the account")).expect("id");
+        let filter = json!({"account": account.to_string()});
         self.lines_of(Some(filter))
             .await
             .iter()
@@ -287,7 +294,7 @@ async fn a_purchase_corrected_after_goods_were_sold_keeps_the_average_and_the_bo
     // a price typed ten times too high, sold from, then voided
     let typo = s.buy("10", "2000").await;
     s.sell("5", "3000").await;
-    s.must("sb_trade.invoice.void", json!({"id": typo["id"]}))
+    s.must("sb_trade.invoice.void", json!({"id": typo["id"], "reason": "wrong price"}))
         .await;
     s.inventory_matches_the_shelves().await;
     assert!(s.cost(&s.items[0]).await >= 0);
@@ -376,7 +383,7 @@ async fn a_paid_dollar_invoice_keeps_its_rate_and_leaves_nothing_behind() {
     assert_eq!(code, "invoice.edit.rate_paid");
     s.must(
         "sb_trade.invoice.void",
-        json!({"id": sold["id"], "with_payments": true}),
+        json!({"id": sold["id"], "with_payments": true, "reason": "wrong"}),
     )
     .await;
     assert_eq!(s.owes(&s.customer, s.books.usd).await, (0, 0));
@@ -747,7 +754,7 @@ async fn a_long_day_of_mixed_work_never_breaks_the_books() {
                     let r = s
                         .call(
                             "sb_trade.invoice.void",
-                            json!({"id": old, "with_payments": with}),
+                            json!({"id": old, "with_payments": with, "reason": "wrong"}),
                         )
                         .await;
                     if r.is_ok() {
@@ -914,7 +921,7 @@ async fn only_the_shop_books_what_a_voided_purchase_leaves_on_the_cost_account()
         s.save(json!({"kind": "sale", "party_id": s.customer, "lines": [line("10", "3000")]}))
             .await;
         let before = s.cost_entries().await;
-        s.must("sb_trade.invoice.void", json!({"id": typo["id"]}))
+        s.must("sb_trade.invoice.void", json!({"id": typo["id"], "reason": "wrong price"}))
             .await;
         assert_eq!(s.cost_entries().await > before, booked, "{profile}");
     }
