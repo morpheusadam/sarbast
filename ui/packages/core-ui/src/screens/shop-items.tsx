@@ -100,10 +100,12 @@ export function ShopItemsScreen() {
               </Button>
             </>
           )}
-          <Button variant="outline" onClick={labels} data-testid="item-labels">
-            <Printer aria-hidden />
-            {t("core.label.title")}
-          </Button>
+          {!reach || reach.commands.has("barcode-manager") ? (
+            <Button variant="outline" onClick={labels} data-testid="item-labels">
+              <Printer aria-hidden />
+              {t("core.label.title")}
+            </Button>
+          ) : null}
           {!reach || reach.commands.has("new-item") ? (
             <Button onClick={() => setCreating(true)} data-testid="item-new">
               <PackagePlus aria-hidden />
