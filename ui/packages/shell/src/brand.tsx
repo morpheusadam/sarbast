@@ -8,18 +8,25 @@ import { useQuery } from "@tanstack/react-query";
  * logo sees that instead. Decorative; the name is always next to it.
  */
 export function BrandMark({ className }: { className?: string }) {
+  // only a shop reads its logo: the sign-in screens draw the mark before there is any server connection
   const shop = useModules().profile?.id === "inventory";
-  const logo = useQuery({ ...capQuery(useCoreClient(), "core.art.get", {}), enabled: shop }).data?.logo;
-  if (shop && logo) {
-    return (
-      <img
-        src={logo}
-        alt=""
-        data-testid="brand-logo"
-        className={cn("size-8 shrink-0 rounded-lg bg-white object-contain p-0.5", className)}
-      />
-    );
-  }
+  return shop ? <ShopMark className={className} /> : <SarbastMark className={className} />;
+}
+
+function ShopMark({ className }: { className?: string }) {
+  const logo = useQuery(capQuery(useCoreClient(), "core.art.get", {})).data?.logo;
+  if (!logo) return <SarbastMark className={className} />;
+  return (
+    <img
+      src={logo}
+      alt=""
+      data-testid="brand-logo"
+      className={cn("size-8 shrink-0 rounded-lg bg-white object-contain p-0.5", className)}
+    />
+  );
+}
+
+function SarbastMark({ className }: { className?: string }) {
   return (
     <span
       aria-hidden
