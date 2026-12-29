@@ -104,7 +104,6 @@ fn month_floor(d: Date, n: i64, jalali: bool) -> Date {
 }
 
 async fn fetch(ctx: &Ctx, query: String, binds: &[String]) -> Result<Vec<PgRow>> {
-    let started = std::time::Instant::now();
     let mut tx = sql::read_tx(ctx).await?;
     // The row filter by tenant hides the real row counts from the planner, which then walks a
     // big join one row at a time; these sums are read whole, so hash them.
@@ -114,18 +113,12 @@ async fn fetch(ctx: &Ctx, query: String, binds: &[String]) -> Result<Vec<PgRow>>
     ] {
         sqlx::query(set).execute(tx.conn()).await?;
     }
-    let sql_text = query.clone();
     let mut q = sqlx::query(sqlx::AssertSqlSafe(query));
     for b in binds {
         q = q.bind(b.as_str());
     }
     let rows = q.fetch_all(tx.conn()).await?;
     tx.commit().await?;
-    eprintln!(
-        "QUERY {} ms: {}",
-        started.elapsed().as_millis(),
-        &sql_text[..sql_text.len().min(90)]
-    );
     Ok(rows)
 }
 
@@ -949,9 +942,14 @@ pub async fn shop(ctx: &Ctx, input: &Value) -> Result<Value> {
         if !can.sales {
             return Result::<_>::Ok(None);
         }
-        let days = sales_days(ctx, &b, since, until, &ask).await?;
-        let debts = owed(ctx, &b, "sale", &ask).await?;
-        Ok(Some((days, debts)))
+        Ok(Some(sales_days(ctx, &b, since, until, &ask).await?))
+    };
+    // the heaviest read of a big shop, so it has a lane of its own
+    let owing = async {
+        if !can.sales {
+            return Result::<_>::Ok(Vec::new());
+        }
+        owed(ctx, &b, "sale", &ask).await
     };
     let ranking = async {
         if !can.sales {
@@ -993,8 +991,8 @@ pub async fn shop(ctx: &Ctx, input: &Value) -> Result<Value> {
         }
         Result::<_>::Ok(part)
     };
-    let (tallies, selling, ranking, books, funds, goods) =
-        tokio::try_join!(tallies, selling, ranking, books, funds, goods)?;
+    let (tallies, selling, owing, ranking, books, funds, goods) =
+        tokio::try_join!(tallies, selling, owing, ranking, books, funds, goods)?;
 
     let mut out = Map::new();
     out.insert("today".into(), util::fmt_date(today).into());
@@ -1007,7 +1005,7 @@ pub async fn shop(ctx: &Ctx, input: &Value) -> Result<Value> {
     out.extend(funds);
     out.extend(goods);
     let mut sales = None;
-    if let Some(((days, invoices, other), debts)) = selling {
+    if let Some((days, invoices, other)) = selling {
         out.insert(
             "sales".into(),
             json!({
@@ -1021,10 +1019,10 @@ pub async fn shop(ctx: &Ctx, input: &Value) -> Result<Value> {
         );
         out.insert(
             "debts".into(),
-            unpaid(&b, &debts, today - Duration::days(1)),
+            unpaid(&b, &owing, today - Duration::days(1)),
         );
         if let Some((top, mut states)) = ranking {
-            states["overdue"] = debts
+            states["overdue"] = owing
                 .iter()
                 .filter(|d| d.inside && d.due < today)
                 .map(|d| d.count)
