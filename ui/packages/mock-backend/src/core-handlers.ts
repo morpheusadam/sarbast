@@ -161,7 +161,10 @@ type Out<K extends keyof CoreCapabilityTable> = CoreCapabilityTable[K]["output"]
 type BookId = "core.ledger.page" | `core.journal.draft_${"list" | "save" | "post" | "delete"}`;
 
 /** `core.sms.*` panel settings and the backup history live in `sms-mock.ts`, registered beside these. */
-type SmsId = Exclude<keyof ReturnType<typeof smsHandlers>, "core.sms.set_status">;
+type SmsId = Exclude<
+  keyof ReturnType<typeof smsHandlers>,
+  "core.sms.set_status" | "core.portal.registration_approve" | "core.portal.registration_reject"
+>;
 /** The paged lists live in their own mock files. */
 type PeopleId = `core.party.${"page" | "next_code" | "card" | "documents" | "debts" | "followups"}`;
 export type CoreHandlers = {

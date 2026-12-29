@@ -322,7 +322,11 @@ fn test_base() -> Option<String> {
 }
 
 /// One HTTP call: a POST with a body, or a GET without one. Returns the status and the answer.
-async fn call(url: &str, headers: &[(&str, String)], body: Option<String>) -> Result<(u16, String), Failure> {
+async fn call(
+    url: &str,
+    headers: &[(&str, String)],
+    body: Option<String>,
+) -> Result<(u16, String), Failure> {
     let client = client()?;
     let mut call = match body {
         Some(body) => client.post(url).body(body),
@@ -348,8 +352,8 @@ pub async fn send(a: &Account, m: &Outgoing) -> Result<String, Failure> {
     let base = test_base();
     let r = request(a, m, base.as_deref());
     let (status, body) = call(&r.url, &r.headers, Some(r.body)).await?;
-    let receipt = receipt(&a.provider, status, &body)
-        .ok_or_else(|| Failure::Rejected(masked(a, &body)))?;
+    let receipt =
+        receipt(&a.provider, status, &body).ok_or_else(|| Failure::Rejected(masked(a, &body)))?;
     if let Some(r) = phonebook_request(a, m, base.as_deref()) {
         // the message has gone: a phonebook that refuses does not undo it
         let _ = call(&r.url, &r.headers, Some(r.body)).await;
@@ -424,7 +428,10 @@ mod tests {
     fn own_names_and_the_phonebook() {
         let mut m = outgoing("debt");
         m.named = true;
-        m.vars = vec![("token2".into(), "A B".into()), ("client".into(), "x".into())];
+        m.vars = vec![
+            ("token2".into(), "A B".into()),
+            ("client".into(), "x".into()),
+        ];
         let lookup = request(&account("kavenegar"), &m, None);
         assert!(lookup.body.contains("token2=A%E2%80%8CB"));
         let sms = request(&account("smsir"), &m, None);
@@ -433,7 +440,11 @@ mod tests {
         assert!(!request(&ip, &m, None).body.contains("phonebook"));
         assert!(phonebook_request(&ip, &outgoing(""), None).is_none());
         ip.phonebook = "77".into();
-        assert!(request(&ip, &m, None).body.contains("\"phonebook\":{\"id\":77"));
+        assert!(
+            request(&ip, &m, None)
+                .body
+                .contains("\"phonebook\":{\"id\":77")
+        );
         let add = phonebook_request(&ip, &outgoing(""), None).expect("add");
         assert!(add.url.ends_with("/add-list-new") && add.body.contains("\"77\""));
     }

@@ -247,7 +247,11 @@ async fn due_debts_are_written_once_and_sent_only_through_a_panel() {
 
     let lists = exec(&h, &a, "sb_party.sms.catalog", json!({})).await;
     assert_eq!(lists["senders"], json!(["+983000000"]));
-    assert_eq!(lists["patterns"].as_array().map(Vec::len), Some(1), "{lists}");
+    assert_eq!(
+        lists["patterns"].as_array().map(Vec::len),
+        Some(1),
+        "{lists}"
+    );
     assert_eq!(lists["patterns"][0]["vars"], json!(["who"]));
     assert_eq!(lists["error"], "rejected");
     assert!(!lists.to_string().contains("test-key"));
@@ -276,11 +280,15 @@ async fn due_debts_are_written_once_and_sent_only_through_a_panel() {
     )
     .await;
     assert_eq!(tried["status"], "sent");
-    let last: Value = serde_json::from_str(panel.lock().expect("lock").last().expect("sent"))
-        .expect("json");
+    let last: Value =
+        serde_json::from_str(panel.lock().expect("lock").last().expect("sent")).expect("json");
     assert_eq!(last["code"], "ok1");
     assert_eq!(last["params"].as_object().map(|m| m.len()), Some(1));
-    assert!(last["params"]["who"].as_str().is_some_and(|n| !n.is_empty()));
+    assert!(
+        last["params"]["who"]
+            .as_str()
+            .is_some_and(|n| !n.is_empty())
+    );
     // the owner's own number is not filed in the phonebook
     assert!(last.get("phonebook").is_none());
     sarbast_party::smsgw_live::set_test_base(None);

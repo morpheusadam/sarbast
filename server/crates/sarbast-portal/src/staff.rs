@@ -472,7 +472,9 @@ pub(crate) async fn registration_approve(ctx: &Ctx, input: Value) -> Result<Valu
     require_shop(ctx).await?;
     let mut out = sotun_engine::unit(ctx, Box::pin(accept_in_unit(ctx, &input))).await?;
     // after the approval is kept: a message that cannot be written never undoes it
-    let party = out["party_id"].as_str().and_then(|p| Uuid::parse_str(p).ok());
+    let party = out["party_id"]
+        .as_str()
+        .and_then(|p| Uuid::parse_str(p).ok());
     if let Some(party) = party {
         out["message"] = json!(queued(
             sms_events::notify(ctx, "approved", party, &[]).await

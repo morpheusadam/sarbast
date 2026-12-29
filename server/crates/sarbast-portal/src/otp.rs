@@ -182,7 +182,12 @@ mod tests {
         sent(&mut c, "1", "a", t);
         assert_eq!(c.issue(shop, "1", "a", t), Issue::Wait);
         for i in 1..PER_NUMBER {
-            sent(&mut c, "1", "a", t + step * u32::try_from(i).expect("small"));
+            sent(
+                &mut c,
+                "1",
+                "a",
+                t + step * u32::try_from(i).expect("small"),
+            );
         }
         assert_eq!(c.issue(shop, "1", "b", t + step * 9), Issue::Limit);
         for i in PER_NUMBER..PER_ADDRESS {

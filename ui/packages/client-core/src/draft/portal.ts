@@ -73,8 +73,12 @@ export interface PortalCapabilities {
     { status: PortalStatus },
     { items: PortalRegistration[]; pending: number }
   >;
-  "core.portal.registration_approve": CapabilitySpec<{ id: string; name?: string }, { party_id: string }>;
-  "core.portal.registration_reject": CapabilitySpec<{ id: string; reason: string }, Ok>;
+  "core.portal.registration_approve": CapabilitySpec<
+    { id: string; name?: string },
+    { party_id: string; message?: boolean }
+  >;
+  /** `message`: a text message telling the customer is waiting to be sent. */
+  "core.portal.registration_reject": CapabilitySpec<{ id: string; reason: string }, Ok & { message?: boolean }>;
   "core.portal.settings": CapabilitySpec<Empty, PortalSettings>;
   /** A missing key leaves the setting; `register` "new" makes a new sign-up link, "off" closes it. */
   "core.portal.settings_save": CapabilitySpec<{ public_url?: string; register?: "new" | "off" }, PortalSettings>;

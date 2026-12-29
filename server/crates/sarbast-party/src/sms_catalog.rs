@@ -49,7 +49,9 @@ fn lines(v: &Value, named: bool, out: &mut Vec<String>) {
             if named
                 && let Some(s) = word(v)
                 && (4..=20).contains(&s.len())
-                && s.trim_start_matches('+').bytes().all(|b| b.is_ascii_digit())
+                && s.trim_start_matches('+')
+                    .bytes()
+                    .all(|b| b.is_ascii_digit())
                 && !out.contains(&s)
             {
                 out.push(s);
@@ -180,14 +182,18 @@ pub async fn get(ctx: &Ctx, _input: Value) -> Result<Value> {
         Vec::new()
     };
     let books = if has_books {
-        keep(ippanel(&a, "/v1/api/phonebooks/list-new").await.map(|rows| {
-            rows.iter()
-                .filter_map(|r| {
-                    Some(json!({ "id": word(&r["id"])?,
+        keep(
+            ippanel(&a, "/v1/api/phonebooks/list-new")
+                .await
+                .map(|rows| {
+                    rows.iter()
+                        .filter_map(|r| {
+                            Some(json!({ "id": word(&r["id"])?,
                                  "name": word(&r["title"]).unwrap_or_default() }))
-                })
-                .collect()
-        }))
+                        })
+                        .collect()
+                }),
+        )
     } else {
         Vec::new()
     };

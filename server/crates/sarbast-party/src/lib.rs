@@ -382,8 +382,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_party.sms.catalog", "Lists of the SMS panel", strict(&[]))
-                .describe("Sender lines, patterns and phonebooks, as far as the panel offers them."),
+            CapabilityDescriptor::query(
+                "sb_party.sms.catalog",
+                "Lists of the SMS panel",
+                strict(&[]),
+            )
+            .describe("Sender lines, patterns and phonebooks, as far as the panel offers them."),
             handler(|ctx: Ctx, input: Value| async move { sms_catalog::get(&ctx, input).await }),
         );
         sarbast_posting::strict::capability(

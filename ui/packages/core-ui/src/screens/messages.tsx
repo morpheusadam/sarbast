@@ -124,9 +124,12 @@ function Message({ message }: { message: SmsMessage }) {
   return (
     <li className="flex flex-col gap-2 border-b border-border py-3 last:border-0" data-testid="sms-row">
       <div className="flex flex-wrap items-center gap-2">
-        <Link to="/contacts/$id" params={{ id: message.party_id }} className="font-medium hover:underline">
-          {message.party_name}
-        </Link>
+        {/* a refused sign-up has a text message but no contact */}
+        {message.party_id ? (
+          <Link to="/contacts/$id" params={{ id: message.party_id }} className="font-medium hover:underline">
+            {message.party_name}
+          </Link>
+        ) : null}
         <bdi dir="ltr" className="text-small text-muted-foreground">
           {message.phone}
         </bdi>

@@ -798,11 +798,7 @@ async fn a_sign_up_proves_its_number_and_the_shop_answers_by_text() {
         text.chars().filter(char::is_ascii_digit).collect()
     };
     let wrong = |code: &str| {
-        if code == "000000" {
-            "000001"
-        } else {
-            "000000"
-        }
+        if code == "000000" { "000001" } else { "000000" }
     };
 
     let (status, body) = post("09350000002", "").await;

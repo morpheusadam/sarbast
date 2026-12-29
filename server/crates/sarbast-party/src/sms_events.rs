@@ -177,7 +177,9 @@ fn pattern_values(
     let mut named: Vec<(String, String)> = slots
         .iter()
         .filter_map(|(theirs, ours)| {
-            let (_, v) = stored.iter().find(|(k, _)| k.trim_start_matches('~') == ours)?;
+            let (_, v) = stored
+                .iter()
+                .find(|(k, _)| k.trim_start_matches('~') == ours)?;
             Some((theirs.clone(), v.clone()))
         })
         .collect();

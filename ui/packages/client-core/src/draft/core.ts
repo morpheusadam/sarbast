@@ -389,7 +389,11 @@ export type SmsEventKey =
   | "instalment_due"
   | "approved"
   | "rejected"
-  | "birthday";
+  | "birthday"
+  | "otp";
+
+/** The values a message text can name. */
+export type SmsWord = "name" | "shop" | "amount" | "number" | "date" | "code";
 
 /** The shop's SMS panel. The key is never sent back, only a hint of it. */
 export interface SmsConfig {
@@ -397,6 +401,8 @@ export interface SmsConfig {
   provider: SmsProviderCode;
   username: string;
   sender: string;
+  /** The provider's phonebook new recipients are added to; empty = none. */
+  phonebook: string;
   key_hint: string;
   from_hour: number;
   to_hour: number;
@@ -412,6 +418,20 @@ export interface SmsEvent {
   body: string;
   default_body: string;
   pattern: string;
+  /** The approved pattern's own variable name, pointing at our value. */
+  slots: Record<string, SmsWord>;
+}
+
+export type SmsOffer = "senders" | "patterns" | "phonebooks";
+
+/** What the shop's account at the provider holds; `offers` says what that provider can list. */
+export interface SmsCatalog {
+  offers: Record<SmsOffer, boolean>;
+  senders: string[];
+  patterns: { code: string; title: string; text: string; vars: string[] }[];
+  phonebooks: { id: string; name: string }[];
+  error: "" | "offline" | "no_answer" | "rejected";
+  answer: string;
 }
 
 export interface SmsLogRow {
@@ -2662,7 +2682,7 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   >;
   "core.sms.events": CapabilitySpec<Empty, SmsEvent[]>;
   "core.sms.event_save": CapabilitySpec<
-    { key: SmsEventKey; on: boolean; body: string; pattern: string },
+    { key: SmsEventKey; on: boolean; body: string; pattern: string; slots?: Record<string, SmsWord> },
     { ok: boolean }
   >;
   "core.sms.preview": CapabilitySpec<{ key: SmsEventKey; body: string }, { text: string }>;
@@ -2673,7 +2693,12 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   /** Writes the messages that are due now and sends the waiting ones. */
   "core.sms.sweep": CapabilitySpec<Empty, { created: number; sent: number; failed: number }>;
   "core.sms.send": CapabilitySpec<{ id: string }, { status: SmsMessage["status"] }>;
-  "core.sms.test": CapabilitySpec<{ phone: string }, { status: "sent" | "failed"; error: string; answer: string }>;
+  /** With `key`, that event's own text or pattern is sent, filled with example values. */
+  "core.sms.test": CapabilitySpec<
+    { phone: string; key?: SmsEventKey },
+    { status: "sent" | "failed"; error: string; answer: string }
+  >;
+  "core.sms.catalog": CapabilitySpec<Empty, SmsCatalog>;
   "core.sms.opt_state": CapabilitySpec<{ party_id: string }, { off: boolean }>;
   "core.sms.opt_out": CapabilitySpec<{ party_id: string; off: boolean }, { ok: boolean }>;
   /** A backup kept on the server or computer, next to the automatic ones. */
