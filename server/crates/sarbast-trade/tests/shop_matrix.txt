@@ -66,6 +66,9 @@ sb_ledger.report.profit_loss accountant viewer
 sb_ledger.report.trial_balance accountant viewer
 sb_ledger.unit.list seller keeper accountant viewer
 sb_ledger.unit.save
+sb_ledger.year.close
+sb_ledger.year.list cashier seller keeper accountant viewer
+sb_money.account.delete accountant
 sb_money.account.list cashier seller accountant viewer
 sb_money.account.save accountant
 sb_money.bank.list accountant
@@ -157,6 +160,7 @@ sb_party.party.statement seller accountant viewer
 sb_party.party.update seller accountant
 sb_party.party.use_rebuild accountant
 sb_party.party.value_dates seller accountant viewer
+sb_party.sms.catalog
 sb_party.sms.config accountant
 sb_party.sms.config_save
 sb_party.sms.event_save
@@ -164,6 +168,7 @@ sb_party.sms.events accountant
 sb_party.sms.list accountant
 sb_party.sms.log accountant
 sb_party.sms.opt_out accountant
+sb_party.sms.opt_state accountant
 sb_party.sms.preview accountant
 sb_party.sms.queue accountant
 sb_party.sms.send accountant

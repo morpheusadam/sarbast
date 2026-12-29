@@ -305,12 +305,13 @@ async fn a_purchase_corrected_after_goods_were_sold_keeps_the_average_and_the_bo
 
     // a price typed ten times too high, sold from, then voided
     let typo = s.buy("10", "2000").await;
-    s.sell("2", "3000").await;
-    s.must(
-        "sb_trade.invoice.void",
-        json!({"id": typo["id"], "reason": "wrong"}),
-    )
-    .await;
+    s.sell("5", "3000").await;
+    // seven are left of the ten it brought: taking them back waits for more on the shelf
+    let void = json!({"id": typo["id"], "reason": "wrong price"});
+    let short = s.call("sb_trade.invoice.void", void.clone()).await;
+    assert_eq!(short.expect_err("gone out").code, "insufficient_stock");
+    s.buy("5", "200").await;
+    s.must("sb_trade.invoice.void", void).await;
     s.inventory_matches_the_shelves().await;
     assert!(s.cost(&s.items[0]).await >= 0);
 }
@@ -365,7 +366,8 @@ async fn a_corrected_sale_keeps_the_cost_it_was_sold_at() {
     let s = Shop::open(h).await;
     s.buy("10", "100").await;
     let sold = s.sell("5", "1000").await;
-    s.buy("10", "300").await;
+    // ten units worth 2000 afterwards: an average in whole money, so the shelf can match
+    s.buy("5", "400").await;
     s.save(
         json!({"kind": "sale", "party_id": s.customer, "replaces": sold["id"],
                   "lines": [s.line("5", "900")]}),
@@ -398,7 +400,7 @@ async fn a_paid_dollar_invoice_keeps_its_rate_and_leaves_nothing_behind() {
     assert_eq!(code, "invoice.edit.rate_paid");
     s.must(
         "sb_trade.invoice.void",
-        json!({"id": sold["id"], "reason": "wrong", "with_payments": true}),
+        json!({"id": sold["id"], "with_payments": true, "reason": "wrong"}),
     )
     .await;
     assert_eq!(s.owes(&s.customer, s.books.usd).await, (0, 0));
@@ -783,7 +785,7 @@ async fn a_long_day_of_mixed_work_never_breaks_the_books() {
                     let r = s
                         .call(
                             "sb_trade.invoice.void",
-                            json!({"id": old, "reason": "wrong", "with_payments": with}),
+                            json!({"id": old, "with_payments": with, "reason": "wrong"}),
                         )
                         .await;
                     if r.is_ok() {

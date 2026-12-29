@@ -2,6 +2,7 @@
 //! query, odd entries show up once in the inbox and stay dismissed, and instalments, the pay
 //! terminal and the customer club answer for an inventory company.
 
+use sarbast_posting::st;
 use sarbast_testkit::harness;
 use serde_json::{Value, json};
 
@@ -177,16 +178,33 @@ async fn a_shop_asks_checks_and_collects() {
     );
 
     // Goods priced in dollars answer in home money, and not at all without a rate.
-    call(
+    let scale = id(&call(
         "sb_stock.item.create",
         json!({
             "name": "ترازو", "code": "U1", "category": "", "unit": "piece",
             "price_minor": "1000", "price_unit": "USD",
-            "cost_minor": "800", "cost_unit": "USD",
+            "cost_minor": "800",
             "reorder_level": "0", "opening_qty": "2",
         }),
     )
-    .await;
+    .await);
+    // A shop converts a dollar buy price as it is typed, so only a record from elsewhere
+    // still carries its cost in dollars.
+    let ctx = h.ctx(&a);
+    let row = st::get(&ctx, "stock", "item", scale.parse().expect("id"))
+        .await
+        .expect("item");
+    st::update(
+        &ctx,
+        "stock",
+        "item",
+        scale.parse().expect("id"),
+        st::version_of(&row),
+        &st::rec(json!({ "cost_unit": "USD" })),
+        &[],
+    )
+    .await
+    .expect("dollar cost");
     let ask = |q: &'static str| call("sb_setup.assistant.ask", json!({ "question": q }));
     assert_eq!(ask("قیمت ترازو چنده").await["key"], "item_price_no_rate");
     assert_eq!(ask("ارزش موجودی انبار").await["key"], "stock_value_partial");
