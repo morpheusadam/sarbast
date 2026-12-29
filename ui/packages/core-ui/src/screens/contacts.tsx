@@ -59,6 +59,8 @@ import {
 import { amountError, Facts, FormDialog, Panel, Screen, SelectField, plainAmount, TextField, toMinor } from "../ui";
 import { FxRateBlock, NO_FX, type FxState, useTypedBase } from "../fx";
 import { MasterDialog } from "./master-lists";
+import { PortalLinkButton } from "./portal-link";
+import { PortalWaiting } from "./portal-waiting";
 import { useAltT, useTemplateLabels } from "./template-hotkey";
 import { MessageDialog } from "./messages";
 import { AccountHintDialog } from "./party-hint";
@@ -1094,6 +1096,7 @@ export function ContactsScreen() {
         </>
       }
     >
+      <PortalWaiting />
       <PartySplit>
         <p className="rounded-xl border border-dashed p-8 text-center text-muted-foreground">
           {t("core.contact.pick")}
@@ -1403,6 +1406,7 @@ export function ContactScreen() {
               {t(p.kind === "supplier" ? "core.action.pay" : "core.action.receive")}
             </Button>
           ) : null}
+          {p && (p.kind === "customer" || p.kind === "both") ? <PortalLinkButton partyId={p.id} /> : null}
           <NewContactButton onClick={() => setCreating(true)} />
         </>
       }

@@ -19,12 +19,12 @@ use sotun_types::{Door, Error, FieldError, Result};
 use sqlx::PgPool;
 
 /// Area keys, in plugin order. Capability ids are `sb_<key>.*`.
-pub const AREAS: [&str; 8] = [
-    "party", "ledger", "setup", "stock", "trade", "money", "gold", "import",
+pub const AREAS: [&str; 9] = [
+    "party", "ledger", "setup", "stock", "trade", "money", "gold", "import", "portal",
 ];
 
 /// The policy file of each area crate, in [`AREAS`] order.
-const AREA_POLICIES: [(&str, &str); 12] = [
+const AREA_POLICIES: [(&str, &str); 13] = [
     ("party", sarbast_party::POLICIES),
     ("ledger", sarbast_ledger::POLICIES),
     ("setup", sarbast_setup::POLICIES),
@@ -37,6 +37,7 @@ const AREA_POLICIES: [(&str, &str); 12] = [
     ("assist", sarbast_nlu::POLICIES),
     ("excel", sarbast_excel::POLICIES),
     ("import", sarbast_import::POLICIES),
+    ("portal", sarbast_portal::POLICIES),
 ];
 
 /// `server/apps` of this checkout (resolved at compile time, so tests and `cargo run` work from
@@ -136,6 +137,7 @@ pub fn build_kernel(cfg: &Config, pool: &PgPool) -> Result<Kernel> {
         .plugin(sarbast_aidraft::Plugin)
         .plugin(sarbast_excel::Plugin)
         .plugin(sarbast_import::Plugin)
+        .plugin(sarbast_portal::Plugin)
         .build()
 }
 
@@ -260,11 +262,16 @@ pub async fn serve(cfg: Config) -> Result<()> {
     tracing::info!(bind = %cfg.bind, "sarbast listening");
     axum::serve(
         listener,
-        router_with(state, limits).into_make_service_with_connect_info::<std::net::SocketAddr>(),
+        router(state, limits).into_make_service_with_connect_info::<std::net::SocketAddr>(),
     )
     .with_graceful_shutdown(sotun_server::shutdown())
     .await
     .map_err(|e| Error::internal().detail(e.to_string()))
+}
+
+/// Every route this server answers: Sotun's API and web app, and the public customer pages.
+pub fn router(state: AppState, limits: Limits) -> axum::Router {
+    router_with(state.clone(), limits).merge(sarbast_portal::router(state))
 }
 
 #[cfg(test)]

@@ -12,6 +12,7 @@ export const SHOP_REPORT_GROUPS: Readonly<Record<string, readonly string[]>> = {
   ],
   my_goods: [
     "stock_valuation",
+    "stock_movement",
     "item_performance",
     "purchases_by_item",
     "purchases_by_supplier",
@@ -46,4 +47,5 @@ export const SHOP_ONLY_REPORTS: readonly string[] = [
   "expenses_by_category",
   "unpaid_invoices",
   "account_balances",
+  "stock_movement",
 ];

@@ -1,3 +1,4 @@
+import { PortalWaiting } from "./portal-waiting";
 import { type ExchangePosition, type MoneyAccount, type PaymentDoc, type ShopPaymentDoc } from "@sarbast/client-core";
 import { baseUnit, useFormat, useT } from "@sarbast/i18n";
 import { Amount, Button, cn, type DataColumn, DataTable, QueryState, StatusChip } from "@sarbast/ui-kit";
@@ -252,6 +253,7 @@ export function MoneyScreen() {
         </>
       }
     >
+      <PortalWaiting />
       <QueryState
         pending={accounts.isPending}
         error={accounts.error ? errorText(accounts.error) : null}

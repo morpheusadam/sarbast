@@ -30,6 +30,7 @@ import { aiHandlers } from "./ai-mock";
 import { artHandlers } from "./art-mock";
 import { excelImportHandlers } from "./excel-import-mock";
 import { shopStockHandlers, stockMovement } from "./shop-stock-mock";
+import { portalHandlers } from "./portal-mock";
 import { itemExtras, openItem, stockHandlers } from "./stock-mock";
 import { inUnits } from "./shop-mock";
 import { type Store, editionOf, nextNumber, today } from "./store";
@@ -3423,6 +3424,7 @@ export function coreHandlers(store: Store): CoreHandlers {
     ...stockHandlers(store, fail),
     ...artHandlers(store, fail),
     ...shopStockHandlers(store, fail),
+    ...portalHandlers(store, fail),
     "core.excel.export": ({ as }) => ({
       export_id: "mock-export",
       folder: "Sarbast-Excel/mock",

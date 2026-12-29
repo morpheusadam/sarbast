@@ -1,0 +1,13 @@
+title: { en: Customer link, fa: لینک مشتری }
+audit_values: true
+display: expires_at
+sort: [-created_at]
+fields:
+  # sha-256 of the secret half of the address; the secret itself is never stored
+  token_hash: { type: string, max: 64, required: true, unique: true }
+  party: { type: ref, to: party.party, on_delete: set_null, index: true }
+  registration: { type: ref, to: registration, on_delete: set_null, index: true }
+  expires_at: { type: string, max: 40, required: true }
+  revoked_at: { type: string, max: 40 }
+  last_opened_at: { type: string, max: 40 }
+  preview: { type: bool, default: false }

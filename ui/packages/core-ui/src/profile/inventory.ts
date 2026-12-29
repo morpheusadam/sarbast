@@ -43,6 +43,7 @@ export const inventoryProfile: EditionProfile = {
     section("parties", "core.menu.parties", [
       route("contacts", "/contacts"),
       cmd("new-contact", "core.action.new_contact"),
+      route("portal", "/portal"),
     ]),
     section("treasury", "core.menu.treasury", [
       route("money", "/money"),

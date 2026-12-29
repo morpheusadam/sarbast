@@ -77,6 +77,7 @@ sarbast-setup = { path = "crates/sarbast-setup" }
 sarbast-stock = { path = "crates/sarbast-stock" }
 sarbast-trade = { path = "crates/sarbast-trade" }
 sarbast-money = { path = "crates/sarbast-money" }
+sarbast-portal = { path = "crates/sarbast-portal" }
 sarbast-gold = { path = "crates/sarbast-gold" }
 sarbast-host = { path = "crates/sarbast-host" }
 sarbast-import = { path = "crates/sarbast-import" }

@@ -4,6 +4,7 @@
  * (Money.minor), quantities and weights are DecStr. User-facing texts that the
  * server produces travel as codes + params; screens translate them.
  */
+import type { PortalCapabilities } from "./portal";
 import type { CapabilitySpec, DecStr, IntStr, IsoDate, Money } from "./index";
 import type { ShopStockTable } from "./shop-stock";
 
@@ -2184,7 +2185,7 @@ type Empty = Record<string, never>;
 type Done = { id: string; number: string };
 
 /** Core capabilities of the v0.1 web UI (mock backend implements all of them). */
-export interface CoreCapabilityTable extends ShopStockTable {
+export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities {
   "core.system.hello": CapabilitySpec<Empty, SystemHello>;
   "core.system.update": CapabilitySpec<Empty, UpdateInfo>;
   "core.session.unlock": CapabilitySpec<{ pin: string }, { ok: boolean }>;

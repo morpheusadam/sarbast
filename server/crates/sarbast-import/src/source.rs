@@ -187,7 +187,11 @@ tables! {
         customer_id: Option<i64>, r#type: String, amount: Decimal, description: Option<String>,
         currency: Option<String>,
     }
-    "payment_claims" claims Claim { id: i64, company_id: i64, status: String }
+    "payment_claims" claims Claim {
+        id: i64, company_id: i64, status: String, invoice_id: Option<i64>, amount: Decimal,
+        method: String, reference: Option<String>, payment_date: Option<String>,
+        check_due_date: Option<String>, notes: Option<String>,
+    }
 }
 
 /// A file read to its end.

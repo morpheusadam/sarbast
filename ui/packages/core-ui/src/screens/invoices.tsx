@@ -63,6 +63,7 @@ import { InvoiceForm } from "./invoice-entry";
 import { PrintSheet } from "./print";
 import { ReturnDialog } from "./return-dialog";
 import { useShop, warehouseName } from "../shop";
+import { PortalLinkButton } from "./portal-link";
 import { ShopInvoiceEdit, ShopInvoiceNew } from "./shop-invoice";
 import { ShopChequeActions, ShopFinalize, ShopMoves, ShopShare } from "./shop-invoice-view";
 import { ShopInvoiceList } from "./shop-invoices";
@@ -447,6 +448,7 @@ function InvoiceView({ kind }: { kind: Kind }) {
               {t("core.invoice.print")}
               <Kbd className="max-md:hidden">{KEYS.print.label}</Kbd>
             </Button>
+            {kind === "sale" && d.party_id && d.status === "posted" ? <PortalLinkButton partyId={d.party_id} /> : null}
             {shop && !isReturn && d.status !== "void" ? (
               <Button variant="outline" render={<Link to={`${base[kind]}/${id}/edit`} />} data-testid="invoice-edit">
                 <PenLine aria-hidden />
