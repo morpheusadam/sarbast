@@ -128,7 +128,8 @@ test("first day: the shop, its money, its goods and its people", async () => {
     "/sales/new",
     "/expenses",
     "/stock/count",
-  ]) await visit(path);
+  ])
+    await visit(path);
 
   // money at the start: 5,000,000 in the drawer, 10,000,000 in the bank
   await visit("/opening");
