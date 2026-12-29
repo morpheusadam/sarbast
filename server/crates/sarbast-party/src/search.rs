@@ -109,7 +109,7 @@ pub async fn ensure_norms(ctx: &Ctx) -> Result<()> {
         for (k, v) in norm_fields(&name, &refs) {
             patch.insert(k.into(), v);
         }
-        st::update(
+        let filled = st::update(
             ctx,
             "party",
             "party",
@@ -118,7 +118,12 @@ pub async fn ensure_norms(ctx: &Ctx) -> Result<()> {
             &patch,
             NORM_ENGINE,
         )
-        .await?;
+        .await;
+        // two searches at once race to fill the same row: the other one's copy is as good
+        match filled {
+            Err(e) if e.code != "stale_version" => return Err(e),
+            _ => {}
+        }
     }
     Ok(())
 }
