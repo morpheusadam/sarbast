@@ -9,8 +9,7 @@ use sqlx::Row;
 use time::{Date, Duration};
 
 use sarbast_ledger::accounts::sums;
-use sarbast_money::common::is_code;
-use sarbast_posting::{Code, jalali, sql, st};
+use sarbast_posting::{jalali, sql, st};
 
 use crate::desk;
 use crate::util::{self, num};
@@ -335,16 +334,23 @@ async fn in_base(ctx: &Ctx, unit: &str, amount: i128, day: Date) -> Result<Optio
     if unit.is_empty() {
         return Ok(Some(amount));
     }
-    let Some(found) = st::find_one(ctx, "ledger", "unit", json!({ "code": unit })).await? else {
+    let day = util::fmt_date(day);
+    let Some(rate) = sarbast_money::rates::table_rate(ctx, unit, &day, None).await? else {
         return Ok(None);
     };
-    let base = sarbast_money::common::base_unit(ctx).await?;
-    let input = json!({ "date": util::fmt_date(day), "accept_stale": true });
-    match sarbast_money::rates::resolve(ctx, &input, st::id_of(&found)?, unit, base, amount).await {
-        Ok(frozen) => Ok(Some(frozen.base_minor)),
-        Err(e) if is_code(&e, Code::RateMissing) => Ok(None),
-        Err(e) => Err(e),
-    }
+    // A currency only priced in, never held, has no ledger unit yet: it gets the usual decimals.
+    let scale = match st::find_one(ctx, "ledger", "unit", json!({ "code": unit })).await? {
+        Some(u) => sarbast_money::rates::scale_of(ctx, st::id_of(&u)?).await?,
+        None if crate::settings::SCALE_2.contains(&unit) => 2,
+        None => 0,
+    };
+    let base_scale = match sarbast_money::common::base_unit(ctx).await? {
+        Some(id) => sarbast_money::rates::scale_of(ctx, id).await?,
+        None => 0,
+    };
+    Ok(sarbast_posting::fx::convert(
+        amount, scale, rate, base_scale,
+    ))
 }
 
 async fn named(ctx: &Ctx, app: &str, model: &str, q: &str) -> Result<Option<(String, String)>> {
