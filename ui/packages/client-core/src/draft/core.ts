@@ -5,6 +5,7 @@
  * server produces travel as codes + params; screens translate them.
  */
 import type { CapabilitySpec, DecStr, IntStr, IsoDate, Money } from "./index";
+import type { ShopDashboard, ShopDashboardInput } from "./shop-dashboard";
 
 export type DocStatus = "draft" | "posted" | "void";
 export type PayStatus = "unpaid" | "partial" | "paid";
@@ -1995,6 +1996,7 @@ export interface CoreCapabilityTable {
   >;
   "core.home.desk": CapabilitySpec<Empty, HomeDesk>;
   "core.dashboard.get": CapabilitySpec<Empty, Dashboard>;
+  "core.dashboard.shop": CapabilitySpec<ShopDashboardInput, ShopDashboard>;
   /** `all` also returns hidden parties. */
   /** `all` adds hidden parties; `staff` adds employees to `kind: "all"`. */
   "core.party.list": CapabilitySpec<

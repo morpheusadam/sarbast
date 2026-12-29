@@ -16,6 +16,8 @@ export async function openApp(
           localStorage.clear();
           localStorage.setItem("sarbast.locale", l);
           localStorage.setItem("sarbast.mock.edition", e);
+          // the specs that use this helper read the rows of the shared demo
+          localStorage.setItem("sarbast.mock.demo", "classic");
           localStorage.setItem("sarbast.prefs", JSON.stringify({ state: { theme: t }, version: 0 }));
           sessionStorage.setItem("e2e-init", "1");
         }

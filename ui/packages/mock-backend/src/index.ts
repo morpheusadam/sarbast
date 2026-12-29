@@ -5,7 +5,9 @@
  */
 import { type CallOptions, errorEnvelope, type ErrorEnvelope, type Result, type Transport } from "@sarbast/client-core";
 import { coreHandlers, fail, MOCK_BACKEND_MARKER, mockConvert, MockFailure } from "./core-handlers";
+import { dashboardHandler } from "./dash-mock";
 import { shopHandlers } from "./shop-mock";
+import { seedShop } from "./shop-seed";
 import { goldHandlers } from "./gold-handlers";
 import { addBackStore } from "./stock-mock";
 import { createStore } from "./store";
@@ -26,6 +28,8 @@ export interface MockOptions {
   /** The company's fixed edition; the demo shop is a gold shop. Tests of another edition's layout pick theirs here. */
   /** The demo company's edition; "unset" = a company from before editions existed (tests of every screen). */
   edition?: "general" | "inventory" | "gold" | "unset";
+  /** With edition "inventory": fill it with the household goods shop instead of the shared gold-shop rows. */
+  demo?: "shop";
 }
 
 export class MockTransport implements Transport {
@@ -51,8 +55,10 @@ export class MockTransport implements Transport {
     this.#handlers = {
       ...core,
       ...goldHandlers(store),
+      "core.dashboard.shop": dashboardHandler(store, core),
       ...(options.edition === "inventory" ? shopHandlers(store, core, mockConvert, fail) : {}),
     } as unknown as Record<string, Handler>;
+    if (options.edition === "inventory" && options.demo === "shop") seedShop(store, this.#handlers, options.fresh);
   }
 
   async call(id: string, input: unknown, options: CallOptions = {}): Promise<Result<unknown>> {

@@ -1,8 +1,9 @@
-import { isoDate } from "@sarbast/client-core";
+import { capCall, isoDate, shopDemo, useCoreClient } from "@sarbast/client-core";
 import { currencyScale, baseUnit, useT } from "@sarbast/i18n";
 import { Button, Input, useToast } from "@sarbast/ui-kit";
 import { useEffect, useRef, useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText, workingDate } from "../lib";
+import { useShop } from "../shop";
 import {
   DEMO_PARTIES,
   demoLines,
@@ -44,6 +45,18 @@ export function SampleBanner() {
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const filling = useRef(false);
+  const shop = useShop();
+  const client = useCoreClient();
+
+  /** The Sales & Inventory sample: a whole household goods shop, made call by call. */
+  const fillShop = async () => {
+    const run = shopDemo(workingDate(), baseUnit(), currencyScale(baseUnit()));
+    let sent: unknown;
+    for (let step = run.next(); !step.done; step = run.next(sent)) {
+      const { id, input } = step.value;
+      sent = await capCall(client, id as never, input as never, { idempotencyKey: crypto.randomUUID() });
+    }
+  };
 
   const current = list.data?.find((c) => c.current);
   const state = loadSample(localStorage);
@@ -54,6 +67,12 @@ export function SampleBanner() {
     if (!current || state.seed !== current.slug || filling.current) return;
     filling.current = true;
     void (async () => {
+      if (shop) {
+        await fillShop();
+        saveSample(localStorage, seeded(loadSample(localStorage)));
+        window.location.reload();
+        return;
+      }
       const ids = new Map<string, string>();
       for (const p of DEMO_PARTIES) {
         const made = await createParty.mutateAsync({
@@ -110,6 +129,7 @@ export function SampleBanner() {
       className="mb-3 flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3"
     >
       <p className="font-medium">{t("core.sample.banner")}</p>
+      {shop && state.seed === current.slug ? <p data-testid="sample-filling">{t("core.shophome.filling")}</p> : null}
       {asking ? (
         <div className="flex flex-wrap items-end gap-2">
           <Input
