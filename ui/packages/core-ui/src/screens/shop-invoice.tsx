@@ -298,8 +298,7 @@ function ShopInvoiceForm({
   // an edit keeps the discount its points bought, as the server does
   const clubKept =
     old?.status === "posted" && old.party_id === partyId && !owed ? BigInt(old.club_discount?.minor ?? "0") : 0n;
-  const clubOff =
-    clubKept || (clubOn && clubPts ? BigInt(clubPts) * BigInt(clubRule?.redeem_per ?? "0") : 0n);
+  const clubOff = clubKept || (clubOn && clubPts ? BigInt(clubPts) * BigInt(clubRule?.redeem_per ?? "0") : 0n);
   // points come off after the other discounts, from the first line on, as the server takes them
   let clubLeft = clubOff;
   const before = invoiceSum(
