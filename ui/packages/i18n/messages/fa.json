@@ -5863,5 +5863,6 @@
   "core.papers.sample.item_one": "چراغ رومیزی",
   "core.papers.sample.item_two": "صندلی اداری",
   "core.papers.sample.note": "تحویل در محل فروشگاه.",
-  "core.papers.sample.address": "خیابان نمونه، پلاک ۱"
+  "core.papers.sample.address": "خیابان نمونه، پلاک ۱",
+  "core.zhmeryar.note.skipped_picture": "{count} تصویر (لوگو، امضا یا مهر) بزرگ بود یا PNG، JPEG یا WebP نبود. آن‌ها را دوباره در تنظیمات > شرکت بارگذاری کنید."
 }

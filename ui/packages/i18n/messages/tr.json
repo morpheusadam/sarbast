@@ -5863,5 +5863,6 @@
   "core.papers.sample.item_one": "Masa lambası",
   "core.papers.sample.item_two": "Ofis koltuğu",
   "core.papers.sample.note": "Dükkân kapısında teslim edildi.",
-  "core.papers.sample.address": "Örnek Sokak No: 1"
+  "core.papers.sample.address": "Örnek Sokak No: 1",
+  "core.zhmeryar.note.skipped_picture": "{count} resim (logo, imza veya kaşe) çok büyüktü ya da PNG, JPEG veya WebP değildi. Ayarlar > Şirket bölümünden yeniden yükleyin."
 }

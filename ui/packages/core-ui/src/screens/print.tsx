@@ -31,7 +31,7 @@ import { Fragment, type ReactNode, useId, useState } from "react";
 import { flushSync } from "react-dom";
 import { useCoreQuery, useErrorText, useMoney } from "../lib";
 import { PaperFrame } from "../papers/frame";
-import { ShopInvoice } from "../papers/invoice";
+import { ShopInvoiceView } from "../papers/invoice";
 import { ShopPage } from "../papers/page";
 import { usePrintGate } from "../print-lock";
 import { savePaperAsPdf } from "../report-print";
@@ -173,7 +173,7 @@ export function InvoiceDocument({
   const shop = useShop();
   const roll = layout.paper === "80mm";
   if (shop) {
-    return <ShopInvoice invoice={d} company={company} layout={layout} className={className} />;
+    return <ShopInvoiceView invoice={d} company={company} layout={layout} className={className} />;
   }
   const heading = (
     <>
@@ -621,6 +621,8 @@ export function PrintScreen() {
   const shop = useShop();
   const gate = usePrintGate(layout.lock);
   const rule = useShopPageRule();
+  // a paper printed before the settings arrive would miss the seller
+  const ready = !!d && !settings.isPending;
   const back = d ? `${d.kind.startsWith("sale") ? "/sales" : "/purchases"}/${d.id}` : "/sales";
 
   return (
@@ -634,7 +636,7 @@ export function PrintScreen() {
           {shop ? (
             <Button
               variant="outline"
-              disabled={!d}
+              disabled={!ready}
               onClick={() => gate(() => savePaperAsPdf(`invoice-${d?.number}`))}
               data-testid="paper-pdf"
             >
@@ -642,7 +644,7 @@ export function PrintScreen() {
               {t("core.papers.save_pdf")}
             </Button>
           ) : null}
-          <Button onClick={doPrint} disabled={!d}>
+          <Button onClick={doPrint} disabled={!ready}>
             <Printer aria-hidden />
             {t("core.invoice.print")}
           </Button>

@@ -385,6 +385,25 @@ async fn a_saved_invoice_is_changed_by_a_new_version() {
 }
 
 #[tokio::test]
+async fn a_reprinted_invoice_keeps_the_balance_of_its_own_day() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    let sale = |qty: &str| {
+        json!({"kind": "sale", "party_id": s.customer, "post": true,
+            "lines": [s.cups(qty, "100")]})
+    };
+    let mut paid = sale("3");
+    paid["payments"] = json!([{"account_id": s.till, "amount_minor": "100", "method": "cash"}]);
+    let first = s.save(sale("2")).await;
+    let second = s.save(paid).await;
+    s.save(sale("5")).await;
+    let previous = |v: Value| v["buyer"]["previous"]["minor"].clone();
+    assert_eq!(previous(s.get(&first["id"]).await), "0");
+    // its own payment and the later sale are not "before" it
+    assert_eq!(previous(s.get(&second["id"]).await), "200");
+}
+
+#[tokio::test]
 async fn a_debt_owed_in_dollars_is_paid_in_either_money() {
     let Some(h) = harness!() else { return };
     let s = Shop::open(h).await;
@@ -401,6 +420,9 @@ async fn a_debt_owed_in_dollars_is_paid_in_either_money() {
     assert_eq!(inv["paid_doc"]["minor"], "2000");
     assert_eq!(inv["paid"]["minor"], "26000");
     assert_eq!(inv["lines"][0]["input"]["unit_price_minor"], "500");
+    // the paper speaks dollars, and nothing was owed before this invoice
+    let told = s.get(&inv["id"]).await["buyer"]["previous"].clone();
+    assert_eq!(told, json!({"unit": "USD", "minor": "0"}), "{told}");
     // the rest in dinars at another rate: 42,000 at 1400 is $30.00
     let pay = json!({"kind": "receipt", "party_id": s.customer, "invoice_id": inv["id"],
         "date": "2026-03-10", "account_id": s.till, "amount_minor": "42000", "method": "cash"});

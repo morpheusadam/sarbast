@@ -5863,5 +5863,6 @@
   "core.papers.sample.item_one": "Desk lamp",
   "core.papers.sample.item_two": "Office chair",
   "core.papers.sample.note": "Delivered to the shop door.",
-  "core.papers.sample.address": "Example street, no. 1"
+  "core.papers.sample.address": "Example street, no. 1",
+  "core.zhmeryar.note.skipped_picture": "{count} pictures (logo, signature or stamp) were too large or not PNG, JPEG or WebP. Upload them again in Settings > Company."
 }

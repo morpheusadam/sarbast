@@ -5863,5 +5863,6 @@
   "core.papers.sample.item_one": "Lampe de bureau",
   "core.papers.sample.item_two": "Chaise de bureau",
   "core.papers.sample.note": "Livré à la porte de la boutique.",
-  "core.papers.sample.address": "1, rue de l'Exemple"
+  "core.papers.sample.address": "1, rue de l'Exemple",
+  "core.zhmeryar.note.skipped_picture": "{count} images (logo, signature ou cachet) étaient trop lourdes ou ni PNG, ni JPEG, ni WebP. Ajoutez-les de nouveau dans Réglages > Entreprise."
 }

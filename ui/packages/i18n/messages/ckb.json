@@ -5863,5 +5863,6 @@
   "core.papers.sample.item_one": "چرای سەر مێز",
   "core.papers.sample.item_two": "کورسی نووسینگە",
   "core.papers.sample.note": "لە دەرگای دوکان ڕادەست کرا.",
-  "core.papers.sample.address": "شەقامی نموونە، ژمارە ١"
+  "core.papers.sample.address": "شەقامی نموونە، ژمارە ١",
+  "core.zhmeryar.note.skipped_picture": "{count} وێنە (لۆگۆ، واژوو یان مۆر) زۆر گەورە بوو یان PNG، JPEG یان WebP نەبوو. دووبارە لە ڕێکخستنەکان > کۆمپانیا باریان بکە."
 }

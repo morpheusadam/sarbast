@@ -183,6 +183,7 @@ function Preview({ settings, layout }: { settings: Settings; layout: PrintSettin
   ) => ({
     item_id: id,
     item_name: name,
+    item_code: id === "a" ? "1001" : "1002",
     unit: "piece" as const,
     qty: qty as Invoice["lines"][number]["qty"],
     unit_price: money(price),
@@ -198,6 +199,12 @@ function Preview({ settings, layout }: { settings: Settings; layout: PrintSettin
     due_date: today,
     party_id: "sample",
     party_name: t("core.papers.sample.buyer"),
+    buyer: {
+      phone: "09350000001",
+      address: t("core.papers.sample.address"),
+      city: "",
+      previous: money("1000000"),
+    },
     status: "posted",
     pay_status: "partial",
     lines: [
@@ -215,24 +222,7 @@ function Preview({ settings, layout }: { settings: Settings; layout: PrintSettin
   return (
     <div data-testid="papers-preview">
       <PaperFrame paper={layout.paper}>
-        <ShopInvoiceView
-          invoice={sample}
-          company={settings.company}
-          layout={layout}
-          buyer={{
-            name: sample.party_name,
-            phone: "09350000001",
-            address: t("core.papers.sample.address"),
-            city: "",
-            balance: money("1314000"),
-          }}
-          items={
-            new Map([
-              ["a", { code: "1001", unit: "piece" }],
-              ["b", { code: "1002", unit: "piece" }],
-            ])
-          }
-        />
+        <ShopInvoiceView invoice={sample} company={settings.company} layout={layout} />
       </PaperFrame>
     </div>
   );

@@ -64,6 +64,44 @@ pub async fn balances_by_unit(
     Ok(out)
 }
 
+/// What one party owed in one unit just before `entry`, in the order a statement lists entries
+/// (date, then time posted), or now without an entry. Only live entries count (a reversed one and
+/// its reversal are left out together); `skip` names sources that do not count (the payments of the
+/// document the entry belongs to).
+pub async fn balance_before(
+    ctx: &Ctx,
+    party: Uuid,
+    unit: &str,
+    entry: Option<Uuid>,
+    skip: &[String],
+) -> Result<i128> {
+    let jl = sql::table(ctx, "ledger", "journal_line")?;
+    let je = sql::table(ctx, "ledger", "journal_entry")?;
+    let acc = sql::table(ctx, "ledger", "account")?;
+    let un = sql::table(ctx, "ledger", "unit")?;
+    let q = format!(
+        "select coalesce(sum(l.debit_minor - l.credit_minor), 0)::text \
+         from {jl} l join {je} e on e.id = l.entry join {acc} a on a.id = l.account \
+         join {un} u on u.id = l.unit \
+         where l.party = $1 and u.code::text = $2 and l.archived_at is null \
+           and e.archived_at is null and e.state = 'posted' and e.reverses is null \
+           and a.system_key in ('ar', 'ap') \
+           and ($3::uuid is null or (e.date, e.created_at, e.id) < \
+                (select x.date, x.created_at, x.id from {je} x where x.id = $3)) \
+           and not (split_part(coalesce(e.source_id, ''), ':', 1) = any($4))"
+    );
+    let mut tx = sql::read_tx(ctx).await?;
+    let n: String = sqlx::query_scalar(sqlx::AssertSqlSafe(q))
+        .bind(party)
+        .bind(unit)
+        .bind(entry)
+        .bind(skip.to_vec())
+        .fetch_one(tx.conn())
+        .await?;
+    tx.commit().await?;
+    Ok(n.parse().unwrap_or(0))
+}
+
 /// The base-unit cell of each party (receivable minus payable, base minor units; positive means
 /// the party owes us). Foreign units have their own cells in [`balances_by_unit`], so a USD debt
 /// is never mixed into this number (D6).
