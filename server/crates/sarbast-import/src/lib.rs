@@ -149,11 +149,11 @@ async fn before(ctx: &Ctx, key: &str) -> Result<Option<sotun_store::Record>> {
 
 /// Parse the file and show what is in it.
 async fn read(ctx: &Ctx, i: &Value) -> Result<Value> {
-    // someone else's file takes seconds: wait for it before asking the person to try again
-    let _slot = tokio::time::timeout(std::time::Duration::from_secs(30), READING.acquire())
+    // a file is usually read in seconds: wait for a turn before sending its owner away
+    let _slot = tokio::time::timeout(Duration::from_secs(20), READING.acquire())
         .await
         .ok()
-        .and_then(|slot| slot.ok())
+        .and_then(std::result::Result::ok)
         .ok_or_else(|| refuse("import.busy", "other files are being read"))?;
     let data = base64::engine::general_purpose::STANDARD
         .decode(text(i, "data"))
