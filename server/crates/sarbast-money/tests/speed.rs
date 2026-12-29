@@ -148,7 +148,11 @@ async fn copy(
     }
 }
 
-harness!(every_screen_of_a_large_shop_answers, h, {
+#[tokio::test]
+async fn every_screen_of_a_large_shop_answers() {
+    let Some(h) = harness!() else {
+        return;
+    };
     let invoices: u32 = std::env::var("SPEED_INVOICES")
         .ok()
         .and_then(|v| v.parse().ok())
@@ -373,4 +377,4 @@ harness!(every_screen_of_a_large_shop_answers, h, {
     )
     .await;
     assert!(lopsided.is_empty(), "{lopsided:?}");
-});
+}
