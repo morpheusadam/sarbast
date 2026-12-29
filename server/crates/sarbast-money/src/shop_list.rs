@@ -1,0 +1,269 @@
+//! `sb_money.payment.page`: receipts, payments and transfers of a period, found, paged and summed
+//! by the database, each with the invoice it settles and the state of its cheque.
+
+use std::collections::{HashMap, HashSet};
+
+use sarbast_posting::{Code, sql, st};
+use serde_json::{Value, json};
+use sotun_kernel::Ctx;
+use sotun_types::Result;
+use sqlx::Row;
+use uuid::Uuid;
+
+use crate::common::*;
+use crate::payments::{account_names, payment_row, transfer_row};
+
+/// Letters people type in more than one way, and the one they are compared as.
+const FROM: &str = "يىئكةۀأإآؤ۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩";
+const TO: &str = "یییکههاااو01234567890123456789";
+
+/// Typed words as a `like` pattern, in one form of each Persian or Arabic letter and digit.
+pub(crate) fn pattern(text: &str) -> String {
+    let plain: String = text
+        .to_lowercase()
+        .chars()
+        .filter(|c| *c != '\u{200c}')
+        .map(|c| {
+            FROM.chars()
+                .position(|f| f == c)
+                .and_then(|i| TO.chars().nth(i))
+                .unwrap_or(c)
+        })
+        .collect();
+    let plain = plain
+        .replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_");
+    format!("%{plain}%")
+}
+
+/// The same folding done by the database on a column.
+pub(crate) fn folded(column: &str) -> String {
+    format!("replace(translate(lower(coalesce({column}, '')), '{FROM}', '{TO}'), '\u{200c}', '')")
+}
+
+/// A checked date input, empty when not given.
+pub(crate) fn date_of(input: &Value, k: &str) -> Result<String> {
+    match in_str(input, k) {
+        Some(d) => sarbast_posting::posting::check_date(d)
+            .map_err(|_| field_err(Code::Validation, k, "validation", "bad date")),
+        None => Ok(String::new()),
+    }
+}
+
+/// `limit` and `offset` of a page.
+pub(crate) fn window(input: &Value) -> (i64, i64) {
+    let int = |k: &str, or: i64, max: i64| {
+        input
+            .get(k)
+            .and_then(Value::as_i64)
+            .unwrap_or(or)
+            .clamp(0, max)
+    };
+    (int("limit", 50, 200), int("offset", 0, i64::MAX))
+}
+
+/// A sum read as text, in minor units.
+pub(crate) fn whole(s: &str) -> i128 {
+    s.split('.')
+        .next()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0)
+}
+
+/// `{from?, to?, kind?, method?, account_id?, party_id?, search?, limit?, offset?}` ->
+/// `{rows, count, totals: {received, paid}}`.
+pub async fn page(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let text = |k: &str| in_str(input, k).unwrap_or("").to_string();
+    let binds = [
+        date_of(input, "from")?,
+        date_of(input, "to")?,
+        text("kind"),
+        text("method"),
+        text("account_id"),
+        text("party_id"),
+        in_str(input, "search").map(pattern).unwrap_or_default(),
+    ];
+    let payments = sql::table(ctx, APP, "payment")?;
+    let transfers = sql::table(ctx, APP, "transfer")?;
+    let parties = sql::table(ctx, "party", "party")?;
+    let invoices = sql::table(ctx, "trade", "invoice")?;
+    let found = format!(
+        "with x as ( \
+           select p.id, false as moved, p.\"date\" as d, p.number as n, p.created_at as c, \
+                  p.kind::text as kind, p.method::text as method, p.state::text as state, \
+                  p.cash_account::text as a1, '' as a2, coalesce(p.party::text, '') as party, \
+                  coalesce(nullif(p.base_minor, 0), p.amount_minor) as worth, \
+                  coalesce(i.number, '') as invoice_no, coalesce(i.kind::text, '') as invoice_kind, \
+                  concat_ws(' ', p.number, pa.name, p.reference, p.memo, i.number) as words \
+           from {payments} p left join {parties} pa on pa.id = p.party \
+                left join {invoices} i on i.id = p.invoice \
+           where p.archived_at is null \
+           union all \
+           select t.id, true, t.\"date\", t.number, t.created_at, 'transfer', 'transfer', \
+                  t.state::text, t.from_account::text, t.to_account::text, '', t.amount_minor, '', '', \
+                  concat_ws(' ', t.number, t.memo) \
+           from {transfers} t where t.archived_at is null \
+         ), f as ( \
+           select * from x \
+           where ($1 = '' or d >= nullif($1, '')::date) and ($2 = '' or d <= nullif($2, '')::date) \
+             and ($3 = '' or kind = $3) and ($4 = '' or method = $4) \
+             and ($5 = '' or a1 = $5 or a2 = $5) and ($6 = '' or party = $6) \
+             and ($7 = '' or {words} like $7) \
+         )",
+        words = folded("words"),
+    );
+    let (limit, offset) = window(input);
+    let sums = format!(
+        "{found} select count(*) as n, \
+           coalesce(sum(worth) filter (where kind = 'receipt' and state = 'posted'), 0)::text as got, \
+           coalesce(sum(worth) filter (where kind = 'payment' and state = 'posted'), 0)::text as gave \
+         from f"
+    );
+    let ids = format!(
+        "{found} select id, moved, invoice_no, invoice_kind from f order by d desc, c desc \
+         limit {limit} offset {offset}"
+    );
+    let mut tx = sql::read_tx(ctx).await?;
+    let mut q = sqlx::query(sqlx::AssertSqlSafe(sums));
+    for b in &binds {
+        q = q.bind(b);
+    }
+    let sums = q.fetch_one(tx.conn()).await?;
+    let mut q = sqlx::query(sqlx::AssertSqlSafe(ids));
+    for b in &binds {
+        q = q.bind(b);
+    }
+    let found: Vec<(Uuid, bool, String, String)> = q
+        .fetch_all(tx.conn())
+        .await?
+        .iter()
+        .map(|r| {
+            (
+                r.get("id"),
+                r.get("moved"),
+                r.get("invoice_no"),
+                r.get("invoice_kind"),
+            )
+        })
+        .collect();
+    tx.commit().await?;
+
+    let ids_of = |moved: bool| -> Vec<String> {
+        found
+            .iter()
+            .filter(|f| f.1 == moved)
+            .map(|f| f.0.to_string())
+            .collect()
+    };
+    let mut records = HashMap::new();
+    for (model, ids) in [("payment", ids_of(false)), ("transfer", ids_of(true))] {
+        if ids.is_empty() {
+            continue;
+        }
+        let filter = json!({ "id": { "in": ids } });
+        for r in st::list_all(ctx, APP, model, Some(filter), &[]).await? {
+            records.insert(st::id_of(&r)?, r);
+        }
+    }
+    let accs = account_names(ctx).await?;
+    let parties: Vec<Uuid> = records
+        .values()
+        .filter_map(|r| st::uuid_of(r, "party"))
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect();
+    let names = party_names(ctx, &parties).await?;
+
+    // a cheque split over several invoices is filed with the first part
+    let owner = |id: &Uuid| {
+        records
+            .get(id)
+            .and_then(|r| st::uuid_of(r, "batch"))
+            .unwrap_or(*id)
+    };
+    let owners: Vec<String> = found.iter().map(|f| owner(&f.0).to_string()).collect();
+    let mut cheques = HashMap::new();
+    if !owners.is_empty() {
+        let filter = json!({ "or": [
+            { "payment": { "in": owners } },
+            { "endorse_payment": { "in": owners } }
+        ] });
+        for c in st::list_all(ctx, APP, "cheque", Some(filter), &[]).await? {
+            for k in ["payment", "endorse_payment"] {
+                if let Some(p) = st::uuid_of(&c, k) {
+                    cheques.insert(p, c.clone());
+                }
+            }
+        }
+    }
+
+    // an amount split over several invoices is corrected as a whole: tell its total and invoices
+    let batches: Vec<String> = records
+        .values()
+        .filter_map(|r| st::str_of(r, "batch").filter(|b| !b.is_empty()))
+        .map(str::to_string)
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect();
+    let mut split: HashMap<String, (i128, Vec<Uuid>)> = HashMap::new();
+    if !batches.is_empty() {
+        let filter = json!({ "batch": { "in": batches } });
+        for r in st::list_all(ctx, APP, "payment", Some(filter), &[]).await? {
+            let e = split
+                .entry(st::str_of(&r, "batch").unwrap_or("").to_string())
+                .or_default();
+            e.0 += st::minor_of(&r, "amount_minor");
+            e.1.extend(st::uuid_of(&r, "invoice"));
+        }
+    }
+
+    let mut units = Units::default();
+    let mut rows = Vec::with_capacity(found.len());
+    for (id, moved, invoice_no, invoice_kind) in &found {
+        let Some(r) = records.get(id) else { continue };
+        let mut row = if *moved {
+            transfer_row(ctx, r, &accs, &mut units).await?.2
+        } else {
+            payment_row(ctx, r, &names, &accs, &mut units).await?.2
+        };
+        let part_of = st::str_of(r, "batch").and_then(|b| split.get(b));
+        if let Some((total, invoices)) = part_of {
+            let unit = row["amount"]["unit"].as_str().unwrap_or("").to_string();
+            row["batch_amount"] = money(&unit, *total);
+            row["batch_invoice_ids"] = json!(invoices);
+        }
+        if !invoice_no.is_empty() {
+            row["invoice_number"] = json!(invoice_no);
+            row["invoice_kind"] = json!(invoice_kind);
+        }
+        if let Some(c) = cheques.get(&owner(id)) {
+            row["cheque_status"] = json!(st::str_of(c, "status").unwrap_or(""));
+            row["cheque_due"] = json!(st::str_of(c, "due_date").unwrap_or(""));
+            row["cheque_bank"] = json!(st::str_of(c, "bank").unwrap_or(""));
+        }
+        rows.push(row);
+    }
+    let base = match base_unit(ctx).await? {
+        Some(u) => units.code(ctx, u).await?,
+        None => String::new(),
+    };
+    Ok(json!({
+        "rows": rows,
+        "count": sums.get::<i64, _>("n"),
+        "totals": {
+            "received": money(&base, whole(&sums.get::<String, _>("got"))),
+            "paid": money(&base, whole(&sums.get::<String, _>("gave"))),
+        },
+    }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn typed_words_are_folded_and_escaped() {
+        assert_eq!(pattern("علي ۱۲ %"), "%علی 12 \\%%");
+    }
+}

@@ -22,6 +22,15 @@ export function baseEquivalent(amountMinor: bigint, unit: string, rate: string, 
   return num >= 0n ? (num + half) / den : -((-num + half) / den);
 }
 
+/** The other way: what a base amount is worth in `unit` at `rate` (base units per 1 unit). */
+export function fromBase(baseMinor: bigint, unit: string, rate: string, base: string): bigint | null {
+  const r = parseRate(rate);
+  if (!r) return null;
+  const num = baseMinor * 10n ** BigInt(r.frac) * 10n ** BigInt(currencyScale(unit));
+  const den = r.digits * 10n ** BigInt(currencyScale(base));
+  return (num + den / 2n) / den;
+}
+
 /** Currency codes, most recently used first (then the rest in their given order). */
 export function recentFirst(codes: string[], recent: string[]): string[] {
   const seen = new Set<string>();

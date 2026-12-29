@@ -185,7 +185,7 @@ async fn count_account(ctx: &Ctx, input: &Value) -> Result<CashAcc> {
 }
 
 /// Denominations from the company's country profile (`data.denominations`), else the default.
-async fn denominations(ctx: &Ctx) -> Result<Vec<String>> {
+pub(crate) async fn denominations(ctx: &Ctx) -> Result<Vec<String>> {
     let code = company(ctx)
         .await?
         .and_then(|c| st::str_of(&c, "country_profile").map(str::to_string));

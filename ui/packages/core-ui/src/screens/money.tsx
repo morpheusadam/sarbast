@@ -1,4 +1,4 @@
-import { type ExchangePosition, type MoneyAccount, type PaymentDoc } from "@sarbast/client-core";
+import { type ExchangePosition, type MoneyAccount, type PaymentDoc, type ShopPaymentDoc } from "@sarbast/client-core";
 import { baseUnit, useFormat, useT } from "@sarbast/i18n";
 import { Amount, Button, cn, type DataColumn, DataTable, QueryState, StatusChip } from "@sarbast/ui-kit";
 import { useNavigate, useSearch } from "@tanstack/react-router";
@@ -14,6 +14,8 @@ import {
   Wallet,
 } from "lucide-react";
 import { useState } from "react";
+import { useShop } from "../shop";
+import { ShopMoneyList } from "./money-list";
 import { docStatusTone, workingDate, useCoreMutation, useCoreQuery, useErrorText, useMoney } from "../lib";
 import { ReceiptSheet } from "./print";
 import { ReasonDialog, Screen } from "../ui";
@@ -38,8 +40,12 @@ export function MoneyScreen() {
   const [banks, setBanks] = useState(false);
   const [printing, setPrinting] = useState<PaymentDoc | null>(null);
   const [voiding, setVoiding] = useState<PaymentDoc | null>(null);
+  const shop = useShop();
   const voidPayment = useCoreMutation("core.payment.void");
-  const list = useCoreQuery("core.money.list", {});
+  const voidTransfer = useCoreMutation("core.transfer.void");
+  const voidError = voidPayment.error ?? voidTransfer.error;
+  const [correcting, setCorrecting] = useState<ShopPaymentDoc | null>(null);
+  const list = useCoreQuery("core.money.list", {}, !shop);
   const exchange = useCoreQuery("core.exchange.position", {});
   const [picked, setDialog] = useState<Prefill | null>(null);
   const fromSearch: Prefill | null =
@@ -58,6 +64,28 @@ export function MoneyScreen() {
   // The account card in use narrows the movements below; "" shows every account.
   const [account, setAccount] = useState("");
   const rows = (list.data ?? []).filter((r) => !account || r.account_id === account);
+
+  /** Open the form again with what was saved; nothing changes until it is saved. */
+  const correct = (r: ShopPaymentDoc) => {
+    if (r.kind === "transfer") return setCorrecting(r);
+    setDialog({
+      kind: r.kind,
+      party: r.party_id ?? undefined,
+      replaces: {
+        id: r.id,
+        number: r.number,
+        date: r.date,
+        memo: r.memo ?? "",
+        method: r.method,
+        account: r.account_id,
+        amount: r.batch_amount ?? r.amount,
+        reference: r.reference,
+        due: r.cheque_due ?? "",
+        bank: r.cheque_bank ?? "",
+        invoices: r.batch_invoice_ids ?? (r.invoice_id ? [r.invoice_id] : []),
+      },
+    });
+  };
 
   const close = () => {
     setDialog(null);
@@ -297,51 +325,58 @@ export function MoneyScreen() {
           </p>
         </section>
       ) : null}
-      <QueryState
-        pending={list.isPending}
-        error={list.error ? errorText(list.error) : null}
-        onRetry={() => list.refetch()}
-        rows={8}
-      >
-        <DataTable
-          viewKey="money"
-          testId="money-table"
-          caption={t("core.money.title")}
-          columns={columns}
-          rows={rows}
-          rowId={(r) => r.id}
-          searchText={(r) => `${r.number} ${r.party_name} ${r.reference}`}
-          filters={[
-            {
-              id: "kind",
-              label: t("core.money.kind"),
-              value: (r) => r.kind,
-              options: (["receipt", "payment", "transfer"] as const).map((k) => ({
-                value: k,
-                label: t(`core.doc_type.${k}`),
-              })),
-            },
-            {
-              id: "method",
-              label: t("core.money.method"),
-              value: (r) => r.method,
-              options: METHODS.map((m) => ({ value: m, label: t(`core.method.${m}`) })),
-            },
-          ]}
-          initialSort={{ id: "date", desc: true }}
-          emptyText={t("core.money.empty")}
-        />
-      </QueryState>
+      {shop ? (
+        <ShopMoneyList account={account} onPrint={setPrinting} onVoid={setVoiding} onCorrect={correct} />
+      ) : (
+        <QueryState
+          pending={list.isPending}
+          error={list.error ? errorText(list.error) : null}
+          onRetry={() => list.refetch()}
+          rows={8}
+        >
+          <DataTable
+            viewKey="money"
+            testId="money-table"
+            caption={t("core.money.title")}
+            columns={columns}
+            rows={rows}
+            rowId={(r) => r.id}
+            searchText={(r) => `${r.number} ${r.party_name} ${r.reference}`}
+            filters={[
+              {
+                id: "kind",
+                label: t("core.money.kind"),
+                value: (r) => r.kind,
+                options: (["receipt", "payment", "transfer"] as const).map((k) => ({
+                  value: k,
+                  label: t(`core.doc_type.${k}`),
+                })),
+              },
+              {
+                id: "method",
+                label: t("core.money.method"),
+                value: (r) => r.method,
+                options: METHODS.map((m) => ({ value: m, label: t(`core.method.${m}`) })),
+              },
+            ]}
+            initialSort={{ id: "date", desc: true }}
+            emptyText={t("core.money.empty")}
+          />
+        </QueryState>
+      )}
       {voiding ? (
         <ReasonDialog
           title={t("core.document.void_title", { number: voiding.number })}
           description={t("core.document.cancel_body")}
           submitLabel={t("core.invoice.void")}
-          pending={voidPayment.isPending}
-          error={voidPayment.error ? errorText(voidPayment.error) : null}
+          pending={voidPayment.isPending || voidTransfer.isPending}
+          error={voidError ? errorText(voidError) : null}
           onClose={() => setVoiding(null)}
           onSubmit={(reason) =>
-            voidPayment.mutate({ id: voiding.id, date: workingDate(), reason }, { onSuccess: () => setVoiding(null) })
+            (voiding.kind === "transfer" ? voidTransfer : voidPayment).mutate(
+              { id: voiding.id, date: workingDate(), reason },
+              { onSuccess: () => setVoiding(null) },
+            )
           }
           testId="money-void-dialog"
         />
@@ -356,7 +391,20 @@ export function MoneyScreen() {
           onClose={() => setTransfer(false)}
         />
       ) : null}
-      {dialog ? <SettlePanel key={`${dialog.kind}-${dialog.invoice ?? ""}`} prefill={dialog} onClose={close} /> : null}
+      {correcting ? (
+        <TransferDialog
+          accounts={(accounts.data ?? []).filter((a) => a.active !== false)}
+          replaces={correcting}
+          onClose={() => setCorrecting(null)}
+        />
+      ) : null}
+      {dialog ? (
+        <SettlePanel
+          key={`${dialog.kind}-${dialog.invoice ?? ""}-${dialog.replaces?.id ?? ""}`}
+          prefill={dialog}
+          onClose={close}
+        />
+      ) : null}
     </Screen>
   );
 }

@@ -163,13 +163,14 @@ pub async fn set_status(ctx: &Ctx, input: &Value) -> Result<Value> {
     // bounced, or handed back to whoever gave it: the money it recorded is taken back
     if to == "bounced" || to == "returned" {
         // both sides come back: who gave the cheque and, if it was endorsed, who received it
-        for p in [
-            st::uuid_of(&r, "endorse_payment"),
-            st::uuid_of(&r, "payment"),
-        ]
-        .into_iter()
-        .flatten()
+        let mut parts = Vec::new();
+        for p in ["endorse_payment", "payment"]
+            .iter()
+            .filter_map(|k| st::uuid_of(&r, k))
         {
+            parts.extend(crate::shop_record::siblings(ctx, p).await?);
+        }
+        for p in parts {
             let pay = records::get(ctx, &sarbast_posting::records::PAYMENT, p).await?;
             if st::str_of(&pay, "state") == Some("posted") {
                 void_payment(ctx, p, &today(ctx).await?, None).await?;

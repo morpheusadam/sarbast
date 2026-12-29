@@ -1,4 +1,4 @@
 app: money
 version: 0.1.0
 title: { en: Money, fa: صندوق و بانک }
-depends_on: [party, ledger, setup, trade]
+depends_on: [party, ledger, setup, stock, trade]
