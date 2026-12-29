@@ -32,7 +32,7 @@ import {
   Sun,
 } from "lucide-react";
 import { useState } from "react";
-import { BrandMark } from "./brand";
+import { CompanyMark } from "./brand";
 import { SHORTCUTS, useOverlay } from "./overlays";
 import { PrefsPanel } from "./prefs-panel";
 import { usePrefs } from "./prefs";
@@ -197,7 +197,7 @@ export function Header({ title, navMode, compact }: { title: string; navMode: Na
       ) : null}
       {navMode !== "rail" ? (
         <Link to="/" className="flex items-center gap-2 rounded-lg" aria-label={t("shell.app.name")} data-geo="brand">
-          <BrandMark className="size-7" />
+          <CompanyMark className="size-7" />
         </Link>
       ) : null}
       <span className="min-w-0 truncate px-1 text-body font-semibold">{title}</span>

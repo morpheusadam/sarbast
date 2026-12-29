@@ -21,7 +21,7 @@ import {
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Building2, ChevronDown, ChevronsUpDown, Keyboard, Lock, LogOut, Settings, UserRound } from "lucide-react";
-import { BrandMark } from "./brand";
+import { CompanyMark } from "./brand";
 import { activeMenu, activeQuickMenu, groupedNav, type MenuEntry, type MenuLeaf, type QuickEntry } from "./nav";
 import { usePrefs } from "./prefs";
 import { SHORTCUTS, useOverlay } from "./overlays";
@@ -309,7 +309,7 @@ export function BrandBlock({ expanded }: { expanded: boolean }) {
       aria-label={expanded ? undefined : t("shell.app.name")}
       data-geo="brand"
     >
-      <BrandMark />
+      <CompanyMark />
       {expanded ? (
         <span className="flex min-w-0 flex-col leading-tight">
           <span className="text-body font-bold text-foreground">{t("shell.app.name")}</span>
