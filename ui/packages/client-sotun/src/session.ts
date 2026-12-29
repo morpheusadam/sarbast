@@ -115,9 +115,10 @@ export class SessionClient {
     return { ok: true, value: { workspace: { id, slug, name }, roles: [] } };
   }
 
-  select(workspace: Workspace | null): void {
+  select(workspace: Workspace | null, keep = true): void {
     this.#workspace = workspace;
-    remember(workspace?.slug ?? null);
+    // `keep: false` is a passing look (asking a company its name), not the person's choice
+    if (keep) remember(workspace?.slug ?? null);
   }
 
   /** The slug chosen last time in this browser, if any. */
