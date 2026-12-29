@@ -5803,5 +5803,18 @@
   "core.zhmeryar.col.sarbast": "Sarbast'ta",
   "core.zhmeryar.purchases_hint": "Zhmeryar ödenmemiş alışları tedarikçi bakiyesine katmıyordu. Sarbast katar; gerçek borcunuzu görürsünüz.",
   "core.zhmeryar.unknown_payer": "Bilinmeyen taraf (Zhmeryar)",
-  "kit.currency.irt": "Toman"
+  "kit.currency.irt": "Toman",
+  "core.shop.paid_on": "Ödeme tarihi",
+  "core.shop.save_quote": "Teklif olarak kaydet",
+  "core.shop.extra_add": "Nakliye, gümrük ve diğer masraflar",
+  "core.shop.extra_amount": "Ek masraflar",
+  "core.shop.extra_from": "Kime ödendi",
+  "core.shop.extra_seller": "Satıcı (bu faturaya eklenir)",
+  "core.shop.extra_hint": "Mallara değerine göre dağıtılır, böylece maliyete girer.",
+  "core.shop.warn_cost_hidden": "Lütfen bu fiyatı dükkân sahibine sorun.",
+  "core.shop.warn_zero": "Bu fiyattaki sıfırları kontrol edin.",
+  "core.shop.warn_far": "Bu ürünün her zamanki fiyatından çok farklı.",
+  "core.error.profile.currency_locked": "Defterlerde bu para birimiyle kayıt var, artık değiştirilemez.",
+  "core.error.invoice.extra.account_unit": "Ek masraflar yalnız ana para birimindeki hesaptan ödenir.",
+  "core.error.invoice.extra.no_stock": "Ek masraflar için en az bir stok ürünü gerekir."
 }

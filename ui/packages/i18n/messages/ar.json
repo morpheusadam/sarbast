@@ -5803,5 +5803,18 @@
   "core.zhmeryar.col.sarbast": "في سربست",
   "core.zhmeryar.purchases_hint": "لم يكن جمیریار يحسب المشتريات غير المدفوعة في رصيد المورد. سربست يحسبها لترى ما عليك فعلاً.",
   "core.zhmeryar.unknown_payer": "طرف غير معروف (جمیریار)",
-  "kit.currency.irt": "تومان"
+  "kit.currency.irt": "تومان",
+  "core.shop.paid_on": "تاريخ الدفع",
+  "core.shop.save_quote": "حفظ كعرض سعر",
+  "core.shop.extra_add": "الشحن والجمارك وتكاليف أخرى",
+  "core.shop.extra_amount": "تكاليف إضافية",
+  "core.shop.extra_from": "مدفوعة إلى",
+  "core.shop.extra_seller": "البائع (تضاف إلى هذه الفاتورة)",
+  "core.shop.extra_hint": "توزع على البضاعة حسب قيمتها لتدخل في تكلفتها.",
+  "core.shop.warn_cost_hidden": "يرجى التأكد من هذا السعر مع صاحب المحل.",
+  "core.shop.warn_zero": "تأكد من عدد الأصفار في هذا السعر.",
+  "core.shop.warn_far": "يختلف كثيرا عن السعر المعتاد لهذا الصنف.",
+  "core.error.profile.currency_locked": "في الدفاتر قيود بهذه العملة، فلا يمكن تغييرها.",
+  "core.error.invoice.extra.account_unit": "تدفع التكاليف الإضافية من حساب بالعملة الرئيسية فقط.",
+  "core.error.invoice.extra.no_stock": "تحتاج التكاليف الإضافية إلى صنف مخزني واحد على الأقل."
 }

@@ -5803,5 +5803,18 @@
   "core.zhmeryar.col.sarbast": "Dans Sarbast",
   "core.zhmeryar.purchases_hint": "Zhmeryar ne comptait pas les achats impayés dans le solde du fournisseur. Sarbast le fait : vous voyez votre vraie dette.",
   "core.zhmeryar.unknown_payer": "Tiers inconnu (Zhmeryar)",
-  "kit.currency.irt": "Toman"
+  "kit.currency.irt": "Toman",
+  "core.shop.paid_on": "Payé le",
+  "core.shop.save_quote": "Enregistrer comme devis",
+  "core.shop.extra_add": "Transport, douane et autres frais",
+  "core.shop.extra_amount": "Frais annexes",
+  "core.shop.extra_from": "Payé à",
+  "core.shop.extra_seller": "Le vendeur (ajouté à cette facture)",
+  "core.shop.extra_hint": "Répartis sur les articles selon leur valeur, pour entrer dans leur coût.",
+  "core.shop.warn_cost_hidden": "Merci de vérifier ce prix avec le patron.",
+  "core.shop.warn_zero": "Vérifiez les zéros de ce prix.",
+  "core.shop.warn_far": "Très différent du prix habituel de cet article.",
+  "core.error.profile.currency_locked": "Des écritures existent déjà dans cette monnaie : elle ne peut plus être changée.",
+  "core.error.invoice.extra.account_unit": "Les frais annexes ne se paient que depuis un compte en monnaie principale.",
+  "core.error.invoice.extra.no_stock": "Il faut au moins un article en stock pour porter ces frais."
 }

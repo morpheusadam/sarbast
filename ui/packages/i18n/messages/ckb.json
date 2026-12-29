@@ -5803,5 +5803,18 @@
   "core.zhmeryar.col.sarbast": "لە سەربەست",
   "core.zhmeryar.purchases_hint": "ژمیریار کڕینی نەدراوی لە باڵانسی دابینکەردا نەدەژمارد. سەربەست دەیژمێرێت تا قەرزی ڕاستەقینەت ببینیت.",
   "core.zhmeryar.unknown_payer": "لایەنی نادیار (ژمیریار)",
-  "kit.currency.irt": "تمەن"
+  "kit.currency.irt": "تمەن",
+  "core.shop.paid_on": "ڕۆژی پارەدان",
+  "core.shop.save_quote": "وەک پێشەکی پسوولە پاشەکەوتی بکە",
+  "core.shop.extra_add": "کرێی گواستنەوە، گومرگ و تێچووی تر",
+  "core.shop.extra_amount": "تێچووی زیادە",
+  "core.shop.extra_from": "دراوە بە",
+  "core.shop.extra_seller": "فرۆشیار (دەچێتە سەر ئەم پسوولەیە)",
+  "core.shop.extra_hint": "بەپێی نرخ بەسەر کاڵاکاندا دابەش دەبێت، تا بچێتە ناو تێچوویان.",
+  "core.shop.warn_cost_hidden": "تکایە ئەم نرخە لەگەڵ خاوەنی دوکان بپشکنە.",
+  "core.shop.warn_zero": "سفرەکانی ئەم نرخە دووبارە سەیر بکە.",
+  "core.shop.warn_far": "زۆر جیاوازە لە نرخی ئاسایی ئەم کاڵایە.",
+  "core.error.profile.currency_locked": "دەفتەرەکان بەم دراوە تۆماریان هەیە، بۆیە ئیتر ناگۆڕدرێت.",
+  "core.error.invoice.extra.account_unit": "تێچووی زیادە تەنها لە هەژماری دراوی سەرەکییەوە دەدرێت.",
+  "core.error.invoice.extra.no_stock": "بۆ تێچووی زیادە دەبێت لانیکەم یەک کاڵای کۆگا لە پسوولەکەدا بێت."
 }

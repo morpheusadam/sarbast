@@ -35,6 +35,8 @@ export interface ShopTender {
   /** null = whatever is left of the invoice. */
   amount: string | null;
   reference: string;
+  /** The day the money moved; "" = the day of the invoice. */
+  date: string;
   due: string;
   bank: string;
   fx: FxState;
@@ -46,6 +48,7 @@ export const shopTender = (key: number, amount: string | null, method: PayMethod
   account: "",
   amount,
   reference: "",
+  date: "",
   due: "",
   bank: "",
   fx: NO_FX,
@@ -98,12 +101,27 @@ export function sumTenders(
     if (typed === null) continue;
     s.minor = BigInt(typed);
     s.covers = convertMinor(s.minor, s.unit, docUnit, base, rate(s)) ?? 0n;
+    // money of another currency rarely lands exactly: less than its smallest coin over is the whole debt
+    const left = due - out.reduce((a, o) => a + (o === s ? 0n : o.covers), 0n);
+    if (
+      s.unit !== docUnit &&
+      s.covers > left &&
+      (convertMinor(s.minor - 1n, s.unit, docUnit, base, rate(s)) ?? 0n) < left
+    )
+      s.covers = left;
   }
   const rest = out.find((s) => s.row.amount === null);
   if (rest) {
     const left = due - out.reduce((a, s) => a + s.covers, 0n);
     rest.covers = left > 0n ? left : 0n;
     rest.minor = convertMinor(rest.covers, docUnit, rest.unit, base, rate(rest));
+    // rounded up, never down, so that nothing is left owing by a fraction of a coin
+    if (
+      rest.minor !== null &&
+      rest.unit !== docUnit &&
+      (convertMinor(rest.minor, rest.unit, docUnit, base, rate(rest)) ?? 0n) < rest.covers
+    )
+      rest.minor += 1n;
   }
   return out;
 }
@@ -126,6 +144,7 @@ export function tenderInput(
         amount_minor: intStr(String(s.minor)),
         method: s.row.method,
         reference: s.row.reference.trim(),
+        ...(s.row.date ? { date: isoDate(s.row.date) } : {}),
         ...(s.unit !== base && fx.rate
           ? { rate: fx.rate, rate_source: fx.source || "manual", ...(fx.at ? { rate_at: fx.at } : {}) }
           : {}),
@@ -151,8 +170,6 @@ export function ShopSettle({
   open,
   docUnit,
   date,
-  due,
-  onDue,
   tried,
   errors,
 }: {
@@ -169,8 +186,6 @@ export function ShopSettle({
   open: bigint;
   docUnit: string;
   date: string;
-  due: string;
-  onDue: (due: string) => void;
   tried: boolean;
   errors: Record<string, string>;
 }) {
@@ -312,6 +327,13 @@ export function ShopSettle({
                     testId={`tender-${n}-reference`}
                   />
                 )}
+                <TextField
+                  label={t("core.shop.paid_on")}
+                  type="date"
+                  value={r.date || date}
+                  onChange={(v) => patch(r.key, { date: v === date ? "" : v })}
+                  testId={`tender-${n}-date`}
+                />
                 {r.method === "cheque" ? (
                   <div className="grid grid-cols-2 gap-2">
                     <TextField
@@ -354,7 +376,6 @@ export function ShopSettle({
               className="font-semibold"
             />
           </div>
-          <TextField label={t("core.shop.pay_until")} type="date" value={due} onChange={onDue} testId="invoice-due" />
         </div>
       ) : null}
     </div>

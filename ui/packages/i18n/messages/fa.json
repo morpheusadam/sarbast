@@ -5803,5 +5803,18 @@
   "core.zhmeryar.col.sarbast": "در سربست",
   "core.zhmeryar.purchases_hint": "ژمیریار خرید پرداخت‌نشده را در ماندهٔ تأمین‌کننده حساب نمی‌کرد. سربست حساب می‌کند تا بدهی واقعی‌تان را ببینید.",
   "core.zhmeryar.unknown_payer": "طرف حساب نامشخص (ژمیریار)",
-  "kit.currency.irt": "تومان"
+  "kit.currency.irt": "تومان",
+  "core.shop.paid_on": "تاریخ پرداخت",
+  "core.shop.save_quote": "ذخیرهٔ پیش‌فاکتور",
+  "core.shop.extra_add": "کرایه، گمرک و هزینه‌های دیگر",
+  "core.shop.extra_amount": "هزینه‌های جانبی",
+  "core.shop.extra_from": "پرداخت به",
+  "core.shop.extra_seller": "فروشنده (به همین فاکتور اضافه می‌شود)",
+  "core.shop.extra_hint": "به نسبت ارزش روی کالاها پخش می‌شود تا در قیمت تمام‌شده بیاید.",
+  "core.shop.warn_cost_hidden": "لطفاً این قیمت را با صاحب مغازه چک کنید.",
+  "core.shop.warn_zero": "صفرهای این قیمت را دوباره ببینید.",
+  "core.shop.warn_far": "با قیمت معمول این کالا خیلی فرق دارد.",
+  "core.error.profile.currency_locked": "دفترها با این پول سند دارند، پس دیگر نمی‌شود عوضش کرد.",
+  "core.error.invoice.extra.account_unit": "هزینهٔ جانبی فقط از حسابی به پول اصلی پرداخت می‌شود.",
+  "core.error.invoice.extra.no_stock": "برای هزینهٔ جانبی باید دست‌کم یک کالای انبار در فاکتور باشد."
 }

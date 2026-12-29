@@ -5803,5 +5803,18 @@
   "core.zhmeryar.col.sarbast": "In Sarbast",
   "core.zhmeryar.purchases_hint": "Zhmeryar never counted unpaid purchases in a supplier's balance. Sarbast does, so you see what you really owe.",
   "core.zhmeryar.unknown_payer": "Unknown payer (Zhmeryar)",
-  "kit.currency.irt": "Toman"
+  "kit.currency.irt": "Toman",
+  "core.shop.paid_on": "Paid on",
+  "core.shop.save_quote": "Save as quotation",
+  "core.shop.extra_add": "Freight, duty and other costs",
+  "core.shop.extra_amount": "Extra costs",
+  "core.shop.extra_from": "Paid to",
+  "core.shop.extra_seller": "The seller (added to this invoice)",
+  "core.shop.extra_hint": "Shared over the goods by their value, so their cost includes it.",
+  "core.shop.warn_cost_hidden": "Please check this price with the owner.",
+  "core.shop.warn_zero": "Check the zeros in this price.",
+  "core.shop.warn_far": "Very different from this item's usual price.",
+  "core.error.profile.currency_locked": "The books already have entries in this currency, so it can no longer be changed.",
+  "core.error.invoice.extra.account_unit": "Extra costs can only be paid from an account in the main currency.",
+  "core.error.invoice.extra.no_stock": "Extra costs need at least one stocked item to carry them."
 }
