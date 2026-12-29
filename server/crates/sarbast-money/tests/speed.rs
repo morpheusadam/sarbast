@@ -377,4 +377,15 @@ async fn every_screen_of_a_large_shop_answers() {
     )
     .await;
     assert!(lopsided.is_empty(), "{lopsided:?}");
+    let owed = texts(
+        &ctx,
+        format!(
+            "select coalesce(sum(l.base_debit_minor - l.base_credit_minor), 0)::bigint::text \
+             from \"{schema}\".\"ledger_journal_line\" l \
+             join \"{schema}\".\"ledger_account\" a on a.id = l.account \
+             where a.system_key = 'ar'"
+        ),
+    )
+    .await;
+    assert_eq!(owed, vec![(2000 * u64::from(invoices + 1)).to_string()]);
 }
