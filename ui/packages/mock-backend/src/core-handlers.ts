@@ -2972,6 +2972,17 @@ export function coreHandlers(store: Store): CoreHandlers {
       return { id: copy.id, number };
     },
     "core.money.accounts": ({ all }) => store.moneyAccounts.filter((a) => all || a.active !== false),
+    "core.money.account_delete": ({ id }) => {
+      const at = store.moneyAccounts.findIndex((a) => a.id === id);
+      const found = store.moneyAccounts[at];
+      if (!found) fail("validation", "id");
+      if (at === 0) fail("account.builtin", "id");
+      if (BigInt(found.balance.minor) !== 0n || store.payments.some((p) => p.account_id === id))
+        fail("account.used", "id");
+      store.moneyAccounts.splice(at, 1);
+      logAudit(store, "update", found.name);
+      return { ok: true };
+    },
     "core.money.account_save": (input) => {
       if (!input.name.trim()) fail("account.name_required", "name");
       if (input.id) {

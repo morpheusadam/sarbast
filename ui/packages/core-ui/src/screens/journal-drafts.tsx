@@ -3,6 +3,7 @@ import { useFormat, useT } from "@sarbast/i18n";
 import { Button, useToast } from "@sarbast/ui-kit";
 import { useCoreMutation, useCoreQuery, useErrorText, useMoney, iqdOf } from "../lib";
 import { Panel } from "../ui";
+import { useAskDelete } from "./ask-delete";
 
 /** Journal entries kept for later: nothing here is in the books until it is posted. */
 export function JournalDrafts({
@@ -23,6 +24,7 @@ export function JournalDrafts({
   const list = useCoreQuery("core.journal.draft_list", {});
   const post = useCoreMutation("core.journal.draft_post");
   const remove = useCoreMutation("core.journal.draft_delete");
+  const [askDelete, askDialog] = useAskDelete();
   const failed = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
   if (!list.data?.length) return null;
 
@@ -70,7 +72,11 @@ export function JournalDrafts({
                 variant="ghost"
                 disabled={remove.isPending}
                 data-testid="journal-draft-delete"
-                onClick={() => remove.mutate({ id: d.id }, { onSuccess: () => onGone(d.id), onError: failed })}
+                onClick={() =>
+                  askDelete(d.memo || t("core.journal.draft_untitled"), () =>
+                    remove.mutate({ id: d.id }, { onSuccess: () => onGone(d.id), onError: failed }),
+                  )
+                }
               >
                 {t("core.journal.draft_delete")}
               </Button>
@@ -78,6 +84,7 @@ export function JournalDrafts({
           </li>
         ))}
       </ul>
+      {askDialog}
     </Panel>
   );
 }

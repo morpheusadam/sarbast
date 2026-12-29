@@ -26,6 +26,7 @@ import {
 } from "../lib";
 import { Facts, ReasonDialog, Screen, SelectField } from "../ui";
 import { ExpenseForm, type ExpenseSeed } from "./expense-form";
+import { ExportExpensesButton } from "./shop-expense-export";
 
 const PAGE = 50;
 
@@ -63,6 +64,7 @@ function ExpenseDetail({
     { label: t("core.expense.shop.category"), value: row.account_name },
     { label: t("core.money.amount"), value: money.full(row.amount) },
     { label: t("core.expense.shop.paid_from"), value: row.cash_name || row.party_name },
+    ...(row.method ? [{ label: t("core.expense.shop.method"), value: t(`core.method.${row.method}`) }] : []),
     ...(box ? [{ label: t("core.expense.shop.balance"), value: money.full(box.balance) }] : []),
     ...(row.receipt_no
       ? [{ label: t("core.expense.shop.receipt_no"), value: <bdi dir="ltr">{row.receipt_no}</bdi> }]
@@ -150,10 +152,13 @@ export function ShopExpenses() {
             : addDaysIso(periodStart(addDaysIso(month, 32), "month", locale), -1),
       }
     : null;
-  const list = useCoreQuery("core.expense.page", {
+  const filters: ShopExpenseQuery = {
     ...(range ? { from: range.from as ShopExpenseQuery["from"], to: range.to as ShopExpenseQuery["to"] } : {}),
     ...(category ? { category_id: category } : {}),
     ...(search ? { search } : {}),
+  };
+  const list = useCoreQuery("core.expense.page", {
+    ...filters,
     month_from: thisMonth as ShopExpenseQuery["month_from"],
     limit: PAGE,
     offset: page * PAGE,
@@ -172,10 +177,13 @@ export function ShopExpenses() {
       title={t("core.nav.expenses")}
       description={t("core.expense.shop.description")}
       actions={
-        <Button onClick={() => setForm({ seed: null })} data-testid="shop-expense-new">
-          <Plus aria-hidden />
-          {t("core.expense.shop.new")}
-        </Button>
+        <>
+          <ExportExpensesButton query={filters} disabled={!data?.count} />
+          <Button onClick={() => setForm({ seed: null })} data-testid="shop-expense-new">
+            <Plus aria-hidden />
+            {t("core.expense.shop.new")}
+          </Button>
+        </>
       }
       testId="shop-expenses"
     >
@@ -272,7 +280,14 @@ export function ShopExpenses() {
                     <span className="flex min-w-0 flex-col gap-1">
                       <span className="truncate font-medium">{r.reason}</span>
                       <span className="text-caption text-muted-foreground">
-                        {[fmt.date(r.date), r.account_name, r.item_name, r.cash_name || r.party_name, r.receipt_no]
+                        {[
+                          fmt.date(r.date),
+                          r.account_name,
+                          r.item_name,
+                          r.cash_name || r.party_name,
+                          r.method && t(`core.method.${r.method}`),
+                          r.receipt_no,
+                        ]
                           .filter(Boolean)
                           .join(" · ")}
                       </span>

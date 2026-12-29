@@ -6779,5 +6779,15 @@
   "core.zhmeryar.note.footer_not_taken": "Bu şirketin zaten bir fatura alt yazısı var; eskisi alınmadı.",
   "core.zhmeryar.note.void_invoice_payment": "Taslak veya iptal faturalardaki ödemeler: {count}. Zhmeryar bunları bakiyeye katmaz; burada o kişinin alacağı olarak kalır.",
   "core.error.import.busy": "Şu anda başka dosyalar okunuyor. Bir dakika sonra tekrar deneyin.",
-  "core.error.import.too_big": "Bu dosya açıldığında bir dükkânın verisinden çok daha büyük, bu yüzden okunmadı. Zhmeryar’da yeni bir dışa aktarım alın."
+  "core.error.import.too_big": "Bu dosya açıldığında bir dükkânın verisinden çok daha büyük, bu yüzden okunmadı. Zhmeryar’da yeni bir dışa aktarım alın.",
+  "core.shop.view.paid": "Ödenen",
+  "core.shop.view.partial": "Kısmen ödenen",
+  "core.shop.period.custom": "İki tarih arası",
+  "core.money.account_delete": "Bu hesabı sil",
+  "core.error.account.used": "Bu hesap kullanılmış; yalnızca kapatılabilir.",
+  "core.error.account.builtin": "Bu hesap defterle birlikte geldi; yalnızca kapatılabilir.",
+  "core.people.inactive": "Pasif",
+  "core.expense.shop.method": "Ödeme şekli",
+  "core.expense.shop.new_item": "Yeni ürün",
+  "core.expense.shop.export": "Excel dosyası"
 }

@@ -6779,5 +6779,15 @@
   "core.zhmeryar.note.footer_not_taken": "لدى الشركة تذييل فاتورة بالفعل، فلم يُنقل القديم.",
   "core.zhmeryar.note.void_invoice_payment": "دفعات على فواتير مسودة أو ملغاة: {count}. لا يحتسبها جميريار في الأرصدة، وهنا تبقى رصيدًا دائنًا لصاحبها.",
   "core.error.import.busy": "تُقرأ ملفات أخرى الآن. حاول بعد دقيقة.",
-  "core.error.import.too_big": "حجم الملف بعد فكّه أكبر بكثير من بيانات متجر، لذا لم يُقرأ. أنشئ تصديرًا جديدًا في جميريار."
+  "core.error.import.too_big": "حجم الملف بعد فكّه أكبر بكثير من بيانات متجر، لذا لم يُقرأ. أنشئ تصديرًا جديدًا في جميريار.",
+  "core.shop.view.paid": "مدفوعة",
+  "core.shop.view.partial": "مدفوعة جزئياً",
+  "core.shop.period.custom": "بين تاريخين",
+  "core.money.account_delete": "حذف هذا الحساب",
+  "core.error.account.used": "استُخدم هذا الحساب، ولا يمكن إلا تعطيله.",
+  "core.error.account.builtin": "هذا حساب أساسي في الدفاتر، ولا يمكن إلا تعطيله.",
+  "core.people.inactive": "غير نشط",
+  "core.expense.shop.method": "طريقة الدفع",
+  "core.expense.shop.new_item": "منتج جديد",
+  "core.expense.shop.export": "ملف Excel"
 }

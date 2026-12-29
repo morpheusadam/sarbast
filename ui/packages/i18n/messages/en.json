@@ -6779,5 +6779,15 @@
   "core.zhmeryar.note.footer_not_taken": "This company already has an invoice footer, so the old one was left out.",
   "core.zhmeryar.note.void_invoice_payment": "Payments on draft or cancelled invoices: {count}. Zhmeryar leaves them out of balances; here they stay as that person's credit.",
   "core.error.import.busy": "Other files are being read right now. Try again in a minute.",
-  "core.error.import.too_big": "This file unpacks to far more than a shop holds, so it was not read. Make a new export in Zhmeryar."
+  "core.error.import.too_big": "This file unpacks to far more than a shop holds, so it was not read. Make a new export in Zhmeryar.",
+  "core.shop.view.paid": "Paid",
+  "core.shop.view.partial": "Part paid",
+  "core.shop.period.custom": "Between two dates",
+  "core.money.account_delete": "Delete this account",
+  "core.error.account.used": "This account was used, so it can only be switched off.",
+  "core.error.account.builtin": "This account came with the books, so it can only be switched off.",
+  "core.people.inactive": "Inactive",
+  "core.expense.shop.method": "How it was paid",
+  "core.expense.shop.new_item": "New product",
+  "core.expense.shop.export": "Excel file"
 }

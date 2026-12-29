@@ -245,6 +245,17 @@ async fn expenses_are_listed_corrected_and_suggested_again_each_month() {
     assert_eq!(page["rows"][0]["cash_name"], "C1");
     assert_eq!(page["categories"][0]["count"], 1);
     assert_eq!(page["repeats"].as_array().unwrap().len(), 1);
+    // nothing said: paid from a cash box means cash; what is said is kept
+    assert_eq!(page["rows"][0]["method"], "cash");
+    exec(
+        &h,
+        "sb_money.expense.save",
+        json!({"kind": "expense", "reason": "paper", "account_id": s.bank,
+               "date": "2026-02-02", "amount_minor": "10", "method": "cheque"}),
+    )
+    .await;
+    let page = exec(&h, "sb_money.expense.page", json!({"search": "paper"})).await;
+    assert_eq!(page["rows"][0]["method"], "cheque");
 }
 
 #[tokio::test]

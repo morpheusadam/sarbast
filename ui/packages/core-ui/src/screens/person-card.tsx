@@ -9,7 +9,7 @@ import { Pager } from "./people-list";
 
 const PAGE = 25;
 const TYPES = ["sale", "purchase", "sale_return", "purchase_return", "receipt", "payment"] as const;
-const STATES = ["draft", "posted", "void"] as const;
+const STATES = ["unpaid", "partial", "paid", "overdue", "draft", "posted", "void"] as const;
 
 /** A person at a glance: how many invoices, how much money each way, and how they pay. */
 export function PersonCard({ partyId }: { partyId: string }) {
@@ -100,7 +100,16 @@ export function PersonDocuments({ partyId }: { partyId: string }) {
           onChange={change(setStatus)}
           options={[
             { value: "*", label: t("core.people.any_state") },
-            ...STATES.map((k) => ({ value: k, label: t(`core.status.${k}`) })),
+            ...STATES.map((k) => ({
+              value: k,
+              label: t(
+                k === "overdue"
+                  ? "core.shop.view.overdue"
+                  : k === "draft" || k === "posted" || k === "void"
+                    ? `core.status.${k}`
+                    : `core.pay_status.${k}`,
+              ),
+            })),
           ]}
           testId="documents-state"
         />

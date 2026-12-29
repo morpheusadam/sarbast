@@ -28,22 +28,25 @@ import {
   useMoney,
   workingDate,
 } from "../lib";
-import { Screen, SelectField } from "../ui";
+import { Screen, SelectField, TextField } from "../ui";
 
 type Kind = "sale" | "purchase";
 const base = { sale: "/sales", purchase: "/purchases" } as const;
 const PAGE = 50;
 const SUMS = ["total", "paid", "open"] as const;
-const VIEWS = ["all", "open", "overdue", "draft", "void"] as const;
+const RANGE_ENDS = ["from", "to"] as const;
+const VIEWS = ["all", "open", "partial", "paid", "overdue", "draft", "void"] as const;
 type View = (typeof VIEWS)[number];
 const viewQuery: Record<View, Partial<InvoicePageQuery>> = {
   all: {},
   open: { pay: "open" },
+  partial: { pay: "partial" },
+  paid: { pay: "paid" },
   overdue: { pay: "overdue" },
   draft: { status: "draft" },
   void: { status: "void" },
 };
-const PERIODS = ["any", "today", "7", "30", "365"] as const;
+const PERIODS = ["any", "today", "7", "30", "365", "custom"] as const;
 type Period = (typeof PERIODS)[number];
 
 /** Is any of it still unpaid after the day it was promised? */
@@ -60,6 +63,7 @@ export function ShopInvoiceList({ kind }: { kind: Kind }) {
   const asked = useSearch({ strict: false }) as { from?: string; to?: string; view?: string };
   const [view, setView] = useState<View>(() => VIEWS.find((v) => v === asked.view) ?? "all");
   const [period, setPeriod] = useState<Period>("any");
+  const [range, setRange] = useState({ from: "", to: "" });
   const [returns, setReturns] = useState(false);
   const [text, setText] = useState("");
   const [search, setSearch] = useState("");
@@ -73,21 +77,27 @@ export function ShopInvoiceList({ kind }: { kind: Kind }) {
   }, [text]);
 
   const today = workingDate();
-  const from = period === "any" ? asked.from : period === "today" ? today : addDaysIso(today, 1 - Number(period));
+  // an open end of the range is simply no limit on that side
+  const { from, to } =
+    period === "custom"
+      ? range
+      : period === "any"
+        ? asked
+        : { from: period === "today" ? today : addDaysIso(today, 1 - Number(period)), to: undefined };
   const listKind: InvoiceKind = returns ? `${kind}_return` : kind;
   const list = useCoreQuery("core.invoice.page", {
     kind: listKind,
     ...viewQuery[view],
     ...(search ? { search } : {}),
     ...(from ? { from: from as InvoicePageQuery["from"] } : {}),
-    ...(period === "any" && asked.to ? { to: asked.to as InvoicePageQuery["to"] } : {}),
+    ...(to ? { to: to as InvoicePageQuery["to"] } : {}),
     limit: PAGE,
     offset: page * PAGE,
   });
   const data = list.data;
   const rows = data?.rows ?? [];
   const pages = Math.max(1, Math.ceil((data?.count ?? 0) / PAGE));
-  const narrowed = view !== "all" || !!search || !!from || returns;
+  const narrowed = view !== "all" || !!search || !!from || !!to || returns;
   const pick = (change: () => void) => {
     change();
     setPage(0);
@@ -176,6 +186,18 @@ export function ShopInvoiceList({ kind }: { kind: Kind }) {
           options={PERIODS.map((p) => ({ value: p, label: t(`core.shop.period.${p}`) }))}
           testId="invoice-period"
         />
+        {period === "custom"
+          ? RANGE_ENDS.map((k) => (
+              <TextField
+                key={k}
+                type="date"
+                label={t(`core.report.${k}`)}
+                value={range[k]}
+                onChange={(v) => pick(() => setRange((r) => ({ ...r, [k]: v })))}
+                testId={`invoice-${k}`}
+              />
+            ))
+          : null}
       </div>
       <div className="overflow-x-auto">
         <ToggleGroup

@@ -27,6 +27,7 @@ import { useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
 import { useShop, useUnitName, warehouseName } from "../shop";
 import { amountError, DateBox, FormDialog, Screen, SelectField, TextField, toMinor } from "../ui";
+import { useAskDelete } from "./ask-delete";
 
 /** The warehouses, and stock per item in each. */
 export function useWarehouses() {
@@ -132,6 +133,7 @@ export function WarehousesScreen() {
   const save = useCoreMutation("core.warehouse.save");
   const remove = useCoreMutation("core.warehouse.delete");
   const shop = useShop();
+  const [askDelete, askDialog] = useAskDelete();
   const [editing, setEditing] = useState<Warehouse | "new" | null>(null);
   const patch = (w: Warehouse, change: { is_default?: boolean; active?: boolean }) =>
     save.mutate(
@@ -220,12 +222,14 @@ export function WarehousesScreen() {
                         data-testid="warehouse-delete"
                         disabled={remove.isPending}
                         onClick={() =>
-                          remove.mutate(
-                            { id: w.id },
-                            {
-                              onSuccess: () => toast.add({ title: t("core.warehouse.deleted"), type: "success" }),
-                              onError: (e) => toast.add({ title: errorText(e), type: "error" }),
-                            },
+                          askDelete(w.name, () =>
+                            remove.mutate(
+                              { id: w.id },
+                              {
+                                onSuccess: () => toast.add({ title: t("core.warehouse.deleted"), type: "success" }),
+                                onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+                              },
+                            ),
                           )
                         }
                       >
@@ -243,6 +247,7 @@ export function WarehousesScreen() {
       {editing ? (
         <WarehouseDialog warehouse={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />
       ) : null}
+      {askDialog}
     </Screen>
   );
 }

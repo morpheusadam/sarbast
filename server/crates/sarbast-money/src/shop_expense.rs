@@ -31,17 +31,21 @@ pub(crate) async fn replace(ctx: &Ctx, old: Uuid) -> Result<()> {
     Ok(())
 }
 
-/// Keep the receipt number, item and monthly mark of a new cost.
+/// Keep the receipt number, item, way of paying and monthly mark of a new cost.
 pub(crate) async fn keep_details(ctx: &Ctx, entry: Uuid, input: &Value) -> Result<()> {
     let receipt_no = in_str(input, "receipt_no").map(str::trim).unwrap_or("");
     let item = in_uuid(input, "item_id");
     let repeat = input["repeat"].as_bool().unwrap_or(false);
-    if receipt_no.is_empty() && item.is_none() && !repeat {
+    let method = in_str(input, "method").unwrap_or("");
+    if receipt_no.is_empty() && item.is_none() && !repeat && method.is_empty() {
         return Ok(());
     }
     let mut v = json!({ "entry": entry.to_string(), "receipt_no": receipt_no, "repeat": repeat });
     if let Some(i) = item {
         v["item"] = json!(i.to_string());
+    }
+    if !method.is_empty() {
+        v["method"] = json!(method);
     }
     st::create(ctx, APP, "expense_info", &st::rec(v), &[]).await?;
     Ok(())
@@ -63,10 +67,12 @@ struct Found {
     receipt_no: String,
     item: Option<Uuid>,
     repeat: bool,
+    method: String,
 }
 
 const COLUMNS: &str = "id, n, d::text as day, income, reason, cat, note, unit, amt::text as amt, \
-                       base::text as base, ledger, party, receipt_no, item, repeat";
+                       base::text as base, ledger, party, receipt_no, item, repeat, \
+                       method";
 
 fn found(r: &sqlx::postgres::PgRow) -> Found {
     Found {
@@ -85,6 +91,7 @@ fn found(r: &sqlx::postgres::PgRow) -> Found {
         receipt_no: r.get("receipt_no"),
         item: r.get("item"),
         repeat: r.get("repeat"),
+        method: r.get("method"),
     }
 }
 
@@ -107,6 +114,7 @@ async fn shown(ctx: &Ctx, rows: &[Found], base: &str) -> Result<Vec<Value>> {
                 (
                     st::id_of(&a)?,
                     st::str_of(&a, "name").unwrap_or("").to_string(),
+                    st::str_of(&a, "kind") == Some("bank"),
                 ),
             );
         }
@@ -154,6 +162,11 @@ async fn shown(ctx: &Ctx, rows: &[Found], base: &str) -> Result<Vec<Value>> {
             "item_id": r.item,
             "item_name": r.item.and_then(|i| items.get(&i)).cloned().unwrap_or_default(),
             "repeat": r.repeat,
+            // nothing recorded: what the box or bank paid from says
+            "method": match (r.method.as_str(), paid_from) {
+                ("", Some((_, _, bank))) => if *bank { "transfer" } else { "cash" },
+                (m, _) => m,
+            },
         }));
     }
     Ok(out)
@@ -186,7 +199,8 @@ pub async fn page(ctx: &Ctx, input: &Value) -> Result<Value> {
                   o.base_debit_minor + o.base_credit_minor as base, \
                   k.account as ledger, k.party as party, \
                   coalesce(i.receipt_no, '') as receipt_no, i.item as item, \
-                  coalesce(i.repeat, false) as repeat \
+                  coalesce(i.repeat, false) as repeat, \
+                  coalesce(i.method::text, '') as method \
            from {entries} e \
            join lateral (select * from {lines} l where l.entry = e.id order by l.seq limit 1 \
                          offset (e.source_kind = 'money.income')::int) o on true \

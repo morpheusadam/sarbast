@@ -6779,5 +6779,15 @@
   "core.zhmeryar.note.footer_not_taken": "ئەم کۆمپانیایە پێشتر دەقی خوارەوەی پسوولەی هەیە؛ دەقە کۆنەکە نەهێنرا.",
   "core.zhmeryar.note.void_invoice_payment": "پارەدان لەسەر پسوولەی ڕەشنووس یان هەڵوەشاوە: {count}. ژمیریار لە باڵانسدا حسابیان ناکات؛ لێرە وەک قەرزی ئەو کەسە دەمێننەوە.",
   "core.error.import.busy": "ئێستا پەڕگەی تر دەخوێندرێنەوە. دوای خولەکێک دووبارە هەوڵبدەرەوە.",
-  "core.error.import.too_big": "ئەم پەڕگەیە دوای کردنەوەی زۆر گەورەترە لە زانیاریی دوکانێک، بۆیە نەخوێندرایەوە. لە ژمیریار دووبارە دەریبکە."
+  "core.error.import.too_big": "ئەم پەڕگەیە دوای کردنەوەی زۆر گەورەترە لە زانیاریی دوکانێک، بۆیە نەخوێندرایەوە. لە ژمیریار دووبارە دەریبکە.",
+  "core.shop.view.paid": "دراوەتەوە",
+  "core.shop.view.partial": "بەشێکی دراوە",
+  "core.shop.period.custom": "نێوان دوو بەروار",
+  "core.money.account_delete": "ئەم هەژمارە بسڕەوە",
+  "core.error.account.used": "ئەم هەژمارە بەکارهاتووە؛ تەنها دەتوانیت ناچالاکی بکەیت.",
+  "core.error.account.builtin": "ئەمە هەژماری سەرەکی دەفتەرەکەیە؛ تەنها دەتوانیت ناچالاکی بکەیت.",
+  "core.people.inactive": "ناچالاک",
+  "core.expense.shop.method": "ڕێگای پارەدان",
+  "core.expense.shop.new_item": "کاڵای نوێ",
+  "core.expense.shop.export": "فایلی ئێکسڵ"
 }

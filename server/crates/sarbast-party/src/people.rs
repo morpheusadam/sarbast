@@ -326,7 +326,8 @@ async fn habits(ctx: &Ctx, as_of: &str, only: Option<Uuid>) -> Result<HashMap<Uu
 }
 
 /// `sb_party.party.documents` `{id, kind?, status?, from?, to?, limit?, offset?}` -> the invoices,
-/// returns, receipts and payments of one person, newest first.
+/// returns, receipts and payments of one person, newest first. `status` is a document state, or how
+/// far a sale or purchase is paid: `unpaid`, `partial`, `paid`, `overdue`.
 pub async fn documents(ctx: &Ctx, input: Value) -> Result<Value> {
     let id = party_id(&input)?;
     let kind = text(&input, "kind");
@@ -338,17 +339,24 @@ pub async fn documents(ctx: &Ctx, input: Value) -> Result<Value> {
     let pay = sql::table(ctx, "money", "payment")?;
     let un = sql::table(ctx, "ledger", "unit")?;
     let base = base_unit_code(ctx).await?;
+    let today = sarbast_posting::clock::today(ctx).await?;
     let with = format!(
         "with doc as ( \
            select id, number, kind::text as kind, date, total_minor as amount, $2::text as unit, \
-                  state::text as state, created_at from {inv} \
+                  state::text as state, created_at, paid_minor as paid, due_date as due from {inv} \
            where party = $1 and archived_at is null and replaced_by is null \
            union all \
            select p.id, p.number, p.kind::text, p.date, p.amount_minor, u.code::text, \
-                  p.state::text, p.created_at from {pay} p join {un} u on u.id = p.unit \
+                  p.state::text, p.created_at, null, null from {pay} p join {un} u on u.id = p.unit \
            where p.party = $1 and p.archived_at is null), \
          hit as (select * from doc where ($3::text is null or kind = $3) \
-           and ($4::text is null or state = $4) \
+           and ($4::text is null or case when $4 in ('unpaid', 'partial', 'paid', 'overdue') \
+             then state = 'posted' and kind in ('sale', 'purchase') and case $4 \
+               when 'unpaid' then paid = 0 \
+               when 'partial' then paid > 0 and paid < amount \
+               when 'paid' then paid >= amount \
+               else paid < amount and due < $7::date end \
+             else state = $4 end) \
            and ($5::date is null or date >= $5::date) and ($6::date is null or date <= $6::date)) "
     );
     let mut tx = sql::read_tx(ctx).await?;
@@ -361,6 +369,7 @@ pub async fn documents(ctx: &Ctx, input: Value) -> Result<Value> {
     .bind(&status)
     .bind(&from)
     .bind(&to)
+    .bind(&today)
     .fetch_one(tx.conn())
     .await?;
     type Row = (Uuid, String, String, String, String, String, String);
@@ -374,6 +383,7 @@ pub async fn documents(ctx: &Ctx, input: Value) -> Result<Value> {
     .bind(&status)
     .bind(&from)
     .bind(&to)
+    .bind(&today)
     .fetch_all(tx.conn())
     .await?;
     tx.commit().await?;
