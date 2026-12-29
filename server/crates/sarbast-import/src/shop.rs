@@ -30,6 +30,7 @@ pub struct Shop<'a> {
     pub company: &'a Company,
     pub rial: bool,
     pub totals: Option<&'a Value>,
+    pub images: &'a [(String, String)],
     pub categories: Vec<&'a Category>,
     pub accounts: Vec<&'a Account>,
     pub warehouses: Vec<&'a Warehouse>,
@@ -93,6 +94,7 @@ impl<'a> Shop<'a> {
             company,
             rial: src.rial,
             totals: src.totals.as_ref(),
+            images: &src.images,
             categories: mine!(categories),
             accounts: mine!(accounts),
             warehouses: mine!(warehouses),
@@ -267,20 +269,14 @@ impl<'a> Shop<'a> {
         let mut out: Vec<(&'static str, String)> = (self.staff.iter())
             .map(|n| ("users_not_created", n.clone()))
             .collect();
-        for (note, value) in [
-            ("registration_number_not_taken", &c.registration_number),
-            ("logo_not_taken", &c.logo),
-            ("stamp_not_taken", &c.stamp_image),
-            ("signature_not_taken", &c.signature_image),
+        for (note, kind, path) in [
+            ("logo_not_taken", "logo", &c.logo),
+            ("stamp_not_taken", "stamp", &c.stamp_image),
+            ("signature_not_taken", "signature", &c.signature_image),
         ] {
-            if let Some(v) = value {
-                // a stored picture is only a path inside the old program
-                let what = if note == "registration_number_not_taken" {
-                    v.clone()
-                } else {
-                    String::new()
-                };
-                out.push((note, what));
+            // a database backup holds only a path inside the old program; an export has the picture
+            if path.is_some() && !self.images.iter().any(|(k, _)| k == kind) {
+                out.push((note, String::new()));
             }
         }
         out

@@ -294,14 +294,14 @@ async fn money_on_a_cancelled_invoice_is_shown_before_anything_is_saved() {
     assert_eq!(s["state"], "done", "{s:#}");
     let notes = &s["report"]["notes"];
     assert_eq!(notes["users_not_created"]["samples"], json!(["Helper"]));
-    assert_eq!(
-        notes["registration_number_not_taken"]["samples"],
-        json!(["4411"])
-    );
     assert_eq!(notes["void_invoice_payment"]["count"], 1);
     let company = st::list(&ctx, "setup", "company", None, &[], 1)
         .await
         .unwrap();
+    assert_eq!(
+        st::str_of(&company[0], "registration_number"),
+        Some("4411")
+    );
     assert_eq!(
         company[0].get("print_settings").unwrap()["footer_note"],
         "Thank you"
@@ -324,4 +324,27 @@ async fn the_export_and_then_the_backup_of_one_shop_book_it_once() {
     assert!(again["shops"][0]["already"].is_string(), "{again:#}");
     assert_eq!(book(&h, &a, &again["token"], "1").await["state"], "done");
     assert_eq!(count().await, booked);
+}
+
+#[tokio::test]
+async fn an_export_brings_the_company_details_and_pictures() {
+    let Some(h) = harness!() else { return };
+    let a = shop_owner(&h, "impco", "IRT").await;
+    let seen = read(&h, &a, EXPORT).await.expect("read");
+    let done = book(&h, &a, &seen["token"], "1").await;
+    assert_eq!(done["state"], "done", "{done:#}");
+    let s = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .unwrap();
+    assert_eq!(s["company"]["registration_number"], "R-7001");
+    assert_eq!(s["company"]["email"], "shop@example.test");
+    assert_eq!(s["company"]["website"], "https://shop.example.test");
+    assert_eq!(s["company"]["brand_color"], "#0a7f5a");
+    assert_eq!(s["print"]["footer_note"], "متشکریم 🌷");
+    let art = h.call(&a, "sb_setup.art.get", json!({})).await.unwrap();
+    for kind in ["logo", "signature", "stamp"] {
+        let url = art[kind].as_str().unwrap();
+        assert!(url.starts_with("data:image/png;base64,"), "{kind}: {url}");
+    }
 }

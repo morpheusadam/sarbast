@@ -9,6 +9,8 @@ use rust_decimal::prelude::ToPrimitive;
 use rust_decimal::{Decimal, RoundingStrategy};
 use sarbast_party::util::phone_ok;
 use sarbast_posting::{AccountRef, DocRate, EntryDraft, LineDraft, keys, st};
+use sarbast_setup::art;
+use sarbast_setup::settings::{valid_color, valid_email, valid_website};
 use sarbast_stock::moves::{self, Move};
 use sarbast_trade::invoice::{self, Ready, ReadyLine};
 use serde_json::{Value, json};
@@ -334,18 +336,26 @@ impl<'a> Run<'a> {
         let old = json!({ "allow_negative_stock": st::bool_of(&c, "allow_negative_stock") });
         let z = self.shop.company;
         let mut patch = json!({ "allow_negative_stock": true });
+        let website = z.website.clone().filter(|w| valid_website(w.trim()));
+        let email = z.email.clone().filter(|e| valid_email(e.trim()));
+        let color = z.brand_color.clone().filter(|c| valid_color(c.trim()));
         for (k, v, max) in [
             ("phone", &z.phone, 40),
             ("address", &z.address, 300),
             ("tax_id", &z.tax_id, 60),
+            ("registration_number", &z.registration_number, 60),
+            ("email", &email, 200),
+            ("website", &website, 200),
+            ("brand_color", &color, 7),
         ] {
             if st::str_of(&c, k).is_none_or(|v| v.trim().is_empty())
-                && let Some(v) = v
+                && let Some(v) = v.as_deref().map(str::trim).filter(|v| !v.is_empty())
             {
                 patch[k] = json!(cut(v, max));
             }
         }
-        if let Some(footer) = &z.invoice_footer {
+        let footer = z.invoice_footer.as_deref().map(str::trim);
+        if let Some(footer) = footer.filter(|f| !f.is_empty()) {
             let mut print = (c.get("print_settings").filter(|v| v.is_object()))
                 .cloned()
                 .unwrap_or_else(|| json!({}));
@@ -353,18 +363,31 @@ impl<'a> Run<'a> {
                 .as_str()
                 .is_none_or(|v| v.trim().is_empty())
             {
-                if footer.chars().count() > 300 {
-                    self.note("footer_cut", footer.clone());
+                if footer.chars().count() > 2000 {
+                    self.note("footer_cut", footer.into());
                 }
-                print["footer_note"] = json!(cut(footer, 300));
+                print["footer_note"] = json!(cut(footer, 2000));
                 patch["print_settings"] = print;
             } else {
-                self.note("footer_not_taken", footer.clone());
+                self.note("footer_not_taken", footer.into());
             }
         }
+        self.pictures().await?;
         let v = st::version_of(&c);
         st::update(self.ctx, "setup", "company", id, v, &st::rec(patch), &[]).await?;
         Ok((id, old))
+    }
+
+    /// The logo, signature and stamp, where this company has none yet. A picture that is not a
+    /// small PNG, JPEG or WebP is left behind.
+    async fn pictures(&self) -> Result<()> {
+        let have = art::get(self.ctx).await?;
+        for (kind, data) in self.shop.images {
+            if have[kind.as_str()] == "" && art::clean(data).is_ok() {
+                art::save(self.ctx, &json!({ "kind": kind, "data": data })).await?;
+            }
+        }
+        Ok(())
     }
 
     async fn restore_company(&self, (id, old): (Uuid, Value)) -> Result<()> {
