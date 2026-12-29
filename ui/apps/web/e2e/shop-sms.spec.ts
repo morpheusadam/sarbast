@@ -37,3 +37,23 @@ test("deleting a list name asks first", async ({ page }) => {
   await page.getByTestId("ask-delete").getByRole("button", { name: "انصراف" }).click();
   await expect(main.getByText("بانک نمونه")).toBeVisible();
 });
+
+test("the pattern names are shown and a stopped person gets no send button", async ({ page }) => {
+  await openApp(page, "fa", "/settings/sms", "light", "inventory");
+  await page.getByTestId("sms-events").getByRole("button", { name: "تغییر متن" }).first().click();
+  await expect(page.getByTestId("sms-pattern-values")).toContainText("token10");
+
+  await openApp(page, "fa", "/messages", "light", "inventory");
+  const row = page.getByTestId("sms-row").first();
+  await row.getByRole("button", { name: "دیگر به این شخص پیام نده" }).click();
+  await expect(row.locator('a[href^="sms:"]')).toHaveCount(0);
+});
+
+test("messages are stopped from the contact page, before any was written", async ({ page }) => {
+  await openApp(page, "fa", "/messages", "light", "inventory");
+  await page.getByTestId("sms-row").first().locator('a[href*="/contacts/"]').click();
+  await page.getByRole("tab", { name: "مشخصات" }).click();
+  const off = page.getByTestId("contact-no-texts");
+  await off.click();
+  await expect(off).toBeChecked();
+});

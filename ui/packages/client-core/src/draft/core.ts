@@ -2674,6 +2674,7 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   "core.sms.sweep": CapabilitySpec<Empty, { created: number; sent: number; failed: number }>;
   "core.sms.send": CapabilitySpec<{ id: string }, { status: SmsMessage["status"] }>;
   "core.sms.test": CapabilitySpec<{ phone: string }, { status: "sent" | "failed"; error: string; answer: string }>;
+  "core.sms.opt_state": CapabilitySpec<{ party_id: string }, { off: boolean }>;
   "core.sms.opt_out": CapabilitySpec<{ party_id: string; off: boolean }, { ok: boolean }>;
   /** A backup kept on the server or computer, next to the automatic ones. */
   "core.backup.keep": CapabilitySpec<Empty, { written: boolean; file_name?: string }>;
