@@ -9,6 +9,7 @@ use sotun_kernel::{CapabilityDescriptor, Ctx, Manifest, Registrar, Tier, handler
 use sotun_types::Result;
 
 pub mod einvoice;
+mod extra;
 pub mod invoice;
 mod invoice_edit;
 pub mod invoice_page;
@@ -73,7 +74,7 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::command("sb_trade.invoice.save", "Save an invoice", Tier::Post, json!({"type":"object","additionalProperties":false,"properties":{"kind":{"type":"string"},"party_id":{"type":"string"},"date":{"type":"string"},"due_date":{"type":"string"},"return_of":{"type":"string"},"notes":{"type":"string"},"number":{"type":"string"},"doc_unit":{"type":"string"},"rate":{"type":"string"},"rate_source":{"type":"string"},"rate_at":{"type":"string"},"club_redeem_points":{"type":"string"},"lines":{"type":"array"},"post":{"type":"boolean"},"payments":{"type":"array"},"replaces":{"type":"string"},"walk_in":{"type":"boolean"},"warehouse_id":{"type":"string"},"discount_minor":{"type":["string","integer"]},"owed_in_doc":{"type":"boolean"},"tax_exempt":{"type":"boolean"},"delivery_pending":{"type":"boolean"},"over_limit_ok":{"type":"boolean"},"live_rate":{"type":"boolean"},"accept_stale":{"type":"boolean"},"rate_side":{"type":"string"}}}))
+            CapabilityDescriptor::command("sb_trade.invoice.save", "Save an invoice", Tier::Post, json!({"type":"object","additionalProperties":false,"properties":{"kind":{"type":"string"},"party_id":{"type":"string"},"date":{"type":"string"},"due_date":{"type":"string"},"return_of":{"type":"string"},"notes":{"type":"string"},"number":{"type":"string"},"doc_unit":{"type":"string"},"rate":{"type":"string"},"rate_source":{"type":"string"},"rate_at":{"type":"string"},"club_redeem_points":{"type":"string"},"lines":{"type":"array"},"post":{"type":"boolean"},"payments":{"type":"array"},"replaces":{"type":"string"},"walk_in":{"type":"boolean"},"warehouse_id":{"type":"string"},"discount_minor":{"type":["string","integer"]},"owed_in_doc":{"type":"boolean"},"tax_exempt":{"type":"boolean"},"delivery_pending":{"type":"boolean"},"over_limit_ok":{"type":"boolean"},"live_rate":{"type":"boolean"},"accept_stale":{"type":"boolean"},"rate_side":{"type":"string"},"extra_minor":{"type":["string","integer"]},"extra_account_id":{"type":"string"}}}))
                 .describe(
                     "Saves a new invoice as a draft, or posts it: stock moves and one journal entry                      (core.invoice.save).",
                 ),
@@ -81,7 +82,7 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-        CapabilityDescriptor::command("sb_trade.invoice.convert", "Convert a proforma", Tier::Post, json!({"type":"object","additionalProperties":false,"required":["id"],"properties":{"id":{"type":"string"},"over_limit_ok":{"type":"boolean"},"payments":{"type":"array"}}}))
+        CapabilityDescriptor::command("sb_trade.invoice.convert", "Convert a proforma", Tier::Post, json!({"type":"object","additionalProperties":false,"required":["id"],"properties":{"id":{"type":"string"},"over_limit_ok":{"type":"boolean"},"payments":{"type":"array"},"party_id":{"type":"string"},"date":{"type":"string"}}}))
             .describe("Post a draft invoice, or return a posted unpaid one to a draft (core.invoice.convert)."),
         handler(|ctx: Ctx, input: Value| async move { invoice::convert(&ctx, input).await }),
     );

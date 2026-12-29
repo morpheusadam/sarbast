@@ -297,6 +297,37 @@ fn done(r: &Record) -> Result<Value> {
     Ok(json!({ "id": st::id_of(r)?, "number": st::str_of(r, "number").unwrap_or("") }))
 }
 
+/// The unit a shop's invoice is owed in, when it is not the unit of the money paying it.
+async fn other_unit_owed(
+    ctx: &Ctx,
+    invoice: Uuid,
+    money: Uuid,
+    base: Option<Uuid>,
+) -> Result<Option<Uuid>> {
+    if sarbast_posting::modules::edition_profile(ctx).await? != "inventory" {
+        return Ok(None);
+    }
+    match records::get(ctx, &INVOICE, invoice).await {
+        Ok(inv) => Ok(owed_unit(&inv, base).filter(|u| *u != money)),
+        // the invoice check below says what is wrong with the id
+        Err(e) if is_code(&e, Code::NotFound) => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+/// Money of another currency cannot always hit the open amount exactly: an excess smaller than
+/// one minor unit of the money paid counts as paying the invoice off (the difference is the
+/// exchange gain).
+async fn round_to_open(ctx: &Ctx, invoice: Uuid, settled: i128, paid: i128) -> Result<i128> {
+    let inv = records::get(ctx, &INVOICE, invoice).await?;
+    let (total, done) = owed_fields(&inv);
+    let open = st::minor_of(&inv, total) - st::minor_of(&inv, done);
+    let small = (settled - open - 1)
+        .checked_mul(paid)
+        .is_some_and(|v| v < settled);
+    Ok(if settled > open && small { open } else { settled })
+}
+
 /// The unit an invoice is owed in: its document currency when it says so, else the base unit.
 fn owed_unit(inv: &Record, base: Option<Uuid>) -> Option<Uuid> {
     st::uuid_of(inv, "owed_unit")
@@ -504,7 +535,17 @@ async fn save_with_in_unit(
         .iter()
         .any(|k| in_str(input, k).is_some());
     let on_invoice = in_uuid(input, "invoice_id");
-    let cross_unit = if (held && on_invoice.is_none()) || (on_invoice.is_some() && !told) {
+    // in a shop the invoice itself says which debt is paid: nobody has to name its currency
+    let from_invoice = match on_invoice {
+        Some(id) if !told => other_unit_owed(ctx, id, unit_id, base).await?,
+        _ => None,
+    };
+    if let Some(u) = from_invoice {
+        sided["settle_unit_id"] = json!(u.to_string());
+    }
+    let mut cross_unit = if (held && on_invoice.is_none())
+        || (on_invoice.is_some() && !told && from_invoice.is_none())
+    {
         None
     } else {
         let box_value = base_minor;
@@ -516,7 +557,13 @@ async fn save_with_in_unit(
                 Some((u, _, s)) => (*u, *s),
                 None => (unit_id, amount),
             };
-            let s = settle.unwrap_or(s);
+            let mut s = settle.unwrap_or(s);
+            if from_invoice.is_some() && settle.is_none() {
+                s = round_to_open(ctx, id, s, amount).await?;
+                if let Some(c) = cross_unit.as_mut() {
+                    c.2 = s;
+                }
+            }
             Some(check_invoice(ctx, id, kind, party_id, unit, base, s).await?)
         }
         None => None,

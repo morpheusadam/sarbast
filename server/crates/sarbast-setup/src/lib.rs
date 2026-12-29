@@ -254,7 +254,7 @@ impl sotun_kernel::Plugin for Plugin {
                 Tier::Admin,
                 object(&["section", "value"], &["section", "value"]),
             )
-            .describe("Saves one section: company, profile, numbering, print or backup."),
+            .describe("Saves one section: company, profile, numbering, sales, print or backup."),
             handler(|ctx: Ctx, input: Value| async move { settings::save(&ctx, &input).await }),
         );
         sarbast_posting::strict::capability(

@@ -82,6 +82,7 @@ impl sotun_kernel::Plugin for Plugin {
                         "price_minor": { "type": ["string", "integer"] },
                         "cost_minor": { "type": ["string", "integer"] },
                         "price_unit": { "type": ["string", "null"] },
+                        "cost_rate": { "type": ["string", "number", "null"] },
                         "cost_unit": { "type": ["string", "null"] },
                         "reorder_level": { "type": ["string", "number"] },
                         "barcode": { "type": ["string", "null"] },
