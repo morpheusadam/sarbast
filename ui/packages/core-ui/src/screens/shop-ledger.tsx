@@ -159,24 +159,32 @@ export function ShopLedger() {
             }}
           />
         </div>
-        <DateBox
-          className="w-full md:w-48"
-          aria-label={t("core.report.from")}
-          value={from}
-          onChange={(v) => {
-            setFrom(v);
-            setPage(0);
-          }}
-        />
-        <DateBox
-          className="w-full md:w-48"
-          aria-label={t("core.report.to")}
-          value={to}
-          onChange={(v) => {
-            setTo(v);
-            setPage(0);
-          }}
-        />
+        <div className="flex w-full flex-col gap-1 md:w-60">
+          <span className="text-caption text-muted-foreground" aria-hidden>
+            {t("core.report.from")}
+          </span>
+          <DateBox
+            aria-label={t("core.report.from")}
+            value={from}
+            onChange={(v) => {
+              setFrom(v);
+              setPage(0);
+            }}
+          />
+        </div>
+        <div className="flex w-full flex-col gap-1 md:w-60">
+          <span className="text-caption text-muted-foreground" aria-hidden>
+            {t("core.report.to")}
+          </span>
+          <DateBox
+            aria-label={t("core.report.to")}
+            value={to}
+            onChange={(v) => {
+              setTo(v);
+              setPage(0);
+            }}
+          />
+        </div>
         <Button variant="outline" onClick={() => withAll(setSheet)} data-testid="ledger-print">
           {t("core.common.print")}
         </Button>

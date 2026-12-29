@@ -24,9 +24,10 @@ test("the account book shows opening, closing and opens a document", async ({ pa
   await expect(page.getByTestId("ledger-closing")).toBeVisible();
 });
 
-test("a journal entry is kept as a draft, then posted", async ({ page }) => {
-  await open(page, "/journal");
-  await page.getByLabel("شرح", { exact: false }).first().fill("اصلاح آخر ماه");
+test("a journal entry is kept as a draft, then deleted", async ({ page }) => {
+  await open(page, "/journal/new");
+  await expect(page.getByTestId("journal-save-draft")).toBeDisabled();
+  await page.getByRole("textbox", { name: /^شرح/ }).first().fill("اصلاح آخر ماه");
   await page.getByTestId("journal-save-draft").click();
   const drafts = page.getByTestId("journal-drafts");
   await expect(drafts).toContainText("اصلاح آخر ماه");

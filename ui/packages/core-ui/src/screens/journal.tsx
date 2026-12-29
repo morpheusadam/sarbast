@@ -407,7 +407,12 @@ export function JournalScreen({ onDone }: { onDone?: () => void } = {}) {
             }}
           />
           {shop ? (
-            <Button variant="outline" onClick={saveDraft} disabled={save.isPending} data-testid="journal-save-draft">
+            <Button
+              variant="outline"
+              onClick={saveDraft}
+              disabled={save.isPending || (!memo.trim() && lines.every(isEmpty))}
+              data-testid="journal-save-draft"
+            >
               {t("core.journal.draft_save")}
             </Button>
           ) : null}
@@ -498,24 +503,26 @@ export function JournalScreen({ onDone }: { onDone?: () => void } = {}) {
                       />
                     </TableCell>
                     <TableCell data-cell={`${l.key}:party`} className="py-1">
-                      <PartyField
-                        testId={`journal-party-${n}`}
-                        label={t("core.money.party")}
-                        placeholder={t("core.common.none")}
-                        filter={{ all: true }}
-                        value={l.party ?? ""}
-                        onSelect={(id, hit) =>
-                          setLine(l.key, {
-                            party: id,
-                            // FLOW-4.2: a person on a line without an account defaults it by context (sale = receivable, purchase = payable).
-                            ...(!l.account && id
-                              ? { account: defaultAccountFor(contextOfKind(hit?.kind), leaves) ?? "" }
-                              : {}),
-                          })
-                        }
-                        onNext={() => focusCell(l.key, "debit")}
-                      />
-                      <QuickParty onCreated={(id) => setLine(l.key, { party: id })} />
+                      <div className={shop ? "flex min-w-48 flex-col items-start gap-1" : "contents"}>
+                        <PartyField
+                          testId={`journal-party-${n}`}
+                          label={t("core.money.party")}
+                          placeholder={t("core.common.none")}
+                          filter={{ all: true }}
+                          value={l.party ?? ""}
+                          onSelect={(id, hit) =>
+                            setLine(l.key, {
+                              party: id,
+                              // FLOW-4.2: a person on a line without an account defaults it by context (sale = receivable, purchase = payable).
+                              ...(!l.account && id
+                                ? { account: defaultAccountFor(contextOfKind(hit?.kind), leaves) ?? "" }
+                                : {}),
+                            })
+                          }
+                          onNext={() => focusCell(l.key, "debit")}
+                        />
+                        <QuickParty onCreated={(id) => setLine(l.key, { party: id })} />
+                      </div>
                     </TableCell>
                     {SIDES.map((side) => (
                       <TableCell key={side} data-cell={`${l.key}:${side}`} className="py-1">
