@@ -228,7 +228,7 @@ impl sotun_kernel::Plugin for Plugin {
                 "sb_stock.transfer.void",
                 "Undo a transfer",
                 Tier::Post,
-                json!({ "type": "object", "required": ["id"], "additionalProperties": false, "properties": {"id": { "type": "string" }} }),
+                json!({ "type": "object", "required": ["id"], "additionalProperties": false, "properties": {"id": { "type": "string" }, "reason": { "type": ["string", "null"] }} }),
             )
             .describe("Bring the goods of a transfer back."),
             handler(|ctx: Ctx, input: Value| async move { transfer::void(&ctx, input).await }),

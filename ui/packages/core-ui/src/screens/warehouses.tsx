@@ -26,7 +26,7 @@ import { ArrowLeft, ArrowLeftRight, Pencil, Plus, Trash2, Warehouse as Warehouse
 import { useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
 import { useShop, useUnitName, warehouseName } from "../shop";
-import { amountError, DateBox, FormDialog, Screen, SelectField, TextField, toMinor } from "../ui";
+import { amountError, DateBox, FormDialog, ReasonDialog, Screen, SelectField, TextField, toMinor } from "../ui";
 
 /** The warehouses, and stock per item in each. */
 export function useWarehouses() {
@@ -476,25 +476,23 @@ export function TransfersScreen() {
       </QueryState>
       {creating ? <TransferDialog onClose={() => setCreating(false)} /> : null}
       {undoing ? (
-        <FormDialog
-          open
-          onOpenChange={(o) => !o && setUndoing(null)}
+        <ReasonDialog
           title={t("core.transfer.undo")}
           description={t("core.transfer.undo_hint", { number: undoing.number })}
           submitLabel={t("core.transfer.undo")}
           pending={undo.isPending}
-          onSubmit={() =>
+          testId="transfer-undo"
+          onClose={() => setUndoing(null)}
+          onSubmit={(reason) =>
             undo.mutate(
-              { id: undoing.id },
+              { id: undoing.id, reason },
               {
                 onSuccess: () => setUndoing(null),
                 onError: (e) => toast.add({ title: errorText(e), type: "error" }),
               },
             )
           }
-        >
-          {null}
-        </FormDialog>
+        />
       ) : null}
     </Screen>
   );

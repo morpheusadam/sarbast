@@ -562,9 +562,12 @@ async fn warehouses_transfer_and_count_apart() {
     .await
     .expect("quick");
     assert_eq!(at(store).await, 3.0);
-    h.call(a, "sb_stock.transfer.void", json!({"id": t["id"]}))
+    let undo = json!({"id": t["id"], "reason": "wrong shelf"});
+    let e = h
+        .call(a, "sb_stock.transfer.void", undo)
         .await
         .expect_err("only 3 of the 4 are still there");
+    assert_eq!(e.code, "insufficient_stock", "{e}");
 
     let card = json!({"item_id": item.to_string(), "warehouse_id": store.to_string()});
     let card = h.call(a, "sb_stock.stock.moves", card).await.expect("card");
