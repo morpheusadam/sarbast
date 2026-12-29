@@ -5866,5 +5866,6 @@
   "core.access.lock.prompt": "بۆ کردنەوە وشەی نهێنیت بنووسە",
   "core.access.lock.password": "وشەی نهێنی",
   "core.access.lock.wrong": "وشەی نهێنی هەڵەیە",
-  "core.access.lock.open": "کردنەوە"
+  "core.access.lock.open": "کردنەوە",
+  "core.access.staff.cost_by_manager": "نرخی کڕین و بڕی سەرەتا بەڕێوەبەر دەینووسێت."
 }

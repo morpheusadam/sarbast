@@ -1,4 +1,3 @@
-import { staffReach } from "@sarbast/client-core";
 import { useFormat, useLocale, useT, type MessageKey } from "@sarbast/i18n";
 import { useModules } from "@sarbast/sdk";
 import {
@@ -14,8 +13,16 @@ import {
   useFormFactor,
 } from "@sarbast/ui-kit";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { BadgeDollarSign, HandCoins, ShoppingBag, ShoppingCart } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import {
+  ArrowLeftRight,
+  BadgeDollarSign,
+  ClipboardCheck,
+  HandCoins,
+  PackagePlus,
+  ShoppingBag,
+  ShoppingCart,
+} from "lucide-react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { ChecklistWidget } from "../home/checklist";
 import { ClocksWidget } from "../home/clocks";
 import { CurrenciesWidget } from "../home/currencies";
@@ -27,6 +34,7 @@ import { periodStart, useCoreQuery, useErrorText, useMoney } from "../lib";
 import { Panel } from "../ui";
 import { CashFlowBars } from "./dashboard";
 import { SampleBanner } from "./sample-banner";
+import { useStaffReach } from "./staff";
 import {
   GettingStarted,
   useStartCard,
@@ -81,7 +89,7 @@ function Tiles() {
   const t = useT();
   const navigate = useNavigate();
   // a seller or a storekeeper gets only the tiles their job opens
-  const reach = staffReach(useCoreQuery("core.session.me", {}).data?.roles ?? []);
+  const reach = useStaffReach();
   const tiles = TILES.filter((x) => !reach || reach.commands.has(x.command));
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -238,6 +246,73 @@ function MobileWidget() {
   );
 }
 export function HomeScreen() {
+  const me = useCoreQuery("core.session.me", {});
+  const reach = useStaffReach();
+  // wait for the job first, so staff never ask for (or glimpse) the money panels
+  if (me.isPending) return null;
+  return reach ? <StaffHome /> : <FullHome />;
+}
+
+function HomeHeader({ name, date, children }: { name?: string; date?: string; children?: ReactNode }) {
+  const t = useT();
+  const fmt = useFormat();
+  return (
+    <header className="flex items-start justify-between gap-3">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-h1 font-bold" data-testid="home-greeting">
+          {name ? t("core.home.greeting", { name }) : t("core.home.title")}
+        </h1>
+        <p className="text-muted-foreground" data-testid="home-date">
+          {date ? t("core.home.today", { date: fmt.date(date) }) : t("core.common.loading")}
+        </p>
+      </div>
+      <div className="flex items-center gap-3">
+        {children}
+        <ClockWidget />
+      </div>
+    </header>
+  );
+}
+
+/** The storekeeper's shortcuts: goods only. */
+const KEEPER_TILES = [
+  { label: "core.action.new_item", icon: PackagePlus, to: "/items", search: { new: "1" } },
+  { label: "core.action.stock_count", icon: ClipboardCheck, to: "/stock/count", search: {} },
+  { label: "core.nav.transfers", icon: ArrowLeftRight, to: "/stock/transfers", search: {} },
+] as const;
+
+function KeeperTiles() {
+  const t = useT();
+  return (
+    <div className="grid grid-cols-2 gap-2 md:grid-cols-4" data-testid="home-tiles">
+      {KEEPER_TILES.map((tile) => (
+        <Button
+          key={tile.to}
+          variant="outline"
+          className="h-auto min-h-touch justify-start gap-2 py-3"
+          render={<Link to={tile.to} search={tile.search} />}
+        >
+          <tile.icon aria-hidden />
+          {t(tile.label)}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+/** A seller's or storekeeper's desk: their job's shortcuts, on every screen size. */
+function StaffHome() {
+  const keeper = useStaffReach()?.commands.has("new-item");
+  const d = useCoreQuery("core.home.desk", {}).data;
+  return (
+    <div className="mx-auto flex w-full max-w-[96rem] flex-col gap-4 p-4 md:p-6">
+      <HomeHeader name={d?.user_name} date={d?.business_date} />
+      {keeper ? <KeeperTiles /> : <Tiles />}
+    </div>
+  );
+}
+
+function FullHome() {
   const t = useT();
   const fmt = useFormat();
   const money = useMoney();
@@ -330,20 +405,9 @@ export function HomeScreen() {
 
   return (
     <div className="mx-auto flex w-full max-w-[96rem] flex-col gap-4 p-4 md:p-6">
-      <header className="flex items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-h1 font-bold" data-testid="home-greeting">
-            {d ? t("core.home.greeting", { name: d.user_name }) : t("core.home.title")}
-          </h1>
-          <p className="text-muted-foreground" data-testid="home-date">
-            {d ? t("core.home.today", { date: fmt.date(d.business_date) }) : t("core.common.loading")}
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          {phone ? null : <CustomizeButton editing={editing} onToggle={() => setEditing((v) => !v)} />}
-          <ClockWidget />
-        </div>
-      </header>
+      <HomeHeader name={d?.user_name} date={d?.business_date}>
+        {phone ? null : <CustomizeButton editing={editing} onToggle={() => setEditing((v) => !v)} />}
+      </HomeHeader>
 
       {phone ? null : <Tiles />}
 

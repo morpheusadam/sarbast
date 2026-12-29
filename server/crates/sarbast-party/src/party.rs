@@ -8,7 +8,7 @@ use sarbast_posting::{Code, sql, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use sotun_store::Record;
-use sotun_types::Result;
+use sotun_types::{Error, Result};
 use uuid::Uuid;
 
 use crate::profile;
@@ -22,6 +22,25 @@ pub const STAFF_KIND: &str = "employee";
 /// Phonebook contacts that are neither customers nor suppliers (TP-171).
 pub const OTHER_KIND: &str = "other";
 
+/// A restricted shop role sees what customers owe for sales, never the payable side: that is what
+/// the shop bought, and so what goods cost.
+fn shown_accounts(ctx: &Ctx) -> &'static str {
+    if sarbast_posting::shop_roles::restricted(ctx) {
+        "('ar')"
+    } else {
+        "('ar', 'ap')"
+    }
+}
+
+/// [`balances_by_unit`] as the caller may see it (see [`shown_accounts`]).
+pub(crate) async fn shown_balances(
+    ctx: &Ctx,
+    ids: Option<&[Uuid]>,
+    as_of: Option<&str>,
+) -> Result<HashMap<Uuid, HashMap<String, i128>>> {
+    cells_of(ctx, ids, as_of, shown_accounts(ctx)).await
+}
+
 /// Every party's receivable minus payable in each unit it holds (D6, D17): the one query behind
 /// every balance screen and report. Cells are the unit's own minor amounts (positive = the party
 /// owes us); a zero cell is left out. `ids` narrows to some parties, `as_of` (YYYY-MM-DD) counts
@@ -30,6 +49,15 @@ pub async fn balances_by_unit(
     ctx: &Ctx,
     ids: Option<&[Uuid]>,
     as_of: Option<&str>,
+) -> Result<HashMap<Uuid, HashMap<String, i128>>> {
+    cells_of(ctx, ids, as_of, "('ar', 'ap')").await
+}
+
+async fn cells_of(
+    ctx: &Ctx,
+    ids: Option<&[Uuid]>,
+    as_of: Option<&str>,
+    accounts: &str,
 ) -> Result<HashMap<Uuid, HashMap<String, i128>>> {
     let jl = sql::table(ctx, "ledger", "journal_line")?;
     let je = sql::table(ctx, "ledger", "journal_entry")?;
@@ -40,7 +68,7 @@ pub async fn balances_by_unit(
          from {jl} l join {je} e on e.id = l.entry join {acc} a on a.id = l.account \
          join {un} u on u.id = l.unit \
          where l.party is not null and l.archived_at is null and e.archived_at is null \
-           and e.state in {states} and a.system_key in ('ar', 'ap') \
+           and e.state in {states} and a.system_key in {accounts} \
            and ($1::uuid[] is null or l.party = any($1)) \
            and ($2::date is null or e.date <= $2::date) \
          group by l.party, u.code",
@@ -113,7 +141,7 @@ pub async fn balances_by_unit_cmd(ctx: &Ctx, input: Value) -> Result<Value> {
         None => None,
     };
     let base = base_unit_code(ctx).await?;
-    let m = balances_by_unit(ctx, ids.as_deref(), as_of.as_deref()).await?;
+    let m = shown_balances(ctx, ids.as_deref(), as_of.as_deref()).await?;
     let mut rows: Vec<(Uuid, Vec<Value>)> =
         m.iter().map(|(p, c)| (*p, cells_json(&base, c))).collect();
     rows.sort_by_key(|(p, _)| *p);
@@ -129,7 +157,7 @@ pub async fn balances_by_unit_cmd(ctx: &Ctx, input: Value) -> Result<Value> {
 /// [`balances_by_unit`] without the base cell.
 pub async fn foreign_balances(ctx: &Ctx) -> Result<Value> {
     let base = base_unit_code(ctx).await?;
-    let m = balances_by_unit(ctx, None, None).await?;
+    let m = shown_balances(ctx, None, None).await?;
     let mut rows: Vec<(Uuid, Vec<Value>)> = m
         .iter()
         .filter_map(|(p, c)| {
@@ -266,10 +294,12 @@ pub async fn list(ctx: &Ctx, input: Value) -> Result<Value> {
         .filter(|t| !t.is_empty());
     let all = input.get("all").and_then(Value::as_bool).unwrap_or(false);
     let unit = base_unit_code(ctx).await?;
-    let cells = balances_by_unit(ctx, None, None).await?;
+    let cells = shown_balances(ctx, None, None).await?;
+    let restricted = sarbast_posting::shop_roles::restricted(ctx);
     let out: Vec<Value> = rows
         .iter()
         .filter(|r| all || r.get("active").and_then(Value::as_bool) != Some(false))
+        .filter(|r| !restricted || st::str_of(r, "kind") != Some("supplier"))
         .filter(|r| role.is_none_or(|t| roles_of(r).iter().any(|x| x == t)))
         .map(|r| {
             let mine = st::id_of(r).ok().and_then(|id| cells.get(&id));
@@ -776,11 +806,12 @@ pub async fn value_dates(ctx: &Ctx, input: Value) -> Result<Value> {
          join {un} u on u.id = l.unit \
          left join {pt} p on p.id = l.party \
          where l.party is not null and l.archived_at is null and e.archived_at is null \
-           and e.state in {states} and a.system_key in ('ar', 'ap') and u.code::text = $3 \
+           and e.state in {states} and a.system_key in {accounts} and u.code::text = $3 \
            and ($2::uuid is null or l.party = $2) \
          group by l.party \
          order by 2",
-        states = sql::COUNTED_STATES
+        states = sql::COUNTED_STATES,
+        accounts = shown_accounts(ctx)
     );
     let mut tx = sql::read_tx(ctx).await?;
     let rows: Vec<(Uuid, String, String, String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(q))
@@ -824,6 +855,11 @@ pub async fn value_dates(ctx: &Ctx, input: Value) -> Result<Value> {
 pub async fn statement(ctx: &Ctx, input: Value) -> Result<Value> {
     let id = party_id(&input)?;
     let party = st::get(ctx, "party", "party", id).await?;
+    if sarbast_posting::shop_roles::restricted(ctx)
+        && st::str_of(&party, "kind") == Some("supplier")
+    {
+        return Err(Error::new(403, "forbidden").detail("your role works with customers only"));
+    }
     let base = base_unit_code(ctx).await?;
     let unit = text(&input, "unit")
         .map(|u| u.trim().to_uppercase())
@@ -846,11 +882,12 @@ pub async fn statement(ctx: &Ctx, input: Value) -> Result<Value> {
          left join {inv} i on i.id::text = split_part(e.source_id, ':', 1) \
          left join {pay} p on p.id::text = split_part(e.source_id, ':', 1) \
          where l.party = $1 and l.archived_at is null and e.archived_at is null \
-           and e.state in {states} and a.system_key in ('ar', 'ap') and u.code::text = $2 \
+           and e.state in {states} and a.system_key in {accounts} and u.code::text = $2 \
          group by e.id, e.date, e.number, e.source_kind, e.created_at, \
                   i.id, i.number, i.kind, p.id, p.number, p.kind \
          order by e.date, e.created_at, e.id",
-        states = sql::COUNTED_STATES
+        states = sql::COUNTED_STATES,
+        accounts = shown_accounts(ctx)
     );
     type Row = (
         String,
@@ -869,7 +906,7 @@ pub async fn statement(ctx: &Ctx, input: Value) -> Result<Value> {
         .fetch_all(tx.conn())
         .await?;
     tx.commit().await?;
-    let cells = balances_by_unit(ctx, Some(&[id]), None)
+    let cells = shown_balances(ctx, Some(&[id]), None)
         .await?
         .remove(&id)
         .unwrap_or_default();

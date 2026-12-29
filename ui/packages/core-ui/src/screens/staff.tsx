@@ -107,7 +107,12 @@ export function RemoveStaff({ user, onRemoved }: { user: User; onRemoved: () => 
   );
 }
 
+/** What the signed-in seller or storekeeper may open; `null` for everybody who may open everything. */
+export function useStaffReach() {
+  return staffReach(useCoreQuery("core.session.me", {}).data?.roles ?? []);
+}
+
 /** False for a seller and a storekeeper: the server sends them no cost, so screens show none. */
 export function useSeesCost(): boolean {
-  return staffReach(useCoreQuery("core.session.me", {}).data?.roles ?? []) === null;
+  return useStaffReach() === null;
 }

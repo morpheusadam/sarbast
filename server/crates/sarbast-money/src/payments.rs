@@ -66,9 +66,15 @@ pub async fn accounts(ctx: &Ctx, input: &Value) -> Result<Value> {
     let base = base_unit(ctx).await?;
     let mut units = Units::default();
     let mut out = Vec::with_capacity(rows.len());
+    // a restricted shop role picks an account to take money into; what it holds is not theirs
+    let restricted = sarbast_posting::shop_roles::restricted(ctx);
     for r in &rows {
         let a = cash_acc_of(ctx, r, base, &mut units).await?;
-        let balance = acc_balance(ctx, &a).await?;
+        let balance = if restricted {
+            0
+        } else {
+            acc_balance(ctx, &a).await?
+        };
         out.push(json!({
             "id": a.id,
             "code": st::str_of(r, "code").unwrap_or(""),
@@ -117,7 +123,7 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
     if let Some(a) = account {
         f.insert("cash_account".into(), json!(a.to_string()));
     }
-    let pays = st::list_all(
+    let mut pays = st::list_all(
         ctx,
         APP,
         "payment",
@@ -125,7 +131,38 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
         &["-date", "-number"],
     )
     .await?;
-    let transfers = if party.is_some() {
+    // a restricted shop role sees money taken from customers, not what was paid for goods
+    let restricted = sarbast_posting::shop_roles::restricted(ctx);
+    if restricted {
+        let suppliers: HashSet<Uuid> = st::list_all(
+            ctx,
+            "party",
+            "party",
+            Some(json!({ "kind": "supplier" })),
+            &[],
+        )
+        .await?
+        .iter()
+        .filter_map(|r| st::id_of(r).ok())
+        .collect();
+        let returns: HashSet<Uuid> = st::list_all(
+            ctx,
+            "trade",
+            "invoice",
+            Some(json!({ "kind": "purchase_return" })),
+            &[],
+        )
+        .await?
+        .iter()
+        .filter_map(|r| st::id_of(r).ok())
+        .collect();
+        pays.retain(|r| {
+            st::str_of(r, "kind") == Some("receipt")
+                && st::uuid_of(r, "party").is_none_or(|p| !suppliers.contains(&p))
+                && st::uuid_of(r, "invoice").is_none_or(|i| !returns.contains(&i))
+        });
+    }
+    let transfers = if party.is_some() || restricted {
         Vec::new()
     } else {
         let tf = account.map(|a| {

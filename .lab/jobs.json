@@ -1,0 +1,4 @@
+[{"n":"warm","path":"/","l":"fa","t":"light","w":1280,"e":"inventory","do":["wait:8000"]},
+{"n":"keeper-home-390","path":"/","l":"fa","role":"shop.keeper","w":390},
+{"n":"seller-money","path":"/money","role":"shop.seller"},
+{"n":"lock","path":"/lock"}]

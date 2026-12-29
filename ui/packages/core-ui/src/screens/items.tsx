@@ -21,7 +21,7 @@ import { AlertTriangle, ArrowLeft, Boxes, ClipboardCheck, PackagePlus, Pencil, S
 import { type ReactNode, useState } from "react";
 import { useCoreQuery, useErrorText, useMoney } from "../lib";
 import { useShop, useUnitName, warehouseName } from "../shop";
-import { useSeesCost } from "./staff";
+import { useSeesCost, useStaffReach } from "./staff";
 import { Facts, Panel, Screen } from "../ui";
 import { ItemPanel } from "./item-panel";
 import { AdjustDialog, useWarehouses, WarehousePicker } from "./warehouses";
@@ -163,7 +163,9 @@ function ItemSplit({ activeId, stock, children }: { activeId?: string; stock?: s
 }
 
 function NewItemButton({ onClick }: { onClick: () => void }) {
+  const reach = useStaffReach();
   const t = useT();
+  if (reach && !reach.commands.has("new-item")) return null;
   return (
     <Button onClick={onClick} data-testid="item-new">
       <PackagePlus aria-hidden />
@@ -316,6 +318,9 @@ export function ItemScreen() {
   const shop = useShop();
   const unitName = useUnitName();
   const seesCost = useSeesCost();
+  const reach = useStaffReach();
+  // the storekeeper edits and counts goods; a seller only looks them up
+  const keepsGoods = !reach || reach.commands.has("new-item");
 
   const margin: Money | null =
     item && item.price.unit === item.cost.unit
@@ -329,13 +334,13 @@ export function ItemScreen() {
       description={item ? <bdi dir="ltr">{item.code}</bdi> : undefined}
       actions={
         <>
-          {item ? (
+          {item && keepsGoods ? (
             <Button variant="outline" onClick={() => setEditing(true)} data-testid="item-edit">
               <Pencil aria-hidden />
               {t("core.item.edit")}
             </Button>
           ) : null}
-          {shop && item && item.tracked !== false ? (
+          {keepsGoods && shop && item && item.tracked !== false ? (
             <Button variant="outline" onClick={() => setAdjusting(true)} data-testid="item-adjust">
               <SlidersHorizontal aria-hidden />
               {t("core.adjust.title")}
@@ -375,15 +380,17 @@ export function ItemScreen() {
                   {isLow(item) ? <StatusChip tone="warning">{t("core.item.low")}</StatusChip> : null}
                 </div>
               </Panel>
-              <Tabs value={tab} onValueChange={(v) => setTab(String(v))}>
+              <Tabs value={keepsGoods || tab !== "moves" ? tab : "prices"} onValueChange={(v) => setTab(String(v))}>
                 <TabsList>
-                  <TabsTrigger value="moves">{t("core.item.moves")}</TabsTrigger>
+                  {keepsGoods ? <TabsTrigger value="moves">{t("core.item.moves")}</TabsTrigger> : null}
                   <TabsTrigger value="prices">{t("core.item.prices")}</TabsTrigger>
                   <TabsTrigger value="info">{t("core.item.info")}</TabsTrigger>
                 </TabsList>
-                <TabsContent value="moves">
-                  <Kardex key={item.id} item={item} />
-                </TabsContent>
+                {keepsGoods ? (
+                  <TabsContent value="moves">
+                    <Kardex key={item.id} item={item} />
+                  </TabsContent>
+                ) : null}
                 <TabsContent value="prices">
                   <Panel>
                     <Facts

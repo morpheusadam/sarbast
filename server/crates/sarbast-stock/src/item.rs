@@ -7,7 +7,7 @@ use sarbast_party::util::{
     base_unit_code, dec_input, dec_of, dec_str, field_err, int_str, money, next_code, text,
 };
 use sarbast_posting::errors::map_store;
-use sarbast_posting::{sql, st};
+use sarbast_posting::{Code, sql, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use sotun_store::Record;
@@ -464,13 +464,19 @@ pub async fn create(ctx: &Ctx, input: Value) -> Result<Value> {
 
 async fn create_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
     let mut it = NewItem::parse(&input)?;
+    let opening = dec_input(&input, "opening_qty", "opening_qty")?.unwrap_or_default();
     if sarbast_posting::shop_roles::restricted(ctx) {
         it.cost_minor = 0;
         it.cost_unit = None;
+        // stock booked at no cost would overstate later profit: whoever knows the cost enters it
+        if opening > Decimal::ZERO {
+            return Err(
+                Code::Forbidden.with("a manager enters the opening stock with its cost", &[])
+            );
+        }
     }
     let r = insert(ctx, &it).await?;
     let unit = base_unit_code(ctx).await?;
-    let opening = dec_input(&input, "opening_qty", "opening_qty")?.unwrap_or_default();
     if opening < Decimal::ZERO {
         return Err(field_err(
             "opening_qty",

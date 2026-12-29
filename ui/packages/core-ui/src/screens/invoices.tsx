@@ -65,6 +65,7 @@ import { ReturnDialog } from "./return-dialog";
 import { useShop, warehouseName } from "../shop";
 import { ShopInvoiceEdit, ShopInvoiceNew } from "./shop-invoice";
 import { ShopInvoiceList } from "./shop-invoices";
+import { useSeesCost } from "./staff";
 
 type Kind = "sale" | "purchase";
 const base = { sale: "/sales", purchase: "/purchases" } as const;
@@ -367,6 +368,8 @@ function InvoiceView({ kind }: { kind: Kind }) {
   const einvoice = useCoreQuery("core.einvoice.settings", {});
   const d = inv.data;
   const shop = useShop();
+  // a seller posts and reads; taking a posted invoice back (void, edit, proforma) is not theirs
+  const mayUndo = useSeesCost();
   const voidPayment = useCoreMutation("core.payment.void");
   const [takeBack, setTakeBack] = useState<{ id: string; number: string } | null>(null);
   useEffect(() => {
@@ -439,7 +442,7 @@ function InvoiceView({ kind }: { kind: Kind }) {
               {t("core.invoice.print")}
               <Kbd className="max-md:hidden">{KEYS.print.label}</Kbd>
             </Button>
-            {shop && !isReturn && d.status !== "void" ? (
+            {shop && !isReturn && d.status !== "void" && (mayUndo || d.status === "draft") ? (
               <Button variant="outline" render={<Link to={`${base[kind]}/${id}/edit`} />} data-testid="invoice-edit">
                 <PenLine aria-hidden />
                 {t("core.shop.edit")}
@@ -488,7 +491,7 @@ function InvoiceView({ kind }: { kind: Kind }) {
                 {t("core.invoice.mark_delivered")}
               </Button>
             ) : null}
-            {canRevert ? (
+            {canRevert && mayUndo ? (
               <Button variant="outline" onClick={() => setReverting(true)} data-testid="invoice-to-proforma">
                 <FilePen aria-hidden />
                 {t("core.invoice.to_proforma")}
@@ -520,7 +523,7 @@ function InvoiceView({ kind }: { kind: Kind }) {
                 {t(kind === "sale" ? "core.action.receive" : "core.action.pay")}
               </Button>
             ) : null}
-            {d.status !== "void" ? (
+            {mayUndo && d.status !== "void" ? (
               <Button variant="destructive" onClick={() => setConfirm(true)} data-testid="invoice-void">
                 <Ban aria-hidden />
                 {t("core.invoice.void")}
@@ -745,7 +748,7 @@ function InvoiceView({ kind }: { kind: Kind }) {
                         </span>
                         <span className="flex items-center gap-1">
                           <Amount value={money.amount(p.amount)} tone="profit" />
-                          {shop && d.status === "posted" ? (
+                          {shop && mayUndo && d.status === "posted" ? (
                             <Button
                               variant="ghost"
                               size="icon"

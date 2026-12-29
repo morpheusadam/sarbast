@@ -5866,5 +5866,6 @@
   "core.access.lock.prompt": "اكتب كلمة مرورك للفتح",
   "core.access.lock.password": "كلمة المرور",
   "core.access.lock.wrong": "كلمة المرور غير صحيحة",
-  "core.access.lock.open": "فتح"
+  "core.access.lock.open": "فتح",
+  "core.access.staff.cost_by_manager": "يُدخل المدير سعر الشراء والمخزون الافتتاحي."
 }
