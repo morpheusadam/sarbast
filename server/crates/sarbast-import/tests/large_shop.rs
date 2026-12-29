@@ -219,7 +219,11 @@ async fn open(h: &Harness, s: &Size) -> Actor {
     let mut said = Instant::now();
     loop {
         let st = h
-            .call(&a, "sb_import.file.status", json!({ "token": seen["token"] }))
+            .call(
+                &a,
+                "sb_import.file.status",
+                json!({ "token": seen["token"] }),
+            )
             .await
             .expect("status");
         if st["state"] != "running" {
@@ -277,28 +281,108 @@ async fn a_large_shop_stays_quick() {
     let cases: Vec<(&str, &str, Value, u128)> = vec![
         ("home", "sb_setup.dashboard.shop", json!({}), list),
         ("home desk", "sb_setup.home.desk", json!({}), list),
-        ("invoices, first page", "sb_trade.invoice.page", json!({ "kind": "sale", "limit": 50 }), list),
-        ("invoices, search", "sb_trade.invoice.page", json!({ "search": "Person 00007", "limit": 50 }), list),
+        (
+            "invoices, first page",
+            "sb_trade.invoice.page",
+            json!({ "kind": "sale", "limit": 50 }),
+            list,
+        ),
+        (
+            "invoices, search",
+            "sb_trade.invoice.page",
+            json!({ "search": "Person 00007", "limit": 50 }),
+            list,
+        ),
         ("goods, first page", "sb_stock.item.query", json!({}), list),
-        ("goods, search", "sb_stock.item.query", json!({ "search": "Item 0001" }), list),
-        ("goods, by code", "sb_stock.item.query", json!({ "search": "A01500" }), list),
-        ("people with balances", "sb_party.party.page", json!({ "limit": 50 }), list),
-        ("people, by debt", "sb_party.party.page", json!({ "sort": "debt", "tab": "owes_us", "limit": 50 }), list),
-        ("people search", "sb_party.party.search", json!({ "q": "Person 004", "limit": 10 }), list),
-        ("statement", "sb_party.party.statement", json!({ "id": person }), list),
+        (
+            "goods, search",
+            "sb_stock.item.query",
+            json!({ "search": "Item 0001" }),
+            list,
+        ),
+        (
+            "goods, by code",
+            "sb_stock.item.query",
+            json!({ "search": "A01500" }),
+            list,
+        ),
+        (
+            "people with balances",
+            "sb_party.party.page",
+            json!({ "limit": 50 }),
+            list,
+        ),
+        (
+            "people, by debt",
+            "sb_party.party.page",
+            json!({ "sort": "debt", "tab": "owes_us", "limit": 50 }),
+            list,
+        ),
+        (
+            "people search",
+            "sb_party.party.search",
+            json!({ "q": "Person 004", "limit": 10 }),
+            list,
+        ),
+        (
+            "statement",
+            "sb_party.party.statement",
+            json!({ "id": person }),
+            list,
+        ),
         // what the sale screen asks for when it opens
         ("new sale: goods", "sb_stock.item.list", json!({}), list),
-        ("new sale: people", "sb_party.party.list", json!({ "kind": "all" }), list),
-        ("new sale (save)", "sb_trade.invoice.save", json!({
+        (
+            "new sale: people",
+            "sb_party.party.list",
+            json!({ "kind": "all" }),
+            list,
+        ),
+        (
+            "new sale (save)",
+            "sb_trade.invoice.save",
+            json!({
             "kind": "sale", "party_id": person, "date": "2026-01-05", "post": true,
-            "lines": [{ "item_id": item, "qty": "1", "unit_price_minor": "1000" }] }), list),
-        ("stock per warehouse", "sb_stock.stock.levels", json!({}), list),
+            "lines": [{ "item_id": item, "qty": "1", "unit_price_minor": "1000" }] }),
+            list,
+        ),
+        (
+            "stock per warehouse",
+            "sb_stock.stock.levels",
+            json!({}),
+            list,
+        ),
         ("what to order", "sb_stock.reorder.suggest", json!({}), list),
-        ("profit, a month", "sb_ledger.report.profit_loss", json!({ "from": "2025-03-01", "to": "2025-03-28" }), list),
-        ("profit, a year", "sb_ledger.report.profit_loss", json!({ "from": "2025-01-01", "to": "2025-12-28" }), year),
-        ("sales by day", "sb_trade.report.sales_daily", json!({ "from": "2025-03-01", "to": "2025-03-28" }), year),
-        ("sales by day, a year", "sb_trade.report.sales_daily", json!({ "from": "2025-01-01", "to": "2025-12-28" }), year),
-        ("trial balance", "sb_ledger.report.trial_balance", json!({ "from": "2024-01-01", "to": "2026-12-31" }), year),
+        (
+            "profit, a month",
+            "sb_ledger.report.profit_loss",
+            json!({ "from": "2025-03-01", "to": "2025-03-28" }),
+            list,
+        ),
+        (
+            "profit, a year",
+            "sb_ledger.report.profit_loss",
+            json!({ "from": "2025-01-01", "to": "2025-12-28" }),
+            year,
+        ),
+        (
+            "sales by day",
+            "sb_trade.report.sales_daily",
+            json!({ "from": "2025-03-01", "to": "2025-03-28" }),
+            year,
+        ),
+        (
+            "sales by day, a year",
+            "sb_trade.report.sales_daily",
+            json!({ "from": "2025-01-01", "to": "2025-12-28" }),
+            year,
+        ),
+        (
+            "trial balance",
+            "sb_ledger.report.trial_balance",
+            json!({ "from": "2024-01-01", "to": "2026-12-31" }),
+            year,
+        ),
     ];
 
     eprintln!("LARGE| screen | ms | rows | KB | target ms");
