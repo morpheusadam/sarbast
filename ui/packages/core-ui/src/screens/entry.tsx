@@ -1,4 +1,4 @@
-import { type Company, type CountryProfile, type EditionProfileId, intStr, decStr } from "@sarbast/client-core";
+import { type Company, type CountryProfile, intStr, decStr } from "@sarbast/client-core";
 import { dirOf, type Locale, locales, setAppLocale, useFormat, useLocale, useT } from "@sarbast/i18n";
 import { useModules } from "@sarbast/sdk";
 import { Button, cn, DirectionalIcon, PinPad, setUiMode, Stepper, useToast } from "@sarbast/ui-kit";
@@ -7,11 +7,12 @@ import { ArrowLeft, ArrowLeftRight, ArrowRight, Check, LockKeyhole } from "lucid
 import { useEffect, useRef, useState } from "react";
 import { useCoreMutation, useCoreQuery, useDynamicT, useErrorText } from "../lib";
 import { SelectField, TextField } from "../ui";
-import { CORE_COA_TEMPLATES, defaultTemplate, resolveCoa, templatesFor } from "./coa-templates";
+import { CORE_COA_TEMPLATES, defaultTemplate, templatesFor } from "./coa-templates";
 import { type PickedBackup, RestoreDialog } from "./restore-dialog";
 import { backupRows, MAX_RESTORE_BYTES, PRESETS, saveFile } from "./settings";
 import { ZhmeryarImport } from "./zhmeryar-import";
-import { coreSystemNames, effectiveProfile, goldSystemNames, profileForLocale } from "./setup-defaults";
+import { effectiveProfile, profileForLocale } from "./setup-defaults";
+import { setupInput } from "./setup-input";
 
 function EntryFrame({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
   const locale = useLocale();
@@ -182,27 +183,8 @@ export function SetupScreen() {
       onError: (e) => toast.add({ title: errorText(e), type: "error" }),
     });
 
-  const setupOf = (id: string, of: Company, country: CountryProfile) => ({
-    company: of,
-    profile: effectiveProfile(country, id),
-    gold: false,
-    edition_profile: id as EditionProfileId,
-    cash_box_name: t("core.setup.cash_box_name"),
-    system_names: {
-      ...coreSystemNames(t),
-      fx_clearing: t("core.setup.sys.fx_clearing"),
-      cheques_on_hand: t("core.setup.sys.cheques_on_hand"),
-      cheques_payable: t("core.setup.sys.cheques_payable"),
-      general_expense: t("core.setup.sys.general_expense"),
-      other_income: t("core.setup.sys.other_income"),
-      fx_gain_loss: t("core.setup.sys.fx_gain_loss"),
-      ...(id === "gold" ? goldSystemNames(t) : {}),
-    },
-    coa: resolveCoa(
-      templatesFor(coaAll, id).includes(coaTemplate as never) ? coaTemplate : defaultTemplate(coaAll, id),
-      (k) => dt(k),
-    ),
-  });
+  const setupOf = (id: string, of: Company, country: CountryProfile) =>
+    setupInput(t, dt, id, of, effectiveProfile(country, id), coaAll, coaTemplate);
   const opened = (id: string) => {
     registry.setProfile(id);
     // D12: a new company starts in Simple mode; the owner can switch in Settings.
