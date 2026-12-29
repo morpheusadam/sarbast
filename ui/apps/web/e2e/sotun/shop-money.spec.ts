@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test";
-import { pick } from "../helpers";
 import { newClient } from "./seed";
 
 /** A shop's money on the real server: a receipt and its correction, an expense, and the counted drawer. */
@@ -21,7 +20,7 @@ test("a shop takes money, corrects it, pays the rent and closes the drawer", asy
     profile: { preset: "krg", currency: "IQD", second_currency: "USD", calendar: "gregorian", rounding_minor: "250" },
     edition_profile: "inventory",
   });
-  await cap("sb_party.party.create", { name: "Shop Buyer", is_customer: true, is_supplier: false });
+  await cap("sb_party.party.create", { name: "Shop Buyer", kind: "customer" });
   await page.context().addCookies((await request.storageState()).cookies);
   await page.goto(baseURL ?? "/");
   await page.evaluate((s) => {
