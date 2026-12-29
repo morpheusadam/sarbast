@@ -149,8 +149,7 @@ export function ExpenseForm({
         onOpenChange={(o) => !o && onClose()}
         title={seed?.correct ? t("core.money.correct_title", { number: seed.row.number }) : t("core.expense.shop.new")}
         submitLabel={t("core.common.save")}
-        // A new kind of expense is still being added: saving now would do nothing.
-        pending={save.isPending || addAccount.isPending || (accounts.isFetching && !chosen)}
+        pending={save.isPending || addAccount.isPending || (!!category && !chosen)}
         onSubmit={submit}
         testId="shop-expense-form"
       >
