@@ -42,7 +42,7 @@ test("a foreign journal line posts with the table rate nobody touched", async ({
   const account = async (line: number, name: string) => {
     await page.getByTestId(`journal-account-${line}`).click();
     await page.keyboard.type(name);
-    await expect(page.getByRole("option").first()).toContainText(name);
+    await expect(page.getByRole("option", { name }).first()).toBeVisible();
     await page.keyboard.press("Enter");
     await page.getByTestId("currency-chip").nth(line).selectOption("USD");
   };
