@@ -5905,5 +5905,6 @@
   "core.sms.backup.did.restored": "گەڕێندرایەوە",
   "core.sms.delete.title": "بسڕدرێتەوە؟",
   "core.sms.delete.hint": "«{name}» دەسڕدرێتەوە.",
-  "core.sms.delete.yes": "سڕینەوە"
+  "core.sms.delete.yes": "سڕینەوە",
+  "core.sms.instalment_queued": "{sent} بیرخستنەوە خرایە پەڕەی نامەکان. پێشتر هەبوو: {already}. بێ ژمارە: {no_phone}."
 }

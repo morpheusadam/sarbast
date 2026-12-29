@@ -5905,5 +5905,6 @@
   "core.sms.backup.did.restored": "Geri yüklendi",
   "core.sms.delete.title": "Silinsin mi?",
   "core.sms.delete.hint": "“{name}” silinecek.",
-  "core.sms.delete.yes": "Sil"
+  "core.sms.delete.yes": "Sil",
+  "core.sms.instalment_queued": "Mesajlar sayfasına eklenen hatırlatma: {sent}. Zaten olan: {already}. Numarasız: {no_phone}."
 }

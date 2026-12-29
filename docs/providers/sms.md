@@ -1,19 +1,13 @@
-# SMS panels: Kavenegar, SMS.ir, Melipayamak
+# SMS panels: Kavenegar, IPPanel, SMS.ir, Melipayamak
 
-Code: `server/crates/sarbast-party/src/smsgw_live.rs` (`LiveSms`). Trait `SmsProvider::send(to, body)`
-returns the provider receipt. Default provider stays `FakeSms`; nothing selects `LiveSms` yet
-(wiring `smsgw::provider()` to a configured live provider is a go-live step).
+Code: `server/crates/sarbast-party/src/smsgw_live.rs` (request shapes and sending), `sms_config.rs`
+(panel account), `sms_events.rs` (automatic messages and the log). The Sales & Inventory edition sends
+through the panel the owner sets up in Settings > Text messages; it is off by default. The key lives in
+a private file under the server's data folder, never in the database, the API or a backup. The other
+editions keep the fake provider.
 
-## What each needs
-
-| Provider | Flag | Env keys |
-|---|---|---|
-| Kavenegar | `SARBAST_LIVE_KAVENEGAR=1` | `SARBAST_KAVENEGAR_API_KEY`, `SARBAST_KAVENEGAR_SENDER` |
-| SMS.ir | `SARBAST_LIVE_SMSIR=1` | `SARBAST_SMSIR_API_KEY`, `SARBAST_SMSIR_LINE_NUMBER` |
-| Melipayamak | `SARBAST_LIVE_MELIPAYAMAK=1` | `SARBAST_MELIPAYAMAK_USERNAME`, `SARBAST_MELIPAYAMAK_PASSWORD`, `SARBAST_MELIPAYAMAK_FROM` |
-
-Each key also accepts `<KEY>_FILE`. Errors: `sms.not_configured` (wrapping `provider.disabled` or
-`provider.not_configured`), `sms.transport`, `sms.rejected`.
+Errors: `sms.not_configured`, `sms.bad_phone`; a failed message records `offline`, `no_answer` or
+`rejected` with the panel's answer (secrets masked).
 
 ## Request and response shapes
 
@@ -45,9 +39,15 @@ Each key also accepts `<KEY>_FILE`. Errors: `sms.not_configured` (wrapping `prov
   https://github.com/Melipayamak/melipayamak-php , https://github.com/nosratiz/Payamak-Panel
 - UNVERIFIED: the `RetStatus` code table, whether the password is sent in the body or a token is preferred.
 
+### IPPanel (Edge API)
+- `POST https://edge.ippanel.com/v1/api/send`, header `Authorization: <token>`, JSON. Pattern:
+  `{"sending_type":"pattern","from_number":"+98...","code":"<pattern>","recipients":["+989..."],"params":{}}`.
+  Plain: `{"sending_type":"webservice","from_number":"+98...","message":"...","params":{"recipients":["+989..."]}}`.
+- Success = `meta.status == true`; receipt = `data.message_outbox_ids[0]`.
+- Source: https://docs.ippanel.com/
+
 ## Go-live checklist (plus the common one in README.md)
 - [ ] Line/sender number approved by the panel and the operators (Iran requires an approved line).
-- [ ] Recipient phone format agreed (`09...` vs `+989...`) and normalised before `send`.
-- [ ] Body length / Unicode segment rules checked; opt-out wording for club messages decided.
-- [ ] Real transport added; webhook/delivery-report handling decided (not built).
-- [ ] `smsgw::provider()` switched by a settings value, fake remains the default.
+- [ ] One real message per panel, checked by the owner: no request shape above has been tried on a live account.
+- [ ] Body length / Unicode segment rules checked.
+- [ ] Delivery reports (not built).

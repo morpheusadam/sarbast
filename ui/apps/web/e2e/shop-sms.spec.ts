@@ -34,5 +34,6 @@ test("deleting a list name asks first", async ({ page }) => {
     .last()
     .click();
   await expect(page.getByTestId("ask-delete")).toBeVisible();
+  await page.getByTestId("ask-delete").getByRole("button", { name: "انصراف" }).click();
   await expect(main.getByText("بانک نمونه")).toBeVisible();
 });

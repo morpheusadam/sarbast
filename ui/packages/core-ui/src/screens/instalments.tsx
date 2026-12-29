@@ -11,6 +11,7 @@ import { Button, lastOr, QueryState, StatusChip, useToast, writeLast } from "@sa
 import { CreditCard, Plus } from "lucide-react";
 import { useState } from "react";
 import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
+import { useShop } from "../shop";
 import { FormDialog, Panel, Screen, SelectField, TextField, toMinor } from "../ui";
 import { CreditPayDialog } from "./credit-pay";
 import { InstalmentTermDialog } from "./instalment-print";
@@ -375,6 +376,7 @@ function DueSummary() {
 
 /** Opt-in SMS reminders before an instalment falls due (default off); sending is manual. */
 function ReminderPanel() {
+  const shop = useShop(); // the shop only puts them in Text messages
   const t = useT();
   const toast = useToast();
   const errorText = useErrorText();
@@ -438,7 +440,11 @@ function ReminderPanel() {
                 onSuccess: (r) =>
                   toast.add({
                     title: r.enabled
-                      ? t("core.instalment.reminder_sent", { sent: r.sent, already: r.already, no_phone: r.no_phone })
+                      ? t(shop ? "core.sms.instalment_queued" : "core.instalment.reminder_sent", {
+                          sent: r.sent,
+                          already: r.already,
+                          no_phone: r.no_phone,
+                        })
                       : t("core.instalment.reminder_off"),
                     type: "success",
                   }),

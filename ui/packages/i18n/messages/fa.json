@@ -5905,5 +5905,6 @@
   "core.sms.backup.did.restored": "بازیابی شد",
   "core.sms.delete.title": "حذف شود؟",
   "core.sms.delete.hint": "«{name}» حذف می‌شود.",
-  "core.sms.delete.yes": "حذف"
+  "core.sms.delete.yes": "حذف",
+  "core.sms.instalment_queued": "{sent} یادآوری در صفحهٔ پیامک‌ها گذاشته شد. قبلاً بوده: {already}. بدون شماره: {no_phone}."
 }

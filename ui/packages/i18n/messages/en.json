@@ -5905,5 +5905,6 @@
   "core.sms.backup.did.restored": "Restored",
   "core.sms.delete.title": "Delete?",
   "core.sms.delete.hint": "“{name}” will be deleted.",
-  "core.sms.delete.yes": "Delete"
+  "core.sms.delete.yes": "Delete",
+  "core.sms.instalment_queued": "Reminders put in Text messages: {sent}. Already there: {already}. No phone: {no_phone}."
 }
