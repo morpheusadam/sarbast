@@ -1,6 +1,8 @@
 # Installs the built installer on this (throw-away) Windows, opens the app, checks the page and the
-# bridge, closes it, installs over a running app, and uninstalls. The books must survive all of it.
-param([Parameter(Mandatory)][string]$Setup, [string]$Shots = "smoke")
+# bridge, imports a made-up shop, closes it, installs over a running app, and uninstalls. The books
+# must survive all of it.
+param([Parameter(Mandatory)][string]$Setup, [string]$Shots = "smoke",
+  [string]$Shop = "server/crates/sarbast-import/tests/data/shop-export.jsonl.gz")
 $ErrorActionPreference = "Stop"
 $books = "$env:LOCALAPPDATA\Sarbast Data"
 $dir = "$env:LOCALAPPDATA\Sarbast"
@@ -34,6 +36,10 @@ function Open-App {
   }
   $app
 }
+function Test-Shop([string]$File) {
+  node desktop/tools/windows-import.mjs $Shots $File | Out-Host
+  if ($LASTEXITCODE) { Show-State | Out-Host; throw "the shop did not open" }
+}
 function Wait-Gone {
   foreach ($i in 1..60) {
     if (-not (Get-Process sarbast-desktop, sarbast-server, postgres -ErrorAction Ignore | Where-Object Path -like "$dir*")) { return }
@@ -45,6 +51,7 @@ function Backups { @(Get-ChildItem "$books\backups\*.dump").Count }
 
 Install
 $app = Open-App
+Test-Shop $Shop
 if (-not $app.CloseMainWindow()) { throw "no window to close" }
 Wait-Gone
 if ((Backups) -ne 1) { throw "closing made $(Backups) backups, expected 1" }
@@ -55,6 +62,7 @@ Install
 Wait-Gone
 if ((Backups) -ne 2) { throw "updating over a running app made $(Backups) backups, expected 2" }
 $app = Open-App
+Test-Shop
 $null = $app.CloseMainWindow()
 Wait-Gone
 "updated over a running app: books open again"
