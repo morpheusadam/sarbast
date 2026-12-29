@@ -5941,5 +5941,11 @@
   "core.shop_import.error.goods": "Ürün bulunamadı",
   "core.shop_import.skipped": "{count} satır hatalı, alınmayacak",
   "core.shop_import.run": "{count} satırı kaydet",
-  "core.shop_import.done": "{count} satır kaydedildi"
+  "core.shop_import.done": "{count} satır kaydedildi",
+  "core.counter.no_rate": "{unit} için bugünün kuru yok, “{name}” eklenemedi. Kuru Ayarlar’dan girin.",
+  "core.smart.pick_invoice": "Bu tutarda açık faturalar. Bu para kimin?",
+  "core.smart.candidate": "{name} · fatura {number}",
+  "core.shop_import.stopped": "“{row}” satırında durdu. Kaydedilen satırlar ({count}) kutudan çıkarıldı; kalanı düzeltip yeniden basın.",
+  "core.assistant.answer.item_price_no_rate": "{name} fiyatı {unit} cinsinden ve kuru yok. Kuru Ayarlar’dan girin.",
+  "core.assistant.answer.stock_value_partial": "Stok değeri {amount}; {unit} fiyatlı mallar hariç, çünkü kuru yok."
 }

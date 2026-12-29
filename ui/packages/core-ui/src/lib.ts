@@ -60,7 +60,7 @@ export function useQuotedRates(units: readonly string[], date: IsoDate) {
     rows.push({ code: uniq[i] ?? "", rate: q.rate, date: q.rate_date ?? undefined });
     if (q.stale) stale.push(uniq[i] ?? "");
   });
-  return { rows, stale };
+  return { rows, stale, pending: results.some((r) => r.isPending) };
 }
 
 /** The names a system account may carry in report rows: its raw key or the seeded English name. */

@@ -5941,5 +5941,11 @@
   "core.shop_import.error.goods": "این کالا در فهرست نیست",
   "core.shop_import.skipped": "{count} ردیف مشکل دارد و وارد نمی‌شود",
   "core.shop_import.run": "ثبت {count} ردیف",
-  "core.shop_import.done": "{count} ردیف ثبت شد"
+  "core.shop_import.done": "{count} ردیف ثبت شد",
+  "core.counter.no_rate": "برای {unit} نرخ امروز ثبت نشده و «{name}» اضافه نشد. نرخ را در تنظیمات وارد کنید.",
+  "core.smart.pick_invoice": "فاکتورهای باز با همین مبلغ. این پول مال کیست؟",
+  "core.smart.candidate": "{name} · فاکتور {number}",
+  "core.shop_import.stopped": "روی «{row}» متوقف شد. سطرهای ثبت‌شده ({count}) از کادر برداشته شدند؛ بقیه را درست کنید و دوباره بزنید.",
+  "core.assistant.answer.item_price_no_rate": "قیمت {name} به {unit} است و نرخی برای آن ثبت نشده. نرخ را در تنظیمات وارد کنید.",
+  "core.assistant.answer.stock_value_partial": "ارزش انبار {amount} است، بدون کالاهای {unit}، چون نرخ آن ثبت نشده."
 }

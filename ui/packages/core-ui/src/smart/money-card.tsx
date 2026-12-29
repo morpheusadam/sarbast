@@ -21,6 +21,8 @@ export interface MoneyDraft {
   toAccountId?: string;
   method?: "cash" | "card" | "bank";
   reference?: string;
+  /** The paper named nobody, so a single invoice of this amount may say who it is. */
+  mayGuess?: boolean;
   reason?: string;
 }
 
@@ -42,7 +44,8 @@ export function MoneyCard({ draft, onDone }: { draft: MoneyDraft; onDone: () => 
   const unit = baseUnit();
 
   const accounts = useCoreQuery("core.money.accounts", {});
-  const list = accounts.data ?? [];
+  // The amount is typed in home money, and money is booked in its account's own currency.
+  const list = (accounts.data ?? []).filter((a) => a.balance.unit === unit);
   const [kind, setKind] = useState<MoneyKind>(draft.kind);
   const [amount, setAmount] = useState(draft.amountMinor ? minorToText(draft.amountMinor, unit) : "");
   const [date, setDate] = useState(draft.date ?? workingDate());
@@ -52,8 +55,9 @@ export function MoneyCard({ draft, onDone }: { draft: MoneyDraft; onDone: () => 
   const [reference, setReference] = useState(draft.reference ?? "");
   const [reason, setReason] = useState(draft.reason ?? "");
   const [linked, setLinked] = useState(true);
-  const account = picked || likely(list, draft.method);
-  const to = pickedTo || (list.find((a) => a.id !== account)?.id ?? "");
+  const [chosen, setChosen] = useState("");
+  const account = list.some((a) => a.id === picked) ? picked : likely(list, draft.method);
+  const to = list.some((a) => a.id === pickedTo) ? pickedTo : (list.find((a) => a.id !== account)?.id ?? "");
 
   const person = kind === "receipt" || kind === "payment";
   const minor = toMinor(amount, unit);
@@ -71,12 +75,15 @@ export function MoneyCard({ draft, onDone }: { draft: MoneyDraft; onDone: () => 
     },
     person && amountOk,
   );
-  const match =
+  const fitting =
     person && amountOk
-      ? open.data?.rows.find(
+      ? (open.data?.rows.filter(
           (r) => r.total.unit === unit && String(BigInt(r.total.minor) - BigInt(r.paid.minor)) === minor,
-        )
-      : undefined;
+        ) ?? [])
+      : [];
+  // Money is only put on somebody by itself when there is one possible invoice and the paper named nobody.
+  const sure = !!draft.mayGuess && fitting.length === 1 && (open.data?.rows.length ?? 0) < 200;
+  const match = party || sure ? (fitting.find((r) => r.id === chosen) ?? fitting[0]) : undefined;
   const payer = party || (linked ? (match?.party_id ?? "") : "");
   const invoice = linked && match && match.party_id === payer ? match.id : null;
 
@@ -216,6 +223,27 @@ export function MoneyCard({ draft, onDone }: { draft: MoneyDraft; onDone: () => 
             <input type="checkbox" className="size-4" checked={linked} onChange={(e) => setLinked(e.target.checked)} />
             <span>{t("core.smart.matches", { number: match.number, name: match.party_name })}</span>
           </label>
+        ) : null}
+        {!match && fitting.length ? (
+          <div className="flex flex-col gap-2 rounded-lg border p-3 text-small" data-testid="smart-candidates">
+            <p>{t("core.smart.pick_invoice")}</p>
+            {fitting.slice(0, 6).map((r) => (
+              <Button
+                key={r.id}
+                type="button"
+                variant="outline"
+                size="sm"
+                className="justify-start max-md:min-h-11"
+                onClick={() => {
+                  setParty(r.party_id);
+                  setChosen(r.id);
+                  setLinked(true);
+                }}
+              >
+                {t("core.smart.candidate", { number: r.number, name: r.party_name })}
+              </Button>
+            ))}
+          </div>
         ) : null}
         {error ? (
           <p role="alert" className="text-small text-destructive">

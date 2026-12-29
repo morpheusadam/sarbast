@@ -5941,5 +5941,11 @@
   "core.shop_import.error.goods": "Goods not found",
   "core.shop_import.skipped": "{count} rows have a problem and will be left out",
   "core.shop_import.run": "Record {count} rows",
-  "core.shop_import.done": "{count} rows recorded"
+  "core.shop_import.done": "{count} rows recorded",
+  "core.counter.no_rate": "No exchange rate today for {unit}, so “{name}” cannot be added. Set it in Settings.",
+  "core.smart.pick_invoice": "Open invoices of this amount. Whose money is it?",
+  "core.smart.candidate": "{name} · invoice {number}",
+  "core.shop_import.stopped": "Stopped at “{row}”. Saved rows ({count}) were removed from the box; fix the rest and press again.",
+  "core.assistant.answer.item_price_no_rate": "{name} is priced in {unit} and there is no rate for it. Set the rate in Settings.",
+  "core.assistant.answer.stock_value_partial": "Stock is worth {amount}, without the goods priced in {unit}: there is no rate for it."
 }
