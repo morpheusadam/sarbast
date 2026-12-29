@@ -360,3 +360,132 @@ async fn lists_name_more_parties_than_one_filter_takes() {
         &docs.as_array().expect("documents")[..6]
     );
 }
+
+#[tokio::test]
+async fn a_split_sum_is_voided_and_corrected_as_one() {
+    let Some(h) = harness!() else { return };
+    let s = shop(&h).await;
+    let first = sale(&h, &s, "S-1", "2026-01-01", s.books.iqd, "1000").await;
+    let second = sale(&h, &s, "S-2", "2026-01-02", s.books.iqd, "2000").await;
+    let receipt = json!({"kind": "receipt", "party_id": s.customer, "account_id": s.till,
+                         "date": "2026-03-04", "amount_minor": "2500",
+                         "invoice_ids": [first, second]});
+    let done = exec(&h, "sb_money.payment.record", receipt.clone()).await;
+    exec(&h, "sb_money.payment.void", json!({"id": done["ids"][1]})).await;
+    assert_eq!(paid(&h, &first).await, 0);
+    assert_eq!(paid(&h, &second).await, 0);
+    assert_eq!(balance(&h, &s, "cash", s.books.iqd).await, 0);
+
+    // one part taken back with its cancelled invoice: the rest is still corrected
+    let done = exec(&h, "sb_money.payment.record", receipt).await;
+    let one = json!({"id": done["ids"][1], "date": "2026-03-04"});
+    sarbast_money::payments::void_part(&h.ctx(&h.admin), &one)
+        .await
+        .expect("part");
+    let page = exec(&h, "sb_money.payment.page", json!({"search": "S-1"})).await;
+    let row = page["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["status"] == "posted")
+        .expect("posted part");
+    assert_eq!(row["batch_amount"]["minor"], "1000");
+    assert_eq!(row["settles"].as_array().unwrap().len(), 1);
+    assert_eq!(row["settles"][0]["open"]["minor"], "1000");
+    exec(
+        &h,
+        "sb_money.payment.record",
+        json!({"kind": "receipt", "party_id": s.customer, "account_id": s.till,
+               "date": "2026-03-04", "amount_minor": "700", "invoice_ids": [first],
+               "replaces": done["ids"][0]}),
+    )
+    .await;
+    assert_eq!(paid(&h, &first).await, 700);
+    assert_eq!(balance(&h, &s, "cash", s.books.iqd).await, 700);
+}
+
+#[tokio::test]
+async fn an_unchanged_correction_keeps_the_rates_and_the_day() {
+    let Some(h) = harness!() else { return };
+    let s = shop(&h).await;
+    let inv = sale(&h, &s, "S-1", "2026-01-01", s.books.usd, "10000").await;
+    let done = exec(
+        &h,
+        "sb_money.payment.record",
+        json!({"kind": "receipt", "party_id": s.customer, "account_id": s.till,
+               "date": "2026-03-04", "amount_minor": "65000", "settle_rate": "1300",
+               "invoice_ids": [inv]}),
+    )
+    .await;
+    let row = exec(&h, "sb_money.payment.page", json!({})).await["rows"][0].clone();
+    assert_eq!(row["settle_rate"], "1300");
+    assert_eq!(row["settles"][0]["open"]["minor"], "10000");
+    exec(
+        &h,
+        "sb_money.payment.record",
+        json!({"kind": "receipt", "party_id": s.customer, "account_id": s.till,
+               "date": "2026-03-04", "amount_minor": "65000", "settle_rate": row["settle_rate"],
+               "invoice_ids": [inv], "replaces": done["id"]}),
+    )
+    .await;
+    assert_eq!(paid(&h, &inv).await, 5_000);
+    assert_eq!(balance(&h, &s, "cash", s.books.iqd).await, 65_000);
+    // the reversal is dated with the original, so that day nets out
+    let page = exec(&h, "sb_money.payment.page", json!({"from": "2026-03-04"})).await;
+    assert_eq!(page["totals"]["received"]["minor"], "65000");
+    let dated = st::list_all(
+        &h.ctx(&h.admin),
+        "ledger",
+        "journal_entry",
+        Some(json!({ "source_kind": "reversal" })),
+        &[],
+    )
+    .await
+    .expect("reversals");
+    assert_eq!(st::str_of(&dated[0], "date"), Some("2026-03-04"));
+}
+
+#[tokio::test]
+async fn a_corrected_transfer_keeps_its_fee() {
+    let Some(h) = harness!() else { return };
+    let s = shop(&h).await;
+    let mut v = json!({"from_account_id": s.till, "to_account_id": s.bank,
+                       "amount_minor": "1000", "fee_minor": "20", "date": "2026-03-04"});
+    let first = exec(&h, "sb_money.transfer.save", v.clone()).await;
+    let row = exec(&h, "sb_money.payment.page", json!({})).await["rows"][0].clone();
+    assert_eq!(row["fee_minor"], "20");
+    v["fee_account_id"] = row["fee_account_id"].clone();
+    v["replaces"] = first["id"].clone();
+    exec(&h, "sb_money.transfer.save", v).await;
+    assert_eq!(balance(&h, &s, "bank", s.books.iqd).await, 1_000);
+    assert_eq!(balance(&h, &s, "cash", s.books.iqd).await, -1_020);
+}
+
+#[tokio::test]
+async fn a_corrected_expense_keeps_its_file() {
+    let Some(h) = harness!() else { return };
+    let s = shop(&h).await;
+    let mut v = json!({"kind": "expense", "reason": "rent", "account_id": s.till,
+                       "date": "2026-02-01", "amount_minor": "300"});
+    let first = exec(&h, "sb_money.expense.save", v.clone()).await;
+    make(
+        &h,
+        "setup",
+        "attachment_link",
+        json!({"owner_kind": "journal", "owner_id": first["id"], "role": "receipt",
+               "blob_sha256": "0".repeat(64)}),
+    )
+    .await;
+    v["replaces"] = first["id"].clone();
+    let second = exec(&h, "sb_money.expense.save", v).await;
+    let links = st::list_all(
+        &h.ctx(&h.admin),
+        "setup",
+        "attachment_link",
+        Some(json!({ "owner_id": second["id"] })),
+        &[],
+    )
+    .await
+    .expect("links");
+    assert_eq!(links.len(), 1);
+}

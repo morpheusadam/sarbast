@@ -294,6 +294,9 @@ async fn save_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
     )
     .await?;
     crate::shop_expense::keep_details(ctx, entry.id, input).await?;
+    if let Some(old) = in_uuid(input, "replaces") {
+        crate::shop_expense::move_files(ctx, old, entry.id).await?;
+    }
     Ok(json!({ "id": entry.id, "number": entry.number.unwrap_or_default() }))
 }
 

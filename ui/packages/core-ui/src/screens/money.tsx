@@ -50,6 +50,7 @@ export function MoneyScreen() {
   const voidTransfer = useCoreMutation("core.transfer.void");
   const voidError = voidPayment.error ?? voidTransfer.error;
   const [correcting, setCorrecting] = useState<ShopPaymentDoc | null>(null);
+  const voided: ShopPaymentDoc | null = voiding;
   const list = useCoreQuery("core.money.list", {}, !shop);
   const exchange = useCoreQuery("core.exchange.position", {});
   const [picked, setDialog] = useState<Prefill | null>(null);
@@ -75,23 +76,7 @@ export function MoneyScreen() {
   /** Open the form again with what was saved; nothing changes until it is saved. */
   const correct = (r: ShopPaymentDoc) => {
     if (r.kind === "transfer") return setCorrecting(r);
-    setDialog({
-      kind: r.kind,
-      party: r.party_id ?? undefined,
-      replaces: {
-        id: r.id,
-        number: r.number,
-        date: r.date,
-        memo: r.memo ?? "",
-        method: r.method,
-        account: r.account_id,
-        amount: r.batch_amount ?? r.amount,
-        reference: r.reference,
-        due: r.cheque_due ?? "",
-        bank: r.cheque_bank ?? "",
-        invoices: r.batch_invoice_ids ?? (r.invoice_id ? [r.invoice_id] : []),
-      },
-    });
+    setDialog({ kind: r.kind, party: r.party_id ?? undefined, replaces: r });
   };
 
   const close = () => {
@@ -392,7 +377,11 @@ export function MoneyScreen() {
       {voiding ? (
         <ReasonDialog
           title={t("core.document.void_title", { number: voiding.number })}
-          description={t("core.document.cancel_body")}
+          description={
+            voided?.batch_amount && voided.batch_amount.minor !== voided.amount.minor
+              ? t("core.money.void_batch_body", { amount: money.full(voided.batch_amount) })
+              : t("core.document.cancel_body")
+          }
           submitLabel={t("core.invoice.void")}
           pending={voidPayment.isPending || voidTransfer.isPending}
           error={voidError ? errorText(voidError) : null}
