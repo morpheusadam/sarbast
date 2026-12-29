@@ -21,6 +21,9 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use sotun_kernel::{CapabilityDescriptor, Ctx, Manifest, Registrar, Tier, handler};
 use sotun_types::{Error, Result};
+use time::format_description::well_known::Rfc3339;
+use time::{OffsetDateTime, UtcOffset};
+use tokio::sync::Semaphore;
 use uuid::Uuid;
 
 use crate::run::{Progress, Run};
@@ -36,6 +39,11 @@ pub const POLICIES: &str = include_str!("../policies.yaml");
 
 /// How long a file that was read waits for its owner to say yes.
 const KEEP: Duration = Duration::from_secs(60 * 60);
+/// Unpacked size of all the files whose rows are held, over all workspaces; the oldest that waits
+/// makes room. A shop's file is a few megabytes, so only very large ones push each other out.
+const MAX_HELD: u64 = 1024 * 1024 * 1024;
+/// Files unpacked at the same time: one process serves every workspace.
+static READING: Semaphore = Semaphore::const_new(2);
 
 /// The kernel plugin of this area. Registered by `sarbast-server`.
 pub struct Plugin;
@@ -68,6 +76,33 @@ fn jobs() -> std::sync::MutexGuard<'static, HashMap<Uuid, Job>> {
     JOBS.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Drop the oldest waiting files until `new` more bytes fit. A finished job holds only its report.
+fn make_room(all: &mut HashMap<Uuid, Job>, new: u64) {
+    while all.values().map(|j| j.source.unpacked).sum::<u64>() + new > MAX_HELD {
+        let oldest = (all.iter())
+            .filter(|(_, j)| !matches!(j.state, State::Running) && j.source.unpacked > 0)
+            .min_by_key(|(_, j)| j.at)
+            .map(|(k, _)| *k);
+        let Some(oldest) = oldest else { break };
+        all.remove(&oldest);
+    }
+}
+
+/// Forget a job that has waited `KEEP` since it last changed. `None` once it is gone, else how long
+/// to wait before looking again.
+fn expire(all: &mut HashMap<Uuid, Job>, token: Uuid, now: Instant) -> Option<Duration> {
+    let j = all.get(&token)?;
+    let left = match j.state {
+        State::Running => KEEP,
+        _ => KEEP.saturating_sub(now.saturating_duration_since(j.at)),
+    };
+    if left.is_zero() {
+        all.remove(&token);
+        return None;
+    }
+    Some(left)
+}
+
 fn refuse(code: &'static str, why: &str) -> Error {
     Error::unprocessable(code).detail(why.to_string())
 }
@@ -76,17 +111,47 @@ fn text<'a>(v: &'a Value, k: &str) -> &'a str {
     v[k].as_str().unwrap_or("").trim()
 }
 
+/// One instant, however the file wrote it: Zhmeryar's export gives Tehran time, its database
+/// backup the stored value, which is UTC.
+fn utc(stamp: &str) -> String {
+    let stamp = stamp.trim();
+    OffsetDateTime::parse(stamp, &Rfc3339)
+        .or_else(|_| OffsetDateTime::parse(&format!("{}Z", stamp.replacen(' ', "T", 1)), &Rfc3339))
+        .ok()
+        .and_then(|t| t.to_offset(UtcOffset::UTC).replace_nanosecond(0).ok())
+        .and_then(|t| t.format(&Rfc3339).ok())
+        .unwrap_or_else(|| stamp.to_string())
+}
+
+/// `zhmeryar:{company}:{created_at}` with the time in one form; runs stored before kept it as the
+/// file wrote it.
+fn same_shop(key: &str) -> String {
+    match key.splitn(3, ':').collect::<Vec<_>>()[..] {
+        [source, id, stamp] => format!("{source}:{id}:{}", utc(stamp)),
+        _ => key.to_string(),
+    }
+}
+
 fn key(s: &Shop<'_>) -> String {
-    let c = s.company;
-    format!("zhmeryar:{}:{}", c.id, c.created_at)
+    same_shop(&format!(
+        "zhmeryar:{}:{}",
+        s.company.id, s.company.created_at
+    ))
 }
 
 async fn before(ctx: &Ctx, key: &str) -> Result<Option<sotun_store::Record>> {
-    st::find_one(ctx, "setup", "import_run", json!({ "key": key })).await
+    // one run for each shop ever taken over: a handful
+    let runs = st::list_all(ctx, "setup", "import_run", None, &[]).await?;
+    Ok(runs
+        .into_iter()
+        .find(|r| same_shop(st::str_of(r, "key").unwrap_or("")) == key))
 }
 
 /// Parse the file and show what is in it.
 async fn read(ctx: &Ctx, i: &Value) -> Result<Value> {
+    let _slot = READING
+        .try_acquire()
+        .map_err(|_| refuse("import.busy", "other files are being read"))?;
     let data = base64::engine::general_purpose::STANDARD
         .decode(text(i, "data"))
         .map_err(|_| refuse("import.damaged", "the file did not arrive whole"))?;
@@ -115,6 +180,7 @@ async fn read(ctx: &Ctx, i: &Value) -> Result<Value> {
     all.retain(|_, j| {
         matches!(j.state, State::Running) || (j.at.elapsed() < KEEP && j.tenant != tenant)
     });
+    make_room(&mut all, source.unpacked);
     all.insert(
         token,
         Job {
@@ -126,6 +192,18 @@ async fn read(ctx: &Ctx, i: &Value) -> Result<Value> {
             state: State::Ready,
         },
     );
+    drop(all);
+    // nobody has to read another file for this one to leave the memory
+    tokio::spawn(async move {
+        let mut wait = KEEP;
+        loop {
+            tokio::time::sleep(wait).await;
+            // a statement of its own: the lock must be gone before the next sleep
+            let next = expire(&mut jobs(), token, Instant::now());
+            let Some(next) = next else { break };
+            wait = next;
+        }
+    });
     Ok(json!({ "token": token, "shops": shops }))
 }
 
@@ -195,6 +273,11 @@ async fn commit(ctx: &Ctx, i: &Value) -> Result<Value> {
             }
         };
         if let Some(j) = jobs().get_mut(&token) {
+            // the rows are only needed again when the owner may still say yes
+            if matches!(state, State::Done(_)) {
+                j.source = Arc::default();
+            }
+            j.at = Instant::now();
             j.state = state;
         }
     });
@@ -339,5 +422,72 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, i: Value| async move { status(&ctx, &i) }),
         );
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_export_and_the_backup_name_one_shop() {
+        let backup = same_shop("zhmeryar:1:2026-12-20 09:30:00");
+        assert_eq!(backup, "zhmeryar:1:2026-12-20T09:30:00Z");
+        assert_eq!(same_shop("zhmeryar:1:2026-12-20T13:00:00+03:30"), backup);
+        assert_eq!(same_shop("zhmeryar:1:2026-12-20T09:30:00.000000Z"), backup);
+        assert_ne!(same_shop("zhmeryar:2:2026-12-20 09:30:00"), backup);
+        assert_eq!(same_shop("zhmeryar:1:"), "zhmeryar:1:");
+    }
+
+    fn job(state: State, unpacked: u64, at: Instant) -> Job {
+        Job {
+            tenant: Some(Uuid::new_v4()),
+            at,
+            hash: String::new(),
+            source: Arc::new(Source {
+                unpacked,
+                ..Source::default()
+            }),
+            progress: Arc::default(),
+            state,
+        }
+    }
+
+    #[test]
+    fn only_large_files_push_a_waiting_one_out() {
+        let now = Instant::now();
+        let later = now + Duration::from_secs(1);
+        let [done, old, running, new] = [1, 2, 3, 4].map(Uuid::from_u128);
+        let mut all = HashMap::from([
+            (done, job(State::Done(Value::Null), 0, now)),
+            (old, job(State::Ready, 5_000_000, now)),
+            (running, job(State::Running, 5_000_000, now)),
+            (new, job(State::Differences(Value::Null), 5_000_000, later)),
+        ]);
+        make_room(&mut all, 5_000_000);
+        assert_eq!(all.len(), 4);
+        make_room(&mut all, MAX_HELD - 12_000_000);
+        assert!(!all.contains_key(&old) && all.contains_key(&new));
+        make_room(&mut all, MAX_HELD);
+        // what runs cannot be dropped, and a report without rows costs nothing
+        assert!(all.len() == 2 && all.contains_key(&done) && all.contains_key(&running));
+    }
+
+    #[test]
+    fn a_job_is_kept_for_an_hour_after_it_last_changed() {
+        let start = Instant::now();
+        let token = Uuid::from_u128(1);
+        let mut all = HashMap::from([(token, job(State::Running, 1, start))]);
+        assert_eq!(expire(&mut all, token, start + KEEP * 2), Some(KEEP));
+        let j = all.get_mut(&token).expect("job");
+        // the run ended late: its report gets the whole hour
+        (j.state, j.at) = (State::Differences(Value::Null), start + KEEP);
+        let minute = Duration::from_secs(60);
+        assert_eq!(
+            expire(&mut all, token, start + KEEP + minute),
+            Some(KEEP - minute)
+        );
+        assert_eq!(expire(&mut all, token, start + KEEP * 2), None);
+        assert!(all.is_empty());
     }
 }

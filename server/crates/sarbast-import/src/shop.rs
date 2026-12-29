@@ -1,6 +1,6 @@
 //! One shop of a file, with the figures Zhmeryar itself shows for it.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use rust_decimal::Decimal;
 use serde_json::{Map, Value, json};
@@ -44,7 +44,8 @@ pub struct Shop<'a> {
     pub expenses: Vec<&'a Expense>,
     pub journals: Vec<&'a Journal>,
     pub lines: HashMap<i64, Vec<&'a Transaction>>,
-    pub users: Vec<String>,
+    /// The people of the old shop besides its owner.
+    pub staff: Vec<String>,
     pub open_claims: usize,
 }
 
@@ -105,7 +106,7 @@ impl<'a> Shop<'a> {
             expenses: mine!(expenses),
             journals: mine!(journals),
             lines: HashMap::new(),
-            users: t.users.iter().map(|u| u.name.clone()).collect(),
+            staff: Vec::new(),
             open_claims: t
                 .claims
                 .iter()
@@ -117,6 +118,13 @@ impl<'a> Shop<'a> {
                 *s.levels.entry((l.product_id, l.warehouse_id)).or_default() += l.quantity;
             }
         }
+        // as the export does: a whole-program backup also holds other people's accounts, and only
+        // who moved this company's stock is known to have worked here
+        let workers: HashSet<i64> = s.movements.iter().filter_map(|m| m.user_id).collect();
+        s.staff = (t.users.iter())
+            .filter(|u| company.user_id != Some(u.id) && workers.contains(&u.id))
+            .map(|u| u.name.clone())
+            .collect();
         for i in &t.items {
             s.items.entry(i.invoice_id).or_default().push(i);
         }
@@ -183,8 +191,12 @@ impl<'a> Shop<'a> {
                 b.1 += i.total;
             }
         }
+        // Zhmeryar counts no money against a draft or a cancelled invoice
         for p in self.payments.iter().filter(|p| !p.bounced()) {
-            let Some(i) = p.invoice_id.and_then(|i| by_id.get(&i)) else {
+            let Some(i) = (p.invoice_id)
+                .and_then(|i| by_id.get(&i))
+                .filter(|i| i.active())
+            else {
                 continue;
             };
             let Some(c) = i.customer_id else { continue };
@@ -233,6 +245,42 @@ impl<'a> Shop<'a> {
                 if let Some(a) = l.account_id {
                     add(a, l.r#type == "debit", l.amount);
                 }
+            }
+        }
+        out
+    }
+
+    /// Money received or paid on a draft or cancelled invoice: Zhmeryar leaves it out of every
+    /// balance, here it stays with the person it came from.
+    fn void_payments(&self) -> usize {
+        let void: HashSet<i64> = (self.invoices.iter().filter(|i| !i.active()))
+            .map(|i| i.id)
+            .collect();
+        (self.payments.iter())
+            .filter(|p| !p.bounced() && p.invoice_id.is_some_and(|i| void.contains(&i)))
+            .count()
+    }
+
+    /// Parts of the company that have no place here (yet): the note and what it was.
+    pub fn left_behind(&self) -> Vec<(&'static str, String)> {
+        let c = self.company;
+        let mut out: Vec<(&'static str, String)> = (self.staff.iter())
+            .map(|n| ("users_not_created", n.clone()))
+            .collect();
+        for (note, value) in [
+            ("registration_number_not_taken", &c.registration_number),
+            ("logo_not_taken", &c.logo),
+            ("stamp_not_taken", &c.stamp_image),
+            ("signature_not_taken", &c.signature_image),
+        ] {
+            if let Some(v) = value {
+                // a stored picture is only a path inside the old program
+                let what = if note == "registration_number_not_taken" {
+                    v.clone()
+                } else {
+                    String::new()
+                };
+                out.push((note, what));
             }
         }
         out
@@ -288,10 +336,15 @@ impl<'a> Shop<'a> {
             ("journal_drafts", entries("draft")),
             ("journal_cancelled", entries("cancelled")),
             ("open_claims", self.open_claims),
+            ("void_invoice_payment", self.void_payments()),
         ] {
             if n > 0 {
                 notes.insert(k.into(), json!(n));
             }
+        }
+        for (k, _) in self.left_behind() {
+            let n = notes.get(k).and_then(Value::as_u64).unwrap_or(0);
+            notes.insert(k.into(), json!(n + 1));
         }
         let span = self.span();
         json!({

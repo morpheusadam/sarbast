@@ -194,7 +194,7 @@ const demoImportShop: ImportShop = {
   sums: { owed_by_customers: "48250000", owed_on_purchases: "21700000", sales: "312400000", purchases: "188600000" },
   dollars: true,
   rate: "95000",
-  notes: { drafts: 2, unknown_payer: 1 },
+  notes: { drafts: 2, unknown_payer: 1, users_not_created: 2, logo_not_taken: 1 },
 };
 const demoImportReport: ImportReport = {
   shop: { name: demoImportShop.name },
@@ -218,7 +218,11 @@ const demoImportReport: ImportReport = {
   stock: { same: 96, rounded: 0, different: 0, rows: [] },
   accounts: { same: 5, rounded: 0, different: 0, rows: [] },
   trial: { debit_minor: "918300000", credit_minor: "918300000", balanced: true },
-  notes: { unknown_payer: { count: 1, samples: ["REC-000029"] } },
+  notes: {
+    unknown_payer: { count: 1, samples: ["REC-000029"] },
+    users_not_created: { count: 2, samples: ["کاربر نمونهٔ یک", "کاربر نمونهٔ دو"] },
+    logo_not_taken: { count: 1, samples: [] },
+  },
 };
 
 const listItems: Out<"core.list.list"> = [];
@@ -3335,7 +3339,8 @@ export function coreHandlers(store: Store): CoreHandlers {
       return { token: "demo", shops: [demoImportShop] };
     },
     "core.zhmeryar.commit": () => ({ ok: true }),
-    "core.zhmeryar.status": () => {
+    "core.zhmeryar.status": ({ token }) => {
+      if (token !== "demo") fail("import.gone");
       importPolls = Math.min(importPolls + 1, 4);
       const total = 182;
       if (importPolls < 4)
