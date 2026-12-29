@@ -43,6 +43,8 @@ struct Booked {
     party: Uuid,
     sale: bool,
     cur: Cur,
+    /// A draft or a cancelled one.
+    void: bool,
     /// What is still open, in minor units of its currency; 0 when it cannot be settled.
     open: i128,
 }
@@ -219,6 +221,9 @@ impl<'a> Run<'a> {
     /// Book everything and compare; must run inside a unit of work. Returns the report.
     pub async fn book(mut self) -> Result<Value> {
         let company = self.relax_company().await?;
+        for (k, what) in self.shop.left_behind() {
+            self.note(k, what);
+        }
         Box::pin(self.warehouses()).await?;
         Box::pin(self.parties()).await?;
         Box::pin(self.items()).await?;
@@ -235,8 +240,9 @@ impl<'a> Run<'a> {
     fn note(&mut self, key: &'static str, what: impl Into<String>) {
         let n = self.notes.entry(key).or_default();
         n.0 += 1;
-        if n.1.len() < SAMPLES {
-            n.1.push(what.into());
+        let what = what.into();
+        if !what.is_empty() && n.1.len() < SAMPLES {
+            n.1.push(what);
         }
     }
 
@@ -319,7 +325,7 @@ impl<'a> Run<'a> {
 
     /// Switches that would refuse history (goods sold before they were bought) are opened for the
     /// length of the import; the old values go back in [`Run::restore_company`].
-    async fn relax_company(&self) -> Result<(Uuid, Value)> {
+    async fn relax_company(&mut self) -> Result<(Uuid, Value)> {
         let c = (st::list(self.ctx, "setup", "company", None, &[], 1)
             .await?
             .pop())
@@ -337,6 +343,23 @@ impl<'a> Run<'a> {
                 && let Some(v) = v
             {
                 patch[k] = json!(cut(v, max));
+            }
+        }
+        if let Some(footer) = &z.invoice_footer {
+            let mut print = (c.get("print_settings").filter(|v| v.is_object()))
+                .cloned()
+                .unwrap_or_else(|| json!({}));
+            if print["footer_note"]
+                .as_str()
+                .is_none_or(|v| v.trim().is_empty())
+            {
+                if footer.chars().count() > 300 {
+                    self.note("footer_cut", footer.clone());
+                }
+                print["footer_note"] = json!(cut(footer, 300));
+                patch["print_settings"] = print;
+            } else {
+                self.note("footer_not_taken", footer.clone());
             }
         }
         let v = st::version_of(&c);
@@ -672,15 +695,13 @@ impl<'a> Run<'a> {
             ));
         }
         events.sort_by(|a, b| (&a.0, a.1, a.2).cmp(&(&b.0, b.1, b.2)));
-        let mut taken: HashSet<(bool, String)> = HashSet::new();
+        let mut taken = self.used_numbers().await?;
         for (date, _, _, e) in events {
             match e {
                 Goods::Invoice(i) => {
                     let mut number = cut(&i.invoice_number, 54);
                     let mut n = 1;
-                    while !taken.insert((i.is_sale(), number.clone()))
-                        || self.number_used(i.is_sale(), &number).await?
-                    {
+                    while !taken.insert((i.is_sale(), number.clone())) {
                         n += 1;
                         number = format!("{}-{n}", cut(&i.invoice_number, 54));
                     }
@@ -710,12 +731,19 @@ impl<'a> Run<'a> {
         Ok(())
     }
 
-    async fn number_used(&self, sale: bool, number: &str) -> Result<bool> {
-        let kind = if sale { "sale" } else { "purchase" };
-        let f = json!({ "kind": kind, "number": number });
-        Ok(st::find_one(self.ctx, "trade", "invoice", f)
-            .await?
-            .is_some())
+    /// `(sale, number)` of the invoices the company already has, read once for the whole file.
+    async fn used_numbers(&self) -> Result<HashSet<(bool, String)>> {
+        let t = sarbast_posting::sql::table(self.ctx, "trade", "invoice")?;
+        let q = format!(
+            "select kind = 'sale', number from {t} \
+             where kind in ('sale', 'purchase') and number is not null"
+        );
+        let mut tx = sarbast_posting::sql::read_tx(self.ctx).await?;
+        let rows: Vec<(bool, String)> = sqlx::query_as(sqlx::AssertSqlSafe(q))
+            .fetch_all(tx.conn())
+            .await?;
+        tx.commit().await?;
+        Ok(rows.into_iter().collect())
     }
 
     /// Goods in or out by hand, with the entry that explains their value.
@@ -883,6 +911,7 @@ impl<'a> Run<'a> {
             party,
             sale: i.is_sale(),
             cur,
+            void: state != "posted",
             open: if state == "posted" { owed } else { 0 },
         };
         self.invoices.insert(i.id, b);
@@ -1037,6 +1066,7 @@ impl<'a> Run<'a> {
             return Ok(());
         }
         let on = p.invoice_id.and_then(|i| self.invoices.get(&i));
+        let void = on.is_some_and(|b| b.void);
         let on = on.map(|b| (b.id, b.party, b.sale, b.cur, b.open));
         let settled = on.map(|b| self.minor(self.shop.settled(p), b.3).max(0));
         let party = match on {
@@ -1087,6 +1117,9 @@ impl<'a> Run<'a> {
             if sale == p.is_receipt() && s > 0 && s <= open {
                 v["invoice_id"] = json!(id);
                 linked = p.invoice_id.map(|i| (i, s));
+            } else if void && !p.bounced() {
+                let what = format!("{} · {}", p.payment_number, p.amount.normalize());
+                self.note("void_invoice_payment", what);
             } else {
                 self.note("payment_beside_invoice", &p.payment_number);
             }
@@ -1282,10 +1315,8 @@ impl<'a> Run<'a> {
         let notes: serde_json::Map<String, Value> = (self.notes.iter())
             .map(|(k, (n, s))| (k.to_string(), json!({ "count": n, "samples": s })))
             .collect();
-        let mut shop = self.shop.preview();
-        shop["users"] = json!(self.shop.users);
         Ok(json!({
-            "shop": shop,
+            "shop": self.shop.preview(),
             "unit": self.base.code,
             "differences": differences,
             "customers": customers,

@@ -94,6 +94,28 @@ test("a shop from Zhmeryar is taken over at first setup", async ({ page }) => {
   await expect(page.locator('a[href="/stock/transfers"]').first()).toBeVisible();
 });
 
+test("a finished transfer says what to do next, and a reload finds it again", async ({ page }) => {
+  await open(page, "/import/zhmeryar");
+  await page.getByTestId("import-file").setInputFiles(zhmeryarFile);
+  await page.getByTestId("import-start").click();
+  await expect(page.getByTestId("import-working")).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("import-next")).toContainText("کاربر نمونهٔ یک");
+  await page.getByTestId("import-invite").click();
+  await expect(page).toHaveURL(/\/settings\/users/);
+});
+
+test("a transfer the server forgot does not spin for ever", async ({ page }) => {
+  await open(page, "/import/zhmeryar");
+  await page.evaluate(() =>
+    sessionStorage.setItem("sarbast.import.run", JSON.stringify({ token: "lost", shop_id: "1", rate: "" })),
+  );
+  await page.reload();
+  await expect(page.getByTestId("import-lost")).toBeVisible();
+  await page.getByTestId("import-retry").click();
+  await expect(page.getByTestId("import-choose")).toBeVisible();
+});
+
 test("an existing shop finds the Zhmeryar import in Settings", async ({ page }) => {
   await open(page, "/settings/backup");
   await page.getByTestId("import-link").click();

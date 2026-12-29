@@ -1,6 +1,7 @@
 //! Reads the books of a Zhmeryar shop, from its own export file or from a backup of its database,
 //! as plain data: nothing in the file is ever run.
 
+use std::cell::Cell as Flag;
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read};
 
@@ -8,11 +9,44 @@ use rust_decimal::Decimal;
 use serde_json::Value;
 use sotun_types::{Error, Result};
 
-/// Most bytes a file may unpack to.
-const MAX_UNPACKED: u64 = 2 * 1024 * 1024 * 1024;
+/// Most bytes a file may unpack to: a shop of 100,000 invoices is well under it.
+const MAX_UNPACKED: u64 = 512 * 1024 * 1024;
+/// A packed file may unpack to this many times its size (and always to `FREE_UNPACKED`).
+const MAX_RATIO: u64 = 100;
+const FREE_UNPACKED: u64 = 16 * 1024 * 1024;
+/// Longest line of an export: a row, or one picture of the shop in base64.
+const MAX_LINE: u64 = 16 * 1024 * 1024;
 
 fn refuse(code: &'static str, why: impl Into<String>) -> Error {
     Error::unprocessable(code).detail(why.into())
+}
+
+fn too_big() -> Error {
+    refuse(
+        "import.too_big",
+        "the file unpacks to more than a shop holds",
+    )
+}
+
+/// Stops loudly, where `Read::take` would cut the file short without a word.
+struct Capped<'a, R> {
+    inner: R,
+    left: u64,
+    over: &'a Flag<bool>,
+}
+
+impl<R: Read> Read for Capped<'_, R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let n = self.inner.read(buf)?;
+        match self.left.checked_sub(n as u64) {
+            Some(left) => self.left = left,
+            None => {
+                self.over.set(true);
+                return Err(std::io::Error::other("unpacks to too much"));
+            }
+        }
+        Ok(n)
+    }
 }
 
 /// A column value read from text; `None` from `read` means the text does not fit the type.
@@ -84,9 +118,10 @@ macro_rules! tables {
 
 tables! {
     "companies" companies Company {
-        id: i64, name: String, currency: String, phone: Option<String>, address: Option<String>,
-        tax_id: Option<String>, registration_number: Option<String>, invoice_footer: Option<String>,
-        usd_to_irr: Decimal, created_at: String,
+        id: i64, user_id: Option<i64>, name: String, currency: String, phone: Option<String>,
+        address: Option<String>, tax_id: Option<String>, registration_number: Option<String>,
+        invoice_footer: Option<String>, logo: Option<String>, stamp_image: Option<String>,
+        signature_image: Option<String>, usd_to_irr: Decimal, created_at: String,
     }
     "users" users User { id: i64, name: String }
     "categories" categories Category { id: i64, company_id: i64, name: String }
@@ -167,21 +202,26 @@ pub struct Source {
 /// Read an export (`.jsonl`, `.jsonl.gz`) or a database backup (`.sql`, `.sql.gz`).
 pub fn read(bytes: &[u8]) -> Result<Source> {
     let gz = bytes.starts_with(&[0x1f, 0x8b]);
+    let limit = if gz {
+        (bytes.len() as u64)
+            .saturating_mul(MAX_RATIO)
+            .clamp(FREE_UNPACKED, MAX_UNPACKED)
+    } else {
+        MAX_UNPACKED
+    };
+    let over = Flag::new(false);
     let unpacked: Box<dyn Read> = if gz {
         Box::new(flate2::read::MultiGzDecoder::new(bytes))
     } else {
         Box::new(bytes)
     };
-    let mut r = BufReader::with_capacity(1 << 16, unpacked.take(MAX_UNPACKED));
-    let head = r
-        .fill_buf()
-        .map_err(|_| refuse("import.damaged", "the packed file does not open"))?;
-    let head = String::from_utf8_lossy(&head[..head.len().min(2000)]).into_owned();
-    let src = match head.trim_start_matches('\u{feff}').trim_start() {
-        "" => return Err(refuse("import.empty", "the file is empty")),
-        h if h.starts_with('{') => read_export(r)?,
-        h => read_dump(r, h)?,
+    let capped = Capped {
+        inner: unpacked,
+        left: limit,
+        over: &over,
     };
+    let r = BufReader::with_capacity(1 << 16, capped);
+    let src = parse(r).map_err(|e| if over.get() { too_big() } else { e })?;
     if src.tables.companies.is_empty() {
         return Err(refuse(
             "import.no_shop",
@@ -189,6 +229,18 @@ pub fn read(bytes: &[u8]) -> Result<Source> {
         ));
     }
     Ok(src)
+}
+
+fn parse(mut r: impl BufRead) -> Result<Source> {
+    let head = r
+        .fill_buf()
+        .map_err(|_| refuse("import.damaged", "the packed file does not open"))?;
+    let head = String::from_utf8_lossy(&head[..head.len().min(2000)]).into_owned();
+    match head.trim_start_matches('\u{feff}').trim_start() {
+        "" => Err(refuse("import.empty", "the file is empty")),
+        h if h.starts_with('{') => read_export(r),
+        h => read_dump(r, h),
+    }
 }
 
 struct Keep<'a> {
@@ -262,13 +314,26 @@ fn read_dump(r: impl BufRead, head: &str) -> Result<Source> {
     Ok(src)
 }
 
-fn read_export(r: impl BufRead) -> Result<Source> {
+fn read_export(mut r: impl BufRead) -> Result<Source> {
     let mut src = Source::default();
     let mut counts: HashMap<String, u64> = HashMap::new();
     let mut footer = None;
-    for (i, line) in r.lines().enumerate() {
+    let mut line = Vec::new();
+    for i in 0.. {
         let damaged = |why: &str| refuse("import.damaged", format!("line {}: {why}", i + 1));
-        let line = line.map_err(|_| damaged("the file ends too early or is damaged"))?;
+        line.clear();
+        let n = (&mut r)
+            .take(MAX_LINE + 1)
+            .read_until(b'\n', &mut line)
+            .map_err(|_| damaged("the file ends too early or is damaged"))?;
+        if n == 0 {
+            break;
+        }
+        if n as u64 > MAX_LINE {
+            return Err(too_big());
+        }
+        let line =
+            std::str::from_utf8(&line).map_err(|_| damaged("this is not a line of an export"))?;
         if line.trim().is_empty() {
             continue;
         }
@@ -318,4 +383,34 @@ fn read_export(r: impl BufRead) -> Result<Source> {
         }
     }
     Ok(src)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Write;
+
+    use super::*;
+
+    fn packed(head: &str, filler: u8, mib: usize) -> Vec<u8> {
+        let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::best());
+        gz.write_all(head.as_bytes()).expect("write");
+        let block = vec![filler; 1 << 20];
+        for _ in 0..mib {
+            gz.write_all(&block).expect("write");
+        }
+        gz.finish().expect("finish")
+    }
+
+    #[test]
+    fn a_small_file_that_unpacks_to_a_lot_is_refused() {
+        let head = "{\"t\":\"header\",\"format\":\"zhmeryar-export\",\"version\":1}\n";
+        // empty lines: nothing is kept, only the size gives it away
+        let bomb = packed(head, b'\n', 64);
+        assert!(bomb.len() < 200_000);
+        assert_eq!(read(&bomb).unwrap_err().code, "import.too_big");
+        // one endless line, not even packed
+        let mut long = b"{".to_vec();
+        long.resize(17 << 20, b' ');
+        assert_eq!(read(&long).unwrap_err().code, "import.too_big");
+    }
 }

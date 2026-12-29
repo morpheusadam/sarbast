@@ -21,6 +21,9 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use sotun_kernel::{CapabilityDescriptor, Ctx, Manifest, Registrar, Tier, handler};
 use sotun_types::{Error, Result};
+use time::format_description::well_known::Rfc3339;
+use time::{OffsetDateTime, UtcOffset};
+use tokio::sync::Semaphore;
 use uuid::Uuid;
 
 use crate::run::{Progress, Run};
@@ -36,6 +39,10 @@ pub const POLICIES: &str = include_str!("../policies.yaml");
 
 /// How long a file that was read waits for its owner to say yes.
 const KEEP: Duration = Duration::from_secs(60 * 60);
+/// Most parsed files waiting at once, over all workspaces; the oldest makes room.
+const MAX_WAITING: usize = 4;
+/// Files unpacked at the same time: one process serves every workspace.
+static READING: Semaphore = Semaphore::const_new(2);
 
 /// The kernel plugin of this area. Registered by `sarbast-server`.
 pub struct Plugin;
@@ -76,17 +83,47 @@ fn text<'a>(v: &'a Value, k: &str) -> &'a str {
     v[k].as_str().unwrap_or("").trim()
 }
 
+/// One instant, however the file wrote it: Zhmeryar's export gives Tehran time, its database
+/// backup the stored value, which is UTC.
+fn utc(stamp: &str) -> String {
+    let stamp = stamp.trim();
+    OffsetDateTime::parse(stamp, &Rfc3339)
+        .or_else(|_| OffsetDateTime::parse(&format!("{}Z", stamp.replacen(' ', "T", 1)), &Rfc3339))
+        .ok()
+        .and_then(|t| t.to_offset(UtcOffset::UTC).replace_nanosecond(0).ok())
+        .and_then(|t| t.format(&Rfc3339).ok())
+        .unwrap_or_else(|| stamp.to_string())
+}
+
+/// `zhmeryar:{company}:{created_at}` with the time in one form; runs stored before kept it as the
+/// file wrote it.
+fn same_shop(key: &str) -> String {
+    match key.splitn(3, ':').collect::<Vec<_>>()[..] {
+        [source, id, stamp] => format!("{source}:{id}:{}", utc(stamp)),
+        _ => key.to_string(),
+    }
+}
+
 fn key(s: &Shop<'_>) -> String {
-    let c = s.company;
-    format!("zhmeryar:{}:{}", c.id, c.created_at)
+    same_shop(&format!(
+        "zhmeryar:{}:{}",
+        s.company.id, s.company.created_at
+    ))
 }
 
 async fn before(ctx: &Ctx, key: &str) -> Result<Option<sotun_store::Record>> {
-    st::find_one(ctx, "setup", "import_run", json!({ "key": key })).await
+    // one run for each shop ever taken over: a handful
+    let runs = st::list_all(ctx, "setup", "import_run", None, &[]).await?;
+    Ok(runs
+        .into_iter()
+        .find(|r| same_shop(st::str_of(r, "key").unwrap_or("")) == key))
 }
 
 /// Parse the file and show what is in it.
 async fn read(ctx: &Ctx, i: &Value) -> Result<Value> {
+    let _slot = READING
+        .try_acquire()
+        .map_err(|_| refuse("import.busy", "other files are being read"))?;
     let data = base64::engine::general_purpose::STANDARD
         .decode(text(i, "data"))
         .map_err(|_| refuse("import.damaged", "the file did not arrive whole"))?;
@@ -115,6 +152,14 @@ async fn read(ctx: &Ctx, i: &Value) -> Result<Value> {
     all.retain(|_, j| {
         matches!(j.state, State::Running) || (j.at.elapsed() < KEEP && j.tenant != tenant)
     });
+    while all.len() >= MAX_WAITING {
+        let oldest = (all.iter())
+            .filter(|(_, j)| !matches!(j.state, State::Running))
+            .min_by_key(|(_, j)| j.at)
+            .map(|(k, _)| *k);
+        let Some(oldest) = oldest else { break };
+        all.remove(&oldest);
+    }
     all.insert(
         token,
         Job {
@@ -126,6 +171,12 @@ async fn read(ctx: &Ctx, i: &Value) -> Result<Value> {
             state: State::Ready,
         },
     );
+    drop(all);
+    // nobody has to read another file for this one to leave the memory
+    tokio::spawn(async move {
+        tokio::time::sleep(KEEP).await;
+        jobs().retain(|t, j| *t != token || matches!(j.state, State::Running));
+    });
     Ok(json!({ "token": token, "shops": shops }))
 }
 
@@ -195,6 +246,11 @@ async fn commit(ctx: &Ctx, i: &Value) -> Result<Value> {
             }
         };
         if let Some(j) = jobs().get_mut(&token) {
+            // the rows are only needed again when the owner may still say yes
+            if matches!(state, State::Done(_)) {
+                j.source = Arc::default();
+            }
+            j.at = Instant::now();
             j.state = state;
         }
     });
@@ -339,5 +395,20 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, i: Value| async move { status(&ctx, &i) }),
         );
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_export_and_the_backup_name_one_shop() {
+        let backup = same_shop("zhmeryar:1:2026-12-20 09:30:00");
+        assert_eq!(backup, "zhmeryar:1:2026-12-20T09:30:00Z");
+        assert_eq!(same_shop("zhmeryar:1:2026-12-20T13:00:00+03:30"), backup);
+        assert_eq!(same_shop("zhmeryar:1:2026-12-20T09:30:00.000000Z"), backup);
+        assert_ne!(same_shop("zhmeryar:2:2026-12-20 09:30:00"), backup);
+        assert_eq!(same_shop("zhmeryar:1:"), "zhmeryar:1:");
     }
 }
