@@ -254,7 +254,8 @@ async fn every_screen_of_a_large_shop_answers() {
             })
             .filter(|(_, new)| !new.is_empty())
             .collect();
-        out.sort();
+        // a payment names its invoice, so the money tables are copied after the trade ones
+        out.sort_by_key(|(t, _)| (t.starts_with("money_"), t.clone()));
         out
     };
     // masters: copy k of the five items and of the customer
@@ -281,6 +282,10 @@ async fn every_screen_of_a_large_shop_answers() {
         swap.push((i.clone(), twin(i, &format!("g % {item_copies} + 1"))));
     }
     for (table, ids) in &sale {
+        // one row per contact whatever the number of sales: how often it was chosen
+        if table == "party_party_use" {
+            continue;
+        }
         copy(&ctx, &schema, table, ids, &swap, (1, invoices)).await;
     }
     if let Ok(url) = std::env::var("SARBAST_TEST_OWNER_DATABASE_URL") {
