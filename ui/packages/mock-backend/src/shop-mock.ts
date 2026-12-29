@@ -84,6 +84,18 @@ export function shopHandlers(store: Store, base: Base, convert: Convert, fail: F
     }
   };
 
+  /** As on the server: what a passer-by brings back is paid back out of the account that took the money. */
+  const walkInRefund = (inv: Invoice, sale: string | undefined): InvoiceTender[] => {
+    if (inv.kind !== "sale_return" || !sale || store.parties.find((p) => p.id === inv.party_id)?.code !== WALK_IN)
+      return [];
+    const owed = inv.owed_unit && inv.doc_total ? inv.doc_total : inv.total;
+    const paid = (store.invoices.find((i) => i.id === sale)?.payments ?? []).find(
+      (p) => p.method !== "cheque" && p.amount.unit === owed.unit,
+    );
+    const from = store.payments.find((p) => p.id === paid?.id)?.account_id;
+    return paid && from ? [{ account_id: from, amount_minor: owed.minor, method: paid.method, reference: "" }] : [];
+  };
+
   const settle = (inv: Invoice, rows: readonly InvoiceTender[]) => {
     const incoming = inv.kind === "sale" || inv.kind === "purchase_return";
     for (const p of rows) {
@@ -209,7 +221,7 @@ export function shopHandlers(store: Store, base: Base, convert: Convert, fail: F
     // as on the server: a quotation owes nothing and takes no money
     if (inv.status === "posted") {
       goods(inv);
-      settle(inv, payments ?? []);
+      settle(inv, payments?.length ? payments : walkInRefund(inv, draft.return_of));
     }
     return { id: inv.id, number: inv.number };
   };

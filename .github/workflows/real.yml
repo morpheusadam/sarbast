@@ -6,6 +6,8 @@ on:
   push:
     branches: [main]
     paths: ["server/**", "ui/**", "package.json", "pnpm-lock.yaml", ".github/workflows/real.yml"]
+  # a run started by hand also times the screens of a large shop
+  workflow_dispatch:
   pull_request:
     paths: ["server/**", "ui/**", "package.json", "pnpm-lock.yaml", ".github/workflows/real.yml"]
 
@@ -28,7 +30,7 @@ jobs:
   browser:
     name: Browser and adapters on a real server
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 330 || 90 }}
     services:
       postgres:
         image: postgres:18
@@ -77,6 +79,13 @@ jobs:
         run: |
           cargo build -p sarbast-server
           echo "SARBAST_SERVER_BIN=$PWD/target/debug/sarbast-server" >> "$GITHUB_ENV"
+      # 20,000 goods and 40,000 invoices through the real importer: the table of screen times
+      - if: github.event_name == 'workflow_dispatch'
+        name: A large shop (full size)
+        working-directory: server
+        env:
+          SARBAST_LARGE: "1"
+        run: cargo test --release -p sarbast-import --test large_shop -- --nocapture
       - run: pnpm test:live
       - if: success() || failure()
         run: pnpm e2e:sotun

@@ -2157,6 +2157,7 @@
   "core.invoice.return": "Return",
   "core.invoice.return_title": "Return from {number}",
   "core.invoice.return_qty": "Return quantity",
+  "core.invoice.return_cash_back": "The money goes back out of the cash box or account that took it.",
   "core.invoice.return_left": "(left: {qty})",
   "core.invoice.return_confirm": "Save return",
   "core.invoice.returned_toast": "Return {number} saved.",

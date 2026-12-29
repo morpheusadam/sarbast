@@ -2157,6 +2157,7 @@
   "core.invoice.return": "گەڕاندنەوە",
   "core.invoice.return_title": "گەڕاندنەوە لە {number}",
   "core.invoice.return_qty": "بڕی گەڕاوە",
+  "core.invoice.return_cash_back": "پارەکە لە هەمان سندوق یان هەژمارەوە دەگەڕێتەوە کە وەریگرتبوو.",
   "core.invoice.return_left": "(ماوە: {qty})",
   "core.invoice.return_confirm": "تۆمارکردنی گەڕاوە",
   "core.invoice.returned_toast": "گەڕاوەی {number} تۆمارکرا.",

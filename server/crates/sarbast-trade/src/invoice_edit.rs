@@ -285,6 +285,39 @@ pub(crate) fn payments_input(input: &Value, post: bool) -> Result<Vec<Value>> {
     Ok(rows)
 }
 
+/// What goes back to a walk-in customer: the return's value, out of the money account (and the way)
+/// the sale was paid with. Empty for a named party, or when no money of that currency came in; a
+/// walk-in return is then refused as unpaid.
+pub(crate) async fn walk_in_refund(
+    ctx: &Ctx,
+    party: Uuid,
+    sale: Uuid,
+    unit: Option<Uuid>,
+    amount: i128,
+) -> Result<Vec<Value>> {
+    let who = st::get(ctx, "party", "party", party).await?;
+    if amount <= 0 || st::str_of(&who, "code") != Some(WALK_IN) {
+        return Ok(Vec::new());
+    }
+    let of = json!({ "invoice": sale.to_string(), "state": "posted" });
+    let paid = st::list_all(ctx, "money", "payment", Some(of), &["date"]).await?;
+    let from = paid.iter().find_map(|p| {
+        let method = st::str_of(p, "method").unwrap_or("cash");
+        (method != "cheque" && st::uuid_of(p, "unit") == unit)
+            .then(|| st::uuid_of(p, "cash_account").map(|a| (a, method.to_string())))
+            .flatten()
+    });
+    Ok(from
+        .map(|(account, method)| {
+            vec![json!({
+                "account_id": account.to_string(),
+                "amount_minor": amount.to_string(),
+                "method": method,
+            })]
+        })
+        .unwrap_or_default())
+}
+
 /// Record the payments given with the invoice, in the same transaction. Every one goes through the
 /// normal receipt or payment, so its entry, number and cheque are the same as if entered later.
 pub(crate) async fn settle(ctx: &Ctx, id: Uuid, d: &Draft, rows: &[Value]) -> Result<()> {

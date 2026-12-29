@@ -1378,7 +1378,19 @@ async fn save_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
         None => None,
     };
     let over_ok = input.get("over_limit_ok").and_then(Value::as_bool) == Some(true);
-    let payments = crate::invoice_edit::payments_input(&input, d.post)?;
+    let mut payments = crate::invoice_edit::payments_input(&input, d.post)?;
+    // a passer-by has no account to be owed on: goods brought back are paid back there and then
+    if let Some(sale) = d.return_of
+        && d.post
+        && d.kind == "sale_return"
+        && payments.is_empty()
+    {
+        let (unit, amount) = match &d.doc {
+            Some(doc) if doc.owed.is_some() => (Some(doc.unit), doc.total_minor),
+            _ => (base_unit(ctx).await?, d.total),
+        };
+        payments = crate::invoice_edit::walk_in_refund(ctx, d.party, sale, unit, amount).await?;
+    }
     let settled_later = edit.is_some() || !payments.is_empty();
     sarbast_posting::limits::check_amount(ctx, d.total).await?;
     sarbast_posting::limits::check_discount(ctx, d.subtotal, d.discount).await?;

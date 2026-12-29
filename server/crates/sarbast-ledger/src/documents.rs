@@ -194,6 +194,8 @@ pub async fn list(ctx: &Ctx, number: &str) -> Result<Value> {
             "rate_source": h_src,
             "rate_date": h_date,
             "id": r.get::<uuid::Uuid, _>("id"),
+            // the journal entry it posted, for sb_ledger.journal.get; none while not posted
+            "entry_id": r.get::<Option<uuid::Uuid>, _>("je"),
             "number": r.get::<String, _>("number"),
             "type": doc_type,
             "date": r.get::<String, _>("d"),

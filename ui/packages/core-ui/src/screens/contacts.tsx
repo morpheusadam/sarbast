@@ -182,7 +182,8 @@ function ContactForm({ party, onClose }: { party?: Party; onClose: () => void })
   const knownGroups = [...new Set((knownParties.data ?? []).map((p) => p.group).filter(Boolean))].sort();
   const [form, setForm] = useState({
     name: party?.name ?? "",
-    kind: party?.kind ?? (lastOr("contacts.kind", KINDS, "customer") as PartyKind),
+    // a shop mostly adds customers: one supplier added must not turn the next person into one
+    kind: party?.kind ?? (shop ? "customer" : (lastOr("contacts.kind", KINDS, "customer") as PartyKind)),
     phone: party?.phone ?? "",
     phone2: party?.phone2 ?? "",
     phone3: party?.phone3 ?? "",
