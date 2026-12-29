@@ -66,9 +66,10 @@ impl Extra {
             ));
         }
         let account = match in_str(input, "extra_account_id") {
-            Some(s) => Some(Uuid::parse_str(s).map_err(|_| {
-                bad("extra_account_id", "validation", "not an account")
-            })?),
+            Some(s) => Some(
+                Uuid::parse_str(s)
+                    .map_err(|_| bad("extra_account_id", "validation", "not an account"))?,
+            ),
             None => None,
         };
         let ledger = match account {

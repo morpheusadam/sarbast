@@ -6,6 +6,7 @@ import {
   decStr,
   type DocumentRow,
   errorEnvelope,
+  type Item,
   type Invoice,
   type InstalmentDue,
   type InstalmentPlan,
@@ -1098,6 +1099,26 @@ function ledger(store: Store, accountId: string): LedgerLine[] {
   return [opening, ...lines];
 }
 
+/** As the server does: a buy price in another currency is kept in the books' own, with what was typed. */
+function costInBase(store: Store, input: In<"core.item.create">): Pick<Item, "cost" | "buy"> {
+  const unit = input.cost_unit;
+  if (!unit || unit === baseCode() || BigInt(input.cost_minor) === 0n)
+    return { cost: iqd(BigInt(input.cost_minor)), buy: null };
+  const rate = input.cost_rate || store.settings.rates.find((r) => r.code === unit)?.rate || "";
+  if (!rate) fail("money.rate_missing", "cost_rate");
+  return {
+    cost: iqd(mockConvert(BigInt(input.cost_minor), unit, rate, baseCode())),
+    buy: { price: { unit, minor: input.cost_minor }, rate: decStr(rate) },
+  };
+}
+
+/** A shop's base currency is fixed once something is booked. */
+function currencyLocked(store: Store): boolean {
+  return (
+    editionOf(store) === "inventory" && (store.payments.length > 0 || store.invoices.some((i) => i.status !== "draft"))
+  );
+}
+
 function priceLines(store: Store, draft: In<"core.invoice.save">): InvoiceLine[] {
   return draft.lines.map((l, n) => {
     const item = store.items.find((i) => i.id === l.item_id);
@@ -1647,6 +1668,7 @@ export function coreHandlers(store: Store): CoreHandlers {
       server_version: MOCK_BACKEND_MARKER,
       gold_enabled: store.goldEnabled,
       edition_profile: editionOf(store),
+      sees_cost: true,
     }),
     "core.system.update": () => ({
       available: false,
@@ -2548,7 +2570,7 @@ export function coreHandlers(store: Store): CoreHandlers {
         category: input.category,
         unit: input.unit,
         price: { unit: input.price_unit || "IQD", minor: input.price_minor },
-        cost: { unit: input.cost_unit || "IQD", minor: input.cost_minor },
+        ...costInBase(store, input),
         on_hand: decStr("0"),
         reorder_level: input.reorder_level,
         barcode: input.barcode,
@@ -2594,6 +2616,19 @@ export function coreHandlers(store: Store): CoreHandlers {
       const final = inv.status === "posted" && !inv.kind.endsWith("_return");
       return {
         ...inv,
+        payments: inv.payments.map((p) => {
+          const c = store.cheques.find((x) => x.id === p.cheque?.id);
+          return c ? { ...p, cheque: { id: c.id, status: c.status, direction: c.direction } } : p;
+        }),
+        moves: store.moves
+          .filter((m) => m.doc_no === inv.number)
+          .map((m) => ({
+            date: m.date,
+            item_name: m.item_name,
+            warehouse_name: m.warehouse_name ?? "",
+            direction: m.qty.startsWith("-") ? ("out" as const) : ("in" as const),
+            qty: decStr(m.qty.replace("-", "")),
+          })),
         lines: inv.lines.map((l, n) => ({
           ...l,
           seq: l.seq ?? n + 1,
@@ -2649,6 +2684,9 @@ export function coreHandlers(store: Store): CoreHandlers {
         big(party.balance) + subtotal - discount + tax > big(limit)
       )
         fail("party.credit_limit_exceeded", "party_id");
+      const extra = BigInt(draft.extra_minor || "0");
+      if (extra > 0n && draft.kind !== "purchase") fail("validation", "extra_minor");
+      const onBill = draft.extra_account_id ? 0n : extra;
       const origin = draft.return_of ? store.invoices.find((i) => i.id === draft.return_of) : undefined;
       if (draft.return_of) {
         if (origin?.status !== "posted" || `${origin.kind}_return` !== draft.kind)
@@ -2678,7 +2716,16 @@ export function coreHandlers(store: Store): CoreHandlers {
         delivery_pending: draft.delivery_pending === true,
         party_id: party.id,
         party_name: party.name,
-        total: iqd(subtotal - discount + tax),
+        total: iqd(subtotal - discount + tax + onBill),
+        ...(extra > 0n
+          ? {
+              extra: {
+                base_minor: intStr(String(extra)),
+                doc_minor: null,
+                account_id: draft.extra_account_id ?? null,
+              },
+            }
+          : {}),
         paid: iqd(0),
         status: draft.post ? "posted" : "draft",
         pay_status: "unpaid",
@@ -2796,9 +2843,14 @@ export function coreHandlers(store: Store): CoreHandlers {
       inv.receiver_name = name.trim() || null;
       return { id: inv.id, number: inv.number };
     },
-    "core.invoice.convert": ({ id }) => {
+    "core.invoice.convert": ({ id, party_id, date }) => {
       const inv = store.invoices.find((i) => i.id === id);
       if (!inv) fail("invoice.not_found");
+      if (inv.status === "draft") {
+        const named = party_id ? store.parties.find((p) => p.id === party_id) : undefined;
+        if (named) Object.assign(inv, { party_id: named.id, party_name: named.name });
+        if (date) Object.assign(inv, { date, due_date: inv.due_date < date ? date : inv.due_date });
+      }
       const party = store.parties.find((p) => p.id === inv.party_id);
       const move = (sign: bigint) => {
         if (party) party.balance = iqd(big(party.balance) + sign * owedSign(inv.kind) * big(inv.total));
@@ -3092,9 +3144,41 @@ export function coreHandlers(store: Store): CoreHandlers {
       if (input.invoice_id) {
         const inv = store.invoices.find((i) => i.id === input.invoice_id);
         if (inv) {
-          inv.paid = iqd(big(inv.paid) + inBase);
+          const debt = inv.owed_unit ?? baseCode();
+          const settled = input.settle_minor && unit !== debt ? BigInt(input.settle_minor) : null;
+          const books =
+            settled === null
+              ? inBase
+              : debt === baseCode()
+                ? settled
+                : mockConvert(settled, debt, inv.rate ?? "0", baseCode());
+          inv.paid = iqd(big(inv.paid) + books);
           inv.pay_status = big(inv.paid) >= big(inv.total) ? "paid" : "partial";
-          inv.payments.push({ id: doc.id, number, date: doc.date, method: doc.method, amount: doc.amount });
+          const cheque =
+            doc.method === "cheque"
+              ? { id: `chq-${doc.id}`, status: "on_hand" as const, direction: "received" as const }
+              : null;
+          if (cheque)
+            store.cheques.unshift({
+              ...cheque,
+              number: input.reference || number,
+              bank: input.cheque_bank ?? "",
+              party_name: party.name,
+              amount: doc.amount,
+              due_date: input.cheque_due_date || doc.date,
+              direction: input.kind === "receipt" ? "received" : "issued",
+              status: input.kind === "receipt" ? "on_hand" : "issued",
+              endorsed_to: "",
+            });
+          inv.payments.push({
+            ...(cheque ? { cheque: { ...cheque, direction: input.kind === "receipt" ? "received" : "issued" } } : {}),
+            id: doc.id,
+            number,
+            date: doc.date,
+            method: doc.method,
+            amount: doc.amount,
+            ...(settled === null ? {} : { settled: { unit: debt, minor: intStr(String(settled)) } }),
+          });
         }
       }
       logAudit(store, "post", number);
@@ -3248,7 +3332,9 @@ export function coreHandlers(store: Store): CoreHandlers {
     "core.audit.list": (q) => auditPage(store.audit, q ?? {}),
     "core.settings.get": () => {
       const profile = editionOf(store);
-      return profile ? { ...store.settings, edition: { profile } } : store.settings;
+      const locked = currencyLocked(store);
+      const settings = { ...store.settings, profile: { ...store.settings.profile, currency_locked: locked } };
+      return profile ? { ...settings, edition: { profile } } : settings;
     },
     "core.member.invite": () => ({ token: `demo-invite-${store.settings.users.length}` }),
     "core.account.password": () => ({ ok: true }),
@@ -3374,7 +3460,12 @@ export function coreHandlers(store: Store): CoreHandlers {
           store.settings.company = patch.value;
           store.companyName = patch.value.name;
           break;
+        case "sales":
+          store.settings.sales = patch.value;
+          break;
         case "profile":
+          if (currencyLocked(store) && patch.value.currency !== store.settings.profile.currency)
+            fail("profile.currency_locked", "currency");
           store.settings.profile = patch.value;
           break;
         case "numbering":
@@ -3727,6 +3818,16 @@ export function coreHandlers(store: Store): CoreHandlers {
     "core.cheque.status": ({ id, status }) => {
       const c = store.cheques.find((x) => x.id === id);
       if (c) c.status = status;
+      // A bounced cheque paid nothing: the invoice owes it again.
+      if (status === "bounced")
+        for (const inv of store.invoices) {
+          const row = inv.payments.find((p) => p.cheque?.id === id);
+          if (!row) continue;
+          inv.payments = inv.payments.filter((p) => p !== row);
+          const left = big(inv.paid) - big(row.amount);
+          inv.paid = iqd(left > 0n ? left : 0n);
+          inv.pay_status = left > 0n ? "partial" : "unpaid";
+        }
       return { ok: true };
     },
     "core.cheque.endorse": ({ id, party_id }) => {

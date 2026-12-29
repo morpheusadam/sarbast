@@ -557,9 +557,8 @@ async fn a_buy_price_in_dollars_is_kept_in_the_books_currency() {
     let s = Shop::open(h).await;
     s.as_shop_edition().await;
     let before = s.bal("inventory").await;
-    let item = s
-        .h
-        .call(
+    let item =
+        s.h.call(
             s.admin(),
             "sb_stock.item.create",
             json!({"name": "Lamp", "code": "LAMP", "unit": "piece", "price_minor": "9000",
@@ -573,9 +572,8 @@ async fn a_buy_price_in_dollars_is_kept_in_the_books_currency() {
     assert_eq!(item["buy"]["rate"], "1400");
     assert_eq!(s.bal("inventory").await, before + 70000);
     // without a rate of its own, the company's rate of the day
-    let other = s
-        .h
-        .call(
+    let other =
+        s.h.call(
             s.admin(),
             "sb_stock.item.create",
             json!({"name": "Fan", "code": "FAN", "unit": "piece", "price_minor": "9000",
@@ -594,17 +592,21 @@ async fn freight_and_duty_go_into_the_cost_of_the_goods() {
     let (stock, cash) = (s.bal("inventory").await, s.bal("cash").await);
     // 100 cups at 400 stand at 400; 100 more at 400 with 2,000 freight cost 420 each
     let inv = s
-        .save(json!({"kind": "purchase", "party_id": s.supplier, "post": true,
-            "extra_minor": "2000", "lines": [s.cups("100", "400")]}))
+        .save(
+            json!({"kind": "purchase", "party_id": s.supplier, "post": true,
+            "extra_minor": "2000", "lines": [s.cups("100", "400")]}),
+        )
         .await;
     assert_eq!(inv["total"]["minor"], "42000");
     assert_eq!(inv["extra"]["base_minor"], "2000");
     assert_eq!(s.bal("inventory").await, stock + 42000);
     // the same paid to a carrier from the till: the supplier is owed the goods only
     let other = s
-        .save(json!({"kind": "purchase", "party_id": s.supplier, "post": true,
+        .save(
+            json!({"kind": "purchase", "party_id": s.supplier, "post": true,
             "extra_minor": "1000", "extra_account_id": s.till,
-            "lines": [s.cups("100", "400")]}))
+            "lines": [s.cups("100", "400")]}),
+        )
         .await;
     assert_eq!(other["total"]["minor"], "40000");
     assert_eq!(s.bal("cash").await, cash - 1000);
@@ -647,9 +649,8 @@ async fn a_quotation_without_a_name_becomes_a_sale_of_that_day() {
         .save(json!({"kind": "sale", "walk_in": true, "lines": [s.cups("2", "900")]}))
         .await;
     assert_eq!(s.stock().await, 100, "a quotation touches nothing");
-    let e = s
-        .h
-        .call(
+    let e =
+        s.h.call(
             s.admin(),
             "sb_trade.invoice.convert",
             json!({"id": quote["id"]}),

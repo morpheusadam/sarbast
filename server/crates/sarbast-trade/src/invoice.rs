@@ -2479,9 +2479,15 @@ pub async fn get(ctx: &Ctx, input: Value) -> Result<Value> {
     out["replaced_by"] = json!(st::uuid_of(&inv, "replaced_by").map(|w| w.to_string()));
     out["payments"] = Value::Array(payments);
     let moved = moves::moves_of(ctx, SOURCE, id).await?;
-    let item_ids: Vec<Uuid> = moved.iter().filter_map(|m| st::uuid_of(m, "item")).collect();
+    let item_ids: Vec<Uuid> = moved
+        .iter()
+        .filter_map(|m| st::uuid_of(m, "item"))
+        .collect();
     let items = by_id(ctx, "stock", "item", &item_ids).await?;
-    let wh_ids: Vec<Uuid> = moved.iter().filter_map(|m| st::uuid_of(m, "warehouse")).collect();
+    let wh_ids: Vec<Uuid> = moved
+        .iter()
+        .filter_map(|m| st::uuid_of(m, "warehouse"))
+        .collect();
     let whs = by_id(ctx, "stock", "warehouse", &wh_ids).await?;
     let text_of = |map: &HashMap<Uuid, Record>, id: Option<Uuid>| {
         id.and_then(|i| map.get(&i))

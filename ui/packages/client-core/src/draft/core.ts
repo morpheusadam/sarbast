@@ -484,6 +484,8 @@ export interface Item {
   unit: ItemUnit;
   price: Money;
   cost: Money;
+  /** The buy price as typed, when it was in another currency than the books. */
+  buy?: { price: Money; rate: DecStr } | null;
   on_hand: DecStr;
   reorder_level: DecStr;
   barcode: string;
@@ -511,6 +513,8 @@ export interface ItemInput {
   /** Currency of `price_minor` / `cost_minor`; missing = the base currency. */
   price_unit?: string;
   cost_unit?: string;
+  /** Rate that turns a foreign `cost_minor` into base money; missing = the day's rate. */
+  cost_rate?: DecStr;
   reorder_level: DecStr;
   barcode: string;
   /** The rest is for the shop edition; a missing key leaves the field as it is, null clears it. */
@@ -696,6 +700,10 @@ export interface InvoicePage {
 }
 
 export interface InvoicePayment {
+  /** The cheque behind a payment by cheque. */
+  cheque?: { id: string; status: ChequeStatus; direction: "received" | "issued" } | null;
+  /** What money of another currency than the debt paid off. */
+  settled?: Money | null;
   id: string;
   number: string;
   date: IsoDate;
@@ -705,6 +713,15 @@ export interface InvoicePayment {
 }
 
 export interface Invoice extends InvoiceSummary {
+  extra?: { base_minor: IntStr; doc_minor: IntStr | null; account_id: string | null } | null;
+  /** The stock movements this invoice made. */
+  moves?: {
+    date: IsoDate;
+    item_name: string;
+    warehouse_name: string;
+    direction: "in" | "out";
+    qty: DecStr;
+  }[];
   lines: InvoiceLine[];
   subtotal: Money;
   discount: Money;
@@ -796,6 +813,10 @@ export interface InvoiceDraft {
   replaces?: string;
   /** What is paid at the counter, saved together with the invoice. */
   payments?: InvoiceTender[];
+  /** Freight, duty and the like of a purchase, spread into the stock cost: in the lines' currency,
+   * or in the base currency when `extra_account_id` paid it instead of the seller being owed. */
+  extra_minor?: IntStr;
+  extra_account_id?: string;
 }
 
 /** A payment told on the invoice itself. */
@@ -999,6 +1020,8 @@ export interface PaymentInput {
   /** Money taken in one currency for a debt kept in another, and the rate between them. */
   settle_unit?: string;
   settle_rate?: string;
+  /** Or how much of the debt this money settles, in the debt's own currency. */
+  settle_minor?: IntStr;
 }
 
 /** One posted entry with its lines, as the document detail shows it. */
@@ -1211,6 +1234,8 @@ export interface CountryProfile {
   tax_rate_pct: DecStr;
   /** IANA name; decides which calendar day it is in the shop. Older profiles have none: the preset's zone applies. */
   time_zone?: string;
+  /** A shop's base currency is fixed by its first journal entry (read only). */
+  currency_locked?: boolean;
 }
 
 export interface NumberingRule {
@@ -1538,6 +1563,8 @@ export interface Settings {
   /** The company's edition profile; absent on a backend that predates profiles. */
   edition?: { profile: EditionProfileId };
   print: PrintSettings;
+  /** How tax is typed on invoices; absent = per line. */
+  sales?: { tax_mode: "line" | "invoice" };
   /** Hidden columns the company chose per list, by list name. */
   columns?: Record<string, string[]>;
   rates: CurrencyRate[];
@@ -1567,6 +1594,7 @@ export interface Settings {
 
 export type SettingsPatch =
   | { section: "company"; value: Company }
+  | { section: "sales"; value: NonNullable<Settings["sales"]> }
   | { section: "profile"; value: CountryProfile }
   | { section: "numbering"; value: NumberingRule[] }
   | { section: "backup"; value: Settings["backup"] }
@@ -1962,6 +1990,8 @@ export interface SystemHello {
   gold_enabled?: boolean;
   /** The company's edition profile (general | inventory | gold); absent when the backend does not say. */
   edition_profile?: EditionProfileId;
+  /** May the signed-in person be told buy prices in warnings; absent = yes. */
+  sees_cost?: boolean;
 }
 
 type Empty = Record<string, never>;
@@ -2232,7 +2262,10 @@ export interface CoreCapabilityTable {
   "core.invoice.set_receiver": CapabilitySpec<{ id: string; name: string }, Done>;
   /** Changes the notes of an invoice in any state (TP-094); no accounting effect. */
   "core.invoice.describe": CapabilitySpec<{ id: string; notes: string }, { ok: boolean }>;
-  "core.invoice.convert": CapabilitySpec<{ id: string; over_limit_ok?: boolean; payments?: InvoiceTender[] }, Done>;
+  "core.invoice.convert": CapabilitySpec<
+    { id: string; over_limit_ok?: boolean; payments?: InvoiceTender[]; party_id?: string; date?: IsoDate },
+    Done
+  >;
   "core.money.accounts": CapabilitySpec<{ all?: boolean }, MoneyAccount[]>;
   "core.money.account_save": CapabilitySpec<CashAccountInput, { id: string }>;
   "core.bank.list": CapabilitySpec<{ all?: boolean }, Bank[]>;

@@ -325,7 +325,11 @@ async fn round_to_open(ctx: &Ctx, invoice: Uuid, settled: i128, paid: i128) -> R
     let small = (settled - open - 1)
         .checked_mul(paid)
         .is_some_and(|v| v < settled);
-    Ok(if settled > open && small { open } else { settled })
+    Ok(if settled > open && small {
+        open
+    } else {
+        settled
+    })
 }
 
 /// The unit an invoice is owed in: its document currency when it says so, else the base unit.

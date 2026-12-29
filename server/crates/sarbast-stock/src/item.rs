@@ -4,7 +4,8 @@ use std::collections::HashMap;
 
 use rust_decimal::Decimal;
 use sarbast_party::util::{
-    base_unit_code, date_input, dec_input, dec_of, dec_str, field_err, int_str, money, next_code, text,
+    base_unit_code, date_input, dec_input, dec_of, dec_str, field_err, int_str, money, next_code,
+    text,
 };
 use sarbast_posting::errors::map_store;
 use sarbast_posting::{sql, st};
@@ -505,15 +506,9 @@ async fn cost_in_base(ctx: &Ctx, it: &mut NewItem, input: &Value) -> Result<()> 
         .await?
         .and_then(|r| st::id_of(&r).ok());
     let ask = json!({ "rate": input.get("cost_rate"), "date": date_input(ctx, input).await? });
-    let frozen = sarbast_money::rates::resolve(
-        ctx,
-        &ask,
-        st::id_of(&unit)?,
-        &code,
-        base_id,
-        it.cost_minor,
-    )
-    .await?;
+    let frozen =
+        sarbast_money::rates::resolve(ctx, &ask, st::id_of(&unit)?, &code, base_id, it.cost_minor)
+            .await?;
     it.extra.insert("buy_unit".into(), json!(code));
     it.extra
         .insert("buy_minor".into(), json!(it.cost_minor.to_string()));
