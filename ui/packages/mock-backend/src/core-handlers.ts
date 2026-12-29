@@ -24,6 +24,7 @@ import {
   type ReportResult,
   vatOf,
 } from "@sarbast/client-core";
+import type { smsHandlers } from "./sms-mock";
 import { aiHandlers } from "./ai-mock";
 import { excelImportHandlers } from "./excel-import-mock";
 import { itemExtras, openItem, stockHandlers } from "./stock-mock";
@@ -149,7 +150,9 @@ export const MOCK_BACKEND_MARKER = "sarbast-mock-backend-v0";
 
 type In<K extends keyof CoreCapabilityTable> = CoreCapabilityTable[K]["input"];
 type Out<K extends keyof CoreCapabilityTable> = CoreCapabilityTable[K]["output"];
-export type CoreHandlers = { [K in Exclude<keyof CoreCapabilityTable, "core.invoice.page">]: (input: In<K>) => Out<K> };
+/** `core.sms.*` panel settings and the backup history live in `sms-mock.ts`, registered beside these. */
+type Elsewhere = "core.invoice.page" | Exclude<keyof ReturnType<typeof smsHandlers>, "core.sms.set_status">;
+export type CoreHandlers = { [K in Exclude<keyof CoreCapabilityTable, Elsewhere>]: (input: In<K>) => Out<K> };
 
 export class MockFailure extends Error {
   readonly envelope: ReturnType<typeof errorEnvelope>;

@@ -9,6 +9,7 @@ pub mod assistant;
 pub mod attachment;
 pub mod audit;
 pub mod backup;
+mod backup_log;
 pub mod desk;
 pub mod exif;
 pub mod inbox;
@@ -322,6 +323,32 @@ impl sotun_kernel::Plugin for Plugin {
             )
             .describe("One of the automatic backups kept on the server."),
             handler(|ctx: Ctx, input: Value| async move { settings::kept(&ctx, &input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_setup.backup.history",
+                "Backup history",
+                Tier::Admin,
+                object(&[], &[]),
+            )
+            .describe("Who made, downloaded or restored a backup."),
+            handler(
+                |ctx: Ctx, input: Value| async move { backup_log::history(&ctx, &input).await },
+            ),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_setup.backup.mirror",
+                "Second backup folder",
+                Tier::Admin,
+                object(&[], &["folder"]),
+            )
+            .describe("Reads or sets the second folder of the desktop program."),
+            handler(
+                |ctx: Ctx, input: Value| async move { backup_log::set_mirror(&ctx, &input).await },
+            ),
         );
         sarbast_posting::strict::capability(
             r,

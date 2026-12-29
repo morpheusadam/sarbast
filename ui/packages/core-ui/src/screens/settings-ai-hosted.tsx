@@ -2,6 +2,7 @@ import type { AiHosted, AiHostedSlot, AiProviderRow, AiProviderTest } from "@sar
 import { useT } from "@sarbast/i18n";
 import { Badge, Button, Switch, useToast } from "@sarbast/ui-kit";
 import { useState } from "react";
+import { useAskDelete } from "./ask-delete";
 import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
 import { TextField } from "../ui";
 
@@ -113,6 +114,7 @@ function ProviderRow({
   const errorText = useErrorText();
   const setKey = useCoreMutation("core.ai.key.set");
   const delKey = useCoreMutation("core.ai.key.delete");
+  const [ask, askDialog] = useAskDelete();
   const test = useCoreMutation("core.ai.provider.test");
   const [key, setKeyText] = useState("");
   const [result, setResult] = useState<AiProviderTest | string | null>(null);
@@ -126,11 +128,12 @@ function ProviderRow({
       },
       (e: unknown) => toast.add({ title: errorText(e), type: "error" }),
     );
-  const onRemoveKey = () =>
+  const removeKey = () =>
     delKey.mutateAsync({ provider: row.id }).then(
       () => toast.add({ title: t("core.settings.ai.hosted.key_removed"), type: "success" }),
       (e: unknown) => toast.add({ title: errorText(e), type: "error" }),
     );
+  const onRemoveKey = () => ask(`API key: ${row.id}`, () => void removeKey());
   const onTest = () => {
     setResult(null);
     test.mutateAsync({ provider: row.id }).then(
@@ -289,6 +292,7 @@ function ProviderRow({
               : t("core.settings.ai.hosted.test_fail", { error: result.error ?? "" })}
         </p>
       ) : null}
+      {askDialog}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { useFormat, useT } from "@sarbast/i18n";
 import { Button, useToast } from "@sarbast/ui-kit";
 import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { useAskDelete } from "./ask-delete";
 import { todayIso, useCoreMutation, useCoreQuery, useErrorText } from "../lib";
 import { Panel, TextField } from "../ui";
 
@@ -15,6 +16,7 @@ export function OccasionsPanel() {
   const list = useCoreQuery("core.occasion.list", {});
   const save = useCoreMutation("core.occasion.save");
   const remove = useCoreMutation("core.occasion.delete");
+  const [ask, askDialog] = useAskDelete();
   const [editing, setEditing] = useState<Occasion | null>(null);
   const [name, setName] = useState("");
   const [day, setDay] = useState<string>(todayIso());
@@ -87,7 +89,7 @@ export function OccasionsPanel() {
                 variant="outline"
                 aria-label={t("core.occasion.remove")}
                 disabled={remove.isPending}
-                onClick={() => remove.mutate({ id: x.id }, { onSuccess: reset, onError: fail })}
+                onClick={() => ask(x.name, () => remove.mutate({ id: x.id }, { onSuccess: reset, onError: fail }))}
               >
                 <Trash2 aria-hidden />
               </Button>
@@ -98,6 +100,7 @@ export function OccasionsPanel() {
       {!list.isPending && rows.length === 0 ? (
         <p className="text-small text-muted-foreground">{t("core.occasion.empty")}</p>
       ) : null}
+      {askDialog}
     </Panel>
   );
 }

@@ -1,0 +1,6 @@
+title: { en: No messages, fa: بدون پیامک }
+display: note
+fields:
+  party: { type: ref, to: party.party, required: true, unique: true, on_delete: cascade, label: { en: Party } }
+  off: { type: bool, default: true, label: { en: No messages } }
+  note: { type: string, max: 200, label: { en: Note } }

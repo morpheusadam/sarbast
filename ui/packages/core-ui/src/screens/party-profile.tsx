@@ -3,6 +3,7 @@ import { useFormat, useT } from "@sarbast/i18n";
 import { Button, QueryState, useToast } from "@sarbast/ui-kit";
 import { useModules } from "@sarbast/sdk";
 import { Fragment, useState } from "react";
+import { useAskDelete } from "./ask-delete";
 import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, workingDate } from "../lib";
 import { Panel, SelectField, TextField } from "../ui";
 
@@ -217,6 +218,7 @@ export function CallLog({ partyId }: { partyId: string }) {
   const calls = useCoreQuery("core.party.calls", { id: partyId });
   const add = useCoreMutation("core.party.add_call");
   const remove = useCoreMutation("core.party.delete_call");
+  const [ask, askDialog] = useAskDelete();
   const server = useFieldErrors(add.error);
   const [date, setDate] = useState<string>(workingDate());
   const [request, setRequest] = useState("");
@@ -275,7 +277,7 @@ export function CallLog({ partyId }: { partyId: string }) {
                     variant="ghost"
                     className="ms-auto"
                     disabled={remove.isPending}
-                    onClick={() => remove.mutate({ id: c.id }, { onError })}
+                    onClick={() => ask(c.request, () => remove.mutate({ id: c.id }, { onError }))}
                   >
                     {t("core.calls.remove")}
                   </Button>
@@ -287,6 +289,7 @@ export function CallLog({ partyId }: { partyId: string }) {
           <p className="mt-4 text-sm text-muted-foreground">{t("core.calls.empty")}</p>
         )}
       </QueryState>
+      {askDialog}
     </Panel>
   );
 }

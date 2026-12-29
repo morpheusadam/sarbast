@@ -331,13 +331,65 @@ export interface PayTxn {
 
 /** Which saved message text: the balance message or a greeting for a contact date. */
 export type SmsKind = "balance" | "birthday" | "wedding" | "special";
+export type SmsProviderCode = "kavenegar" | "ippanel" | "smsir" | "melipayamak";
+export type SmsEventKey =
+  | "invoice"
+  | "payment"
+  | "due_soon"
+  | "overdue"
+  | "cheque_due"
+  | "instalment_due"
+  | "approved"
+  | "rejected"
+  | "birthday";
+
+/** The shop's SMS panel. The key is never sent back, only a hint of it. */
+export interface SmsConfig {
+  enabled: boolean;
+  provider: SmsProviderCode;
+  username: string;
+  sender: string;
+  key_hint: string;
+  from_hour: number;
+  to_hour: number;
+  days_before: number;
+  /** Switched on and filled in: messages can leave through the panel. */
+  ready: boolean;
+}
+
+export interface SmsEvent {
+  key: SmsEventKey;
+  on: boolean;
+  /** Empty = `default_body`. */
+  body: string;
+  default_body: string;
+  pattern: string;
+}
+
+export interface SmsLogRow {
+  id: string;
+  party_id: string;
+  party_name: string;
+  phone: string;
+  /** `+98…`, empty when the number is not a mobile. */
+  international: string;
+  body: string;
+  status: SmsMessage["status"];
+  event: SmsEventKey | "club" | "";
+  error: "" | "bad_phone" | "offline" | "no_answer" | "rejected";
+  answer: string;
+  created_at: string;
+  sent_on: string;
+  opted_out: boolean;
+}
+
 export interface SmsMessage {
   id: string;
   party_id: string;
   party_name: string;
   phone: string;
   body: string;
-  status: "queued" | "sent" | "cancelled";
+  status: "queued" | "sending" | "sent" | "failed" | "cancelled";
   created_on: IsoDate;
   sent_on: string;
 }
@@ -1365,6 +1417,15 @@ export interface BackupFile {
   sealed: boolean;
 }
 
+/** One line of who did what with backups. */
+export interface BackupEvent {
+  at: string;
+  action: "made" | "downloaded" | "restored" | "automatic";
+  file: string;
+  /** Empty for the automatic job. */
+  who: string;
+}
+
 /** What a restore wrote, with the records it replaced. */
 export interface RestoreResult {
   tables: number;
@@ -2212,6 +2273,32 @@ export interface CoreCapabilityTable {
   /** The saved message of one kind (default balance); empty = the built-in text. */
   "core.sms.template": CapabilitySpec<{ kind?: SmsKind }, { body: string }>;
   "core.sms.set_template": CapabilitySpec<{ kind?: SmsKind; body: string }, { ok: boolean }>;
+  "core.sms.config": CapabilitySpec<Empty, SmsConfig>;
+  /** An empty or missing `key` keeps the saved one. */
+  "core.sms.config_save": CapabilitySpec<
+    Partial<Omit<SmsConfig, "key_hint" | "ready">> & { key?: string; clear_key?: boolean },
+    SmsConfig
+  >;
+  "core.sms.events": CapabilitySpec<Empty, SmsEvent[]>;
+  "core.sms.event_save": CapabilitySpec<
+    { key: SmsEventKey; on: boolean; body: string; pattern: string },
+    { ok: boolean }
+  >;
+  "core.sms.preview": CapabilitySpec<{ key: SmsEventKey; body: string }, { text: string }>;
+  "core.sms.log": CapabilitySpec<
+    { status?: "waiting" | "sent" | "failed"; offset?: number; limit?: number },
+    { rows: SmsLogRow[]; total: number }
+  >;
+  /** Writes the messages that are due now and sends the waiting ones. */
+  "core.sms.sweep": CapabilitySpec<Empty, { created: number; sent: number; failed: number }>;
+  "core.sms.send": CapabilitySpec<{ id: string }, { status: SmsMessage["status"] }>;
+  "core.sms.test": CapabilitySpec<{ phone: string }, { status: "sent" | "failed"; error: string; answer: string }>;
+  "core.sms.opt_out": CapabilitySpec<{ party_id: string; off: boolean }, { ok: boolean }>;
+  /** A backup kept on the server or computer, next to the automatic ones. */
+  "core.backup.keep": CapabilitySpec<Empty, { written: boolean; file_name?: string }>;
+  "core.backup.history": CapabilitySpec<Empty, { rows: BackupEvent[] }>;
+  /** The second folder of the Windows program (a USB stick, a synced folder); empty = none. */
+  "core.backup.mirror": CapabilitySpec<{ folder?: string }, { available: boolean; folder: string; error: string }>;
   "core.item.list": CapabilitySpec<Empty, Item[]>;
   "core.item.create": CapabilitySpec<ItemInput, Item>;
   "core.item.update": CapabilitySpec<ItemInput & { id: string; active?: boolean }, Item>;

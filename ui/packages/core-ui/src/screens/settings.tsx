@@ -73,6 +73,7 @@ import {
   FileSpreadsheet,
   ScanBarcode,
   UserRound,
+  MessageSquare,
   ChevronDown,
   KeyRound,
   Laptop,
@@ -94,6 +95,9 @@ import { ExcelExportPanel } from "./excel-export";
 import { ExcelImportPanel } from "./excel-import";
 import { AiSection } from "./settings-ai";
 import { MarketSection } from "./settings-market";
+import { SmsSection } from "./settings-sms";
+import { useAskDelete } from "./ask-delete";
+import { BackupExtras, BackupSafety } from "./backup-safety";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { clockDriftSeconds, useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useStamp } from "../lib";
 import { resetHomeLayout } from "../home/layout";
@@ -150,7 +154,8 @@ type CoreSection =
   | "inputprefs"
   | "sheetprefs"
   | "scanprefs"
-  | "ownerprefs";
+  | "ownerprefs"
+  | "sms";
 
 const CORE_SECTIONS: readonly { id: CoreSection; icon: IconComponent }[] = [
   { id: "company", icon: Building2 },
@@ -179,10 +184,12 @@ const CORE_SECTIONS: readonly { id: CoreSection; icon: IconComponent }[] = [
   { id: "sheetprefs", icon: FileSpreadsheet },
   { id: "scanprefs", icon: ScanBarcode },
   { id: "ownerprefs", icon: UserRound },
+  { id: "sms", icon: MessageSquare },
 ];
 
 /** Labels inside each section, so the search box finds a setting and not only a section. */
 export const SEARCH_KEYS: Record<CoreSection, readonly string[]> = {
+  sms: ["core.sms.panel.title", "core.sms.panel.key", "core.sms.auto.title"],
   company: [
     "core.settings.company.name",
     "core.settings.company.legal_name",
@@ -1297,10 +1304,15 @@ function BackupSection({ settings }: { settings: Settings }) {
     <>
       {shop ? <ZhmeryarImportCard /> : null}
       <Panel title={t("core.settings.section.backup")}>
+        {shop ? <BackupSafety backup={settings.backup} /> : null}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted/50 p-3">
           <div className="flex flex-col">
-            <span className="text-small text-muted-foreground">{t("core.settings.backup.last")}</span>
-            <span className="font-medium">{last ? stamp(last) : t("core.common.none")}</span>
+            {shop ? null : (
+              <>
+                <span className="text-small text-muted-foreground">{t("core.settings.backup.last")}</span>
+                <span className="font-medium">{last ? stamp(last) : t("core.common.none")}</span>
+              </>
+            )}
           </div>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -1311,7 +1323,7 @@ function BackupSection({ settings }: { settings: Settings }) {
               data-view="create"
             >
               <DatabaseBackup aria-hidden />
-              {t("core.settings.backup.now")}
+              {t(shop ? "core.sms.backup.copy" : "core.settings.backup.now")}
             </Button>
             <Button variant="outline" onClick={() => picker.current?.click()} data-view="restore">
               {t("core.settings.restore.open")}
@@ -1420,7 +1432,14 @@ function BackupSection({ settings }: { settings: Settings }) {
           )}
           {(settings.backup.files ?? []).map((file) => (
             <div key={file.name} className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 p-3">
-              <span className="flex-1">{stamp(file.at)}</span>
+              <span className="flex-1">
+                {stamp(file.at)}
+                {shop ? (
+                  <span className="ms-2 text-small text-muted-foreground">
+                    {t("core.sms.backup.size", { size: f.number(Math.max(1, Math.ceil(file.bytes / 1024))) })}
+                  </span>
+                ) : null}
+              </span>
               <Button
                 variant="outline"
                 size="sm"
@@ -1443,6 +1462,7 @@ function BackupSection({ settings }: { settings: Settings }) {
             </div>
           ))}
         </div>
+        {shop ? <BackupExtras /> : null}
         <RestoreDialog
           key={picked?.name ?? "none"}
           picked={picked}
@@ -1742,6 +1762,7 @@ function ListsSection() {
   const items = useCoreQuery("core.list.list", {});
   const save = useCoreMutation("core.list.save");
   const remove = useCoreMutation("core.list.delete");
+  const [ask, askDialog] = useAskDelete();
   const kinds = registry.isEnabled("gold") ? [...CORE_LISTS, ...GOLD_LISTS] : CORE_LISTS;
   const wanted = listKindOf((useSearch({ strict: false }) as { kind?: unknown }).kind, kinds);
   const [kind, setKind] = useState<ListKind>(wanted ?? "bank");
@@ -1838,7 +1859,7 @@ function ListsSection() {
                 variant="outline"
                 aria-label={t("core.lists.remove", { name: x.name })}
                 disabled={remove.isPending}
-                onClick={() => remove.mutate({ id: x.id }, { onSuccess: reset, onError: fail })}
+                onClick={() => ask(x.name, () => remove.mutate({ id: x.id }, { onSuccess: reset, onError: fail }))}
               >
                 <Trash2 aria-hidden />
               </Button>
@@ -1849,6 +1870,7 @@ function ListsSection() {
       {!items.isPending && rows.length === 0 ? (
         <p className="text-small text-muted-foreground">{t("core.lists.empty")}</p>
       ) : null}
+      {askDialog}
     </Panel>
   );
 }
@@ -1913,6 +1935,7 @@ export function SettingsScreen() {
   /* Menu leaves link to ?view=<region>: outline that region once the section has rendered. */
   const { view } = useSearch({ strict: false }) as { view?: string };
   useViewFocus(view, Boolean(settings.data));
+  const shop = useShop();
   const [query, setQuery] = useState("");
   const [focus, setFocus] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -1932,19 +1955,22 @@ export function SettingsScreen() {
       fields: [],
     },
     ...SETTINGS_GROUPS.flatMap((g) =>
-      g.sections.map((id) => ({
-        id,
-        label: t(`core.settings.section.${id as CoreSection}`),
-        icon: CORE_SECTIONS.find((c) => c.id === id)?.icon ?? Puzzle,
-        group: t(`core.settings.group.${g.id}`),
-        advanced: g.id === "advanced",
-        fields: [
-          ...(SEARCH_KEYS[id as CoreSection] ?? []).map((k) => ({
-            text: dt(k),
-          })),
-          ...coreRows.filter((r) => r.section === id).map((r) => ({ text: dt(r.labelKey), anchor: r.anchor })),
-        ],
-      })),
+      // text messages with an SMS panel belong to the shop edition
+      g.sections
+        .filter((id) => id !== "sms" || shop)
+        .map((id) => ({
+          id,
+          label: t(`core.settings.section.${id as CoreSection}`),
+          icon: CORE_SECTIONS.find((c) => c.id === id)?.icon ?? Puzzle,
+          group: t(`core.settings.group.${g.id}`),
+          advanced: g.id === "advanced",
+          fields: [
+            ...(SEARCH_KEYS[id as CoreSection] ?? []).map((k) => ({
+              text: dt(k),
+            })),
+            ...coreRows.filter((r) => r.section === id).map((r) => ({ text: dt(r.labelKey), anchor: r.anchor })),
+          ],
+        })),
     ),
     ...modulePages.map((p) => ({
       id: p.id,
@@ -2070,6 +2096,8 @@ export function SettingsScreen() {
         <ModulesSection />
       ) : section === "market" ? (
         <MarketSection />
+      ) : section === "sms" ? (
+        <SmsSection />
       ) : section === "ai" ? (
         <AiSection />
       ) : page ? (

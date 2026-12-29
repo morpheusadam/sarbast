@@ -390,6 +390,8 @@ impl Host {
             .env("SOTUN_PUBLIC_URL", self.url())
             .env("SOTUN_APPS_DIR", &self.layout.apps)
             .env("SOTUN_DATA_DIR", self.layout.data.join("files"))
+            // the server may offer a second backup folder only on the owner's own computer
+            .env("SARBAST_DESKTOP", "1")
             .env_remove("SOTUN_SERVE_WITH_OWNER")
             .env_remove("SOTUN_OWNER_DATABASE_URL")
             .stdin(Stdio::null())

@@ -34,6 +34,9 @@ time = { workspace = true }
 rust_decimal = { workspace = true }
 thiserror = { workspace = true }
 anyhow = { workspace = true }
+reqwest = { workspace = true }
+# already in the tree; reqwest ships without a TLS provider and SMS panels are https only
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 tracing = { workspace = true }
 
 [dev-dependencies]

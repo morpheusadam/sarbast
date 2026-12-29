@@ -29,6 +29,16 @@
  *   - core.sms.set_status
  *   - core.sms.template
  *   - core.sms.set_template
+ *   - core.sms.config
+ *   - core.sms.config_save
+ *   - core.sms.events
+ *   - core.sms.event_save
+ *   - core.sms.preview
+ *   - core.sms.log
+ *   - core.sms.sweep
+ *   - core.sms.send
+ *   - core.sms.test
+ *   - core.sms.opt_out
  *
  * The `sb_party.*` capabilities already answer in the UI contract's shapes (`Party`,
  * `PartyStatement`), so each adapter only forwards to its backend capability.
@@ -61,6 +71,16 @@ export const adapters: AdapterMap = {
   "core.sms.set_status": (input, api) => api.cap("sb_party.sms.set_status", input),
   "core.sms.template": (input, api) => api.cap("sb_party.sms.template", input ?? {}),
   "core.sms.set_template": (input, api) => api.cap("sb_party.sms.set_template", input),
+  "core.sms.config": (input, api) => api.cap("sb_party.sms.config", input ?? {}),
+  "core.sms.config_save": (input, api) => api.cap("sb_party.sms.config_save", input),
+  "core.sms.events": (input, api) => api.cap("sb_party.sms.events", input ?? {}),
+  "core.sms.event_save": (input, api) => api.cap("sb_party.sms.event_save", input),
+  "core.sms.preview": (input, api) => api.cap("sb_party.sms.preview", input),
+  "core.sms.log": (input, api) => api.cap("sb_party.sms.log", input ?? {}),
+  "core.sms.sweep": (input, api) => api.cap("sb_party.sms.sweep", input ?? {}),
+  "core.sms.send": (input, api) => api.cap("sb_party.sms.send", input),
+  "core.sms.test": (input, api) => api.cap("sb_party.sms.test", input),
+  "core.sms.opt_out": (input, api) => api.cap("sb_party.sms.opt_out", input),
   "core.party.update": (input, api) => api.cap("sb_party.party.update", input),
   "core.party.delete": (input, api) => api.cap("sb_party.party.delete", input),
   "core.party.rename_group": (input, api) => api.cap("sb_party.party.rename_group", input),
