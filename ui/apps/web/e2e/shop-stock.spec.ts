@@ -16,6 +16,8 @@ test("a warehouse opens its goods, and a movement opens its document", async ({ 
 
 test("an item made by mistake is deleted for good, a used one is not offered for it", async ({ page }) => {
   await open(page, "/items");
+  // the shop list, not the books list shown until the edition is known
+  await expect(page.getByTestId("item-table")).toBeVisible();
   await page.getByTestId("item-new").first().click();
   const panel = page.getByTestId("item-dialog");
   await panel.getByLabel("نام", { exact: false }).first().fill("کالای اشتباهی");

@@ -6,6 +6,8 @@ const open = (page: Page, path: string) => openApp(page, "fa", path, "light", "i
 
 test("a new item gets its stock, moves to the back store and is corrected", async ({ page }) => {
   await open(page, "/items");
+  // the shop list, not the books list shown until the edition is known
+  await expect(page.getByTestId("item-table")).toBeVisible();
   await page.getByTestId("item-new").first().click();
   const panel = page.getByTestId("item-dialog");
   await panel.getByLabel("نام", { exact: false }).first().fill("چای لاهیجان");
