@@ -5891,5 +5891,13 @@
   "core.report.value.weekday_3": "سێشەممە",
   "core.report.value.weekday_4": "چوارشەممە",
   "core.report.value.weekday_5": "پێنجشەممە",
-  "core.report.value.weekday_6": "هەینی"
+  "core.report.value.weekday_6": "هەینی",
+  "core.ledger.from_start": "لە سەرەتاوە",
+  "core.ledger.until_now": "تا ئێستا",
+  "core.journal.confirm_post": "ئەم تۆمارە پاشەکەوتکراوە وەک خۆی تۆمار بکرێت؟",
+  "core.journal.confirm_delete": "ئەم ڕەشنووسە بسڕدرێتەوە؟",
+  "core.journal.confirm_open": "ئەم ڕەشنووسە بکرێتەوە؟ ئەوەی سەر شاشە کە پاشەکەوت نەکراوە لەدەست دەچێت.",
+  "core.journal.draft_gone": "ئەم ڕەشنووسە لە شوێنێکی تر تۆمارکراوە یان سڕاوەتەوە. پێش تۆمارکردنەوە سەیری دەفتەری ڕۆژانە بکە.",
+  "core.report.as_of": "هەموو پسووڵە نەدراوەکان تا {to} لێرەن، هەرچەندە کۆن بن. «کۆی قەرز» هەژماری تەواوی کڕیارە: پارەی وەرگیراو لەسەر هەژمار لەوێ ژمێردراوە، نەک لەسەر پسووڵە.",
+  "core.report.col.owes_total": "کۆی قەرز"
 }

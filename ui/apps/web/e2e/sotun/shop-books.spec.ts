@@ -56,6 +56,7 @@ test("a journal draft is posted and shows in the account book and reports", asyn
   const drafts = page.getByTestId("journal-drafts");
   await expect(drafts).toContainText("draft of the day");
   await drafts.getByTestId("journal-draft-post").click();
+  await page.getByTestId("journal-draft-yes").click();
   await expect(drafts).toHaveCount(0);
 
   await page.goto(`/ledger?account=${cash.id}`);

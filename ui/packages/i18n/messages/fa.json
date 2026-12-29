@@ -5891,5 +5891,13 @@
   "core.report.value.weekday_3": "سه‌شنبه",
   "core.report.value.weekday_4": "چهارشنبه",
   "core.report.value.weekday_5": "پنجشنبه",
-  "core.report.value.weekday_6": "جمعه"
+  "core.report.value.weekday_6": "جمعه",
+  "core.ledger.from_start": "از ابتدا",
+  "core.ledger.until_now": "تا امروز",
+  "core.journal.confirm_post": "این سند ذخیره‌شده همان‌طور که ذخیره شده ثبت شود؟",
+  "core.journal.confirm_delete": "این پیش‌نویس پاک شود؟",
+  "core.journal.confirm_open": "این پیش‌نویس باز شود؟ چیزی که روی صفحه است و ذخیره نشده از بین می‌رود.",
+  "core.journal.draft_gone": "این پیش‌نویس جای دیگری ثبت یا پاک شده است. پیش از ثبت دوباره دفتر روزنامه را ببینید.",
+  "core.report.as_of": "همه‌ی فاکتورهای تسویه‌نشده تا {to} آمده‌اند، هرچقدر هم قدیمی باشند. «بدهی کل» حساب کامل مشتری است: پولی که علی‌الحساب گرفته‌اید آنجا حساب شده، نه روی فاکتور.",
+  "core.report.col.owes_total": "بدهی کل"
 }

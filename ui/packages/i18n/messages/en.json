@@ -5891,5 +5891,13 @@
   "core.report.value.weekday_3": "Tuesday",
   "core.report.value.weekday_4": "Wednesday",
   "core.report.value.weekday_5": "Thursday",
-  "core.report.value.weekday_6": "Friday"
+  "core.report.value.weekday_6": "Friday",
+  "core.ledger.from_start": "From the start",
+  "core.ledger.until_now": "Until now",
+  "core.journal.confirm_post": "Post this saved entry as it was saved?",
+  "core.journal.confirm_delete": "Delete this draft?",
+  "core.journal.confirm_open": "Open this draft? What is on screen and not saved will be lost.",
+  "core.journal.draft_gone": "This draft was already posted or deleted elsewhere. Check the day book before posting it again.",
+  "core.report.as_of": "Every unpaid invoice up to {to} is listed, however old. \"Owes in total\" is the customer's whole account: money received on account is counted there, not on an invoice.",
+  "core.report.col.owes_total": "Owes in total"
 }

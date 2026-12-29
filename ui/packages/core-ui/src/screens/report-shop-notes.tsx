@@ -6,7 +6,7 @@ import { Link } from "@tanstack/react-router";
 export function ReportNotes({ data }: { data: ReportResult }) {
   const t = useT();
   const fmt = useFormat();
-  if (!data.compared && !data.cost_missing && !data.rate_missing) return null;
+  if (!data.compared && !data.cost_missing && !data.rate_missing && !data.as_of) return null;
   return (
     <div className="grid gap-2 xl:col-span-3" data-testid="report-notes">
       {data.cost_missing ? (
@@ -19,6 +19,11 @@ export function ReportNotes({ data }: { data: ReportResult }) {
           >
             {t("core.report.cost_missing_open")}
           </Link>
+        </p>
+      ) : null}
+      {data.as_of ? (
+        <p className="text-caption text-muted-foreground" data-testid="report-as-of">
+          {t("core.report.as_of", { to: fmt.date(data.to) })}
         </p>
       ) : null}
       {data.rate_missing ? <p className="text-caption text-muted-foreground">{t("core.report.rate_missing")}</p> : null}

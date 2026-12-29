@@ -319,8 +319,11 @@ pub async fn profit_loss(ctx: &Ctx, unit: &str, from: Date, to: Date) -> Result<
     };
     let mut out = Vec::new();
     let detail = |out: &mut Vec<Value>, i: usize| {
+        // under cost of goods sold and expenses a cost reads as a positive figure, like its total
+        let sign = if i == 1 || i == 2 { -1 } else { 1 };
         for (a, v) in &lines[i] {
-            out.push(row(&a.name, *v, "line", String::new(), Some(a.id), ""));
+            let v = (sign * v.0, sign * v.1, sign * v.2);
+            out.push(row(&a.name, v, "line", String::new(), Some(a.id), ""));
         }
     };
     detail(&mut out, 0);
@@ -391,7 +394,9 @@ pub async fn daybook(ctx: &Ctx, unit: &str, from: Date, to: Date) -> Result<Valu
     let i = sql::table(ctx, "trade", "invoice")?;
     let m = sql::table(ctx, "money", "payment")?;
     let p = sql::table(ctx, "party", "party")?;
+    let a = sql::table(ctx, "ledger", "account")?;
     let mut tx = sql::read_tx(ctx).await?;
+    // the exchange clearing lines of a foreign amount are not money of the entry
     let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
         "select e.id as entry, e.\"date\"::text as d, coalesce(e.number, '') as number, \
                 coalesce(e.memo, '') as memo, coalesce(e.source_kind, '') as source_kind, \
@@ -400,8 +405,10 @@ pub async fn daybook(ctx: &Ctx, unit: &str, from: Date, to: Date) -> Result<Valu
                 y.id as pay_id, y.kind::text as pay_kind, y.number as pay_no, \
                 coalesce(ip.name, yp.name, s.party, '') as party, s.n::text as n \
          from {e} e \
-         join (select l.entry, sum(l.base_debit_minor) as n, max(p.name) as party \
-               from {l} l join {e} x on x.id = l.entry left join {p} p on p.id = l.party \
+         join (select l.entry, coalesce(sum(l.base_debit_minor) \
+                      filter (where a.system_key is distinct from $3), 0) as n, max(p.name) as party \
+               from {l} l join {e} x on x.id = l.entry join {a} a on a.id = l.account \
+               left join {p} p on p.id = l.party \
                where l.archived_at is null and x.\"date\" >= $1::date and x.\"date\" <= $2::date \
                group by l.entry) s on s.entry = e.id \
          left join {i} i on i.journal_entry = e.id and i.archived_at is null and e.reverses is null \
@@ -413,6 +420,7 @@ pub async fn daybook(ctx: &Ctx, unit: &str, from: Date, to: Date) -> Result<Valu
     )))
     .bind(util::fmt_date(from))
     .bind(util::fmt_date(to))
+    .bind(keys::FX_CLEARING)
     .fetch_all(tx.conn())
     .await?;
     tx.commit().await?;

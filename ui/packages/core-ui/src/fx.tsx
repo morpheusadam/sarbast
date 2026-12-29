@@ -174,8 +174,8 @@ export function FxRateBlock({
   onChange: (next: FxState) => void;
   /** Feed id; left out = the source chosen for this currency in the live-rate list. */
   liveSource?: string;
-  /** Called with the base-currency equivalent whenever it changes (null when unknown). */
-  onBase?: (baseMinor: bigint | null) => void;
+  /** Called with the base-currency equivalent and the rate behind it whenever they change (null when unknown). */
+  onBase?: (baseMinor: bigint | null, rate: string) => void;
   defaultLive?: boolean;
 }) {
   const t = useT();
@@ -244,9 +244,9 @@ export function FxRateBlock({
   }, [amount, unit, shown, base]);
 
   useEffect(() => {
-    onBase?.(equivalent);
+    onBase?.(equivalent, shown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [equivalent]);
+  }, [equivalent, shown]);
 
   const sourceKey = value.rate ? value.source || "manual" : table ? "table" : "";
 

@@ -136,7 +136,8 @@ impl sotun_kernel::Plugin for Plugin {
                         "to": { "type": "string" },
                         "search": { "type": "string" },
                         "offset": { "type": "integer", "minimum": 0 },
-                        "limit": { "type": "integer", "minimum": 1 }
+                        "limit": { "type": "integer", "minimum": 1 },
+                        "latest": { "type": "boolean" }
                     }
                 }),
             )

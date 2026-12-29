@@ -5891,5 +5891,13 @@
   "core.report.value.weekday_3": "Mardi",
   "core.report.value.weekday_4": "Mercredi",
   "core.report.value.weekday_5": "Jeudi",
-  "core.report.value.weekday_6": "Vendredi"
+  "core.report.value.weekday_6": "Vendredi",
+  "core.ledger.from_start": "Depuis le début",
+  "core.ledger.until_now": "Jusqu'à maintenant",
+  "core.journal.confirm_post": "Comptabiliser ce brouillon tel qu'il a été enregistré ?",
+  "core.journal.confirm_delete": "Supprimer ce brouillon ?",
+  "core.journal.confirm_open": "Ouvrir ce brouillon ? Ce qui n'est pas enregistré à l'écran sera perdu.",
+  "core.journal.draft_gone": "Ce brouillon a déjà été comptabilisé ou supprimé ailleurs. Vérifiez le journal avant de le comptabiliser à nouveau.",
+  "core.report.as_of": "Toutes les factures impayées jusqu'au {to} sont listées, quel que soit leur âge. « Doit au total » est le compte entier du client : les acomptes y sont comptés, pas sur une facture.",
+  "core.report.col.owes_total": "Doit au total"
 }

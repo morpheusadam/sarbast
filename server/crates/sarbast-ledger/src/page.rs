@@ -47,6 +47,9 @@ pub async fn page(ctx: &Ctx, input: &Value) -> Result<Value> {
         .and_then(Value::as_i64)
         .unwrap_or(0)
         .max(0);
+    // `latest`: `offset` counts back from the newest line, so offset 0 is the page that ends today
+    let latest = input.get("latest").and_then(Value::as_bool) == Some(true);
+    let way = if latest { "desc" } else { "asc" };
     let limit = input
         .get("limit")
         .and_then(Value::as_i64)
@@ -130,7 +133,7 @@ pub async fn page(ctx: &Ctx, input: &Value) -> Result<Value> {
          select *, count(*) over () as found from r \
          where $4 = '' or strpos(lower(number || ' ' || coalesce(inv_no, '') || ' ' \
                || coalesce(pay_no, '') || ' ' || memo || ' ' || party), lower($4)) > 0 \
-         order by pos offset $5 limit $6"
+         order by pos {way} offset $5 limit $6"
     )))
     .bind(&ids)
     .bind(&from)
@@ -157,6 +160,10 @@ pub async fn page(ctx: &Ctx, input: &Value) -> Result<Value> {
     tx.commit().await?;
 
     let total: i64 = rows.first().map_or(0, |r| r.get("found"));
+    let mut rows = rows;
+    if latest {
+        rows.reverse();
+    }
     let out: Vec<Value> = rows
         .iter()
         .map(|r| {

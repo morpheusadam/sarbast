@@ -9,6 +9,7 @@ import {
 import { type MessageKey, dirOf, isMessageKey, useCalendar, useFormat, useLocale, useT } from "@sarbast/i18n";
 import { type ModuleReport, useModules } from "@sarbast/sdk";
 import {
+  cn,
   Amount,
   BarChart,
   Button,
@@ -86,13 +87,15 @@ import { SHOP_ONLY_REPORTS, SHOP_REPORT_GROUPS } from "../shop-reports";
 import { type PrintSettings, savePrintSettings, usePrintSettings } from "../report-print";
 import { Panel, plainAmount, Screen, DateBox } from "../ui";
 import { LINE_STYLE, ReportNotes } from "./report-shop-notes";
-import { bookPath } from "./shop-books";
+import { bookPath, PHONE_CARDS } from "./shop-books";
 
 const TABS = ["favourites", "all", "recent", "saved"] as const;
 type Tab = (typeof TABS)[number];
 const PERIODS = ["today", "week", "month", "year", "custom"] as const;
 type Period = (typeof PERIODS)[number];
 const DEFAULT_PERIOD: Period = "year";
+const CARD_LABELS =
+  "max-md:[&_td[data-label]]:before:me-1 max-md:[&_td[data-label]]:before:text-muted-foreground max-md:[&_td[data-label]]:before:content-[attr(data-label)]";
 const PAGE_WIDE = "@page { size: A4 landscape; margin: 12mm; }";
 const PAGE_TALL = "@page { size: A4 portrait; margin: 12mm; }";
 
@@ -409,6 +412,7 @@ function useDrill(data: ReportResult | undefined, from: string, to: string) {
 /** One core report: period, filter, columns, grouping, drill-down, Excel and print. */
 export function ReportViewScreen() {
   const t = useT();
+  const shop = useShop();
   const dt = useDynamicT();
   const fmt = useFormat();
   const locale = useLocale();
@@ -625,7 +629,7 @@ export function ReportViewScreen() {
         onClick={target ? open : undefined}
       >
         {columns.map((c) => (
-          <TableCell key={c.key} className={endClass(c)}>
+          <TableCell key={c.key} className={endClass(c)} data-label={cardLabel(c, row[c.key])}>
             {target && c.key === linkKey ? (
               <button
                 type="button"
@@ -643,6 +647,9 @@ export function ReportViewScreen() {
     );
   };
 
+  // on a phone a shop's rows are cards, so each figure names its column
+  const cardLabel = (c: ReportColumn, cell: ReportCell | undefined) =>
+    shop && isNumeric(c) && cell ? colLabel(c) : undefined;
   const table = (printed: boolean) => (
     <Table>
       <TableHeader className={printed ? undefined : "sticky top-0 z-10 bg-card"}>
@@ -664,7 +671,11 @@ export function ReportViewScreen() {
                     {columns.map((c, i) => {
                       const sum = subtotal(g.rows, c);
                       return (
-                        <TableCell key={c.key} className={i === 0 ? undefined : endClass(c)}>
+                        <TableCell
+                          key={c.key}
+                          className={i === 0 ? undefined : endClass(c)}
+                          data-label={i > 0 && sum ? colLabel(c) : undefined}
+                        >
                           {i === 0 ? (
                             <button
                               type="button"
@@ -699,7 +710,7 @@ export function ReportViewScreen() {
         <TableFooter className={printed ? undefined : "sticky bottom-0 bg-muted"}>
           <TableRow className="font-semibold">
             {columns.map((c, i) => (
-              <TableCell key={c.key} className={endClass(c)}>
+              <TableCell key={c.key} className={endClass(c)} data-label={cardLabel(c, data.totals?.[c.key])}>
                 {i === 0 && !isNumeric(c)
                   ? q
                     ? t("core.report.total_all")
@@ -875,7 +886,9 @@ export function ReportViewScreen() {
                 {rows.length === 0 ? (
                   <p className="py-6 text-center text-muted-foreground">{t("core.report.no_rows")}</p>
                 ) : (
-                  <div className="[&>div]:max-h-[70vh] [&>div]:overflow-auto">{table(false)}</div>
+                  <div className={cn("[&>div]:max-h-[70vh] [&>div]:overflow-auto", shop && [PHONE_CARDS, CARD_LABELS])}>
+                    {table(false)}
+                  </div>
                 )}
               </Panel>
               {chart && chartData.length > 0 && labelCol && valueCol ? (
