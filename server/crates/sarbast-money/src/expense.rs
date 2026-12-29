@@ -232,6 +232,10 @@ async fn save_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
         None => general_account(ctx, kind).await?,
     };
     let note = in_str(input, "note").unwrap_or("");
+    // correcting a cost: the old entry is reversed in the same unit of work
+    if let Some(old) = in_uuid(input, "replaces") {
+        crate::shop_expense::replace(ctx, old).await?;
+    }
     let tag = |l: LineDraft| match party_id {
         Some(p) => l.party(p),
         None => l,
@@ -289,6 +293,7 @@ async fn save_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
         "journal",
     )
     .await?;
+    crate::shop_expense::keep_details(ctx, entry.id, input).await?;
     Ok(json!({ "id": entry.id, "number": entry.number.unwrap_or_default() }))
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baseEquivalent, parseRate, recentFirst } from "./fx-math";
+import { baseEquivalent, fromBase, parseRate, recentFirst } from "./fx-math";
 
 describe("fx helpers", () => {
   it("parses a positive rate only", () => {
@@ -22,4 +22,11 @@ describe("fx helpers", () => {
   it("puts recent currencies first without inventing codes", () => {
     expect(recentFirst(["IQD", "AED", "TRY"], ["TRY", "XXX", "AED"])).toEqual(["TRY", "AED", "IQD"]);
   });
+});
+
+it("converts a base amount back into another currency", () => {
+  // 131,000 dinars at 1310 are 100.00 dollars
+  expect(fromBase(131000n, "USD", "1310", "IQD")).toBe(10000n);
+  expect(fromBase(1000n, "USD", "1310", "IQD")).toBe(76n);
+  expect(fromBase(1000n, "USD", "", "IQD")).toBeNull();
 });

@@ -66,6 +66,47 @@ export interface ExpenseInput {
   base_minor?: IntStr;
   /** Currency owed when booked on credit (party_id); absent = the base currency. */
   unit?: string;
+  /** The number printed on the receipt or bill. */
+  receipt_no?: string;
+  /** The goods this cost belongs to. */
+  item_id?: string;
+  /** Paid every month: offered again as one tap when the next month has none. */
+  repeat?: boolean;
+  /** The expense this one corrects; it is reversed in the same step. */
+  replaces?: string;
+}
+
+export interface ShopExpenseRow extends ExpenseRow {
+  category_id: string;
+  /** The cash box or bank that paid; null when booked on credit. */
+  cash_id: string | null;
+  party_id: string | null;
+  party_name: string;
+  receipt_no: string;
+  item_id: string | null;
+  item_name: string;
+  repeat: boolean;
+}
+
+export interface ShopExpenseQuery {
+  kind?: ExpenseKind;
+  from?: IsoDate;
+  to?: IsoDate;
+  category_id?: string;
+  search?: string;
+  /** Start of the current month: monthly costs not entered since then come back in `repeats`. */
+  month_from?: IsoDate;
+  limit?: number;
+  offset?: number;
+}
+
+export interface ShopExpensePage {
+  rows: ShopExpenseRow[];
+  count: number;
+  total: Money;
+  /** Totals by category of the period, the category filter left aside. */
+  categories: { id: string; name: string; count: number; total: Money }[];
+  repeats: ShopExpenseRow[];
 }
 
 export interface ListItem {
@@ -820,6 +861,7 @@ export interface MoneyAccount {
   open_date?: string;
   /** true: the account is left out of the pickers of the voucher screens. */
   hide_in_vouchers?: boolean;
+  description?: string;
 }
 
 /** A bank of the bank list (Tahesab TBANKHA). Hidden banks (`active: false`) are never deleted. */
@@ -854,6 +896,8 @@ export interface TransferInput {
   fee_account_id?: string;
   date: IsoDate;
   memo: string;
+  /** The transfer this one corrects; it is reversed in the same step. */
+  replaces?: string;
 }
 
 /** Foreign money held on cash and bank accounts, at average cost in the base currency. */
@@ -900,6 +944,7 @@ export interface CashAccountInput {
   hide_in_vouchers?: boolean;
   /** Currency of a new account; the base currency when left out. */
   unit_id?: string;
+  description?: string;
 }
 
 export interface AccountInput {
@@ -951,6 +996,65 @@ export interface PaymentDoc {
   rate?: string | null;
   rate_source?: string | null;
   rate_at?: string | null;
+  memo?: string;
+  /** The invoice this receipt or payment settles. */
+  invoice_id?: string | null;
+  /** The receiving account of a transfer. */
+  to_account_id?: string;
+}
+
+/** A row of the shop's money list: with the invoice it settles and the state of its cheque. */
+export interface ShopPaymentDoc extends PaymentDoc {
+  invoice_number?: string;
+  invoice_kind?: InvoiceKind;
+  cheque_status?: ChequeStatus;
+  cheque_due?: IsoDate;
+  cheque_bank?: string;
+  /** Set when one amount was split over several invoices: the whole of it and the invoices. */
+  batch_amount?: Money;
+  batch_invoice_ids?: string[];
+}
+
+export interface ShopMoneyQuery {
+  from?: IsoDate;
+  to?: IsoDate;
+  kind?: PaymentDoc["kind"];
+  method?: PayMethod;
+  account_id?: string;
+  party_id?: string;
+  search?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export interface ShopMoneyPage {
+  rows: ShopPaymentDoc[];
+  count: number;
+  totals: { received: Money; paid: Money };
+}
+
+export interface ShopPaymentInput extends PaymentInput {
+  /** Invoices settled by this one amount, oldest first. */
+  invoice_ids?: string[];
+  /** The receipt or payment this one corrects; it is reversed in the same step. */
+  replaces?: string;
+}
+
+export interface CashBoxDay {
+  account_id: string;
+  name: string;
+  unit: string;
+  opening: Money;
+  received: Money;
+  paid: Money;
+  expected: Money;
+  last: { date: IsoDate; counted: Money; difference: Money } | null;
+  denominations: IntStr[];
+}
+
+export interface CashDay {
+  date: IsoDate;
+  boxes: CashBoxDay[];
 }
 
 /** Where a quoted rate came from. */
@@ -2314,6 +2418,12 @@ export interface CoreCapabilityTable {
   "core.bank.save": CapabilitySpec<BankInput, { id: string }>;
   "core.transfer.save": CapabilitySpec<TransferInput, Done>;
   "core.money.list": CapabilitySpec<Empty, PaymentDoc[]>;
+  "core.money.page": CapabilitySpec<ShopMoneyQuery, ShopMoneyPage>;
+  /** Receive or pay, settling invoices oldest first; `replaces` corrects a saved one. */
+  "core.money.record": CapabilitySpec<ShopPaymentInput, Done & { ids: string[] }>;
+  "core.transfer.void": CapabilitySpec<{ id: string; date: IsoDate; reason?: string }, { ok: boolean }>;
+  "core.expense.page": CapabilitySpec<ShopExpenseQuery, ShopExpensePage>;
+  "core.cashcount.day": CapabilitySpec<Empty, CashDay>;
   "core.exchange.position": CapabilitySpec<Empty, ExchangePosition>;
   "core.fx.revalue_preview": CapabilitySpec<RevalueInput, RevaluePreview>;
   /** Posts the unrealised exchange gain or loss as a reversible document. */
@@ -2466,7 +2576,7 @@ export interface CoreCapabilityTable {
   "core.bankrec.get": CapabilitySpec<{ account_id: string }, BankRec>;
   "core.bankrec.match": CapabilitySpec<{ statement_id: string; book_id: string | null }, { ok: boolean }>;
   "core.cashcount.setup": CapabilitySpec<Empty, CashCountSetup>;
-  "core.cashcount.save": CapabilitySpec<{ counted_minor: IntStr; note: string }, Done>;
+  "core.cashcount.save": CapabilitySpec<{ counted_minor: IntStr; note: string; account_id?: string }, Done>;
   "core.stockcount.get": CapabilitySpec<{ warehouse_id?: string }, StockCount>;
   "core.stockcount.save": CapabilitySpec<
     { lines: { item_id: string; counted: DecStr | null }[]; post: boolean; warehouse_id?: string },

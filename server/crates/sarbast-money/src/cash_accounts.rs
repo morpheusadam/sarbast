@@ -43,6 +43,9 @@ fn extras(input: &Value, body: &mut Value) -> Result<()> {
             .map_err(|_| field_err(Code::Validation, "open_date", "validation", "bad date"))?;
         body["open_date"] = json!(d);
     }
+    if let Some(d) = input.get("description").and_then(Value::as_str) {
+        body["description"] = json!(d.trim());
+    }
     if let Some(h) = input.get("hide_in_vouchers").and_then(Value::as_bool) {
         body["hide_in_vouchers"] = json!(h);
     }

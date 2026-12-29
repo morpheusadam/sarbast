@@ -1,0 +1,9 @@
+title: { en: Expense details, fa: جزئیات هزینه }
+audit_values: true
+display: receipt_no
+fields:
+  entry:
+    { type: ref, to: ledger.journal_entry, on_delete: restrict, required: true, unique: true, label: { en: Entry } }
+  receipt_no: { type: string, max: 60, label: { en: Receipt number, fa: شماره رسید } }
+  item: { type: ref, to: stock.item, on_delete: set_null, label: { en: Item, fa: کالا } }
+  repeat: { type: bool, default: false, label: { en: Repeats every month, fa: هر ماه تکرار می‌شود } }

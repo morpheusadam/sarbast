@@ -33,7 +33,9 @@ import { iqdOf, useCoreMutation, useCoreQuery, useErrorText, useMoney, useListNa
 import { amountError, TextField, toMinor, DateBox } from "../ui";
 import { DrCrFooter } from "../drcr-footer";
 import { accountUnits, CurrencyChip, FxRateBlock, NO_FX, type FxState } from "../fx";
-import { baseEquivalent } from "../fx-math";
+import { baseEquivalent, fromBase } from "../fx-math";
+import { useShop } from "../shop";
+import { InvoicePicker, openOf } from "./settle-invoices";
 import { QuickParty } from "./quick-party";
 import { PosPayBlock } from "./pos-terminal";
 import { useAltT, useTemplateLabels } from "./template-hotkey";
@@ -50,6 +52,20 @@ export interface Prefill {
   slip?: { amount: string; date: string; reference: string };
   /** Fields read from a spoken sentence and checked by the user; they only fill the form, nothing is posted. */
   voice?: { date: string; unit: string; amountMinor: string; rate: string; description: string };
+  /** Shop: the saved receipt or payment being corrected, with what it had. Nothing changes until saved. */
+  replaces?: {
+    id: string;
+    number: string;
+    date: string;
+    memo: string;
+    method: PayMethod;
+    account: string;
+    amount: Money;
+    reference: string;
+    due: string;
+    bank: string;
+    invoices: string[];
+  };
 }
 
 interface Tender {
@@ -91,8 +107,8 @@ const tender = (key: number, method: PayMethod): Tender => ({
 });
 
 /** Minor units back to the text a user would type. */
-function toText(minor: bigint): string {
-  const scale = currencyScale(baseUnit());
+function toText(minor: bigint, unit: string = baseUnit()): string {
+  const scale = currencyScale(unit);
   const digits = minor.toString().padStart(scale + 1, "0");
   return scale ? `${digits.slice(0, -scale)}.${digits.slice(-scale)}` : digits;
 }
@@ -157,18 +173,38 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
   const [planCount, setPlanCount] = useState("3");
   const [planFirst, setPlanFirst] = useState("");
 
+  const shop = useShop();
+  const old = prefill.replaces;
+  const record = useCoreMutation("core.money.record");
   const [party, setParty] = useState(prefill.party ?? "");
-  const [date, setDate] = useState<string>(prefill.slip?.date || prefill.voice?.date || workingDate());
+  const [date, setDate] = useState<string>(old?.date || prefill.slip?.date || prefill.voice?.date || workingDate());
+  const [chosen, setChosen] = useState<string[]>(old?.invoices ?? (prefill.invoice ? [prefill.invoice] : []));
+  // the rate of the currency the chosen invoices are owed in, when the money is another one
+  const [owedFx, setOwedFx] = useState<FxState>(NO_FX);
+  const openInvoices = useCoreQuery(
+    "core.invoice.page",
+    { party_id: party, kind: receipt ? "sale" : "purchase", pay: "open", limit: 100 },
+    shop && !!party,
+  );
   // the document description starts as «received from / paid to <party>» until the user types their own
-  const [memo, setMemo] = useState<string | null>(prefill.voice?.description || null);
+  const [memo, setMemo] = useState<string | null>(old?.memo || prefill.voice?.description || null);
   const [destAccount, setDestAccount] = useState("");
   const [destName, setDestName] = useState("");
   const [rows, setRows] = useState<Tender[]>(() => [
-    prefill.slip
-      ? { ...tender(1, "transfer"), amount: prefill.slip.amount, reference: prefill.slip.reference }
-      : prefill.voice
-        ? { ...tender(1, "cash"), amount: minorToText(prefill.voice.amountMinor, prefill.voice.unit) }
-        : tender(1, "cash"),
+    old
+      ? {
+          ...tender(1, old.method),
+          account: old.account,
+          amount: toText(BigInt(old.amount.minor), old.amount.unit),
+          reference: old.reference,
+          due: old.due,
+          bank: old.bank,
+        }
+      : prefill.slip
+        ? { ...tender(1, "transfer"), amount: prefill.slip.amount, reference: prefill.slip.reference }
+        : prefill.voice
+          ? { ...tender(1, "cash"), amount: minorToText(prefill.voice.amountMinor, prefill.voice.unit) }
+          : tender(1, "cash"),
   ]);
   // a spoken foreign amount needs the account of that currency (and its rate) once the accounts have loaded
   const voiceFilled = useRef(false);
@@ -215,7 +251,6 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
     .filter((p) => p.active || p.id === prefill.party)
     .map((p) => ({ id: p.id, label: p.name, cells: [p.name] }));
 
-  const due = prefill.amount ? BigInt(prefill.amount) : null;
   const paid = saved.reduce((sum, d) => sum + BigInt(d.amount.minor), 0n);
   const accountsAll = (accounts.data ?? []).filter((a) => !a.hide_in_vouchers);
   const unitOf = (r: Tender) =>
@@ -230,9 +265,42 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
   };
   const entered = rows.reduce((sum, r) => sum + baseOf(r), 0n);
   const units = accountUnits(accountsAll);
-  const remaining = due === null ? null : due - paid - entered;
+  const invoices = [...(openInvoices.data?.rows ?? [])].sort(
+    (a, b) => a.date.localeCompare(b.date) || a.number.localeCompare(b.number),
+  );
+  const ticked = invoices.filter((i) => chosen.includes(i.id));
+  const owedUnit = ticked[0] ? openOf(ticked[0]).unit : null;
+  const owed = ticked.reduce((sum, i) => sum + BigInt(openOf(i).minor), 0n);
+  /** The ticked invoices in the base currency; null while their rate is not known. */
+  const owedBase = !owedUnit
+    ? null
+    : owedUnit === baseUnit()
+      ? owed
+      : baseEquivalent(owed, owedUnit, owedFx.rate, baseUnit());
+  // what is left to pay: in the shop the ticked invoices, else the document's amount
+  const toPay = shop ? owedBase : prefill.amount ? BigInt(prefill.amount) - paid : null;
+  const remaining = toPay === null ? null : toPay - entered;
   const filled = rows.filter((r) => r.amount.trim());
-  const overDue = !!prefill.invoice && remaining !== null && remaining < 0n;
+  // the shop keeps what is over on the contact's account
+  const overDue = !shop && !!prefill.invoice && remaining !== null && remaining < 0n;
+  const firstUnit = rows[0] ? unitOf(rows[0]) : baseUnit();
+  const needsOwedRate = shop && !!owedUnit && owedUnit !== baseUnit() && owedUnit !== firstUnit;
+
+  /** Put what settles the ticked invoices into a row, converted to the money of its account. */
+  const settleInvoices = () => {
+    const first = rows.find((r) => !r.amount.trim()) ?? rows[0];
+    if (!first || !owedUnit) return;
+    const unit = unitOf(first);
+    const minor =
+      unit === owedUnit
+        ? owed
+        : unit === baseUnit()
+          ? owedBase
+          : owedBase === null
+            ? null
+            : fromBase(owedBase, unit, first.fx.rate, baseUnit());
+    if (minor !== null) update(first.key, { amount: toText(minor, unit) });
+  };
 
   const rowError = (r: Tender) => {
     if (!tried || !r.amount.trim()) return null;
@@ -242,7 +310,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
   const partyError = tried && !party ? t("core.error.party.required") : null;
   // a typed whole number, Persian or Latin digits
   const parts = Number(toMinor(planCount, baseUnit()) ?? "0");
-  const planning = canPlan && planRest && remaining !== null && remaining > 0n;
+  const planning = canPlan && chosen.length < 2 && planRest && remaining !== null && remaining > 0n;
   const badPlan = planning && !(parts >= 1 && parts <= 120);
   const formError = !tried
     ? null
@@ -288,7 +356,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
         const unit = unitOf(r);
         const minor = toMinor(r.amount, unit) ?? iqdOf("0").minor;
         const foreign = unit !== baseUnit();
-        const doc = await save.mutateAsync({
+        const input = {
           kind: prefill.kind,
           party_id: party,
           account_id: accountId,
@@ -307,7 +375,17 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
           ...(r.method === "cheque" && r.bank ? { cheque_bank: r.bank } : {}),
           ...(r.method === "cheque" && r.written ? { cheque_date: isoDate(r.written) } : {}),
           ...(r.method === "cheque" && r.note.trim() ? { cheque_note: r.note.trim() } : {}),
-        });
+        };
+        const doc = shop
+          ? await record.mutateAsync({
+              ...input,
+              invoice_id: null,
+              invoice_ids: chosen,
+              // the corrected one is reversed together with the first row that replaces it
+              ...(old && done.length === 0 ? { replaces: old.id } : {}),
+              ...(needsOwedRate && owedFx.rate ? { settle_rate: owedFx.rate } : {}),
+            })
+          : await save.mutateAsync(input);
         done.push({
           id: doc.id,
           number: doc.number,
@@ -400,9 +478,9 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
   };
 
   const accountList = (accounts.data ?? []).filter((a) => !a.hide_in_vouchers);
-  const title = t(
-    prefill.invoice ? "core.money.settle_title" : receipt ? "core.money.new_receipt" : "core.money.new_payment",
-  );
+  const title = old
+    ? t("core.money.correct_title", { number: old.number })
+    : t(prefill.invoice ? "core.money.settle_title" : receipt ? "core.money.new_receipt" : "core.money.new_payment");
 
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
@@ -505,13 +583,14 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                       className="font-medium"
                     />
                   ) : null}
-                  {settleAmount > 0n ? (
+                  {settleAmount > 0n || (shop && owed > 0n) ? (
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
                       data-testid="payment-settle-full"
                       onClick={() => {
+                        if (shop && owedUnit) return settleInvoices();
                         const first = rows.find((r) => !r.amount.trim() && unitOf(r) === baseUnit()) ?? rows[0];
                         if (first)
                           update(first.key, {
@@ -557,11 +636,24 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
             </div>
           ) : null}
 
-          {due !== null ? (
+          {shop && party && (invoices.length > 0 || chosen.length > 0) ? (
+            <InvoicePicker invoices={invoices} chosen={chosen} onChange={setChosen} />
+          ) : null}
+          {needsOwedRate && owedUnit ? (
+            <FxRateBlock
+              unit={owedUnit}
+              date={isoDate(date)}
+              amount={toText(owed, owedUnit)}
+              value={owedFx}
+              onChange={setOwedFx}
+            />
+          ) : null}
+
+          {toPay !== null ? (
             <div className="flex items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2">
               <span className="text-small text-muted-foreground">{t("core.money.to_pay")}</span>
               <Amount
-                value={money.amount(iqdOf(String(due - paid)))}
+                value={money.amount(iqdOf(String(toPay)))}
                 unit={fmt.currency(baseUnit())}
                 className="font-bold"
               />
@@ -699,11 +791,13 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                 </div>
               );
             })}
-            <DrCrFooter
-              debit={receipt ? entered : due === null ? entered : due - paid}
-              credit={receipt ? (due === null ? entered : due - paid) : entered}
-              unit={baseUnit()}
-            />
+            {shop ? null : (
+              <DrCrFooter
+                debit={receipt ? entered : (toPay ?? entered)}
+                credit={receipt ? (toPay ?? entered) : entered}
+                unit={baseUnit()}
+              />
+            )}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Button type="button" variant="ghost" size="sm" onClick={addRow}>
                 <Plus aria-hidden />

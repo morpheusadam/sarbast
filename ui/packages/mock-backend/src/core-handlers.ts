@@ -1,3 +1,4 @@
+import type { MoneyMockIds } from "./money-mock";
 import {
   type Company,
   type CoreCapabilityTable,
@@ -154,7 +155,7 @@ type Out<K extends keyof CoreCapabilityTable> = CoreCapabilityTable[K]["output"]
 type BookId = "core.ledger.page" | `core.journal.draft_${"list" | "save" | "post" | "delete"}`;
 
 export type CoreHandlers = {
-  [K in Exclude<keyof CoreCapabilityTable, "core.invoice.page" | BookId>]: (input: In<K>) => Out<K>;
+  [K in Exclude<keyof CoreCapabilityTable, "core.invoice.page" | BookId | MoneyMockIds>]: (input: In<K>) => Out<K>;
 };
 
 export class MockFailure extends Error {
@@ -2889,6 +2890,7 @@ export function coreHandlers(store: Store): CoreHandlers {
           ...(input.bank !== undefined ? { bank: input.bank } : {}),
           ...(input.open_date !== undefined ? { open_date: input.open_date } : {}),
           ...(input.hide_in_vouchers !== undefined ? { hide_in_vouchers: input.hide_in_vouchers } : {}),
+          ...(input.description !== undefined ? { description: input.description } : {}),
         });
         logAudit(store, "update", found.name);
         return { id: found.id };
@@ -2904,6 +2906,7 @@ export function coreHandlers(store: Store): CoreHandlers {
         bank: input.bank ?? "",
         open_date: input.open_date ?? "",
         hide_in_vouchers: input.hide_in_vouchers ?? false,
+        description: input.description ?? "",
         balance: { ...iqd(0n), unit: unit as ReturnType<typeof iqd>["unit"] },
         active: true,
       });
@@ -2966,6 +2969,7 @@ export function coreHandlers(store: Store): CoreHandlers {
         party_name: "",
         account_id: from.id,
         account_name: from.name,
+        to_account_id: to.id,
         amount: { ...from.balance, minor: iqd(amount).minor },
         received: exchange ? { ...to.balance, minor: iqd(arrives).minor } : undefined,
         method: "cash",
