@@ -6771,5 +6771,8 @@
   "core.zhmeryar.note.footer_not_taken": "Cette société a déjà un pied de facture ; l’ancien n’a pas été repris.",
   "core.zhmeryar.note.void_invoice_payment": "Paiements sur des factures brouillon ou annulées : {count}. Zhmeryar les exclut des soldes ; ici ils restent au crédit de la personne.",
   "core.error.import.busy": "D’autres fichiers sont en cours de lecture. Réessayez dans une minute.",
-  "core.error.import.too_big": "Une fois décompressé, ce fichier est bien trop gros pour une boutique ; il n’a pas été lu. Refaites un export dans Zhmeryar."
+  "core.error.import.too_big": "Une fois décompressé, ce fichier est bien trop gros pour une boutique ; il n’a pas été lu. Refaites un export dans Zhmeryar.",
+  "core.error.invoice.edit.rate_paid": "De l'argent a déjà été encaissé, le taux ne peut pas changer. Annulez d'abord le paiement.",
+  "core.error.invoice.return.currency": "Un retour se fait dans la devise de sa facture.",
+  "core.shop.club_kept": "Payé avec des points fidélité"
 }

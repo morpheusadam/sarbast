@@ -295,7 +295,11 @@ function ShopInvoiceForm({
   const clubStatus = useCoreQuery("core.club.status", { id: partyId }, sale && !!clubRule?.enabled && !!party).data;
   const clubOn =
     !!clubStatus && !owed && !old && Number(clubRule?.redeem_per ?? 0) > 0 && Number(clubStatus.balance) > 0;
-  const clubOff = clubOn && clubPts ? BigInt(clubPts) * BigInt(clubRule?.redeem_per ?? "0") : 0n;
+  // an edit keeps the discount its points bought, as the server does
+  const clubKept =
+    old?.status === "posted" && old.party_id === partyId && !owed ? BigInt(old.club_discount?.minor ?? "0") : 0n;
+  const clubOff =
+    clubKept || (clubOn && clubPts ? BigInt(clubPts) * BigInt(clubRule?.redeem_per ?? "0") : 0n);
   // points come off after the other discounts, from the first line on, as the server takes them
   let clubLeft = clubOff;
   const before = invoiceSum(
@@ -917,6 +921,7 @@ function ShopInvoiceForm({
                 />
               )}
               {onBill > 0n ? sumRow(t("core.shop.extra_amount"), onBill) : null}
+              {clubKept > 0n ? sumRow(t("core.shop.club_kept"), clubKept, true) : null}
               {clubOn ? (
                 <label className="flex items-center justify-between gap-2 text-small" data-testid="club-chip">
                   {t("core.shop.club_use", { n: fmt.number(clubStatus.balance) })}

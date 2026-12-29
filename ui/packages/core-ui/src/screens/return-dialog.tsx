@@ -1,4 +1,4 @@
-import { decCmp, decStr, intStr, type Invoice, isoDate } from "@sarbast/client-core";
+import { decCmp, decStr, type Invoice, isoDate } from "@sarbast/client-core";
 import { dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
   Button,
@@ -63,17 +63,15 @@ export function ReturnDialog({
         notes: "",
         post: true,
         tax_exempt: Number(invoice.tax.minor) === 0,
+        // no price: the server gives back the line's own part of what was charged, in its currency
         lines: rows.flatMap(({ line }, n) => {
           const q = clean[n] ?? "0";
           if (Number(q) === 0) return [];
-          // the line's discount follows the share of the quantity given back
-          const share = Math.floor((Number(line.discount.minor) * Number(q)) / Number(line.qty));
           return [
             {
               item_id: line.item_id,
+              ...(line.item_id ? {} : { description: line.description ?? line.item_name }),
               qty: decStr(q),
-              unit_price_minor: line.unit_price.minor,
-              discount_minor: intStr(String(share)),
             },
           ];
         }),

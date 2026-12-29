@@ -1168,8 +1168,8 @@ function priceLines(store: Store, draft: In<"core.invoice.save">): InvoiceLine[]
     if (l.pack && !size) fail("invoice.line.no_pack", `lines.${n}.pack_size`);
     const taxRate = l.tax_rate ?? item?.tax_rate;
     if (!/^\d+(\.\d+)?$/.test(l.qty) || Number(l.qty) <= 0) fail("invoice.line.qty_positive", `lines.${n}.qty`);
-    const price = BigInt(l.unit_price_minor);
-    const discount = BigInt(l.discount_minor);
+    const price = BigInt(l.unit_price_minor ?? "0");
+    const discount = BigInt(l.discount_minor ?? "0");
     const [whole = "0", frac = ""] = l.qty.split(".");
     const scale = 10n ** BigInt(frac.length);
     const gross = (price * BigInt(`${whole}${frac}`)) / scale;
@@ -1191,6 +1191,27 @@ function priceLines(store: Store, draft: In<"core.invoice.save">): InvoiceLine[]
       ...(l.settle_date ? { settle_date: l.settle_date } : {}),
     };
   });
+}
+
+/** A return line without a price takes its part of the line it gives back, as the server prices it. */
+function asBought(store: Store, draft: In<"core.invoice.save">): In<"core.invoice.save"> {
+  const origin = store.invoices.find((i) => i.id === draft.return_of);
+  if (!origin) return draft;
+  return {
+    ...draft,
+    lines: draft.lines.map((l) => {
+      if (l.unit_price_minor !== undefined) return l;
+      const was = origin.lines.find((o) => o.item_id === l.item_id);
+      if (!was) return l;
+      const share = (minor: string) => String(Math.floor((Number(minor) * Number(l.qty)) / Number(was.qty)));
+      return {
+        ...(was.tax_rate ? { tax_rate: was.tax_rate } : {}),
+        ...l,
+        unit_price_minor: was.unit_price.minor,
+        discount_minor: intStr(share(was.discount.minor)),
+      };
+    }),
+  };
 }
 
 /** Which way a posted invoice moves what the party owes us. */
@@ -2706,7 +2727,7 @@ export function coreHandlers(store: Store): CoreHandlers {
     "core.invoice.save": (draft) => {
       const party = partyBy(store, draft.party_id);
       if (draft.lines.length === 0) fail("invoice.lines_required", "lines");
-      const lines = priceLines(store, draft);
+      const lines = priceLines(store, asBought(store, draft));
       const subtotal = lines.reduce((s, l) => s + big(l.total) + big(l.discount), 0n);
       const clubRows = clubLog.get(store) ?? [];
       const redeemPts = draft.club_redeem_points ? BigInt(Number.parseInt(draft.club_redeem_points, 10) || 0) : 0n;
@@ -2719,6 +2740,11 @@ export function coreHandlers(store: Store): CoreHandlers {
         if (redeemPts < 0n || redeemPts > BigInt(have)) fail("party.club_points_short", "club_redeem_points");
         club = redeemPts * BigInt(rule.redeem_per ?? "0");
         if (club > lines.reduce((s, l) => s + big(l.total), 0n)) fail("validation", "club_redeem_points");
+      } else if (draft.replaces && draft.kind === "sale" && draft.post) {
+        const old = store.invoices.find((i) => i.id === draft.replaces && i.party_id === party.id);
+        const kept = big(old?.club_discount ?? iqd(0n));
+        const net = lines.reduce((s, l) => s + big(l.total), 0n);
+        club = kept < net ? kept : net;
       }
       const discount = lines.reduce((s, l) => s + big(l.discount), 0n) + club;
       const rate = draft.tax_exempt ? "0" : store.settings.profile.tax_rate_pct;
@@ -2787,6 +2813,7 @@ export function coreHandlers(store: Store): CoreHandlers {
         lines,
         subtotal: iqd(subtotal),
         discount: iqd(discount),
+        ...(club > 0n ? { club_discount: iqd(club) } : {}),
         tax: iqd(tax),
         notes: draft.notes,
         payments: [],
