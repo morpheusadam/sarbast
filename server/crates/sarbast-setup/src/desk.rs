@@ -96,6 +96,12 @@ pub async fn home(ctx: &Ctx) -> Result<Value> {
         .filter(|i| i["status"] == "open")
         .take(TASKS)
         .collect();
+    // recent documents and open tasks include purchases: not for a restricted shop role
+    let (recent, tasks) = if sarbast_posting::shop_roles::restricted(ctx) {
+        (vec![], vec![])
+    } else {
+        (recent, tasks)
+    };
     Ok(json!({
         "user_name": user_name,
         "business_date": util::fmt_date(d),

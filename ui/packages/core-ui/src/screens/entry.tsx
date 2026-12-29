@@ -1,7 +1,14 @@
-import { type Company, type CountryProfile, type EditionProfileId, intStr, decStr } from "@sarbast/client-core";
+import {
+  type Company,
+  type CountryProfile,
+  type EditionProfileId,
+  intStr,
+  decStr,
+  setLocked,
+} from "@sarbast/client-core";
 import { dirOf, type Locale, locales, setAppLocale, useFormat, useLocale, useT } from "@sarbast/i18n";
 import { useModules } from "@sarbast/sdk";
-import { Button, cn, DirectionalIcon, PinPad, setUiMode, Stepper, useToast } from "@sarbast/ui-kit";
+import { Button, cn, DirectionalIcon, FormField, Input, PinPad, setUiMode, Stepper, useToast } from "@sarbast/ui-kit";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowLeftRight, ArrowRight, Check, LockKeyhole } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -473,6 +480,23 @@ export function LockScreen() {
   const unlock = useCoreMutation("core.session.unlock");
   const settings = useCoreQuery("core.settings.get", {});
   const users = (settings.data?.users ?? []).filter((u) => u.active);
+  const me = useCoreQuery("core.session.me", {});
+  const signOut = useCoreMutation("core.session.logout");
+  const byPassword = me.data?.lock === "password";
+  const [password, setPassword] = useState("");
+  useEffect(() => setLocked(true), []);
+  const enter = () => {
+    setLocked(false);
+    navigate({ to: "/" });
+  };
+  const submitPassword = (e: React.FormEvent) => {
+    e.preventDefault();
+    setWrong(false);
+    unlock.mutate(
+      { secret: password },
+      { onSuccess: (r) => (r.ok ? enter() : setWrong(true)), onError: () => setWrong(true) },
+    );
+  };
   // The PIN belongs to this session: its user is the one who signed in last.
   const currentId = users.reduce<(typeof users)[number] | undefined>(
     (best, u) => (!best || u.last_login > best.last_login ? u : best),
@@ -484,10 +508,10 @@ export function LockScreen() {
   useEffect(() => {
     if (pin.length !== 4) return;
     unlock.mutate(
-      { pin },
+      { secret: pin },
       {
         onSuccess: (r) => {
-          if (r.ok) navigate({ to: "/" });
+          if (r.ok) enter();
           else {
             setWrong(true);
             setPin("");
@@ -503,6 +527,7 @@ export function LockScreen() {
   }, [pin]);
 
   useEffect(() => {
+    if (byPassword) return;
     const onKey = (e: KeyboardEvent) => {
       // By physical key, so the Persian and Kurdish keyboard layouts type digits too.
       const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1];
@@ -511,7 +536,7 @@ export function LockScreen() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [byPassword]);
 
   return (
     <EntryFrame>
@@ -520,62 +545,109 @@ export function LockScreen() {
           <LockKeyhole aria-hidden className="size-6" />
         </span>
         <h1 className="text-h3 font-bold">{hello.data?.company_name ?? t("shell.app.name")}</h1>
-        <p className="text-small text-muted-foreground">{t("core.lock.prompt")}</p>
+        <p className="text-small text-muted-foreground">
+          {byPassword ? t("core.access.lock.prompt") : t("core.lock.prompt")}
+        </p>
       </div>
-      {users.length > 1 ? (
-        <div className="flex flex-col gap-1">
-          <ul className="flex flex-wrap justify-center gap-2" data-testid="lock-users">
-            {users.map((u) => (
-              <li key={u.id}>
-                <button
-                  type="button"
-                  disabled={u.id !== currentId}
-                  aria-pressed={u.id === currentId}
-                  className={cn(
-                    "flex w-20 flex-col items-center gap-1 rounded-xl border-2 p-2",
-                    u.id === currentId ? "border-primary bg-accent" : "border-border opacity-50",
-                  )}
-                >
-                  <span aria-hidden className="grid size-9 place-items-center rounded-full bg-muted font-semibold">
-                    {[...u.name][0]}
-                  </span>
-                  <span className="w-full truncate text-caption">{u.name}</span>
-                </button>
-              </li>
+      {byPassword ? (
+        <form className="flex flex-col gap-3" onSubmit={submitPassword}>
+          <p className="text-center font-semibold">{me.data?.display_name}</p>
+          <FormField label={t("core.access.lock.password")} htmlFor="lock-password" required>
+            <Input
+              id="lock-password"
+              type="password"
+              dir="ltr"
+              className="min-h-11"
+              autoComplete="current-password"
+              autoFocus
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </FormField>
+          <p role="alert" className="min-h-5 text-center text-small text-destructive">
+            {wrong ? t("core.access.lock.wrong") : ""}
+          </p>
+          <Button type="submit" className="min-h-11" data-testid="lock-submit" disabled={unlock.isPending}>
+            {t("core.access.lock.open")}
+          </Button>
+          <Button
+            type="button"
+            variant="link"
+            className="min-h-11"
+            onClick={() =>
+              signOut.mutate(
+                {},
+                {
+                  onSuccess: () => {
+                    setLocked(false);
+                    window.location.assign("/");
+                  },
+                },
+              )
+            }
+          >
+            {t("shell.user.sign_out")}
+          </Button>
+        </form>
+      ) : (
+        <>
+          {users.length > 1 ? (
+            <div className="flex flex-col gap-1">
+              <ul className="flex flex-wrap justify-center gap-2" data-testid="lock-users">
+                {users.map((u) => (
+                  <li key={u.id}>
+                    <button
+                      type="button"
+                      disabled={u.id !== currentId}
+                      aria-pressed={u.id === currentId}
+                      className={cn(
+                        "flex w-20 flex-col items-center gap-1 rounded-xl border-2 p-2",
+                        u.id === currentId ? "border-primary bg-accent" : "border-border opacity-50",
+                      )}
+                    >
+                      <span aria-hidden className="grid size-9 place-items-center rounded-full bg-muted font-semibold">
+                        {[...u.name][0]}
+                      </span>
+                      <span className="w-full truncate text-caption">{u.name}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-center text-caption text-muted-foreground">{t("core.lock.switch_hint")}</p>
+            </div>
+          ) : null}
+          <div
+            className="flex justify-center gap-3"
+            aria-live="polite"
+            aria-label={t("core.lock.entered", { count: fmt.number(String(pin.length)) })}
+          >
+            {[0, 1, 2, 3].map((n) => (
+              <span
+                key={n}
+                className={cn(
+                  "size-3.5 rounded-full border-2",
+                  n < pin.length ? "border-primary bg-primary" : "border-muted-foreground/40",
+                  wrong && "border-destructive",
+                )}
+              />
             ))}
-          </ul>
-          <p className="text-center text-caption text-muted-foreground">{t("core.lock.switch_hint")}</p>
-        </div>
-      ) : null}
-      <div
-        className="flex justify-center gap-3"
-        aria-live="polite"
-        aria-label={t("core.lock.entered", { count: fmt.number(String(pin.length)) })}
-      >
-        {[0, 1, 2, 3].map((n) => (
-          <span
-            key={n}
-            className={cn(
-              "size-3.5 rounded-full border-2",
-              n < pin.length ? "border-primary bg-primary" : "border-muted-foreground/40",
-              wrong && "border-destructive",
-            )}
+          </div>
+          <p role="alert" className="min-h-5 text-center text-small text-destructive">
+            {wrong ? t("core.lock.wrong") : ""}
+          </p>
+          <PinPad
+            onDigit={(d) => {
+              setWrong(false);
+              setPin((p) => (p.length < 4 ? p + d : p));
+            }}
+            onBackspace={() => setPin((p) => p.slice(0, -1))}
+            backspaceLabel={t("core.lock.backspace")}
+            disabled={unlock.isPending}
           />
-        ))}
-      </div>
-      <p role="alert" className="min-h-5 text-center text-small text-destructive">
-        {wrong ? t("core.lock.wrong") : ""}
-      </p>
-      <PinPad
-        onDigit={(d) => {
-          setWrong(false);
-          setPin((p) => (p.length < 4 ? p + d : p));
-        }}
-        onBackspace={() => setPin((p) => p.slice(0, -1))}
-        backspaceLabel={t("core.lock.backspace")}
-        disabled={unlock.isPending}
-      />
-      <p className="text-center text-caption text-muted-foreground">{t("core.lock.demo_hint")}</p>
+          <p className="text-center text-caption text-muted-foreground">{t("core.lock.demo_hint")}</p>
+        </>
+      )}
     </EntryFrame>
   );
 }

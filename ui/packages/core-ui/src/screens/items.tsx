@@ -21,6 +21,7 @@ import { AlertTriangle, ArrowLeft, Boxes, ClipboardCheck, PackagePlus, Pencil, S
 import { type ReactNode, useState } from "react";
 import { useCoreQuery, useErrorText, useMoney } from "../lib";
 import { useShop, useUnitName, warehouseName } from "../shop";
+import { useSeesCost } from "./staff";
 import { Facts, Panel, Screen } from "../ui";
 import { ItemPanel } from "./item-panel";
 import { AdjustDialog, useWarehouses, WarehousePicker } from "./warehouses";
@@ -314,6 +315,7 @@ export function ItemScreen() {
   const [tab, setTab] = useState("moves");
   const shop = useShop();
   const unitName = useUnitName();
+  const seesCost = useSeesCost();
 
   const margin: Money | null =
     item && item.price.unit === item.cost.unit
@@ -387,11 +389,15 @@ export function ItemScreen() {
                     <Facts
                       items={[
                         { label: t("core.item.price"), value: <Amount value={money.amount(item.price)} /> },
-                        { label: t("core.item.cost"), value: <Amount value={money.amount(item.cost)} /> },
-                        {
-                          label: t("core.item.margin"),
-                          value: margin ? <Amount value={money.amount(margin)} /> : none,
-                        },
+                        ...(seesCost
+                          ? [
+                              { label: t("core.item.cost"), value: <Amount value={money.amount(item.cost)} /> },
+                              {
+                                label: t("core.item.margin"),
+                                value: margin ? <Amount value={money.amount(margin)} /> : none,
+                              },
+                            ]
+                          : []),
                         ...(item.wholesale_price
                           ? [
                               {

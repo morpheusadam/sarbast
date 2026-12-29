@@ -29,6 +29,7 @@ pub mod party_use;
 pub mod posting;
 pub mod providers;
 pub mod records;
+pub mod shop_roles;
 pub mod sql;
 pub mod st;
 pub mod strict;

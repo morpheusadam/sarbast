@@ -1264,6 +1264,10 @@ async fn save_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
         return Ok(done);
     }
     let mut d = parse(ctx, &input).await?;
+    check_sales_side(ctx, &d.kind)?;
+    if let Some(old) = in_uuid(&input, "replaces") {
+        load(ctx, &json!({ "id": old.to_string() })).await?;
+    }
     let owed = input.get("owed_in_doc").and_then(Value::as_bool) == Some(true);
     d.doc = match doc_currency(ctx, &input, &d.date, d.total).await? {
         Some(c) if owed => Some(owe_in_doc(ctx, &mut d, c).await?),
@@ -1687,12 +1691,23 @@ async fn post_invoice(ctx: &Ctx, id: Uuid, number: &str, d: &Draft) -> Result<()
     Ok(())
 }
 
+/// A restricted shop role works with sales and their returns only: a purchase shows what goods cost.
+pub(crate) fn check_sales_side(ctx: &Ctx, kind: &str) -> Result<()> {
+    if sarbast_posting::shop_roles::restricted(ctx) && !matches!(kind, "sale" | "sale_return") {
+        return Err(Code::Forbidden.with("your role works with sales only", &[]));
+    }
+    Ok(())
+}
+
 /// The invoice of an `{id}` input; a missing one is `not_found` with `invoice.not_found` on `id`.
 async fn load(ctx: &Ctx, input: &Value) -> Result<(Uuid, Record)> {
     let missing = || field_err(Code::NotFound, "id", "invoice.not_found", "no such invoice");
     let id = in_uuid(input, "id").ok_or_else(missing)?;
     match st::get(ctx, APP, "invoice", id).await {
-        Ok(r) => Ok((id, r)),
+        Ok(r) => {
+            check_sales_side(ctx, st::str_of(&r, "kind").unwrap_or(""))?;
+            Ok((id, r))
+        }
         Err(e) if is_code(&e, Code::NotFound) => Err(missing()),
         Err(e) => Err(e),
     }
@@ -2193,7 +2208,10 @@ pub async fn list(ctx: &Ctx, input: Value) -> Result<Value> {
         None => None,
     };
     let mut rows = st::list_all(ctx, APP, "invoice", filter, &["-date", "-number"]).await?;
-    rows.retain(|r| st::uuid_of(r, "replaced_by").is_none());
+    rows.retain(|r| {
+        st::uuid_of(r, "replaced_by").is_none()
+            && check_sales_side(ctx, st::str_of(r, "kind").unwrap_or("")).is_ok()
+    });
     let mut ids: Vec<Uuid> = rows
         .iter()
         .filter_map(|r| st::uuid_of(r, "party"))

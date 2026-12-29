@@ -3,6 +3,7 @@ import { type ModuleRegistry, ModuleRegistryContext, type UiModule } from "@sarb
 import { useUiMode } from "@sarbast/ui-kit";
 import { type ReactNode, useEffect, useMemo } from "react";
 import { usePrefs } from "./prefs";
+import { staffMenu, staffModules, useStaffRoles } from "./staff";
 
 /**
  * Provides the module list and the company's edition profile. An optional module that defines
@@ -15,9 +16,11 @@ export function ModuleRegistryProvider({ modules, children }: { modules: readonl
   const profileId = usePrefs((s) => s.editionProfile);
   const setProfile = usePrefs((s) => s.setEditionProfile);
   const [uiMode] = useUiMode();
+  const roles = useStaffRoles((s) => s.roles);
   const value = useMemo<ModuleRegistry>(() => {
     const profiles = modules.flatMap((m) => m.profiles ?? []);
-    const profile = profiles.find((p) => p.id === profileId);
+    const chosen = profiles.find((p) => p.id === profileId);
+    const profile = chosen && { ...chosen, menu: staffMenu(chosen.menu, roles) };
     const isEnabled = (id: string) => {
       const mod = modules.find((m) => m.id === id);
       if (!mod) return false;
@@ -28,7 +31,7 @@ export function ModuleRegistryProvider({ modules, children }: { modules: readonl
     return {
       all: modules,
       // Simple mode drops the advanced-only entries from every menu; their routes stay reachable.
-      enabled: modules
+      enabled: staffModules(modules, roles)
         .filter((m) => isEnabled(m.id))
         .map((m) => (uiMode === "simple" ? { ...m, nav: m.nav.filter((i) => !i.advancedOnly) } : m)),
       isEnabled,
@@ -37,7 +40,7 @@ export function ModuleRegistryProvider({ modules, children }: { modules: readonl
       profile,
       setProfile,
     };
-  }, [modules, disabled, setModuleEnabled, profileId, setProfile, uiMode]);
+  }, [modules, disabled, setModuleEnabled, profileId, setProfile, uiMode, roles]);
   const overrides = value.profile?.messageOverrides;
   useEffect(() => {
     setMessageOverlay(overrides ?? null);

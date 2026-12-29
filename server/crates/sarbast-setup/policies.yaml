@@ -47,3 +47,11 @@ permit:
       - "sb_setup.assistant.ask"
   - roles: [ledger.clerk]
     capabilities: ["sb_setup.assistant.ask"]
+  - roles: [shop.seller]
+    capabilities:
+      - "sb_setup.settings.get"
+      - "sb_setup.attachment.add"
+  - roles: [shop.keeper]
+    capabilities:
+      - "sb_setup.settings.get"
+      - "sb_setup.attachment.add"

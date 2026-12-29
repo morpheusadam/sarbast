@@ -1,3 +1,4 @@
+import type { AccessIds } from "./access-mock";
 import {
   type Company,
   type CoreCapabilityTable,
@@ -149,7 +150,9 @@ export const MOCK_BACKEND_MARKER = "sarbast-mock-backend-v0";
 
 type In<K extends keyof CoreCapabilityTable> = CoreCapabilityTable[K]["input"];
 type Out<K extends keyof CoreCapabilityTable> = CoreCapabilityTable[K]["output"];
-export type CoreHandlers = { [K in Exclude<keyof CoreCapabilityTable, "core.invoice.page">]: (input: In<K>) => Out<K> };
+export type CoreHandlers = {
+  [K in Exclude<keyof CoreCapabilityTable, "core.invoice.page" | AccessIds>]: (input: In<K>) => Out<K>;
+};
 
 export class MockFailure extends Error {
   readonly envelope: ReturnType<typeof errorEnvelope>;
@@ -1654,7 +1657,6 @@ export function coreHandlers(store: Store): CoreHandlers {
       current: "0.2.0",
       notes: [],
     }),
-    "core.session.unlock": ({ pin }) => ({ ok: pin === store.pin }),
     "core.setup.complete": ({ company, profile, gold, edition_profile, coa }) => {
       for (const row of coa ?? []) {
         if (store.accounts.some((a) => a.code === row.code)) continue;

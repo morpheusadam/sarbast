@@ -4,6 +4,7 @@
  * build if MOCK_BACKEND_MARKER shows up in a web or tauri bundle.
  */
 import { type CallOptions, errorEnvelope, type ErrorEnvelope, type Result, type Transport } from "@sarbast/client-core";
+import { accessHandlers } from "./access-mock";
 import { coreHandlers, fail, MOCK_BACKEND_MARKER, mockConvert, MockFailure } from "./core-handlers";
 import { shopHandlers } from "./shop-mock";
 import { goldHandlers } from "./gold-handlers";
@@ -51,6 +52,7 @@ export class MockTransport implements Transport {
     this.#handlers = {
       ...core,
       ...goldHandlers(store),
+      ...accessHandlers(store, options.edition === "inventory" ? "password" : "pin", fail),
       ...(options.edition === "inventory" ? shopHandlers(store, core, mockConvert, fail) : {}),
     } as unknown as Record<string, Handler>;
   }

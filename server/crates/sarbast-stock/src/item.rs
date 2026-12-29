@@ -171,6 +171,14 @@ pub fn to_ui(r: &Record, unit: &str, on_hand: Decimal) -> Value {
     })
 }
 
+/// A restricted shop role does not see what goods cost.
+fn hide_cost(ctx: &Ctx, mut item: Value) -> Value {
+    if sarbast_posting::shop_roles::restricted(ctx) {
+        item["cost"]["minor"] = json!("0");
+    }
+    item
+}
+
 /// `sb_stock.item.list` -> `Item[]`, by code.
 pub async fn list(ctx: &Ctx, _input: Value) -> Result<Value> {
     let unit = base_unit_code(ctx).await?;
@@ -183,7 +191,7 @@ pub async fn list(ctx: &Ctx, _input: Value) -> Result<Value> {
                 .ok()
                 .and_then(|id| stock.get(&id).copied())
                 .unwrap_or(Decimal::ZERO);
-            to_ui(r, &unit, q)
+            hide_cost(ctx, to_ui(r, &unit, q))
         })
         .collect();
     Ok(Value::Array(out))
@@ -455,7 +463,11 @@ pub async fn create(ctx: &Ctx, input: Value) -> Result<Value> {
 }
 
 async fn create_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
-    let it = NewItem::parse(&input)?;
+    let mut it = NewItem::parse(&input)?;
+    if sarbast_posting::shop_roles::restricted(ctx) {
+        it.cost_minor = 0;
+        it.cost_unit = None;
+    }
     let r = insert(ctx, &it).await?;
     let unit = base_unit_code(ctx).await?;
     let opening = dec_input(&input, "opening_qty", "opening_qty")?.unwrap_or_default();
@@ -540,7 +552,7 @@ pub async fn update(ctx: &Ctx, input: Value) -> Result<Value> {
     };
     let unit = base_unit_code(ctx).await?;
     let stock = on_hand(ctx, id).await?;
-    Ok(to_ui(&r, &unit, stock))
+    Ok(hide_cost(ctx, to_ui(&r, &unit, stock)))
 }
 
 #[cfg(test)]

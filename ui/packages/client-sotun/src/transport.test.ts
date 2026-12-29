@@ -108,9 +108,31 @@ describe("SotunTransport", () => {
     }
   });
 
-  it("core.session.unlock succeeds", async () => {
-    const { t } = setup(() => json(500, {}));
-    expect(await t.call("core.session.unlock", { pin: "1234" })).toEqual({ ok: true, value: { ok: true } });
+  it("core.session.unlock signs in without the cookie and ends that session at once", async () => {
+    const { t, calls } = setup((seen) =>
+      seen.url.endsWith("/auth/me")
+        ? json(200, { user: { email: "a@example.test", display_name: "A" } })
+        : json(200, { token: "temp" }),
+    );
+    expect(await t.call("core.session.unlock", { secret: "right horse" })).toEqual({ ok: true, value: { ok: true } });
+    expect(calls.map((c) => [c.url, c.credentials])).toEqual([
+      ["/api/v1/auth/me", "include"],
+      ["/api/v1/auth/login", "omit"],
+      ["/api/v1/auth/logout", "omit"],
+    ]);
+    expect(calls[2]?.headers.authorization).toBe("Bearer temp");
+  });
+
+  it.each([
+    ["auth.invalid_credentials", false],
+    ["auth.totp_required", true],
+  ])("core.session.unlock reads %s as ok %s", async (code, ok) => {
+    const { t } = setup((seen) =>
+      seen.url.endsWith("/auth/me")
+        ? json(200, { user: { email: "a@example.test", display_name: "A" } })
+        : json(401, { code, status: 401 }),
+    );
+    expect(await t.call("core.session.unlock", { secret: "x" })).toEqual({ ok: true, value: { ok } });
   });
 
   it("core.report.run routes by report id and rejects unknown ids", async () => {

@@ -7,6 +7,8 @@ export interface RequestOptions {
   headers?: Record<string, string>;
   query?: Record<string, string | undefined>;
   signal?: AbortSignal;
+  /** `omit` sends and takes no cookie (checking a password without changing the session). */
+  credentials?: RequestCredentials;
 }
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
@@ -40,7 +42,13 @@ export class SotunHttp {
 
     let response: Response;
     try {
-      response = await this.#fetch(url, { method, headers, body, signal: opts.signal, credentials: "include" });
+      response = await this.#fetch(url, {
+        method,
+        headers,
+        body,
+        signal: opts.signal,
+        credentials: opts.credentials ?? "include",
+      });
     } catch (e) {
       const aborted = e instanceof DOMException && e.name === "AbortError";
       return {

@@ -17,3 +17,24 @@ permit:
         "sb_stock.count.list",
         "sb_stock.report.*",
       ]
+  - roles: [shop.seller]
+    capabilities:
+      - "sb_stock.item.list"
+      - "sb_stock.stock.levels"
+      - "sb_stock.warehouse.list"
+  - roles: [shop.keeper]
+    capabilities:
+      - "sb_stock.item.list"
+      - "sb_stock.item.create"
+      - "sb_stock.item.update"
+      - "sb_stock.stock.levels"
+      - "sb_stock.stock.moves"
+      - "sb_stock.warehouse.list"
+      - "sb_stock.warehouse.save"
+      - "sb_stock.transfer.list"
+      - "sb_stock.transfer.save"
+      - "sb_stock.transfer.void"
+      - "sb_stock.count.get"
+      - "sb_stock.count.list"
+      - "sb_stock.count.save"
+      - "sb_stock.count.quick"
