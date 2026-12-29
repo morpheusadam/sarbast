@@ -522,6 +522,10 @@ async fn create_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
 /// cost was typed in). A buy price typed in another one is converted
 /// at `cost_rate` (else the company's rate of the day) and kept beside it, for display.
 async fn cost_in_base(ctx: &Ctx, it: &mut NewItem, input: &Value) -> Result<()> {
+    // only the shop edition: gold and general keep the currency the cost was typed in
+    if sarbast_posting::modules::edition_profile(ctx).await? != "inventory" {
+        return Ok(());
+    }
     let base = base_unit_code(ctx).await?;
     let Some(code) = non_base(&it.cost_unit, &base) else {
         return Ok(());
