@@ -768,6 +768,9 @@ async fn price_archive(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<Va
     }))
 }
 
+/// One customer while ageing: name, net balance, and each debit with its age in days.
+type Ageing = (String, i128, Vec<(i32, i128)>);
+
 async fn aged(ctx: &Ctx, unit: &str, to: &str) -> Result<Value> {
     let jl = sql::table(ctx, "ledger", "journal_line")?;
     let je = sql::table(ctx, "ledger", "journal_entry")?;
@@ -788,7 +791,7 @@ async fn aged(ctx: &Ctx, unit: &str, to: &str) -> Result<Value> {
          group by l.party, age order by age",
         states = sql::COUNTED_STATES
     );
-    let mut parties: HashMap<Uuid, (String, i128, Vec<(i32, i128)>)> = HashMap::new();
+    let mut parties: HashMap<Uuid, Ageing> = HashMap::new();
     for r in fetch(ctx, q, &[to]).await? {
         let d = int(r.get("d"));
         let p = parties.entry(r.get("party")).or_default();
