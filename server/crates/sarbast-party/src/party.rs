@@ -461,16 +461,21 @@ fn name_taken() -> sotun_types::Error {
     )
 }
 
-/// Store a checked party: refuse a name already in use (any case), give it the next code of its
-/// kind (`C-0001` customers and both, `S-0001` suppliers, `E-0001` employees) and retry when a parallel create took
-/// the same code.
-pub async fn insert(ctx: &Ctx, p: &NewParty) -> Result<Record> {
-    let prefix = match p.kind.as_str() {
+/// The code prefix of a party kind.
+pub fn prefix_of(kind: &str) -> &'static str {
+    match kind {
         "supplier" => "S-",
         STAFF_KIND => "E-",
         OTHER_KIND => "O-",
         _ => "C-",
-    };
+    }
+}
+
+/// Store a checked party: refuse a name already in use (any case), give it the next code of its
+/// kind (`C-0001` customers and both, `S-0001` suppliers, `E-0001` employees) and retry when a parallel create took
+/// the same code.
+pub async fn insert(ctx: &Ctx, p: &NewParty) -> Result<Record> {
+    let prefix = prefix_of(&p.kind);
     let mut last = None;
     for _ in 0..5 {
         let all = st::list_all(ctx, "party", "party", None, &["code"]).await?;
@@ -659,8 +664,35 @@ async fn passes_limit(ctx: &Ctx, party: Uuid, added: i128) -> Result<bool> {
     } else {
         st::minor_of(&r, "credit_limit_minor")
     };
-    let balance = balances(ctx).await?.get(&party).copied().unwrap_or(0);
+    // Sales & Inventory counts every currency at the rate frozen on its documents; gold keeps the
+    // base-currency cell only.
+    let balance = if sarbast_posting::modules::edition_profile(ctx).await? == "inventory" {
+        book_value(ctx, party).await?
+    } else {
+        balances(ctx).await?.get(&party).copied().unwrap_or(0)
+    };
     Ok(balance + added > limit)
+}
+
+/// Receivable minus payable of one party in every currency, in base minor units at the frozen rates.
+async fn book_value(ctx: &Ctx, party: Uuid) -> Result<i128> {
+    let jl = sql::table(ctx, "ledger", "journal_line")?;
+    let je = sql::table(ctx, "ledger", "journal_entry")?;
+    let acc = sql::table(ctx, "ledger", "account")?;
+    let q = format!(
+        "select coalesce(sum(l.base_debit_minor - l.base_credit_minor), 0)::text \
+         from {jl} l join {je} e on e.id = l.entry join {acc} a on a.id = l.account \
+         where l.party = $1 and l.archived_at is null and e.archived_at is null \
+           and e.state in {states} and a.system_key in ('ar', 'ap')",
+        states = sql::COUNTED_STATES
+    );
+    let mut tx = sql::read_tx(ctx).await?;
+    let n: String = sqlx::query_scalar(sqlx::AssertSqlSafe(q))
+        .bind(party)
+        .fetch_one(tx.conn())
+        .await?;
+    tx.commit().await?;
+    Ok(n.parse().unwrap_or(0))
 }
 
 fn doc_type(inv_kind: &str, pay_kind: &str, source_kind: &str) -> &'static str {
@@ -873,6 +905,22 @@ pub async fn statement(ctx: &Ctx, input: Value) -> Result<Value> {
         .await?
         .remove(&id)
         .unwrap_or_default();
+    // every currency that ever had a movement, also when it is zero now
+    let mut tx = sql::read_tx(ctx).await?;
+    let used: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "select distinct u.code::text from {jl} l join {je} e on e.id = l.entry \
+         join {acc} a on a.id = l.account join {un} u on u.id = l.unit \
+         where l.party = $1 and l.archived_at is null and e.archived_at is null \
+           and e.state in {states} and a.system_key in ('ar', 'ap')",
+        states = sql::COUNTED_STATES
+    )))
+    .bind(id)
+    .fetch_all(tx.conn())
+    .await?;
+    tx.commit().await?;
+    let mut units: Vec<&String> = used.iter().filter(|u| **u != base).collect();
+    units.sort();
+    units.insert(0, &base);
 
     let (mut run, mut td, mut tc) = (0i128, 0i128, 0i128);
     let lines: Vec<Value> = rows
@@ -898,6 +946,7 @@ pub async fn statement(ctx: &Ctx, input: Value) -> Result<Value> {
         "party": to_ui(&party, &unit, run),
         "unit": unit,
         "balances": cells_json(&base, &cells),
+        "units": units,
         "opening": money(&unit, 0),
         "lines": lines,
         "total_debit": money(&unit, td),

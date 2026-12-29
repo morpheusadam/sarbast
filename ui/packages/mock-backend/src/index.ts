@@ -6,6 +6,7 @@
 import { type CallOptions, errorEnvelope, type ErrorEnvelope, type Result, type Transport } from "@sarbast/client-core";
 import { coreHandlers, fail, MOCK_BACKEND_MARKER, mockConvert, MockFailure } from "./core-handlers";
 import { shopHandlers } from "./shop-mock";
+import { peopleHandlers } from "./people-mock";
 import { goldHandlers } from "./gold-handlers";
 import { addBackStore } from "./stock-mock";
 import { createStore } from "./store";
@@ -48,11 +49,13 @@ export class MockTransport implements Transport {
       if (options.edition === "inventory") addBackStore(store);
     }
     const core = coreHandlers(store);
-    this.#handlers = {
+    const merged = {
       ...core,
       ...goldHandlers(store),
       ...(options.edition === "inventory" ? shopHandlers(store, core, mockConvert, fail) : {}),
-    } as unknown as Record<string, Handler>;
+    };
+    const people = options.edition === "inventory" ? peopleHandlers(store, merged) : {};
+    this.#handlers = { ...merged, ...people } as unknown as Record<string, Handler>;
   }
 
   async call(id: string, input: unknown, options: CallOptions = {}): Promise<Result<unknown>> {

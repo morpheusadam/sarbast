@@ -213,6 +213,7 @@ fn call_ui(r: &Record) -> Value {
         "date": date_part(r, "date"),
         "request": st::str_of(r, "request").unwrap_or(""),
         "result": st::str_of(r, "result").unwrap_or(""),
+        "promised_on": date_part(r, "promised_on"),
     })
 }
 
@@ -231,7 +232,7 @@ pub async fn calls(ctx: &Ctx, input: Value) -> Result<Value> {
     Ok(Value::Array(rows.iter().map(call_ui).collect()))
 }
 
-/// `sb_party.party.add_call` `{id, date?, request, result?}`.
+/// `sb_party.party.add_call` `{id, date?, request, result?, promised_on?}`.
 pub async fn add_call(ctx: &Ctx, input: Value) -> Result<Value> {
     let party = id_input(&input, "id")?;
     let request = text(&input, "request")
@@ -243,11 +244,18 @@ pub async fn add_call(ctx: &Ctx, input: Value) -> Result<Value> {
         }
     }
     st::get(ctx, APP, "party", party).await?;
+    let promised_on = text(&input, "promised_on")
+        .map(|d| {
+            sarbast_posting::posting::check_date(&d)
+                .map_err(|_| field_err("promised_on", "validation", "a date is YYYY-MM-DD"))
+        })
+        .transpose()?;
     let record = st::rec(json!({
         "party": party.to_string(),
         "date": date_input(ctx, &input).await?,
         "request": request,
         "result": result,
+        "promised_on": promised_on,
     }));
     let saved = st::create(ctx, APP, "party_call", &record, &[]).await?;
     Ok(call_ui(&saved))

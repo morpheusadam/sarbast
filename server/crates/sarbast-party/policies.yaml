@@ -13,6 +13,12 @@ permit:
       - "sb_party.party.count"
       - "sb_party.party.use_rebuild"
       - "sb_party.party.statement"
+      - "sb_party.party.page"
+      - "sb_party.party.next_code"
+      - "sb_party.party.card"
+      - "sb_party.party.documents"
+      - "sb_party.party.debts"
+      - "sb_party.party.followups"
       - "sb_party.party.value_dates"
       - "sb_party.party.create"
       - "sb_party.party.update"
@@ -39,6 +45,12 @@ permit:
         "sb_party.party.search",
         "sb_party.party.count",
         "sb_party.party.statement",
+        "sb_party.party.page",
+        "sb_party.party.next_code",
+        "sb_party.party.card",
+        "sb_party.party.documents",
+        "sb_party.party.debts",
+        "sb_party.party.followups",
         "sb_party.party.value_dates",
         "sb_party.party.photo",
         "sb_party.party.calls",

@@ -145,6 +145,8 @@ export interface Party {
   active: boolean;
   created_on: IsoDate;
   has_photo?: boolean;
+  /** One cell per currency the party holds, base first (the list only). */
+  balances?: Money[];
   /** Id of the contact's RFID card; empty or missing = none. */
   card_id?: string;
   /** Filled profile and CRM values only. */
@@ -198,6 +200,8 @@ export interface PartyCall {
   date: IsoDate;
   request: string;
   result: string;
+  /** The day the party said they will pay. */
+  promised_on?: IsoDate | null;
 }
 
 /** The club point balance of a contact with its moves, newest first (TP-025). */
@@ -462,12 +466,107 @@ export interface ReviewMark {
   note: string;
 }
 
+export type PartyTab = "all" | "owes_us" | "we_owe" | "settled";
+
+export interface PartyPageInput {
+  q?: string;
+  tab?: PartyTab;
+  /** `debt` = largest balances first (ranked at book value). */
+  sort?: "debt" | "name" | "code";
+  kind?: PartyKind | "all";
+  staff?: boolean;
+  group?: string;
+  hidden?: boolean;
+  limit?: number;
+  offset?: number;
+}
+
+export interface PartyPage {
+  rows: Party[];
+  total: number;
+  counts: Record<PartyTab, number>;
+  /** What is owed to us and by us, per currency, never added together. */
+  owes_us: Money[];
+  we_owe: Money[];
+  groups: string[];
+}
+
+export interface PartyCardInfo {
+  invoices: { sale: number; purchase: number; sale_return: number; purchase_return: number };
+  received: Money[];
+  paid: Money[];
+  last_visit: IsoDate | null;
+  avg_pay_days: number | null;
+  payments: number;
+}
+
+export type PartyDocumentType = "sale" | "purchase" | "sale_return" | "purchase_return" | "receipt" | "payment";
+
+export interface PartyDocumentsInput {
+  id: string;
+  kind?: PartyDocumentType;
+  status?: "draft" | "posted" | "void";
+  from?: IsoDate;
+  to?: IsoDate;
+  limit?: number;
+  offset?: number;
+}
+
+export interface PartyDocument {
+  id: string;
+  number: string;
+  type: PartyDocumentType;
+  date: IsoDate;
+  amount: Money;
+  status: "draft" | "pending" | "posted" | "void";
+}
+
+export interface DebtRow {
+  party_id: string;
+  code: string;
+  name: string;
+  phone: string;
+  amount: Money;
+}
+
+export interface DebtUnit {
+  unit: string;
+  owes_us: DebtRow[];
+  owes_us_total: Money;
+  we_owe: DebtRow[];
+  we_owe_total: Money;
+}
+
+export interface FollowUp {
+  party_id: string;
+  code: string;
+  name: string;
+  phone: string;
+  balance: Money;
+  overdue: Money;
+  days_late: number | null;
+  /** How long this person usually takes; null under three payments. */
+  usual_days: number | null;
+  later_than_usual: boolean;
+  promised_on: IsoDate | null;
+}
+
+export interface FollowUps {
+  as_of: IsoDate;
+  rows: FollowUp[];
+  total: number;
+  promised_due: number;
+  overdue: Money[];
+}
+
 export interface PartyStatement {
   party: Party;
   /** The unit this statement runs in (the base unit unless one was asked for). */
   unit?: string;
   /** The party's open balance in every unit it holds, base first. */
   balances?: Money[];
+  /** Every unit that ever had a movement, base first; one statement tab each. */
+  units?: string[];
   opening: Money;
   lines: StatementLine[];
   total_debit: Money;
@@ -2071,6 +2170,15 @@ export interface CoreCapabilityTable {
   "core.occasion.save": CapabilitySpec<{ id?: string; name: string; day: IsoDate; yearly: boolean }, Occasion>;
   "core.occasion.delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "core.party.statement": CapabilitySpec<{ id: string; unit?: string }, PartyStatement>;
+  "core.party.page": CapabilitySpec<PartyPageInput, PartyPage>;
+  "core.party.next_code": CapabilitySpec<{ kind?: PartyKind }, { code: string }>;
+  "core.party.card": CapabilitySpec<{ id: string }, PartyCardInfo>;
+  "core.party.documents": CapabilitySpec<PartyDocumentsInput, { total: number; rows: PartyDocument[] }>;
+  "core.party.debts": CapabilitySpec<{ as_of?: IsoDate }, { as_of: IsoDate; units: DebtUnit[] }>;
+  "core.party.followups": CapabilitySpec<
+    { as_of?: IsoDate; sort?: "amount" | "days"; limit?: number; offset?: number },
+    FollowUps
+  >;
   /** Balances in currencies other than the base unit, one row per party that has any. */
   "core.party.foreign_balances": CapabilitySpec<Record<string, never>, { party_id: string; balance: Money[] }[]>;
   "core.party.value_dates": CapabilitySpec<{ as_of: IsoDate; id?: string }, PartyValueDates>;
@@ -2086,7 +2194,10 @@ export interface CoreCapabilityTable {
     { ok: boolean; has_photo: boolean }
   >;
   "core.party.calls": CapabilitySpec<{ id: string }, PartyCall[]>;
-  "core.party.add_call": CapabilitySpec<{ id: string; date: IsoDate; request: string; result: string }, PartyCall>;
+  "core.party.add_call": CapabilitySpec<
+    { id: string; date: IsoDate; request: string; result: string; promised_on?: IsoDate },
+    PartyCall
+  >;
   "core.party.delete_call": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "core.pos.terminals": CapabilitySpec<Empty, PosTerminalRow[]>;
   "core.pos.terminal_save": CapabilitySpec<

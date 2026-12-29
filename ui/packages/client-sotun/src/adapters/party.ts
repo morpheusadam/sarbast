@@ -6,6 +6,12 @@
  *   - core.party.search
  *   - core.party.count
  *   - core.party.statement
+ *   - core.party.page
+ *   - core.party.next_code
+ *   - core.party.card
+ *   - core.party.documents
+ *   - core.party.debts
+ *   - core.party.followups
  *   - core.party.value_dates
  *   - core.party.create
  *   - core.party.update
@@ -41,6 +47,12 @@ export const adapters: AdapterMap = {
   "core.party.count": (input, api) => api.cap("sb_party.party.count", input ?? {}),
   "core.party.foreign_balances": (_input, api) => api.cap("sb_party.party.foreign_balances", {}),
   "core.party.statement": (input, api) => api.cap("sb_party.party.statement", input),
+  "core.party.page": (input, api) => api.cap("sb_party.party.page", input),
+  "core.party.next_code": (input, api) => api.cap("sb_party.party.next_code", input),
+  "core.party.card": (input, api) => api.cap("sb_party.party.card", input),
+  "core.party.documents": (input, api) => api.cap("sb_party.party.documents", input),
+  "core.party.debts": (input, api) => api.cap("sb_party.party.debts", input),
+  "core.party.followups": (input, api) => api.cap("sb_party.party.followups", input),
   "core.party.value_dates": (input, api) => api.cap("sb_party.party.value_dates", input),
   "core.party.create": (input, api) => api.cap("sb_party.party.create", input),
   "core.party.photo": (input, api) => api.cap("sb_party.party.photo", input),

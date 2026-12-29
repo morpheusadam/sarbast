@@ -149,7 +149,11 @@ export const MOCK_BACKEND_MARKER = "sarbast-mock-backend-v0";
 
 type In<K extends keyof CoreCapabilityTable> = CoreCapabilityTable[K]["input"];
 type Out<K extends keyof CoreCapabilityTable> = CoreCapabilityTable[K]["output"];
-export type CoreHandlers = { [K in Exclude<keyof CoreCapabilityTable, "core.invoice.page">]: (input: In<K>) => Out<K> };
+/** The paged lists live in their own mock files. */
+type Elsewhere =
+  | "core.invoice.page"
+  | `core.party.${"page" | "next_code" | "card" | "documents" | "debts" | "followups"}`;
+export type CoreHandlers = { [K in Exclude<keyof CoreCapabilityTable, Elsewhere>]: (input: In<K>) => Out<K> };
 
 export class MockFailure extends Error {
   readonly envelope: ReturnType<typeof errorEnvelope>;

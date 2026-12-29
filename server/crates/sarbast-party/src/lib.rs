@@ -5,6 +5,9 @@
 //! (`ui/packages/client-core/src/draft/core.ts`), so the TypeScript adapters pass them through.
 //! [`util`] holds small helpers the stock and trade areas reuse.
 
+use std::future::Future;
+use std::pin::Pin;
+
 use serde_json::{Value, json};
 use sotun_kernel::{CapabilityDescriptor, Ctx, Manifest, Registrar, Tier, handler};
 use sotun_types::Result;
@@ -12,6 +15,7 @@ use sotun_types::Result;
 pub mod club;
 mod import;
 pub mod party;
+pub mod people;
 mod profile;
 pub mod search;
 mod sms;
@@ -189,7 +193,7 @@ impl sotun_kernel::Plugin for Plugin {
                 "sb_party.party.add_call",
                 "Log a call",
                 Tier::Draft,
-                strict(&["id", "date", "request", "result"]),
+                strict(&["id", "date", "request", "result", "promised_on"]),
             )
             .describe("Write down a request of a party and its result."),
             handler(|ctx: Ctx, input: Value| async move { profile::add_call(&ctx, input).await }),
@@ -415,6 +419,64 @@ impl sotun_kernel::Plugin for Plugin {
             .describe("Create a customer for every pasted row without issues."),
             handler(|ctx: Ctx, input: Value| async move { import::commit(&ctx, input).await }),
         );
+        for (id, title, keys, run) in PEOPLE {
+            let run = *run;
+            sarbast_posting::strict::capability(
+                r,
+                CapabilityDescriptor::query(*id, *title, strict(keys)),
+                handler(move |ctx: Ctx, input: Value| run(ctx, input)),
+            );
+        }
         Ok(())
     }
 }
+
+type Run = fn(Ctx, Value) -> Pin<Box<dyn Future<Output = Result<Value>> + Send>>;
+
+macro_rules! run {
+    ($f:path) => {
+        |ctx: Ctx, input: Value| Box::pin(async move { $f(&ctx, input).await })
+    };
+}
+
+/// The read capabilities of [`people`].
+const PEOPLE: &[(&str, &str, &[&str], Run)] = &[
+    (
+        "sb_party.party.page",
+        "One page of the contact list",
+        &[
+            "q", "tab", "sort", "kind", "staff", "group", "hidden", "limit", "offset",
+        ],
+        run!(people::list_page),
+    ),
+    (
+        "sb_party.party.next_code",
+        "The next code",
+        &["kind"],
+        run!(people::next_code),
+    ),
+    (
+        "sb_party.party.card",
+        "Person card",
+        &["id"],
+        run!(people::card),
+    ),
+    (
+        "sb_party.party.documents",
+        "Papers of one party",
+        &["id", "kind", "status", "from", "to", "limit", "offset"],
+        run!(people::documents),
+    ),
+    (
+        "sb_party.party.debts",
+        "Debtors and creditors",
+        &["as_of"],
+        run!(people::debts),
+    ),
+    (
+        "sb_party.party.followups",
+        "Debts to chase",
+        &["as_of", "sort", "limit", "offset"],
+        run!(people::followups),
+    ),
+];
