@@ -1,5 +1,19 @@
 [
   {
+    "id": "version-0-3-0",
+    "title": "Version 0.3.0",
+    "summary": "Date 2026-12-29. A second edition: Sales and Inventory. The first setup asks which one the business needs.",
+    "items": [
+      "Shop: a home page with today's sales, profit, money in hand, debts and what runs low.",
+      "Shop: sales, purchases, returns, quotations, payments and expenses in plain words, with the books kept behind them.",
+      "Shop: bring everything over from Zhmeryar at the first setup or later from Settings, with the totals compared.",
+      "Shop: instalments, customer page, text messages, club, cheques and staff who see only their own work.",
+      "Shop: spreadsheets in and out, barcodes, scales and labels, and an assistant that also works offline.",
+      "The screen lock asks for the account password, and signing out ends the session on the server.",
+      "Attachments open only for people allowed to see the record they belong to."
+    ]
+  },
+  {
     "id": "version-0-2-0",
     "title": "Version 0.2.0",
     "summary": "Date 2026-12-27. The full gold and money exercise was replayed on the real server and every difference was fixed.",

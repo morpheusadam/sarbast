@@ -459,10 +459,7 @@ async fn each_job_reads_its_screens_and_nothing_beside_them() {
                    "amount_minor": "1"}),
         ),
         ("sb_stock.item.create", json!({"name": "Mine"})),
-        (
-            "sb_stock.warehouse.goods",
-            json!({"id": item["id"]}),
-        ),
+        ("sb_stock.warehouse.goods", json!({"id": item["id"]})),
     ] {
         refused(&h, &seller, cap, input).await;
     }
