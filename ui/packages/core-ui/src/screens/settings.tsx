@@ -1928,7 +1928,7 @@ export function SettingsScreen() {
   const dt = useDynamicT();
   const navigate = useNavigate();
   const errorText = useErrorText();
-  const { enabled } = useModules();
+  const { enabled, profile } = useModules();
   const [uiMode] = useUiMode();
   const params = useParams({ strict: false }) as { section?: string };
   const settings = useCoreQuery("core.settings.get", {});
@@ -1997,8 +1997,9 @@ export function SettingsScreen() {
   const activeAdvanced = entries.find((e) => e.id === section)?.advanced === true;
 
   useEffect(() => {
-    if (!known && settings.data) navigate({ to: "/settings", replace: true });
-  }, [known, settings.data, navigate]);
+    // the text-messages section is listed only once the edition is known
+    if (!known && settings.data && !(section === "sms" && !profile)) navigate({ to: "/settings", replace: true });
+  }, [known, settings.data, section, profile, navigate]);
 
   useEffect(() => {
     if (rawSection !== section)

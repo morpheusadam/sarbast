@@ -22,8 +22,8 @@ async fn make(h: &Harness, app: &str, model: &str, v: Value) -> String {
         &st::rec(v),
         &["total_minor", "paid_minor", "state"],
     )
-        .await
-        .unwrap_or_else(|e| panic!("{app}.{model}: {e} {:?}", e.errors));
+    .await
+    .unwrap_or_else(|e| panic!("{app}.{model}: {e} {:?}", e.errors));
     st::id_of(&r).expect("id").to_string()
 }
 
@@ -77,7 +77,9 @@ async fn due_debts_are_written_once_and_sent_only_through_a_panel() {
         "company",
         st::id_of(&company).expect("id"),
         st::version_of(&company),
-        &st::rec(json!({"name": "Test Shop", "country_profile": "iran", "edition_profile": "inventory"})),
+        &st::rec(
+            json!({"name": "Test Shop", "country_profile": "iran", "edition_profile": "inventory"}),
+        ),
         &["edition_profile", "country_profile"],
     )
     .await
