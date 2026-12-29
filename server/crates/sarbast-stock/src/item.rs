@@ -208,7 +208,7 @@ pub(crate) fn drop_cost(item: &mut Value) {
 pub async fn list(ctx: &Ctx, _input: Value) -> Result<Value> {
     let unit = base_unit_code(ctx).await?;
     let stock = on_hand_all(ctx).await?;
-    let items = sql::all_in_order(ctx, "stock", "item", None, "code").await?;
+    let items = sql::all_in_order(ctx, "stock", "item", "true", "code").await?;
     let see = may_see_cost(ctx).await?;
     let out: Vec<Value> = items
         .iter()

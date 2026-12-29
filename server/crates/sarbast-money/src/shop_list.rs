@@ -43,6 +43,47 @@ pub(crate) fn folded(column: &str) -> String {
     format!("replace(translate(lower(coalesce({column}, '')), '{FROM}', '{TO}'), '\u{200c}', '')")
 }
 
+/// A transfer reference as it is compared: its letters and digits only.
+fn plain_reference(text: &str) -> String {
+    pattern(text)
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .collect()
+}
+
+/// `sb_money.payment.by_reference` `{reference}` -> `[{number, reference}]`, newest first: the
+/// documents that carry a transfer reference, however it was punctuated (the double check of a
+/// slip). A restricted shop role is told about money taken from customers only.
+pub async fn by_reference(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let key = plain_reference(in_str(input, "reference").unwrap_or(""));
+    if key.len() < 4 {
+        return Ok(json!([]));
+    }
+    let payments = sql::table(ctx, APP, "payment")?;
+    let parties = sql::table(ctx, "party", "party")?;
+    let invoices = sql::table(ctx, "trade", "invoice")?;
+    let q = format!(
+        "select p.number, p.reference from {payments} p \
+         left join {parties} pa on pa.id = p.party left join {invoices} i on i.id = p.invoice \
+         where p.archived_at is null and regexp_replace({kept}, '[^a-z0-9]', '', 'g') = $1 \
+           and (not $2 or (p.kind::text = 'receipt' and coalesce(pa.kind::text, '') <> 'supplier' \
+             and coalesce(i.kind::text, '') <> 'purchase_return')) \
+         order by p.created_at desc limit 5",
+        kept = folded("p.reference"),
+    );
+    let mut tx = sql::read_tx(ctx).await?;
+    let found: Vec<(String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(q))
+        .bind(key)
+        .bind(sarbast_posting::shop_roles::restricted(ctx))
+        .fetch_all(tx.conn())
+        .await?;
+    tx.commit().await?;
+    Ok(found
+        .into_iter()
+        .map(|(number, reference)| json!({ "number": number, "reference": reference }))
+        .collect())
+}
+
 /// A checked date input, empty when not given.
 pub(crate) fn date_of(input: &Value, k: &str) -> Result<String> {
     match in_str(input, k) {

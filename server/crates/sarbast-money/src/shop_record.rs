@@ -416,6 +416,18 @@ pub(crate) fn register(r: &mut Registrar<'_>) {
     sarbast_posting::strict::capability(
         r,
         CapabilityDescriptor::query(
+            "sb_money.payment.by_reference",
+            "Find a transfer reference",
+            page(json!({ "reference": text })),
+        )
+        .describe("Documents that already carry a transfer reference (core.money.by_reference)."),
+        handler(|ctx: Ctx, input: Value| async move {
+            crate::shop_list::by_reference(&ctx, &input).await
+        }),
+    );
+    sarbast_posting::strict::capability(
+        r,
+        CapabilityDescriptor::query(
             "sb_money.expense.page",
             "Search expenses",
             page(json!({ "kind": text, "from": text, "to": text, "category_id": text, "search": text, "month_from": text, "limit": { "type": "integer" }, "offset": { "type": "integer" } })),

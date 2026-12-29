@@ -10,6 +10,7 @@ permit:
     capabilities:
       - "sb_money.account.list"
       - "sb_money.payment.list"
+      - "sb_money.payment.by_reference"
       - "sb_money.rate.quote"
       - "sb_money.expense.list"
       - "sb_money.cheque.list"
@@ -30,6 +31,7 @@ permit:
     capabilities:
       - "sb_money.account.list"
       - "sb_money.payment.list"
+      - "sb_money.payment.by_reference"
       - "sb_money.payment.save"
       - "sb_money.rate.quote"
       - "sb_money.instalment.list"

@@ -99,6 +99,7 @@ sb_money.paylink.provider_save accountant
 sb_money.paylink.providers accountant
 sb_money.paylink.settle accountant
 sb_money.paylink.start accountant
+sb_money.payment.by_reference cashier seller accountant viewer
 sb_money.payment.list cashier seller accountant viewer
 sb_money.payment.page cashier accountant viewer
 sb_money.payment.record accountant
@@ -145,7 +146,7 @@ sb_party.party.create seller accountant
 sb_party.party.debts accountant viewer
 sb_party.party.delete
 sb_party.party.delete_call accountant
-sb_party.party.documents accountant viewer
+sb_party.party.documents seller accountant viewer
 sb_party.party.followups accountant viewer
 sb_party.party.foreign_balances seller
 sb_party.party.list seller accountant viewer
@@ -235,7 +236,7 @@ sb_stock.item.delete
 sb_stock.item.get accountant viewer
 sb_stock.item.list seller keeper accountant viewer
 sb_stock.item.picture accountant viewer
-sb_stock.item.query accountant viewer
+sb_stock.item.query seller keeper accountant viewer
 sb_stock.item.update keeper
 sb_stock.price.batches
 sb_stock.price.bulk

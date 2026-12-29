@@ -6906,5 +6906,6 @@
   "core.assistant.classic.top_debtor": "{name} doit le plus : {amount}.",
   "core.assistant.classic.cash": "La caisse principale contient {amount}.",
   "core.assistant.classic.low_stock": "{count} articles sont au niveau de réapprovisionnement ou en dessous.",
-  "core.assistant.classic.unknown": "Pour l'instant, je peux répondre aux questions sur les ventes, la caisse, les débiteurs et le stock."
+  "core.assistant.classic.unknown": "Pour l'instant, je peux répondre aux questions sur les ventes, la caisse, les débiteurs et le stock.",
+  "core.slip.duplicate_unchecked": "Impossible de vérifier si ce numéro de suivi est déjà enregistré. Vérifiez avant d’enregistrer."
 }

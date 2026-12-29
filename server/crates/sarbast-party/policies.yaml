@@ -72,6 +72,7 @@ permit:
       - "sb_party.party.create"
       - "sb_party.party.update"
       - "sb_party.party.statement"
+      - "sb_party.party.documents"
       - "sb_party.party.value_dates"
       - "sb_party.party.photo"
       - "sb_party.party.set_photo"

@@ -6906,5 +6906,6 @@
   "core.assistant.classic.top_debtor": "{name} زۆرترین قەرزی لەسەرە: {amount}.",
   "core.assistant.classic.cash": "سندوقی سەرەکی {amount} لەخۆ دەگرێت.",
   "core.assistant.classic.low_stock": "{count} کاڵا لە ئاستی داواکردنەوەدان یان لە خوارترن.",
-  "core.assistant.classic.unknown": "ئێستا دەتوانم وەڵامی پرسیار لەبارەی فرۆشتن، نەقدینە، قەرزدارەکان و کۆگا بدەمەوە."
+  "core.assistant.classic.unknown": "ئێستا دەتوانم وەڵامی پرسیار لەبارەی فرۆشتن، نەقدینە، قەرزدارەکان و کۆگا بدەمەوە.",
+  "core.slip.duplicate_unchecked": "نەکرا بپشکنین ئەم ژمارەی شوێنکەوتنە پێشتر تۆمار کراوە یان نا. پێش پاشەکەوتکردن خۆت سەیری بکە."
 }

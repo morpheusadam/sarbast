@@ -26,8 +26,17 @@ test("the palette finds a contact and an item by asking the server", async ({ pa
 test("a new instalment plan offers the unpaid invoices", async ({ page }) => {
   await open(page, "/instalments");
   await page.getByTestId("instalment-add").click();
-  await page.getByRole("dialog").getByRole("combobox").first().click();
-  await expect(page.locator('[role="option"]').first()).toBeVisible();
+  const picker = page.getByRole("dialog").getByRole("combobox").first();
+  await picker.click();
+  const rows = page.locator('[role="option"]');
+  await expect(rows.first()).toBeVisible();
+  // the search runs on the server: nothing for a name nobody has, the invoices again without it
+  await picker.fill("no-such-customer");
+  await expect(rows).toHaveCount(0);
+  await picker.fill("");
+  await rows.first().click();
+  await expect(page.getByTestId("instalment-unit")).toBeVisible();
+  await expect(picker).toHaveValue(/·/);
 });
 
 test("labels can be taken from a purchase invoice", async ({ page }) => {

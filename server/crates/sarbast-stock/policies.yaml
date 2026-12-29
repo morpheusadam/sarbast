@@ -26,11 +26,13 @@ permit:
   - roles: [shop.seller]
     capabilities:
       - "sb_stock.item.list"
+      - "sb_stock.item.query"
       - "sb_stock.stock.levels"
       - "sb_stock.warehouse.list"
   - roles: [shop.keeper]
     capabilities:
       - "sb_stock.item.list"
+      - "sb_stock.item.query"
       - "sb_stock.item.create"
       - "sb_stock.item.update"
       - "sb_stock.stock.levels"

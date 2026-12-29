@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use sarbast_posting::{sql, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
-use sotun_types::Result;
+use sotun_types::{Error, Result};
 use uuid::Uuid;
 
 use crate::party;
@@ -328,7 +328,8 @@ async fn habits(ctx: &Ctx, as_of: &str, only: &[Uuid]) -> Result<HashMap<Uuid, H
 
 /// `sb_party.party.documents` `{id, kind?, status?, from?, to?, limit?, offset?}` -> the invoices,
 /// returns, receipts and payments of one person, newest first. `status` is a document state, or how
-/// far a sale or purchase is paid: `unpaid`, `partial`, `paid`, `overdue`.
+/// far a sale or purchase is paid: `unpaid`, `partial`, `paid`, `overdue`. A restricted shop role
+/// sees a customer's sales, returns and money taken from them, never what was bought or paid out.
 pub async fn documents(ctx: &Ctx, input: Value) -> Result<Value> {
     let id = party_id(&input)?;
     let kind = text(&input, "kind");
@@ -336,6 +337,13 @@ pub async fn documents(ctx: &Ctx, input: Value) -> Result<Value> {
     let from = date_input(&input, "from")?;
     let to = date_input(&input, "to")?;
     let (limit, offset) = page(&input);
+    let restricted = sarbast_posting::shop_roles::restricted(ctx);
+    if restricted {
+        let party = st::get(ctx, "party", "party", id).await?;
+        if st::str_of(&party, "kind") == Some("supplier") {
+            return Err(Error::new(403, "forbidden").detail("your role works with customers only"));
+        }
+    }
     let inv = sql::table(ctx, "trade", "invoice")?;
     let pay = sql::table(ctx, "money", "payment")?;
     let un = sql::table(ctx, "ledger", "unit")?;
@@ -346,10 +354,13 @@ pub async fn documents(ctx: &Ctx, input: Value) -> Result<Value> {
            select id, number, kind::text as kind, date, total_minor as amount, $2::text as unit, \
                   state::text as state, created_at, paid_minor as paid, due_date as due from {inv} \
            where party = $1 and archived_at is null and replaced_by is null \
+             and (not $8 or kind::text in ('sale', 'sale_return')) \
            union all \
            select p.id, p.number, p.kind::text, p.date, p.amount_minor, u.code::text, \
                   p.state::text, p.created_at, null, null from {pay} p join {un} u on u.id = p.unit \
-           where p.party = $1 and p.archived_at is null), \
+           where p.party = $1 and p.archived_at is null \
+             and (not $8 or (p.kind::text = 'receipt' and not exists (select 1 from {inv} i \
+               where i.id = p.invoice and i.kind::text = 'purchase_return')))), \
          hit as (select * from doc where ($3::text is null or kind = $3) \
            and ($4::text is null or case when $4 in ('unpaid', 'partial', 'paid', 'overdue') \
              then state = 'posted' and kind in ('sale', 'purchase') and case $4 \
@@ -371,6 +382,7 @@ pub async fn documents(ctx: &Ctx, input: Value) -> Result<Value> {
     .bind(&from)
     .bind(&to)
     .bind(&today)
+    .bind(restricted)
     .fetch_one(tx.conn())
     .await?;
     type Row = (Uuid, String, String, String, String, String, String);
@@ -385,6 +397,7 @@ pub async fn documents(ctx: &Ctx, input: Value) -> Result<Value> {
     .bind(&from)
     .bind(&to)
     .bind(&today)
+    .bind(restricted)
     .fetch_all(tx.conn())
     .await?;
     tx.commit().await?;

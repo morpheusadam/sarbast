@@ -6906,5 +6906,6 @@
   "core.assistant.classic.top_debtor": "En borçlu cari {name}: {amount}.",
   "core.assistant.classic.cash": "Ana kasada {amount} var.",
   "core.assistant.classic.low_stock": "{count} ürün yeniden sipariş seviyesinde veya altında.",
-  "core.assistant.classic.unknown": "Şimdilik satış, nakit, borçlular ve stok hakkındaki soruları yanıtlayabilirim."
+  "core.assistant.classic.unknown": "Şimdilik satış, nakit, borçlular ve stok hakkındaki soruları yanıtlayabilirim.",
+  "core.slip.duplicate_unchecked": "Bu takip numarasının daha önce kaydedilip kaydedilmediği denetlenemedi. Kaydetmeden önce kontrol edin."
 }

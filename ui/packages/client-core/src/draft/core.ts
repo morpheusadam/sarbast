@@ -2793,6 +2793,8 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   "core.transfer.save": CapabilitySpec<TransferInput, Done>;
   "core.money.list": CapabilitySpec<Empty, PaymentDoc[]>;
   "core.money.page": CapabilitySpec<ShopMoneyQuery, ShopMoneyPage>;
+  /** The documents that already carry a transfer reference, however it was punctuated. */
+  "core.money.by_reference": CapabilitySpec<{ reference: string }, { number: string; reference: string }[]>;
   /** Receive or pay, settling invoices oldest first; `replaces` corrects a saved one. */
   "core.money.record": CapabilitySpec<ShopPaymentInput, Done & { ids: string[] }>;
   "core.transfer.void": CapabilitySpec<{ id: string; date: IsoDate; reason?: string }, { ok: boolean }>;

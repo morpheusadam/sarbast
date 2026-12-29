@@ -20,6 +20,7 @@ type Core = { [K in Need]: (input: In<K>) => Out<K> };
 
 export type MoneyMockIds =
   | "core.money.page"
+  | "core.money.by_reference"
   | "core.money.record"
   | "core.transfer.void"
   | "core.expense.page"
@@ -146,6 +147,15 @@ export function moneyHandlers(store: Store, core: Core, fail: Fail) {
         count: found.length,
         totals: { received: total("receipt"), paid: total("payment") },
       };
+    },
+    "core.money.by_reference": ({ reference }) => {
+      const plain = (s: string) => foldName(s).replace(/[^a-z0-9]/g, "");
+      const key = plain(reference);
+      if (key.length < 4) return [];
+      return store.payments
+        .filter((p) => plain(p.reference) === key)
+        .slice(0, 5)
+        .map((p) => ({ number: p.number, reference: p.reference }));
     },
     "core.money.record": (input) => {
       if (input.replaces) core["core.payment.void"]({ id: input.replaces, date: today(store) });
