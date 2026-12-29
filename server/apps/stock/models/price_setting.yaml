@@ -1,0 +1,7 @@
+title: { en: Price and order settings, fa: تنظیم قیمت و سفارش }
+display: second_name
+fields:
+  second_name: { type: string, max: 40, label: { en: Name of the second price } }
+  third_name: { type: string, max: 40, label: { en: Name of the third price } }
+  delivery_days: { type: int, default: 7, min: 0, label: { en: Days a supplier takes to deliver } }
+  cover_days: { type: int, default: 14, min: 0, label: { en: Days one order should last } }

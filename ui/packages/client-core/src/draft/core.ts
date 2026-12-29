@@ -5,6 +5,7 @@
  * server produces travel as codes + params; screens translate them.
  */
 import type { CapabilitySpec, DecStr, IntStr, IsoDate, Money } from "./index";
+import type { ShopStockTable } from "./shop-stock";
 
 export type DocStatus = "draft" | "posted" | "void";
 export type PayStatus = "unpaid" | "partial" | "paid";
@@ -497,6 +498,9 @@ export interface Item {
   /** A unit name of the shop's own ("roll"); empty = `unit`. */
   unit_label?: string;
   wholesale_price?: Money | null;
+  colleague_price?: Money | null;
+  /** It has a small picture (`core.item.picture`). */
+  has_picture?: boolean;
   /** The bigger unit it is also sold in: a carton of 12. */
   pack?: { label: string; size: DecStr; price: Money | null; barcode: string } | null;
 }
@@ -524,6 +528,9 @@ export interface ItemInput {
   pack_size?: DecStr | null;
   pack_price_minor?: IntStr | null;
   pack_barcode?: string | null;
+  colleague_price_minor?: IntStr | null;
+  /** A small `data:image/` URL; empty or null takes the picture away. */
+  picture?: string | null;
   /** New items only: what is already on the shelf, booked against the opening balance. */
   opening_qty?: DecStr | null;
   warehouse_id?: string | null;
@@ -1968,7 +1975,7 @@ type Empty = Record<string, never>;
 type Done = { id: string; number: string };
 
 /** Core capabilities of the v0.1 web UI (mock backend implements all of them). */
-export interface CoreCapabilityTable {
+export interface CoreCapabilityTable extends ShopStockTable {
   "core.system.hello": CapabilitySpec<Empty, SystemHello>;
   "core.system.update": CapabilitySpec<Empty, UpdateInfo>;
   "core.session.unlock": CapabilitySpec<{ pin: string }, { ok: boolean }>;
@@ -2387,7 +2394,15 @@ export interface CoreCapabilityTable {
   "core.stockcount.list": CapabilitySpec<Empty, StockCountSummary[]>;
   /** Correct the stock of one item (damage, a gift, a mistake) without a full count. */
   "core.stockcount.quick": CapabilitySpec<
-    { item_id: string; change?: DecStr; counted?: DecStr; warehouse_id?: string; reason?: string; date?: IsoDate },
+    {
+      item_id: string;
+      change?: DecStr;
+      counted?: DecStr;
+      warehouse_id?: string;
+      reason?: string;
+      date?: IsoDate;
+      unit_cost_minor?: IntStr;
+    },
     { ok: boolean }
   >;
   "core.close.get": CapabilitySpec<Empty, CloseState>;

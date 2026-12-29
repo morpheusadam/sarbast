@@ -1,0 +1,10 @@
+title: { en: Price change, fa: تغییر قیمت }
+display: batch
+fields:
+  item: { type: ref, to: item, required: true, on_delete: cascade, index: true, label: { en: Item } }
+  list: { type: enum, values: [retail, wholesale, colleague], required: true, label: { en: Price list } }
+  old_minor: { type: decimal, scale: 0, min: 0, label: { en: Old price } }
+  new_minor: { type: decimal, scale: 0, min: 0, label: { en: New price } }
+  # one change of many items, so it can be taken back as one
+  batch: { type: string, max: 40, index: true, label: { en: Batch } }
+  undone: { type: bool, default: false, label: { en: Undone } }

@@ -25,6 +25,7 @@ export const REPORT_ROUTES: Readonly<Record<string, ReportRoute>> = {
   sales_by_item: route("trade", "sales_by_item"),
   sales_by_customer: route("trade", "sales_by_customer"),
   stock_valuation: route("stock", "stock_valuation"),
+  stock_movement: route("stock", "stock_movement"),
   // gold reports
   gold_stock_by_karat: route("gold", "stock_by_karat"),
   gold_rate_history: route("gold", "rate_history"),

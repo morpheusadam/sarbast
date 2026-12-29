@@ -6,7 +6,9 @@
 use std::collections::HashMap;
 
 use rust_decimal::Decimal;
-use sarbast_party::util::{base_unit_code, date_input, dec_input, dec_str, field_err, text, today};
+use sarbast_party::util::{
+    base_unit_code, date_input, dec_input, dec_str, field_err, int_str, text, today,
+};
 use sarbast_posting::errors::map_store;
 use sarbast_posting::posting::{AccountRef, check_open};
 use sarbast_posting::{EntryDraft, LineDraft, post, st};
@@ -318,7 +320,16 @@ async fn quick_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
         }),
     )
     .await?;
-    let diff = (id, counted - now, st::minor_of(&item, "cost_minor"));
+    // goods received by hand may come with their own price per unit; it moves the average cost
+    let cost = match int_str(&input, "unit_cost_minor", "unit_cost_minor")? {
+        Some(c) if c < 0 => {
+            let msg = "the cost cannot be negative";
+            return Err(field_err("unit_cost_minor", "validation", msg));
+        }
+        Some(c) if counted > now => c,
+        _ => st::minor_of(&item, "cost_minor"),
+    };
+    let diff = (id, counted - now, cost);
     close(ctx, &count, warehouse, vec![diff]).await?;
     Ok(json!({ "ok": true }))
 }

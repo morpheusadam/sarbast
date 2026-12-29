@@ -168,6 +168,8 @@ pub fn to_ui(r: &Record, unit: &str, on_hand: Decimal) -> Value {
         "unit_label": st::str_of(r, "unit_label").unwrap_or(""),
         "wholesale_price": opt_money(r, "wholesale_price_minor", &price_unit),
         "pack": pack_of(r, &price_unit),
+        "colleague_price": opt_money(r, "colleague_price_minor", &price_unit),
+        "has_picture": st::str_of(r, "picture").is_some_and(|p| !p.is_empty()),
     })
 }
 
@@ -208,8 +210,9 @@ pub struct NewItem {
     pub extra: Record,
 }
 
-const EXTRA_TEXT: [(&str, usize); 4] = [
+const EXTRA_TEXT: [(&str, usize); 5] = [
     ("description", 5000),
+    ("picture", 60_000),
     ("unit_label", 40),
     ("pack_label", 40),
     ("pack_barcode", 60),
@@ -228,7 +231,16 @@ fn extra_fields(input: &Value) -> Result<Record> {
             out[k] = json!(v);
         }
     }
-    for k in ["wholesale_price_minor", "pack_price_minor"] {
+    if let Some(p) = out.get("picture").and_then(Value::as_str)
+        && !p.starts_with("data:image/")
+    {
+        return Err(field_err("picture", "validation", "this is not a picture"));
+    }
+    for k in [
+        "wholesale_price_minor",
+        "colleague_price_minor",
+        "pack_price_minor",
+    ] {
         if input.get(k).is_some() {
             let v = int_str(input, k, k)?;
             if v.is_some_and(|v| v < 0) {
@@ -457,6 +469,7 @@ pub async fn create(ctx: &Ctx, input: Value) -> Result<Value> {
 async fn create_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
     let it = NewItem::parse(&input)?;
     let r = insert(ctx, &it).await?;
+    crate::prices::record(ctx, None, &r, "").await?;
     let unit = base_unit_code(ctx).await?;
     let opening = dec_input(&input, "opening_qty", "opening_qty")?.unwrap_or_default();
     if opening < Decimal::ZERO {
@@ -478,6 +491,10 @@ async fn create_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
 /// The cost is kept by posting, so an edit never sets it. The unit is locked once the item has a
 /// stock move: the booked quantities are in that unit.
 pub async fn update(ctx: &Ctx, input: Value) -> Result<Value> {
+    sotun_engine::unit(ctx, Box::pin(update_in_unit(ctx, input))).await
+}
+
+async fn update_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
     let id = text(&input, "id")
         .and_then(|s| Uuid::parse_str(&s).ok())
         .ok_or_else(|| field_err("id", "validation", "`id` must be an item id"))?;
@@ -538,6 +555,7 @@ pub async fn update(ctx: &Ctx, input: Value) -> Result<Value> {
         Err(e) if st::is_duplicate(&e) => return Err(code_taken()),
         Err(e) => return Err(e),
     };
+    crate::prices::record(ctx, Some(&current), &r, "").await?;
     let unit = base_unit_code(ctx).await?;
     let stock = on_hand(ctx, id).await?;
     Ok(to_ui(&r, &unit, stock))
