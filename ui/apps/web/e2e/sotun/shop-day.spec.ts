@@ -58,7 +58,7 @@ async function newItem(name: string, sale: number, buy: number, stock: number | 
   const panel = page.getByTestId("item-dialog");
   await panel.getByLabel("نام", { exact: false }).first().fill(name);
   await page.keyboard.press("Tab");
-  if (stock === null) await panel.getByLabel("خدمت است، کالا نیست").check();
+  if (stock === null) await panel.getByRole("checkbox", { name: "خدمت است، کالا نیست" }).check();
   await panel.getByLabel("قیمت فروش").fill(String(sale));
   if (stock !== null) {
     await panel.getByLabel("قیمت خرید").fill(String(buy));
@@ -106,6 +106,16 @@ test("first day: the shop, its money, its goods and its people", async () => {
   await page.getByTestId("setup-edition-inventory").click();
   await page.getByTestId("setup-next").click();
   await page.getByTestId("setup-open").click();
+  await expect(page).not.toHaveURL(/setup/);
+  // this shop charges no tax (the Iran preset would add it to every document), as the figures below assume
+  const settings = `/api/v1/t/${slug}/cap/sb_setup.settings.`;
+  const headers = { "x-sotun": "1" };
+  const now = await (await page.request.post(`${settings}get`, { headers, data: {} })).json();
+  const taxOff = await page.request.post(`${settings}save`, {
+    headers,
+    data: { section: "profile", value: { ...now.profile, tax_rate_pct: "0" } },
+  });
+  expect(taxOff.ok(), await taxOff.text()).toBe(true);
   // the dev server builds a screen on its first visit and may reload the page then: visit each one once
   for (const path of [
     "/opening",
@@ -117,7 +127,8 @@ test("first day: the shop, its money, its goods and its people", async () => {
     "/expenses",
     "/stock/count",
   ]) {
-    await page.goto(path);
+    // that reload can also cut this very navigation short, so it gets a second go
+    await page.goto(path).catch(() => page.goto(path));
     await page.waitForLoadState("networkidle");
   }
 

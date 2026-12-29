@@ -57,3 +57,21 @@ describe("the sample shop on a server", () => {
     }
   });
 });
+
+describe("the sample shop's prices", () => {
+  // goods bought at no cost leave the profit report warning about its own sample
+  it.each([
+    ["IRT", 0],
+    ["IQD", 0],
+    ["USD", 2],
+  ])("gives every good a price and a cost in %s", async (base, scale) => {
+    const s = server(0);
+    await runShopDemo(shopDemo("2026-06-01", base, scale), "shop-sample:prices", s.call);
+    const goods = s.made["core.item.create"] ?? [];
+    expect(goods.length).toBeGreaterThan(50);
+    for (const item of goods) {
+      expect(BigInt(item.cost_minor as string), String(item.name)).toBeGreaterThan(0n);
+      expect(BigInt(item.price_minor as string), String(item.name)).toBeGreaterThan(0n);
+    }
+  });
+});
