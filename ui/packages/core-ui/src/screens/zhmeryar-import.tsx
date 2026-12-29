@@ -1,4 +1,5 @@
 import {
+  CapabilityError,
   capQuery,
   type DecStr,
   type ImportReport,
@@ -11,7 +12,7 @@ import { type MessageKey, useFormat, useT } from "@sarbast/i18n";
 import { Button, cn, StatusChip, useToast } from "@sarbast/ui-kit";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowLeftRight, CircleCheck, FileUp, TriangleAlert } from "lucide-react";
+import { ArrowLeftRight, CircleCheck, FileUp, Store, TriangleAlert, UserPlus } from "lucide-react";
 import { useRef, useState } from "react";
 import { useCoreMutation, useDynamicT, useErrorText, useMoney } from "../lib";
 import { Panel, Screen, SelectField, TextField } from "../ui";
@@ -49,6 +50,17 @@ async function packed(file: File): Promise<string | null> {
 
 type Read = { token: string; shops: ImportShop[] };
 
+/** The run under way, remembered in this tab so that a reload finds it again. */
+type Run = { token: string; shop_id: string; rate: string };
+const RUN_KEY = "sarbast.import.run";
+
+export function pendingImport(): Run | null {
+  return JSON.parse(sessionStorage.getItem(RUN_KEY) ?? "null") as Run | null;
+}
+
+/** Where the owner goes next: the shop itself, or a settings section. */
+type ImportNext = "users" | "company" | undefined;
+
 /**
  * Take over a Zhmeryar shop: choose the file, see what is in it, say yes, then see both sets of
  * books compared. `prepare` runs before the books are written (first setup makes the company there).
@@ -58,7 +70,7 @@ export function ZhmeryarImport({
   onDone,
 }: {
   prepare?: (shop: ImportShop) => Promise<unknown>;
-  onDone: () => void;
+  onDone: (next: ImportNext) => void;
 }) {
   const t = useT();
   const toast = useToast();
@@ -70,10 +82,10 @@ export function ZhmeryarImport({
   const [found, setFound] = useState<Read | null>(null);
   const [shopId, setShopId] = useState("");
   const [rate, setRate] = useState("");
-  const [started, setStarted] = useState(false);
+  const [run, setRun] = useState(pendingImport);
   // the company is made once, also when the books have to be sent again
-  const prepared = useRef(false);
-  const status = useImportStatus(found?.token ?? "", started);
+  const prepared = useRef(run !== null);
+  const status = useImportStatus(run?.token ?? "");
   const shop = found?.shops.find((s) => s.id === shopId);
 
   const pick = async (file: File) => {
@@ -93,21 +105,27 @@ export function ZhmeryarImport({
       setBusy(false);
     }
   };
+  const keep = (next: Run | null) => {
+    if (next) sessionStorage.setItem(RUN_KEY, JSON.stringify(next));
+    else sessionStorage.removeItem(RUN_KEY);
+    setRun(next);
+  };
   const start = async (accept: boolean) => {
-    if (!found || !shop) return;
+    const next = run ?? (found && shop ? { token: found.token, shop_id: shop.id, rate: rate.trim() } : null);
+    if (!next) return;
     setBusy(true);
     try {
-      if (!prepared.current) await prepare?.(shop);
+      if (!prepared.current && shop) await prepare?.(shop);
       prepared.current = true;
       await commit.mutateAsync({
-        token: found.token,
-        shop_id: shop.id,
+        token: next.token,
+        shop_id: next.shop_id,
         unknown_name: t("core.zhmeryar.unknown_payer"),
-        ...(rate.trim() ? { rate: rate.trim() } : {}),
+        ...(next.rate ? { rate: next.rate } : {}),
         ...(accept ? { accept } : {}),
       });
-      setStarted(true);
-      await status.refetch();
+      keep(next);
+      if (run) await status.refetch();
     } catch (e) {
       toast.add({ title: errorText(e), type: "error" });
     } finally {
@@ -115,18 +133,36 @@ export function ZhmeryarImport({
     }
   };
   const again = () => {
-    setStarted(false);
+    keep(null);
     setFound(null);
   };
 
-  const finish = () => {
+  const finish = (next: ImportNext) => {
     // every list and figure changed at once
     void queries.invalidateQueries();
-    onDone();
+    keep(null);
+    onDone(next);
   };
 
-  const now = started ? status.data : undefined;
-  if (started && (!now || now.state === "running" || now.state === "ready")) return <Working at={now} />;
+  if (run && status.isError) {
+    // the server forgets its runs when it restarts
+    const gone = status.error instanceof CapabilityError && status.error.envelope.code === "import.gone";
+    return (
+      <Panel testId="import-lost">
+        <p role="alert" className="flex items-start gap-2 font-semibold text-destructive">
+          <TriangleAlert aria-hidden className="mt-1 size-5 shrink-0" />
+          {gone ? t("core.zhmeryar.lost") : errorText(status.error)}
+        </p>
+        <div>
+          <Button onClick={gone ? again : () => void status.refetch()} data-testid="import-retry">
+            {t(gone ? "core.zhmeryar.choose_again" : "core.zhmeryar.retry")}
+          </Button>
+        </div>
+      </Panel>
+    );
+  }
+  const now = run ? status.data : undefined;
+  if (run && (!now || now.state === "running" || now.state === "ready")) return <Working at={now} />;
   if (now?.report && (now.state === "done" || now.state === "differences"))
     return (
       <Outcome
@@ -147,7 +183,7 @@ export function ZhmeryarImport({
         </p>
         <p className="text-small text-muted-foreground">{t("core.zhmeryar.nothing_saved")}</p>
         <div>
-          <Button onClick={() => setStarted(false)}>{t("core.zhmeryar.back")}</Button>
+          <Button onClick={() => keep(null)}>{t("core.zhmeryar.back")}</Button>
         </div>
       </Panel>
     );
@@ -167,11 +203,12 @@ export function ZhmeryarImport({
   return <Choose busy={busy} onPick={(f) => void pick(f)} />;
 }
 
-function useImportStatus(token: string, on: boolean) {
+function useImportStatus(token: string) {
   return useQuery({
     ...capQuery(useCoreClient(), "core.zhmeryar.status", { token }),
-    enabled: on && token !== "",
-    refetchInterval: (q) => (!q.state.data || q.state.data.state === "running" ? 700 : false),
+    enabled: token !== "",
+    refetchInterval: (q) =>
+      q.state.status !== "error" && (!q.state.data || q.state.data.state === "running") ? 700 : false,
   });
 }
 
@@ -403,7 +440,7 @@ function Outcome({
   busy: boolean;
   onAccept: () => void;
   onAgain: () => void;
-  onDone: () => void;
+  onDone: (next: ImportNext) => void;
 }) {
   const t = useT();
   const fmt = useFormat();
@@ -412,6 +449,7 @@ function Outcome({
   const show = (part: (typeof PARTS)[number], unit: string, minor: string) =>
     part === "stock" ? fmt.number(String(Number(minor) / 1000)) : money.full({ unit, minor: minor as IntStr });
   const notes = Object.entries(report.notes);
+  const staff = report.notes.users_not_created;
   return (
     <div className="flex flex-col gap-4" data-testid={saved ? "import-done" : "import-differences"}>
       <Panel>
@@ -436,7 +474,36 @@ function Outcome({
           </div>
         </div>
         <ul className="grid gap-2 md:grid-cols-3">
-          {PARTS.map((p) => (
+          {saved ? (
+        <Panel title={t("core.zhmeryar.next.title")} testId="import-next">
+          {staff ? (
+            <>
+              <p className="text-small text-muted-foreground">{t("core.zhmeryar.next.users_hint")}</p>
+              <ul className="flex flex-wrap gap-2">
+                {staff.samples.map((name, n) => (
+                  // two people may carry one name
+                  <li key={`${n}-${name}`} className="rounded-full bg-muted px-3 py-1 text-small">
+                    <bdi>{name}</bdi>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            {staff ? (
+              <Button variant="outline" onClick={() => onDone("users")} data-testid="import-invite">
+                <UserPlus aria-hidden className="size-4" />
+                {t("core.zhmeryar.next.users")}
+              </Button>
+            ) : null}
+            <Button variant="outline" onClick={() => onDone("company")} data-testid="import-company">
+              <Store aria-hidden className="size-4" />
+              {t("core.zhmeryar.next.company")}
+            </Button>
+          </div>
+        </Panel>
+      ) : null}
+      {PARTS.map((p) => (
             <li key={p} className="flex items-center justify-between gap-2 rounded-lg bg-muted/50 p-3">
               <span className="text-small">
                 {t(`core.zhmeryar.part.${p}`, {
@@ -453,7 +520,7 @@ function Outcome({
         </ul>
         <div className="flex flex-wrap gap-2">
           {saved ? (
-            <Button onClick={onDone} data-testid="import-open">
+            <Button onClick={() => onDone(undefined)} data-testid="import-open">
               {t("core.zhmeryar.open")}
             </Button>
           ) : (
@@ -515,13 +582,15 @@ function Outcome({
                   <summary className="cursor-pointer py-1 text-small">
                     {t(`core.zhmeryar.note.${k}` as MessageKey, { count: fmt.number(String(n.count)) })}
                   </summary>
-                  <ul className="flex list-disc flex-col gap-0.5 ps-6 pb-2 text-caption text-muted-foreground">
-                    {n.samples.map((s) => (
-                      <li key={s}>
-                        <bdi>{s}</bdi>
-                      </li>
-                    ))}
-                  </ul>
+                  {n.samples.length > 0 ? (
+                    <ul className="flex list-disc flex-col gap-0.5 ps-6 pb-2 text-caption text-muted-foreground">
+                      {n.samples.map((s) => (
+                        <li key={s}>
+                          <bdi>{s}</bdi>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </details>
               </li>
             ))}
@@ -538,7 +607,11 @@ export function ZhmeryarImportScreen() {
   const navigate = useNavigate();
   return (
     <Screen title={t("core.zhmeryar.title")} description={t("core.zhmeryar.description")} wide={false}>
-      <ZhmeryarImport onDone={() => void navigate({ to: "/" })} />
+      <ZhmeryarImport
+        onDone={(section) =>
+          void (section ? navigate({ to: "/settings/$section", params: { section } }) : navigate({ to: "/" }))
+        }
+      />
     </Screen>
   );
 }

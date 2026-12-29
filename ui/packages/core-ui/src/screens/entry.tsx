@@ -10,7 +10,7 @@ import { SelectField, TextField } from "../ui";
 import { CORE_COA_TEMPLATES, defaultTemplate, resolveCoa, templatesFor } from "./coa-templates";
 import { type PickedBackup, RestoreDialog } from "./restore-dialog";
 import { backupRows, MAX_RESTORE_BYTES, PRESETS, saveFile } from "./settings";
-import { ZhmeryarImport } from "./zhmeryar-import";
+import { pendingImport, ZhmeryarImport } from "./zhmeryar-import";
 import { coreSystemNames, effectiveProfile, goldSystemNames, profileForLocale } from "./setup-defaults";
 
 function EntryFrame({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
@@ -146,7 +146,8 @@ export function SetupScreen() {
   const registry = useModules();
   const complete = useCoreMutation("core.setup.complete");
   const [step, setStep] = useState(0);
-  const [moving, setMoving] = useState(false);
+  // a reload during the transfer comes back to it
+  const [moving, setMoving] = useState(() => pendingImport() !== null);
   const [tried, setTried] = useState(false);
   const [company, setCompany] = useState<Company>({
     name: "",
@@ -252,9 +253,9 @@ export function SetupScreen() {
               setupOf("inventory", { ...company, name: company.name.trim() || shop.name }, country),
             );
           }}
-          onDone={() => {
+          onDone={(section) => {
             opened("inventory");
-            void navigate({ to: "/" });
+            void (section ? navigate({ to: "/settings/$section", params: { section } }) : navigate({ to: "/" }));
           }}
         />
         <Button type="button" variant="link" onClick={() => setMoving(false)}>

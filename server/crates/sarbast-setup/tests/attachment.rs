@@ -768,3 +768,52 @@ async fn documents_are_as_private_as_the_record_they_belong_to() {
             .expect("counts");
     }
 }
+
+#[tokio::test]
+async fn who_cannot_open_a_document_cannot_hide_or_replace_it() {
+    let Some(h) = harness!() else { return };
+    let owner = h.actor("attguard").await;
+    company(&h, &owner).await;
+    let mut ids = Vec::new();
+    for (kind, record, role, tag) in [("party", "p-1", "id", 51), ("payment", "pay-1", "slip", 52)]
+    {
+        let v = json!({
+            "owner_kind": kind, "owner_id": record, "role": role,
+            "name": "scan.png", "content_type": "image/png", "data_base64": B64.encode(png(tag)),
+        });
+        let one = h.call(&owner, "sb_setup.attachment.add", v).await;
+        ids.push(one.expect("add")["link"]["id"].clone());
+    }
+    // sees parties but no ID documents; and may not list payments at all
+    let buyer = h.member(&owner, "people", &["party.manager"]).await;
+    for (id, code) in [
+        (&ids[0], "attachment.id_restricted"),
+        (&ids[1], "forbidden"),
+    ] {
+        for (capability, v) in [
+            (
+                "sb_setup.attachment.hide",
+                json!({ "link_id": id, "reason": "gone" }),
+            ),
+            (
+                "sb_setup.attachment.supersede",
+                json!({ "link_id": id, "name": "n.png", "content_type": "image/png",
+                        "data_base64": B64.encode(png(53)) }),
+            ),
+        ] {
+            let e = h.call(&buyer, capability, v).await.expect_err(capability);
+            assert_eq!(e.status.as_u16(), 403, "{capability}: {e}");
+            if code != "forbidden" {
+                assert_eq!(e.code, code);
+            }
+        }
+    }
+    for (kind, record) in [("party", "p-1"), ("payment", "pay-1")] {
+        let v = json!({ "owner_kind": kind, "owner_id": record });
+        let seen = h.call(&owner, "sb_setup.attachment.list", v).await;
+        assert_eq!(
+            seen.expect("list")["links"].as_array().map(Vec::len),
+            Some(1)
+        );
+    }
+}

@@ -48,6 +48,14 @@ fn can_see_id(ctx: &Ctx) -> bool {
     p.is_tenant_admin() || p.has_role("setup.manager") || p.has_role("attachment.id_viewer")
 }
 
+fn id_restricted() -> Error {
+    err(
+        403,
+        "attachment.id_restricted",
+        "ID documents need extra permission",
+    )
+}
+
 fn is_manager(ctx: &Ctx) -> bool {
     ctx.principal.is_tenant_admin() || ctx.principal.has_role("setup.manager")
 }
@@ -424,11 +432,7 @@ pub async fn get(ctx: &Ctx, input: &Value) -> Result<Value> {
     let link = st::get(ctx, "setup", "attachment_link", id).await?;
     can_read_owner(ctx, st::str_of(&link, "owner_kind").unwrap_or_default()).await?;
     if st::str_of(&link, "role") == Some("id") && !can_see_id(ctx) {
-        return Err(err(
-            403,
-            "attachment.id_restricted",
-            "ID documents need extra permission",
-        ));
+        return Err(id_restricted());
     }
     let sha = st::str_of(&link, "blob_sha256")
         .unwrap_or_default()
@@ -462,6 +466,11 @@ pub async fn get(ctx: &Ctx, input: &Value) -> Result<Value> {
 
 async fn hide_link(ctx: &Ctx, id: Uuid, reason: &str) -> Result<Value> {
     let link = st::get(ctx, "setup", "attachment_link", id).await?;
+    // whoever may not open a document may not take it away or swap it either
+    can_read_owner(ctx, st::str_of(&link, "owner_kind").unwrap_or_default()).await?;
+    if st::str_of(&link, "role") == Some("id") && !can_see_id(ctx) {
+        return Err(id_restricted());
+    }
     if st::bool_of(&link, "hidden") {
         return Ok(link_json(&link, None, false));
     }

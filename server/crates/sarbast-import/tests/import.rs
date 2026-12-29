@@ -180,3 +180,125 @@ async fn what_cannot_come_over_says_why_and_writes_nothing() {
         .unwrap();
     assert!(parties.is_empty());
 }
+
+/// A packed export of one made-up shop: `rows` as `(table, row)` after the company.
+fn small_export(rows: &[(&str, Value)]) -> Vec<u8> {
+    use std::io::Write;
+    let company = json!({
+        "id": 7, "user_id": 1, "name": "Small shop", "currency": "IRR",
+        "registration_number": "4411", "invoice_footer": "Thank you", "logo": "logos/a.png",
+        "usd_to_irr": "0", "created_at": "2026-05-01T10:00:00+03:30",
+    });
+    let header = json!({ "t": "header", "format": "zhmeryar-export", "version": 1,
+                         "money_label": "toman" });
+    let mut lines = vec![header];
+    let mut counts = serde_json::Map::new();
+    for (t, r) in std::iter::once(("companies", company)).chain(rows.iter().cloned()) {
+        let n = counts.get(t).and_then(Value::as_u64).unwrap_or(0);
+        counts.insert(t.into(), json!(n + 1));
+        lines.push(json!({ "t": t, "r": r }));
+    }
+    lines.push(json!({ "t": "footer", "counts": counts, "totals": {} }));
+    let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    for l in lines {
+        writeln!(gz, "{l}").expect("write");
+    }
+    gz.finish().expect("finish")
+}
+
+#[tokio::test]
+async fn money_on_a_cancelled_invoice_is_shown_before_anything_is_saved() {
+    let Some(h) = harness!() else { return };
+    let a = shop_owner(&h, "zh-void", "IRT").await;
+    let file = small_export(&[
+        ("users", json!({ "id": 1, "name": "Owner" })),
+        ("users", json!({ "id": 2, "name": "Helper" })),
+        (
+            "accounts",
+            json!({ "id": 1, "company_id": 7, "code": "1", "name": "Cash", "type": "asset",
+                    "balance": "500000", "is_active": true }),
+        ),
+        (
+            "customers",
+            json!({ "id": 1, "company_id": 7, "name": "Buyer", "credit_limit": "0",
+                    "is_active": true }),
+        ),
+        (
+            "invoices",
+            json!({ "id": 1, "company_id": 7, "customer_id": 1, "invoice_number": "S-1",
+                    "issue_date": "2026-05-02", "type": "sales", "status": "cancelled",
+                    "discount": "0", "tax": "0", "total": "500000" }),
+        ),
+        (
+            "payments",
+            json!({ "id": 1, "company_id": 7, "invoice_id": 1, "account_id": 1,
+                    "payment_number": "R-1", "payment_date": "2026-05-02", "type": "receipt",
+                    "method": "cash", "amount": "500000" }),
+        ),
+    ]);
+    let seen = read(&h, &a, &file).await.expect("read");
+    let notes = &seen["shops"][0]["notes"];
+    assert_eq!(notes["void_invoice_payment"], 1);
+    assert_eq!(notes["users_not_created"], 1);
+    assert_eq!(notes["logo_not_taken"], 1);
+
+    let s = book(&h, &a, &seen["token"], "7").await;
+    assert_eq!(s["state"], "differences", "{s:#}");
+    let row = &s["report"]["customers"]["rows"][0];
+    assert_eq!(row["zhmeryar_minor"], "0", "{row}");
+    assert_eq!(row["sarbast_minor"], "-500000");
+    let ctx = h.ctx(&a);
+    let parties = st::list_all(&ctx, "party", "party", None, &[])
+        .await
+        .unwrap();
+    assert!(parties.is_empty(), "nothing before the owner says yes");
+
+    let v = json!({ "token": seen["token"], "shop_id": "7", "accept": true });
+    h.call(&a, "sb_import.file.commit", v)
+        .await
+        .expect("commit");
+    let s = loop {
+        let v = json!({ "token": seen["token"] });
+        let s = h
+            .call(&a, "sb_import.file.status", v)
+            .await
+            .expect("status");
+        if s["state"] != "running" {
+            break s;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    };
+    assert_eq!(s["state"], "done", "{s:#}");
+    let notes = &s["report"]["notes"];
+    assert_eq!(notes["users_not_created"]["samples"], json!(["Helper"]));
+    assert_eq!(
+        notes["registration_number_not_taken"]["samples"],
+        json!(["4411"])
+    );
+    assert_eq!(notes["void_invoice_payment"]["count"], 1);
+    let company = st::list(&ctx, "setup", "company", None, &[], 1)
+        .await
+        .unwrap();
+    assert_eq!(
+        company[0].get("print_settings").unwrap()["footer_note"],
+        "Thank you"
+    );
+}
+
+#[tokio::test]
+async fn the_export_and_then_the_backup_of_one_shop_book_it_once() {
+    let Some(h) = harness!() else { return };
+    let a = shop_owner(&h, "zh-twice", "IRT").await;
+    let seen = read(&h, &a, EXPORT).await.expect("export");
+    assert_eq!(book(&h, &a, &seen["token"], "1").await["state"], "done");
+    let ctx = h.ctx(&a);
+    let count = || async {
+        let v = st::list_all(&ctx, "trade", "invoice", None, &[]).await;
+        v.unwrap().len()
+    };
+    let booked = count().await;
+    let again = read(&h, &a, BACKUP).await.expect("backup");
+    assert!(again["shops"][0]["already"].is_string(), "{again:#}");
+    assert_eq!(book(&h, &a, &again["token"], "1").await["state"], "done");
+    assert_eq!(count().await, booked);
+}
