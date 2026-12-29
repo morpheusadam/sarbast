@@ -24,12 +24,27 @@ pub const OTHER_KIND: &str = "other";
 
 /// A restricted shop role sees what customers owe for sales, never the payable side: that is what
 /// the shop bought, and so what goods cost.
-fn shown_accounts(ctx: &Ctx) -> &'static str {
+pub(crate) fn shown_accounts(ctx: &Ctx) -> &'static str {
     if sarbast_posting::shop_roles::restricted(ctx) {
         "('ar')"
     } else {
         "('ar', 'ap')"
     }
+}
+
+/// A restricted shop role deals with customers: a supplier's card, papers and record are refused.
+pub(crate) async fn customers_only(ctx: &Ctx, id: Uuid) -> Result<()> {
+    if sarbast_posting::shop_roles::restricted(ctx) {
+        let party = st::get(ctx, "party", "party", id).await?;
+        if st::str_of(&party, "kind") == Some("supplier") {
+            return Err(customers_refusal());
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn customers_refusal() -> Error {
+    Error::new(403, "forbidden").detail("your role works with customers only")
 }
 
 /// [`balances_by_unit`] as the caller may see it (see [`shown_accounts`]).
@@ -113,10 +128,11 @@ pub async fn balance_before(
          join {un} u on u.id = l.unit \
          where l.party = $1 and u.code::text = $2 and l.archived_at is null \
            and e.archived_at is null and e.state = 'posted' and e.reverses is null \
-           and a.system_key in ('ar', 'ap') \
+           and a.system_key in {accounts} \
            and ($3::uuid is null or (e.date, e.created_at, e.id) < \
                 (select x.date, x.created_at, x.id from {je} x where x.id = $3)) \
-           and not (split_part(coalesce(e.source_id, ''), ':', 1) = any($4))"
+           and not (split_part(coalesce(e.source_id, ''), ':', 1) = any($4))",
+        accounts = shown_accounts(ctx)
     );
     let mut tx = sql::read_tx(ctx).await?;
     let n: String = sqlx::query_scalar(sqlx::AssertSqlSafe(q))
@@ -583,7 +599,14 @@ pub async fn insert(ctx: &Ctx, p: &NewParty) -> Result<Record> {
 
 /// `sb_party.party.create` -> `Party`.
 pub async fn create(ctx: &Ctx, input: Value) -> Result<Value> {
-    let p = NewParty::parse(&input)?;
+    let mut p = NewParty::parse(&input)?;
+    if sarbast_posting::shop_roles::restricted(ctx) {
+        // a seller adds customers and phonebook contacts; suppliers and credit are the owner's
+        if !matches!(p.kind.as_str(), "customer" | OTHER_KIND) {
+            return Err(customers_refusal());
+        }
+        p.credit_limit_minor = None;
+    }
     let r = insert(ctx, &p).await?;
     let unit = base_unit_code(ctx).await?;
     Ok(to_ui(&r, &unit, 0))
@@ -667,10 +690,23 @@ pub async fn update(ctx: &Ctx, input: Value) -> Result<Value> {
     let id = party_id(&input)?;
     let p = NewParty::parse(&input)?;
     let current = st::get(ctx, "party", "party", id).await?;
+    let restricted = sarbast_posting::shop_roles::restricted(ctx);
+    if restricted {
+        customers_only(ctx, id).await?;
+        // what a contact is to the shop is the owner's to say
+        if st::str_of(&current, "kind") != Some(p.kind.as_str()) {
+            return Err(customers_refusal());
+        }
+    }
     if name_used(ctx, &p.name, Some(id)).await? {
         return Err(name_taken());
     }
     let mut patch = p.patch();
+    if restricted {
+        // the credit a customer gets stays as the owner set it
+        patch.remove("credit_limit_minor");
+        patch.remove("category");
+    }
     if let Some(active) = input.get("active").and_then(Value::as_bool) {
         if !active && has_balance(ctx, id).await? {
             return Err(field_err(
@@ -692,7 +728,8 @@ pub async fn update(ctx: &Ctx, input: Value) -> Result<Value> {
     )
     .await?;
     let unit = base_unit_code(ctx).await?;
-    let balance = balances(ctx).await?.get(&id).copied().unwrap_or(0);
+    let cells = shown_balances(ctx, Some(&[id]), None).await?;
+    let balance = base_cells(ctx, cells).await?.get(&id).copied().unwrap_or(0);
     Ok(to_ui(&r, &unit, balance))
 }
 
@@ -849,11 +886,13 @@ pub async fn set_card(ctx: &Ctx, input: Value) -> Result<Value> {
 
 /// `sb_party.party.set_photo` `{id, photo}`.
 pub async fn set_photo(ctx: &Ctx, input: Value) -> Result<Value> {
+    customers_only(ctx, party_id(&input)?).await?;
     crate::util::set_photo(ctx, "party", "party", party_id(&input)?, &input).await
 }
 
 /// `sb_party.party.photo` `{id}` -> `{data_url}`.
 pub async fn photo(ctx: &Ctx, input: Value) -> Result<Value> {
+    customers_only(ctx, party_id(&input)?).await?;
     crate::util::photo(ctx, "party", "party", party_id(&input)?).await
 }
 
@@ -942,11 +981,7 @@ const SOURCE_UUID: &str = "case when split_part(e.source_id, ':', 1) ~ \
 pub async fn statement(ctx: &Ctx, input: Value) -> Result<Value> {
     let id = party_id(&input)?;
     let party = st::get(ctx, "party", "party", id).await?;
-    if sarbast_posting::shop_roles::restricted(ctx)
-        && st::str_of(&party, "kind") == Some("supplier")
-    {
-        return Err(Error::new(403, "forbidden").detail("your role works with customers only"));
-    }
+    customers_only(ctx, id).await?;
     let base = base_unit_code(ctx).await?;
     let unit = text(&input, "unit")
         .map(|u| u.trim().to_uppercase())

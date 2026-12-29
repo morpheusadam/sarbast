@@ -100,8 +100,8 @@ sb_money.paylink.providers accountant
 sb_money.paylink.settle accountant
 sb_money.paylink.start accountant
 sb_money.payment.list cashier seller accountant viewer
-sb_money.payment.page cashier accountant viewer
-sb_money.payment.record accountant
+sb_money.payment.page cashier seller accountant viewer
+sb_money.payment.record seller accountant
 sb_money.payment.save seller accountant
 sb_money.payment.void accountant
 sb_money.pos.attempts cashier seller accountant viewer
@@ -130,7 +130,7 @@ sb_party.club.add_points accountant
 sb_party.club.award
 sb_party.club.members seller
 sb_party.club.points seller accountant viewer
-sb_party.club.rules
+sb_party.club.rules seller
 sb_party.club.rules_save
 sb_party.club.status seller
 sb_party.health.ping cashier seller keeper accountant viewer
@@ -139,18 +139,18 @@ sb_party.import.preview accountant
 sb_party.party.add_call seller accountant
 sb_party.party.balances_by_unit seller
 sb_party.party.calls seller accountant viewer
-sb_party.party.card accountant viewer
+sb_party.party.card seller accountant viewer
 sb_party.party.count seller accountant viewer
 sb_party.party.create seller accountant
 sb_party.party.debts accountant viewer
 sb_party.party.delete
 sb_party.party.delete_call accountant
-sb_party.party.documents accountant viewer
+sb_party.party.documents seller accountant viewer
 sb_party.party.followups accountant viewer
 sb_party.party.foreign_balances seller
 sb_party.party.list seller accountant viewer
-sb_party.party.next_code accountant viewer
-sb_party.party.page accountant viewer
+sb_party.party.next_code seller accountant viewer
+sb_party.party.page seller accountant viewer
 sb_party.party.photo seller accountant viewer
 sb_party.party.rename_group accountant
 sb_party.party.search seller accountant viewer
@@ -222,7 +222,7 @@ sb_setup.settings.save
 sb_setup.setup.complete
 sb_setup.system.hello cashier seller keeper accountant viewer
 sb_setup.system.update cashier seller keeper accountant viewer
-sb_stock.barcode.assign
+sb_stock.barcode.assign keeper
 sb_stock.count.get keeper accountant viewer
 sb_stock.count.list keeper accountant viewer
 sb_stock.count.quick keeper
@@ -232,30 +232,30 @@ sb_stock.import.commit
 sb_stock.import.preview
 sb_stock.item.create keeper
 sb_stock.item.delete
-sb_stock.item.get accountant viewer
+sb_stock.item.get seller keeper accountant viewer
 sb_stock.item.list seller keeper accountant viewer
-sb_stock.item.picture accountant viewer
-sb_stock.item.query accountant viewer
+sb_stock.item.picture seller keeper accountant viewer
+sb_stock.item.query seller keeper accountant viewer
 sb_stock.item.update keeper
 sb_stock.price.batches
 sb_stock.price.bulk
 sb_stock.price.level_set
-sb_stock.price.levels accountant viewer
-sb_stock.price.settings_get accountant viewer
+sb_stock.price.levels seller accountant viewer
+sb_stock.price.settings_get seller keeper accountant viewer
 sb_stock.price.settings_save
 sb_stock.price.undo
 sb_stock.reorder.idle accountant viewer
 sb_stock.reorder.suggest accountant viewer
 sb_stock.report.stock_movement accountant viewer
 sb_stock.report.stock_valuation accountant viewer
-sb_stock.stock.journal accountant viewer
+sb_stock.stock.journal keeper accountant viewer
 sb_stock.stock.levels seller keeper accountant viewer
 sb_stock.stock.moves keeper accountant viewer
 sb_stock.transfer.list keeper accountant viewer
 sb_stock.transfer.save keeper
 sb_stock.transfer.void keeper
 sb_stock.warehouse.delete
-sb_stock.warehouse.goods
+sb_stock.warehouse.goods keeper
 sb_stock.warehouse.list seller keeper accountant viewer
 sb_stock.warehouse.save keeper
 sb_trade.einvoice.correct cashier accountant

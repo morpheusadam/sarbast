@@ -66,6 +66,11 @@ permit:
       ]
   - roles: [shop.seller]
     capabilities:
+      - "sb_party.party.page"
+      - "sb_party.party.card"
+      - "sb_party.party.documents"
+      - "sb_party.party.next_code"
+      - "sb_party.club.rules"
       - "sb_party.party.list"
       - "sb_party.party.search"
       - "sb_party.party.count"

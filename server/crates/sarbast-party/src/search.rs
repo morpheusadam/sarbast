@@ -274,7 +274,7 @@ async fn balances_of(ctx: &Ctx, ids: &[Uuid]) -> Result<std::collections::HashMa
 }
 
 /// A restricted shop role does not deal with suppliers: their names and balances are purchases.
-fn shown(ctx: &Ctx) -> Option<String> {
+pub(crate) fn shown(ctx: &Ctx) -> Option<String> {
     sarbast_posting::shop_roles::restricted(ctx).then(|| "p.kind <> 'supplier'".to_string())
 }
 

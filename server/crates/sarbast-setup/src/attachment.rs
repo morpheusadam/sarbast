@@ -123,6 +123,54 @@ fn owner_read_caps(kind: &str) -> &'static [&'static str] {
     }
 }
 
+/// A restricted shop role opens the papers of the sales side only: a purchase, a supplier or money
+/// paid out carries what goods cost, however the id was come by.
+async fn shop_may(ctx: &Ctx, kind: &str, owner: &str) -> Result<bool> {
+    if !sarbast_posting::shop_roles::restricted(ctx) {
+        return Ok(true);
+    }
+    let (app, model) = match kind {
+        "item" | "portal_claim" => return Ok(true),
+        "party" => ("party", "party"),
+        "invoice" => ("trade", "invoice"),
+        "payment" => ("money", "payment"),
+        _ => return Ok(false),
+    };
+    let Ok(id) = Uuid::parse_str(owner) else {
+        return Ok(false);
+    };
+    let supplier = |r: &Record| st::str_of(r, "kind") == Some("supplier");
+    let r = st::get(ctx, app, model, id).await?;
+    Ok(match kind {
+        "party" => !supplier(&r),
+        "invoice" => matches!(st::str_of(&r, "kind"), Some("sale" | "sale_return")),
+        _ => {
+            st::str_of(&r, "kind") == Some("receipt")
+                && match st::uuid_of(&r, "party") {
+                    Some(p) => !supplier(&st::get(ctx, "party", "party", p).await?),
+                    None => true,
+                }
+        }
+    })
+}
+
+fn owner_forbidden() -> Error {
+    err(
+        403,
+        "attachment.owner_forbidden",
+        "you may not open the documents of this record",
+    )
+}
+
+/// [`can_read_owner`] for one record.
+async fn can_read_record(ctx: &Ctx, kind: &str, owner: &str) -> Result<()> {
+    can_read_owner(ctx, kind).await?;
+    if !shop_may(ctx, kind, owner).await? {
+        return Err(owner_forbidden());
+    }
+    Ok(())
+}
+
 /// A document is as private as the record it belongs to: the caller needs the read permission of
 /// the owner's model (probed with the caller's own identity), or must be a setup manager.
 async fn can_read_owner(ctx: &Ctx, kind: &str) -> Result<()> {
@@ -140,11 +188,7 @@ async fn can_read_owner(ctx: &Ctx, kind: &str) -> Result<()> {
             Err(e) => return Err(e),
         }
     }
-    Err(err(
-        403,
-        "attachment.owner_forbidden",
-        "you may not open the documents of this record",
-    ))
+    Err(owner_forbidden())
 }
 
 fn kind_ok(k: &str) -> bool {
@@ -288,6 +332,9 @@ pub async fn add(ctx: &Ctx, input: &Value) -> Result<Value> {
         .as_object()
         .ok_or_else(|| invalid("input", "an object is required"))?;
     let (kind, owner) = owner_of(o)?;
+    if !shop_may(ctx, &kind, &owner).await? {
+        return Err(owner_forbidden());
+    }
     let role = {
         let r = util::text(o, "role");
         if r.is_empty() { "other".to_string() } else { r }
@@ -398,7 +445,7 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
         .as_object()
         .ok_or_else(|| invalid("input", "an object is required"))?;
     let (kind, owner) = owner_of(o)?;
-    can_read_owner(ctx, &kind).await?;
+    can_read_record(ctx, &kind, &owner).await?;
     let with_hidden = o
         .get("include_hidden")
         .and_then(Value::as_bool)
@@ -431,7 +478,9 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
 pub async fn get(ctx: &Ctx, input: &Value) -> Result<Value> {
     let id = parse_id(input, "link_id")?;
     let link = st::get(ctx, "setup", "attachment_link", id).await?;
-    can_read_owner(ctx, st::str_of(&link, "owner_kind").unwrap_or_default()).await?;
+    let owner_kind = st::str_of(&link, "owner_kind").unwrap_or_default();
+    let owner_id = st::str_of(&link, "owner_id").unwrap_or_default();
+    can_read_record(ctx, owner_kind, owner_id).await?;
     if st::str_of(&link, "role") == Some("id") && !can_see_id(ctx) {
         return Err(id_restricted());
     }
@@ -468,7 +517,9 @@ pub async fn get(ctx: &Ctx, input: &Value) -> Result<Value> {
 async fn hide_link(ctx: &Ctx, id: Uuid, reason: &str) -> Result<Value> {
     let link = st::get(ctx, "setup", "attachment_link", id).await?;
     // whoever may not open a document may not take it away or swap it either
-    can_read_owner(ctx, st::str_of(&link, "owner_kind").unwrap_or_default()).await?;
+    let owner_kind = st::str_of(&link, "owner_kind").unwrap_or_default();
+    let owner_id = st::str_of(&link, "owner_id").unwrap_or_default();
+    can_read_record(ctx, owner_kind, owner_id).await?;
     if st::str_of(&link, "role") == Some("id") && !can_see_id(ctx) {
         return Err(id_restricted());
     }
@@ -597,13 +648,18 @@ pub async fn counts(ctx: &Ctx, input: &Value) -> Result<Value> {
         ));
     }
     can_read_owner(ctx, kind).await?;
-    let ids: Vec<&str> = input["owner_ids"]
+    let mut ids: Vec<&str> = Vec::new();
+    for id in input["owner_ids"]
         .as_array()
         .into_iter()
         .flatten()
         .filter_map(Value::as_str)
         .take(200)
-        .collect();
+    {
+        if shop_may(ctx, kind, id).await? {
+            ids.push(id);
+        }
+    }
     let mut m = Map::new();
     if ids.is_empty() {
         return Ok(json!({ "counts": m }));
