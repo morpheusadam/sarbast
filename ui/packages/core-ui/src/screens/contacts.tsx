@@ -1148,10 +1148,10 @@ export function ContactsScreen() {
 }
 
 /** Invoices, receipts and payments of one party. */
-function usePartyDocuments(partyId: string) {
-  const sales = useCoreQuery("core.invoice.list", { kind: "sale" });
-  const purchases = useCoreQuery("core.invoice.list", { kind: "purchase" });
-  const payments = useCoreQuery("core.money.list", {});
+function usePartyDocuments(partyId: string, enabled = true) {
+  const sales = useCoreQuery("core.invoice.list", { kind: "sale" }, enabled);
+  const purchases = useCoreQuery("core.invoice.list", { kind: "purchase" }, enabled);
+  const payments = useCoreQuery("core.money.list", {}, enabled);
   const queries = [sales, purchases, payments];
   const failed = queries.find((q) => q.error)?.error;
 
@@ -1178,7 +1178,11 @@ function AccountStatus({ party }: { party: Party }) {
   const t = useT();
   const fmt = useFormat();
   const money = useMoney();
-  const { rows } = usePartyDocuments(party.id);
+  // the shop asks the server for the two figures; the other editions count their whole lists
+  const shop = useShop();
+  const { rows } = usePartyDocuments(party.id, !shop);
+  const newest = useCoreQuery("core.party.documents", { id: party.id, limit: 1 }, shop).data;
+  const waiting = useCoreQuery("core.party.documents", { id: party.id, status: "draft", limit: 1 }, shop).data;
   const cheques = useCoreQuery("core.cheque.list", {}).data ?? [];
   const plans = useCoreQuery("core.instalment.list", {}).data ?? [];
   const dueAll = useCoreQuery("core.instalment.due", {
@@ -1188,8 +1192,10 @@ function AccountStatus({ party }: { party: Party }) {
   }).data;
   const nextDue = [...(dueAll?.overdue ?? []), ...(dueAll?.upcoming ?? [])][0];
 
-  const last = rows.reduce<(typeof rows)[number] | null>((a, b) => (!a || b.date > a.date ? b : a), null);
-  const drafts = rows.filter((r) => r.status === "draft").length;
+  const last = shop
+    ? (newest?.rows[0] ?? null)
+    : rows.reduce<(typeof rows)[number] | null>((a, b) => (!a || b.date > a.date ? b : a), null);
+  const drafts = shop ? (waiting?.total ?? 0) : rows.filter((r) => r.status === "draft").length;
   // The cheque list carries the party by name only.
   const pending = cheques.filter(
     (c) => c.party_name === party.name && ["on_hand", "deposited", "issued"].includes(c.status),

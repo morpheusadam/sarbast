@@ -4,8 +4,7 @@ use std::collections::HashMap;
 
 use rust_decimal::Decimal;
 use sarbast_party::util::{
-    base_unit_code, date_input, dec_input, dec_of, dec_str, field_err, int_str, money, next_code,
-    text,
+    base_unit_code, date_input, dec_input, dec_of, dec_str, field_err, int_str, money, text,
 };
 use sarbast_posting::errors::map_store;
 use sarbast_posting::{sql, st};
@@ -204,7 +203,7 @@ pub(crate) fn drop_cost(item: &mut Value) {
 pub async fn list(ctx: &Ctx, _input: Value) -> Result<Value> {
     let unit = base_unit_code(ctx).await?;
     let stock = on_hand_all(ctx).await?;
-    let items = st::list_all(ctx, "stock", "item", None, &["code"]).await?;
+    let items = sql::all_in_order(ctx, "stock", "item", None, "code").await?;
     let out: Vec<Value> = items
         .iter()
         .map(|r| {
@@ -468,8 +467,7 @@ pub async fn insert(ctx: &Ctx, it: &NewItem) -> Result<Record> {
         };
     }
     for _ in 0..5 {
-        let all = st::list_all(ctx, "stock", "item", None, &[]).await?;
-        let code = next_code("IT-", 3, all.iter().filter_map(|r| st::str_of(r, "code")));
+        let code = sql::next_code(ctx, "stock", "item", "IT-", 3).await?;
         match st::create(
             ctx,
             "stock",

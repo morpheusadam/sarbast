@@ -36,7 +36,14 @@ function NewPlanDialog({ planned, onClose }: { planned: ReadonlySet<string>; onC
   const t = useT();
   const toast = useToast();
   const money = useMoney();
-  const sales = useCoreQuery("core.invoice.list", { kind: "sale" });
+  const shop = useShop();
+  // the shop asks the server for the unsettled sales instead of loading every invoice it ever made
+  const openSales = useCoreQuery(
+    "core.invoice.page",
+    { kind: "sale", status: "posted", pay: "open", limit: 200 },
+    shop,
+  );
+  const allSales = useCoreQuery("core.invoice.list", { kind: "sale" }, !shop);
   const save = useCoreMutation("core.instalment.create");
   const errors = useFieldErrors(save.error);
   const [invoice, setInvoice] = useState("");
@@ -51,7 +58,9 @@ function NewPlanDialog({ planned, onClose }: { planned: ReadonlySet<string>; onC
   const [period, setPeriod] = useState<InstalmentPeriod>("days");
   const [cheques, setCheques] = useState("");
   const [tried, setTried] = useState(false);
-  const open = (sales.data ?? []).filter((i) => i.status === "posted" && i.pay_status !== "paid" && !planned.has(i.id));
+  const open = ((shop ? openSales.data?.rows : allSales.data) ?? []).filter(
+    (i) => i.status === "posted" && i.pay_status !== "paid" && !planned.has(i.id),
+  );
   const options = open.map((i) => ({
     value: i.id,
     label: `${i.number} · ${i.party_name} · ${money.full({ unit: i.total.unit, minor: intStr(String(BigInt(i.total.minor) - BigInt(i.paid.minor))) })}`,

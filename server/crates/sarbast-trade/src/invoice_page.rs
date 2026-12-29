@@ -85,11 +85,20 @@ pub async fn page(ctx: &Ctx, input: Value) -> Result<Value> {
     };
     let inv = sql::table(ctx, APP, "invoice")?;
     let parties = sql::table(ctx, "party", "party")?;
+    let party = in_uuid(&input, "party_id")
+        .map(|p| p.to_string())
+        .unwrap_or_default();
+    // said as a condition of its own only when asked for, so the party index serves it
+    let one = if party.is_empty() {
+        "and $2 = ''"
+    } else {
+        "and i.party = $2::uuid"
+    };
     let from = format!(
         "from {inv} i left join {parties} p on p.id = i.party \
          where i.archived_at is null and i.replaced_by is null \
            and ($1 = '' or i.kind = $1) \
-           and ($2 = '' or i.party::text = $2) \
+           {one} \
            and ($3 = '' and i.state <> 'void' or i.state = $3) \
            and ($4 = '' or i.\"date\" >= nullif($4, '')::date) \
            and ($5 = '' or i.\"date\" <= nullif($5, '')::date) \
@@ -99,9 +108,6 @@ pub async fn page(ctx: &Ctx, input: Value) -> Result<Value> {
         name = folded("p.name"),
         notes = folded("i.notes"),
     );
-    let party = in_uuid(&input, "party_id")
-        .map(|p| p.to_string())
-        .unwrap_or_default();
     let search = in_str(&input, "search")
         .map(|s| {
             let s = plain(s)

@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use rust_decimal::Decimal;
 use sarbast_party::util::{base_unit_code, field_err, money, next_code, text};
 use sarbast_posting::errors::map_store;
-use sarbast_posting::st;
+use sarbast_posting::{sql, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use sotun_types::Result;
@@ -20,13 +20,16 @@ use crate::moves::{id_input, main_warehouse, value_of};
 pub async fn list(ctx: &Ctx, _input: Value) -> Result<Value> {
     let main = main_warehouse(ctx).await?;
     let unit = base_unit_code(ctx).await?;
-    let costs: HashMap<Uuid, i128> = st::list_all(ctx, "stock", "item", None, &[])
+    let levels = levels_all(ctx).await?;
+    // only the goods that are on a shelf need their cost
+    let held = levels.iter().map(|l| l.0).collect::<Vec<_>>();
+    let costs: HashMap<Uuid, i128> = sql::column_of(ctx, "stock", "item", "cost_minor", &held)
         .await?
-        .iter()
-        .filter_map(|r| Some((st::id_of(r).ok()?, st::minor_of(r, "cost_minor"))))
+        .into_iter()
+        .map(|(id, n)| (id, n.split('.').next().unwrap_or("").parse().unwrap_or(0)))
         .collect();
     let mut totals: HashMap<Uuid, (usize, i128)> = HashMap::new();
-    for (item, place, qty) in levels_all(ctx).await? {
+    for (item, place, qty) in levels {
         let t = totals.entry(place).or_default();
         t.0 += 1;
         let value = value_of(qty.abs(), costs.get(&item).copied().unwrap_or(0));

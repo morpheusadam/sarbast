@@ -12,7 +12,7 @@ import {
   matchesText,
 } from "@sarbast/ui-kit";
 import { useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   Calculator,
   CircleHelp,
@@ -138,19 +138,34 @@ export function CommandPalette() {
   }, [registry, t, navigate, theme, setTheme, locale]);
 
   const q = query.trim();
-  // TP-166: with text typed, also search parties and items (phone, code, barcode).
+  // TP-249: "#code" looks up a party or item by its code only (Tahesab-style quick search).
+  const byCode = q.startsWith("#");
+  const needle = byCode ? q.slice(1).trim() : q;
+  // TP-166: with text typed, also search parties and items (phone, code, barcode). The server
+  // searches: the whole catalogue and every contact are too much to fetch for a few rows.
   const client = useCoreClient();
-  const parties = useQuery({ ...capQuery(client, "core.party.list", { kind: "all" }), enabled: open && q.length > 0 });
-  const stock = useQuery({ ...capQuery(client, "core.item.list", {}), enabled: open && q.length > 0 });
+  const searching = open && needle.length > 0;
+  const parties = useQuery({
+    ...capQuery(client, "core.party.search", { q: needle, limit: 20 }),
+    enabled: searching,
+    placeholderData: keepPreviousData,
+  });
+  const stock = useQuery({
+    ...capQuery(client, "core.item.query", {
+      search: needle,
+      page_size: 20,
+      visibility: "all",
+      sort: byCode ? "code" : "name",
+    }),
+    enabled: searching,
+    placeholderData: keepPreviousData,
+  });
   // TP-166: documents are found by number or party name; an exact number also asks the server (old documents).
   const docs = useQuery({ ...capQuery(client, "core.document.list", {}), enabled: open && q.length > 0 });
   const docByNo = useQuery({
     ...capQuery(client, "core.document.list", { number: q }),
     enabled: open && q.length > 1 && !q.startsWith("#"),
   });
-  // TP-249: "#code" looks up a party or item by its code only (Tahesab-style quick search).
-  const byCode = q.startsWith("#");
-  const needle = byCode ? q.slice(1).trim() : q;
   const found = useMemo<PaletteEntry[]>(() => {
     if (!needle) return [];
     const hit = (code: string | undefined, ...f: (string | undefined)[]) =>
@@ -158,7 +173,7 @@ export function CommandPalette() {
         ? !!code && code.toLowerCase().startsWith(needle.toLowerCase())
         : [code, ...f].some((v) => v && matchesText(v, needle));
     return [
-      ...(parties.data ?? [])
+      ...(parties.data?.items ?? [])
         .filter((x) => hit(x.code, x.name, x.phone))
         .slice(0, 6)
         .map((x) => ({
@@ -168,7 +183,7 @@ export function CommandPalette() {
           icon: User,
           run: () => void navigate({ href: `/contacts/${x.id}` }),
         })),
-      ...(stock.data ?? [])
+      ...(stock.data?.rows ?? [])
         .filter((x) => hit(x.code, x.name, x.barcode))
         .slice(0, 6)
         .map((x) => ({

@@ -120,14 +120,11 @@ async fn shown(ctx: &Ctx, rows: &[Found], base: &str) -> Result<Vec<Value>> {
         .filter_map(|r| r.item.map(|i| i.to_string()))
         .collect();
     let mut items = HashMap::new();
-    if !wanted.is_empty() {
-        let filter = json!({ "id": { "in": wanted } });
-        for i in st::list_all(ctx, "stock", "item", Some(filter), &[]).await? {
-            items.insert(
-                st::id_of(&i)?,
-                st::str_of(&i, "name").unwrap_or("").to_string(),
-            );
-        }
+    for i in st::list_in(ctx, "stock", "item", "id", wanted).await? {
+        items.insert(
+            st::id_of(&i)?,
+            st::str_of(&i, "name").unwrap_or("").to_string(),
+        );
     }
     let mut units = Units::default();
     let mut out = Vec::with_capacity(rows.len());

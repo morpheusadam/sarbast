@@ -128,7 +128,7 @@ export function ShopLabelsScreen() {
   const errorText = useErrorText();
   const address = useSearch({ strict: false }) as { items?: string };
   const list = useCoreQuery("core.item.list", {});
-  const purchases = useCoreQuery("core.invoice.list", { kind: "purchase" });
+  const purchases = useCoreQuery("core.invoice.page", { kind: "purchase", limit: 200 });
   const assign = useCoreMutation("core.barcode.assign");
   const [copies, setCopies] = useState<ReadonlyMap<string, number>>(
     () =>
@@ -222,14 +222,14 @@ export function ShopLabelsScreen() {
               ))}
             </ul>
           ) : null}
-          {purchases.data?.length ? (
+          {purchases.data?.rows.length ? (
             <SelectField
               searchable
               label={t("core.label.from_purchase")}
               placeholder={t("core.label.pick_purchase")}
               value={purchase}
               onChange={setPurchase}
-              options={purchases.data.slice(0, 200).map((p) => ({
+              options={purchases.data.rows.map((p) => ({
                 value: p.id,
                 label: `${p.number} · ${p.party_name} · ${fmt.date(p.date)}`,
               }))}

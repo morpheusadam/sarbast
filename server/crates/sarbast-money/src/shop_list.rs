@@ -158,11 +158,7 @@ pub async fn page(ctx: &Ctx, input: &Value) -> Result<Value> {
     };
     let mut records = HashMap::new();
     for (model, ids) in [("payment", ids_of(false)), ("transfer", ids_of(true))] {
-        if ids.is_empty() {
-            continue;
-        }
-        let filter = json!({ "id": { "in": ids } });
-        for r in st::list_all(ctx, APP, model, Some(filter), &[]).await? {
+        for r in st::list_in(ctx, APP, model, "id", ids).await? {
             records.insert(st::id_of(&r)?, r);
         }
     }
@@ -184,12 +180,8 @@ pub async fn page(ctx: &Ctx, input: &Value) -> Result<Value> {
     };
     let owners: Vec<String> = found.iter().map(|f| owner(&f.0).to_string()).collect();
     let mut cheques = HashMap::new();
-    if !owners.is_empty() {
-        let filter = json!({ "or": [
-            { "payment": { "in": owners } },
-            { "endorse_payment": { "in": owners } }
-        ] });
-        for c in st::list_all(ctx, APP, "cheque", Some(filter), &[]).await? {
+    for field in ["payment", "endorse_payment"] {
+        for c in st::list_in(ctx, APP, "cheque", field, owners.clone()).await? {
             for k in ["payment", "endorse_payment"] {
                 if let Some(p) = st::uuid_of(&c, k) {
                     cheques.insert(p, c.clone());
@@ -207,15 +199,12 @@ pub async fn page(ctx: &Ctx, input: &Value) -> Result<Value> {
         .into_iter()
         .collect();
     let mut split: HashMap<String, (i128, Vec<Uuid>)> = HashMap::new();
-    if !batches.is_empty() {
-        let filter = json!({ "batch": { "in": batches } });
-        for r in st::list_all(ctx, APP, "payment", Some(filter), &[]).await? {
-            let e = split
-                .entry(st::str_of(&r, "batch").unwrap_or("").to_string())
-                .or_default();
-            e.0 += st::minor_of(&r, "amount_minor");
-            e.1.extend(st::uuid_of(&r, "invoice"));
-        }
+    for r in st::list_in(ctx, APP, "payment", "batch", batches).await? {
+        let e = split
+            .entry(st::str_of(&r, "batch").unwrap_or("").to_string())
+            .or_default();
+        e.0 += st::minor_of(&r, "amount_minor");
+        e.1.extend(st::uuid_of(&r, "invoice"));
     }
 
     let mut units = Units::default();

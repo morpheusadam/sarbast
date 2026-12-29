@@ -350,7 +350,11 @@ pub fn age_buckets(balance: i128, debits: &[(i32, i128)]) -> [i128; 4] {
 async fn cheque_status(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<Value> {
     let recs = st::list_all(ctx, "money", "cheque", None, &["due_date", "number"]).await?;
     let (mut rows, mut total) = (Vec::new(), 0i128);
-    let mut names: HashMap<Uuid, String> = HashMap::new();
+    let who: Vec<Uuid> = recs
+        .iter()
+        .filter_map(|r| st::uuid_of(r, "party"))
+        .collect();
+    let names = sql::column_of(ctx, "party", "party", "name", &who).await?;
     let mut units: HashMap<Uuid, String> = HashMap::new();
     for r in &recs {
         let due = st::str_of(r, "due_date").unwrap_or("");
@@ -359,21 +363,9 @@ async fn cheque_status(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<Va
         if !bounced && (due < from || due > to) {
             continue;
         }
-        let party = match st::uuid_of(r, "party") {
-            Some(id) => match names.get(&id) {
-                Some(n) => n.clone(),
-                None => {
-                    let n = st::get(ctx, "party", "party", id)
-                        .await
-                        .ok()
-                        .and_then(|p| st::str_of(&p, "name").map(str::to_string))
-                        .unwrap_or_default();
-                    names.insert(id, n.clone());
-                    n
-                }
-            },
-            None => String::new(),
-        };
+        let party = st::uuid_of(r, "party")
+            .and_then(|id| names.get(&id).cloned())
+            .unwrap_or_default();
         let code = match st::uuid_of(r, "unit") {
             Some(u) => match units.get(&u) {
                 Some(c) => c.clone(),
@@ -780,35 +772,37 @@ async fn aged(ctx: &Ctx, unit: &str, to: &str) -> Result<Value> {
     let jl = sql::table(ctx, "ledger", "journal_line")?;
     let je = sql::table(ctx, "ledger", "journal_entry")?;
     let acc = sql::table(ctx, "ledger", "account")?;
+    let pt = sql::table(ctx, "party", "party")?;
     // an entry and its mirror cancel out, so neither ages anything
     let q = format!(
-        "select l.party, ($1::date - e.\"date\"::date) as age, \
-                l.base_debit_minor::text as d, l.base_credit_minor::text as c \
+        "select l.party, ($1::date - e.\"date\"::date) as age, max(p.name) as name, \
+                coalesce(sum(l.base_debit_minor) filter (where l.base_debit_minor > 0), 0)::text as d, \
+                coalesce(sum(l.base_debit_minor - l.base_credit_minor), 0)::text as n \
          from {jl} l join {je} e on e.id = l.entry join {acc} a on a.id = l.account \
+         left join {pt} p on p.id = l.party \
          where l.party is not null and l.archived_at is null and e.archived_at is null \
            and a.system_key = 'ar' and e.state in {states} and e.\"date\" <= $1::date \
            and e.reverses is null \
            and not exists (select 1 from {je} m where m.reverses = e.id \
                  and m.archived_at is null and m.\"date\" <= $1::date) \
-         order by age",
+         group by l.party, age order by age",
         states = sql::COUNTED_STATES
     );
-    let mut parties: HashMap<Uuid, (i128, Vec<(i32, i128)>)> = HashMap::new();
+    let mut parties: HashMap<Uuid, (String, i128, Vec<(i32, i128)>)> = HashMap::new();
     for r in fetch(ctx, q, &[to]).await? {
-        let (d, c) = (int(r.get("d")), int(r.get("c")));
+        let d = int(r.get("d"));
         let p = parties.entry(r.get("party")).or_default();
-        p.0 += d - c;
+        p.0 = r.get::<Option<String>, _>("name").unwrap_or_default();
+        p.1 += int(r.get("n"));
         if d > 0 {
-            p.1.push((r.get("age"), d));
+            p.2.push((r.get("age"), d));
         }
     }
     let mut list = Vec::new();
-    for (id, (balance, debits)) in parties {
+    for (name, balance, debits) in parties.into_values() {
         if balance <= 0 {
             continue;
         }
-        let rec = st::get(ctx, "party", "party", id).await?;
-        let name = st::str_of(&rec, "name").unwrap_or("").to_string();
         list.push((name, balance, age_buckets(balance, &debits)));
     }
     list.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));

@@ -6,7 +6,7 @@ use rust_decimal::Decimal;
 use sarbast_party::util::{date_input, dec_input, dec_str, field_err, text};
 use sarbast_posting::errors::map_store;
 use sarbast_posting::posting::check_open;
-use sarbast_posting::{numbering, st};
+use sarbast_posting::{numbering, sql, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use sotun_store::Record;
@@ -23,7 +23,12 @@ use crate::moves::{
 pub async fn list(ctx: &Ctx, _input: Value) -> Result<Value> {
     let sort = ["-date", "-number"];
     let rows = st::list_all(ctx, "stock", "stock_transfer", None, &sort).await?;
-    let (places, items) = (names(ctx, "warehouse").await?, names(ctx, "item").await?);
+    let moved: Vec<Uuid> = rows
+        .iter()
+        .flat_map(|r| lines_of(r).into_iter().map(|l| l.0))
+        .collect();
+    let items = sql::column_of(ctx, "stock", "item", "name", &moved).await?;
+    let places = names(ctx, "warehouse").await?;
     rows.iter()
         .map(|r| {
             let place = |k: &str| st::uuid_of(r, k).unwrap_or_default();

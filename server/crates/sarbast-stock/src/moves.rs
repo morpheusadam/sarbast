@@ -13,7 +13,7 @@ use rust_decimal::prelude::ToPrimitive;
 use sarbast_party::util::{dec_of, dec_str, field_err, text};
 use sarbast_posting::num::div_round_decimal;
 use sarbast_posting::records::{self, STOCK_ITEM, STOCK_MOVE};
-use sarbast_posting::{Code, Mode, st};
+use sarbast_posting::{Code, Mode, sql, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use sotun_store::Record;
@@ -349,7 +349,13 @@ pub async fn recent(ctx: &Ctx, input: Value) -> Result<Value> {
         st::list_all(ctx, "stock", "stock_move", Some(f), &sort).await?
     };
     moves.truncate(limit);
-    let (items, places) = (names(ctx, "item").await?, names(ctx, "warehouse").await?);
+    // the names of the goods on these rows only, not of the whole catalogue
+    let ids: Vec<Uuid> = moves
+        .iter()
+        .filter_map(|r| st::uuid_of(r, "item"))
+        .collect();
+    let items = sql::column_of(ctx, "stock", "item", "name", &ids).await?;
+    let places = names(ctx, "warehouse").await?;
     let of = |m: &HashMap<Uuid, String>, id: Option<Uuid>| {
         id.and_then(|i| m.get(&i)).cloned().unwrap_or_default()
     };

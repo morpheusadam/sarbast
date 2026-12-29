@@ -86,10 +86,14 @@ pub async fn home(ctx: &Ctx) -> Result<Value> {
         .filter(|n| !n.is_empty())
         .unwrap_or_else(|| sarbast_ledger::documents::short_user(me));
     let balances = sums(ctx, None, Some(&util::fmt_date(d))).await?;
-    let recent: Vec<Value> = match sarbast_ledger::documents::list(ctx, "").await? {
-        Value::Array(a) => a.into_iter().take(RECENT).collect(),
+    let recent: Vec<Value> = match sarbast_ledger::documents::newest(ctx, "", RECENT as i64).await?
+    {
+        Value::Array(a) => a,
         _ => vec![],
     };
+    // the money accounts out of the balances already added up, not a second pass over the books
+    let money = util::money_accounts(ctx, false).await?;
+    let cash = total(&balances, |a| money.contains(&a.id));
     let tasks: Vec<Value> = crate::inbox::items(ctx)
         .await?
         .into_iter()
@@ -108,7 +112,7 @@ pub async fn home(ctx: &Ctx) -> Result<Value> {
         "open_documents": util::draft_count(ctx).await?.to_string(),
         "sales_today": util::money(&unit, revenue(ctx, d, d).await?),
         "sales_today_count": sales_count(ctx, d).await?.to_string(),
-        "cash_on_hand": util::money(&unit, money_on_hand(ctx, d, false).await?),
+        "cash_on_hand": util::money(&unit, cash),
         "receivables_due": util::money(&unit, keyed(&balances, "ar")),
         "recent": recent,
         "tasks": tasks,

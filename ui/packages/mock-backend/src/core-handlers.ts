@@ -1812,8 +1812,9 @@ export function coreHandlers(store: Store): CoreHandlers {
       };
     },
     "core.party.foreign_balances": () => [],
-    "core.party.list": ({ kind, all, staff, role }) =>
+    "core.party.list": ({ kind, all, staff, role, born }) =>
       store.parties.filter((p) => {
+        if (born && !p.profile?.birth_date) return false;
         if (!all && !p.active) return false;
         if (role && !(p.roles ?? []).includes(role)) return false;
         if (!kind || kind === "all") return staff === true || (p.kind !== "employee" && p.kind !== "other");

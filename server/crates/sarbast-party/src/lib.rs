@@ -74,7 +74,7 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::query(
                 "sb_party.party.list",
                 "List parties",
-                strict(&["kind", "all", "staff", "role"]),
+                strict(&["kind", "all", "staff", "role", "born"]),
             )
             .describe(
                 "Parties of a kind (customer, supplier, both, employee or all) with their balance.",
