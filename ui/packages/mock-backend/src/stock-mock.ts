@@ -44,7 +44,7 @@ export function itemExtras(input: Partial<ItemInput>, item?: Item): Partial<Item
 }
 
 const key = (warehouse: string, item: string) => `${warehouse}:${item}`;
-const mainOf = (store: Store) => store.warehouses.find((w) => w.is_default) as Warehouse;
+export const mainOf = (store: Store) => store.warehouses.find((w) => w.is_default) as Warehouse;
 
 /** Stock per warehouse: the default one holds whatever the others do not. */
 function at(store: Store, warehouse: string, item: Item): DecStr {
@@ -54,7 +54,7 @@ function at(store: Store, warehouse: string, item: Item): DecStr {
     .reduce<DecStr>((left, w) => decStr(decSub(left, store.levels.get(key(w.id, item.id)) ?? "0")), item.on_hand);
 }
 
-function move(store: Store, item: Item, warehouse: string, kind: StockMove["kind"], by: string, doc: string) {
+export function move(store: Store, item: Item, warehouse: string, kind: StockMove["kind"], by: string, doc: string) {
   const qty = decStr(by);
   if (kind !== "transfer") item.on_hand = decStr(decAdd(item.on_hand, qty));
   if (warehouse !== mainOf(store).id)

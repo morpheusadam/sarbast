@@ -212,7 +212,7 @@ export function NumberInput({
     if (e.defaultPrevented) return;
     if (e.key === "Enter") {
       commitDraft();
-      if (e.currentTarget && focusNextField(e.currentTarget)) e.preventDefault();
+      if (!e.ctrlKey && !e.metaKey && e.currentTarget && focusNextField(e.currentTarget)) e.preventDefault();
     } else if (e.key === "Escape") {
       if (draft !== null || value !== startValue.current) {
         e.preventDefault();
@@ -391,7 +391,8 @@ export function SuggestInput({
       }
     } else if (e.key === "Enter") {
       remember();
-      if (focusNextField(e.currentTarget)) e.preventDefault();
+      // Ctrl+Enter belongs to the form: it saves from any field
+      if (!e.ctrlKey && !e.metaKey && focusNextField(e.currentTarget)) e.preventDefault();
     } else if (e.key === "F2") {
       e.preventDefault();
       e.stopPropagation();

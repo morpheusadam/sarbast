@@ -2,7 +2,7 @@ import type { Item } from "@sarbast/client-core";
 import { useT } from "@sarbast/i18n";
 import { Button, Input, loadScanLayout, resolveScan, type ScanResult, WedgeDetector } from "@sarbast/ui-kit";
 import { Camera, CameraOff, ScanBarcode } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { CameraScan } from "./camera-scan";
 
 export type ScanFound = Extract<ScanResult<Item>, { type: "found" }>;
@@ -20,10 +20,13 @@ export function ScanBox({
   items,
   onFound,
   onCreate,
+  codesRef,
 }: {
   items: readonly Item[];
   onFound: (found: ScanFound) => void;
   onCreate: (barcode: string) => void;
+  /** The screen's own search box takes the codes and hands them over here, so no second box is shown. */
+  codesRef?: RefObject<((code: string) => void) | null>;
 }) {
   const t = useT();
   const [text, setText] = useState("");
@@ -50,6 +53,10 @@ export function ScanBox({
   }, []);
 
   useEffect(() => {
+    if (codesRef) codesRef.current = handle;
+  }, [codesRef, handle]);
+
+  useEffect(() => {
     const wedge = new WedgeDetector();
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || isEditable(e.target)) {
@@ -68,7 +75,7 @@ export function ScanBox({
 
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="scan-box">
-      <div className="relative">
+      <div className={codesRef ? "hidden" : "relative"}>
         <ScanBarcode
           aria-hidden
           className="pointer-events-none absolute start-2 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"

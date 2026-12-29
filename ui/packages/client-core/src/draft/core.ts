@@ -624,6 +624,16 @@ export interface InvoiceLine {
   seller_id?: string | null;
   seller_name?: string | null;
   has_photo?: boolean;
+  /** What was typed when the line has no item, or the item's own description. */
+  description?: string | null;
+  warehouse_id?: string | null;
+  warehouse_name?: string | null;
+  tax?: Money;
+  tax_rate?: DecStr | null;
+  /** The line in the currency the invoice is owed in. */
+  doc_total?: Money | null;
+  /** The line as it was typed: what the edit form and a copy start from. */
+  input?: InvoiceDraftLine;
 }
 
 export interface SettlementSplit {
@@ -660,6 +670,29 @@ export interface InvoiceSummary {
   delivered_date?: string;
   /** Who took the goods (TP-311). */
   receiver_name?: string | null;
+  /** How many times a posted invoice was edited. */
+  edits?: number;
+  /** Total and paid in the document currency, when the invoice is owed in it. */
+  doc_total?: Money;
+  paid_doc?: Money | null;
+}
+
+/** One page of invoices, found and summed by the server. */
+export interface InvoicePageQuery {
+  kind?: InvoiceKind;
+  party_id?: string;
+  status?: DocStatus;
+  pay?: PayStatus | "open" | "overdue";
+  search?: string;
+  from?: IsoDate;
+  to?: IsoDate;
+  limit?: number;
+  offset?: number;
+}
+export interface InvoicePage {
+  rows: InvoiceSummary[];
+  count: number;
+  totals: { total: Money; paid: Money; open: Money };
 }
 
 export interface InvoicePayment {
@@ -668,6 +701,7 @@ export interface InvoicePayment {
   date: IsoDate;
   method: PayMethod;
   amount: Money;
+  reference?: string;
 }
 
 export interface Invoice extends InvoiceSummary {
@@ -683,8 +717,18 @@ export interface Invoice extends InvoiceSummary {
   rate?: string | null;
   rate_source?: string | null;
   rate_at?: string | null;
-  /** The invoice total in `doc_unit`. */
-  doc_total?: Money;
+  /** The customer owes `doc_total` in this currency, whatever the rate does later. */
+  owed_unit?: string | null;
+  doc_subtotal?: Money;
+  doc_discount?: Money;
+  doc_tax?: Money;
+  warehouse_id?: string | null;
+  warehouse_name?: string | null;
+  /** The whole-invoice discount as typed; it is already inside the lines' discounts. */
+  spread_minor?: IntStr | null;
+  /** The version this one replaced, and the one that replaced it. */
+  replaces?: string | null;
+  replaced_by?: string | null;
   /** The invoice this return takes back. */
   return_of?: { id: string; number: string } | null;
   /** Returns of this invoice that are not void. */
@@ -694,7 +738,15 @@ export interface Invoice extends InvoiceSummary {
 }
 
 export interface InvoiceDraftLine {
+  /** Empty when the line is only words (`description`). */
   item_id: string;
+  description?: string;
+  warehouse_id?: string;
+  tax_rate?: DecStr;
+  /** true: `qty` and `unit_price_minor` are per pack. */
+  pack?: boolean;
+  pack_size?: DecStr;
+  pack_label?: string;
   qty: DecStr;
   unit_price_minor: IntStr;
   discount_minor: IntStr;
@@ -733,7 +785,24 @@ export interface InvoiceDraft {
   live_rate?: boolean;
   /** The user accepted a stale table rate. */
   accept_stale?: boolean;
+  /** Nobody is named: the invoice must be paid in full. */
+  walk_in?: boolean;
+  warehouse_id?: string;
+  /** One discount on the whole invoice, shared over the lines. */
+  discount_minor?: IntStr;
+  /** Prices are in `doc_unit` and the debt is kept in it. */
+  owed_in_doc?: boolean;
+  /** Edit: the posted or draft invoice this one takes the place of. */
+  replaces?: string;
+  /** What is paid at the counter, saved together with the invoice. */
+  payments?: InvoiceTender[];
 }
+
+/** A payment told on the invoice itself. */
+export type InvoiceTender = Omit<PaymentInput, "kind" | "party_id" | "invoice_id" | "date" | "reference"> & {
+  reference?: string;
+  date?: IsoDate;
+};
 
 export interface MoneyAccount {
   id: string;
@@ -927,6 +996,9 @@ export interface PaymentInput {
   rate_at?: string;
   /** true: the server fetches the rate from `rate_source` now and freezes it on the document. */
   live_rate?: boolean;
+  /** Money taken in one currency for a debt kept in another, and the rate between them. */
+  settle_unit?: string;
+  settle_rate?: string;
 }
 
 /** One posted entry with its lines, as the document detail shows it. */
@@ -1390,6 +1462,7 @@ export type SystemNameKey =
   | "general_expense"
   | "other_income"
   | "fx_gain_loss"
+  | "walk_in_customer"
   | "gold_profit"
   | "gold_sales_discount"
   | "gold_stock"
@@ -2103,15 +2176,16 @@ export interface CoreCapabilityTable {
   "core.stocktransfer.save": CapabilitySpec<StockTransferInput, { id: string; number: string }>;
   "core.stocktransfer.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "core.invoice.list": CapabilitySpec<{ kind: InvoiceKind }, InvoiceSummary[]>;
+  "core.invoice.page": CapabilitySpec<InvoicePageQuery, InvoicePage>;
   "core.invoice.get": CapabilitySpec<{ id: string }, Invoice>;
   "core.invoice.save": CapabilitySpec<InvoiceDraft, Done>;
-  "core.invoice.void": CapabilitySpec<{ id: string; reason?: string }, Done>;
+  "core.invoice.void": CapabilitySpec<{ id: string; reason?: string; with_payments?: boolean }, Done>;
   /** Posts a draft (proforma); returns a posted, unpaid invoice to a new draft. */
   "core.invoice.deliver": CapabilitySpec<{ id: string; date?: IsoDate }, Done>;
   "core.invoice.set_receiver": CapabilitySpec<{ id: string; name: string }, Done>;
   /** Changes the notes of an invoice in any state (TP-094); no accounting effect. */
   "core.invoice.describe": CapabilitySpec<{ id: string; notes: string }, { ok: boolean }>;
-  "core.invoice.convert": CapabilitySpec<{ id: string; over_limit_ok?: boolean }, Done>;
+  "core.invoice.convert": CapabilitySpec<{ id: string; over_limit_ok?: boolean; payments?: InvoiceTender[] }, Done>;
   "core.money.accounts": CapabilitySpec<{ all?: boolean }, MoneyAccount[]>;
   "core.money.account_save": CapabilitySpec<CashAccountInput, { id: string }>;
   "core.bank.list": CapabilitySpec<{ all?: boolean }, Bank[]>;

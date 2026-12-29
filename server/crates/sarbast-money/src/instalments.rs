@@ -163,7 +163,7 @@ pub async fn create(ctx: &Ctx, input: &Value) -> Result<Value> {
     }
     let base = base_unit(ctx).await?;
     let unit = st::uuid_of(&inv, "unit").or(base);
-    if unit != base {
+    if unit != base || st::uuid_of(&inv, "owed_unit").is_some() {
         return Err(bad(
             "invoice_id",
             "money.unit_mismatch",

@@ -3,6 +3,7 @@
  *
  * UI capability ids (docs/DECISIONS.md, "Capability ownership"):
  *   - core.invoice.list
+ *   - core.invoice.page
  *   - core.invoice.line_photo
  *   - core.invoice.set_line_photo
  *   - core.invoice.get
@@ -30,6 +31,7 @@ export const adapters: AdapterMap = {
   "core.einvoice.events": (input, api) => api.cap("sb_trade.einvoice.events", input),
   "core.einvoice.payload": (input, api) => api.cap("sb_trade.einvoice.payload", input),
   "core.invoice.list": (input, api) => api.cap("sb_trade.invoice.list", input ?? {}),
+  "core.invoice.page": (input, api) => api.cap("sb_trade.invoice.page", input ?? {}),
   "core.invoice.line_photo": (input, api) => api.cap("sb_trade.invoice.line_photo", input),
   "core.invoice.set_line_photo": (input, api) => api.cap("sb_trade.invoice.set_line_photo", input),
   "core.invoice.get": (input, api) => api.cap("sb_trade.invoice.get", input),

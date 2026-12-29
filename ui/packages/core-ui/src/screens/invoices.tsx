@@ -32,13 +32,39 @@ import {
 } from "@sarbast/ui-kit";
 import { useDraftTitle } from "@sarbast/sdk";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { Ban, Camera, FileCheck, FilePen, HandCoins, Plus, PackageCheck, Printer, Send, Undo2, X } from "lucide-react";
+import {
+  Ban,
+  Camera,
+  Copy,
+  FileCheck,
+  FilePen,
+  HandCoins,
+  Plus,
+  PackageCheck,
+  PenLine,
+  Printer,
+  Send,
+  Undo2,
+  X,
+} from "lucide-react";
 import { useEffect, useState } from "react";
-import { docStatusTone, iqdOf, payStatusTone, useCoreMutation, useCoreQuery, useErrorText, useMoney } from "../lib";
+import {
+  docStatusTone,
+  iqdOf,
+  payStatusTone,
+  useCoreMutation,
+  useCoreQuery,
+  useErrorText,
+  useMoney,
+  workingDate,
+} from "../lib";
 import { Facts, Panel, ReasonDialog, Screen } from "../ui";
 import { InvoiceForm } from "./invoice-entry";
 import { PrintSheet } from "./print";
 import { ReturnDialog } from "./return-dialog";
+import { useShop, warehouseName } from "../shop";
+import { ShopInvoiceEdit, ShopInvoiceNew } from "./shop-invoice";
+import { ShopInvoiceList } from "./shop-invoices";
 
 type Kind = "sale" | "purchase";
 const base = { sale: "/sales", purchase: "/purchases" } as const;
@@ -222,11 +248,19 @@ function InvoiceList({ kind }: { kind: Kind }) {
   );
 }
 
-export const SalesListScreen = () => <InvoiceList kind="sale" />;
-export const PurchasesListScreen = () => <InvoiceList kind="purchase" />;
+// the shop edition has its own list and form; the other editions keep theirs
+const ListOf = ({ kind }: { kind: Kind }) =>
+  useShop() ? <ShopInvoiceList kind={kind} /> : <InvoiceList kind={kind} />;
+const NewOf = ({ kind }: { kind: Kind }) => (useShop() ? <ShopInvoiceNew kind={kind} /> : <InvoiceForm kind={kind} />);
 
-export const SaleNewScreen = () => <InvoiceForm kind="sale" />;
-export const PurchaseNewScreen = () => <InvoiceForm kind="purchase" />;
+export const SalesListScreen = () => <ListOf kind="sale" />;
+export const PurchasesListScreen = () => <ListOf kind="purchase" />;
+
+export const SaleNewScreen = () => <NewOf kind="sale" />;
+export const PurchaseNewScreen = () => <NewOf kind="purchase" />;
+
+export const SaleEditScreen = () => <ShopInvoiceEdit kind="sale" />;
+export const PurchaseEditScreen = () => <ShopInvoiceEdit kind="purchase" />;
 
 const moadianTone = {
   accepted: "posted",
@@ -332,6 +366,9 @@ function InvoiceView({ kind }: { kind: Kind }) {
   const parties = useCoreQuery("core.party.list", { kind: "all" });
   const einvoice = useCoreQuery("core.einvoice.settings", {});
   const d = inv.data;
+  const shop = useShop();
+  const voidPayment = useCoreMutation("core.payment.void");
+  const [takeBack, setTakeBack] = useState<{ id: string; number: string } | null>(null);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       // with the preview already open, Ctrl+P is the browser's own print
@@ -390,6 +427,7 @@ function InvoiceView({ kind }: { kind: Kind }) {
             {d.delivery_pending && d.status !== "void" ? (
               <StatusChip tone="warning">{t("core.invoice.delivery_pending")}</StatusChip>
             ) : null}
+            {shop && d.edits ? <StatusChip tone="neutral">{t("core.shop.edited")}</StatusChip> : null}
           </span>
         ) : null
       }
@@ -401,6 +439,22 @@ function InvoiceView({ kind }: { kind: Kind }) {
               {t("core.invoice.print")}
               <Kbd className="max-md:hidden">{KEYS.print.label}</Kbd>
             </Button>
+            {shop && !isReturn && d.status !== "void" ? (
+              <Button variant="outline" render={<Link to={`${base[kind]}/${id}/edit`} />} data-testid="invoice-edit">
+                <PenLine aria-hidden />
+                {t("core.shop.edit")}
+              </Button>
+            ) : null}
+            {shop && !isReturn ? (
+              <Button
+                variant="outline"
+                render={<Link to={`${base[kind]}/new`} search={{ copy: id }} />}
+                data-testid="invoice-copy"
+              >
+                <Copy aria-hidden />
+                {t("core.shop.copy")}
+              </Button>
+            ) : null}
             {kind === "sale" && d.kind === "sale" && d.status === "posted" && einvoice.data?.available ? (
               <MoadianAction invoiceId={id} />
             ) : null}
@@ -518,6 +572,49 @@ function InvoiceView({ kind }: { kind: Kind }) {
                           ),
                         },
                       ]),
+                  ...(shop && d.warehouse_name
+                    ? [
+                        {
+                          label: t("core.shop.warehouse"),
+                          value: warehouseName({ name: d.warehouse_name }, t),
+                        },
+                      ]
+                    : []),
+                  ...(shop && d.owed_unit && d.doc_total
+                    ? [
+                        {
+                          label: t("core.shop.owed_in", { unit: fmt.currency(d.owed_unit) }),
+                          value: <bdi dir="ltr">{money.full(d.doc_total)}</bdi>,
+                        },
+                      ]
+                    : []),
+                  ...(shop && (d.replaces || d.replaced_by)
+                    ? [
+                        {
+                          label: t("core.shop.versions"),
+                          value: (
+                            <span className="flex flex-wrap gap-3">
+                              {(
+                                [
+                                  [d.replaces, "core.shop.version_before"],
+                                  [d.replaced_by, "core.shop.version_after"],
+                                ] as const
+                              ).map(([to, label]) =>
+                                to ? (
+                                  <Link
+                                    key={label}
+                                    to={`${base[kind]}/${to}`}
+                                    className="text-brand-text underline-offset-4 hover:underline"
+                                  >
+                                    {t(label)}
+                                  </Link>
+                                ) : null,
+                              )}
+                            </span>
+                          ),
+                        },
+                      ]
+                    : []),
                   ...(d.return_of
                     ? [
                         {
@@ -646,7 +743,21 @@ function InvoiceView({ kind }: { kind: Kind }) {
                         <span>
                           <bdi dir="ltr">{p.number}</bdi> · {fmt.date(p.date)} · {t(`core.method.${p.method}`)}
                         </span>
-                        <Amount value={money.amount(p.amount)} tone="profit" />
+                        <span className="flex items-center gap-1">
+                          <Amount value={money.amount(p.amount)} tone="profit" />
+                          {shop && d.status === "posted" ? (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={t("core.shop.payment_undo", { number: p.number })}
+                              title={t("core.shop.payment_undo", { number: p.number })}
+                              onClick={() => setTakeBack({ id: p.id, number: p.number })}
+                              data-testid="payment-undo"
+                            >
+                              <Undo2 aria-hidden />
+                            </Button>
+                          ) : null}
+                        </span>
                       </li>
                     ))}
                   </ul>
@@ -699,14 +810,16 @@ function InvoiceView({ kind }: { kind: Kind }) {
       {confirm ? (
         <ReasonDialog
           title={t("core.invoice.void_title")}
-          description={t("core.invoice.void_body")}
+          description={t(
+            shop && d && !decIsZero(d.paid.minor) ? "core.shop.void_with_payments" : "core.invoice.void_body",
+          )}
           submitLabel={t("core.invoice.void")}
           pending={voidIt.isPending}
           error={voidIt.error ? errorText(voidIt.error) : null}
           onClose={() => setConfirm(false)}
           onSubmit={(reason) =>
             voidIt.mutate(
-              { id, reason },
+              { id, reason, ...(shop ? { with_payments: true } : {}) },
               {
                 onSuccess: () => {
                   setConfirm(false);
@@ -716,6 +829,20 @@ function InvoiceView({ kind }: { kind: Kind }) {
             )
           }
           testId="invoice-void-dialog"
+        />
+      ) : null}
+      {takeBack ? (
+        <ReasonDialog
+          title={t("core.shop.payment_undo", { number: takeBack.number })}
+          description={t("core.shop.payment_undo_body")}
+          submitLabel={t("core.shop.payment_undo_ok")}
+          pending={voidPayment.isPending}
+          error={voidPayment.error ? errorText(voidPayment.error) : null}
+          onClose={() => setTakeBack(null)}
+          onSubmit={(reason) =>
+            voidPayment.mutate({ id: takeBack.id, date: workingDate(), reason }, { onSuccess: () => setTakeBack(null) })
+          }
+          testId="payment-undo-dialog"
         />
       ) : null}
       <Dialog open={reverting} onOpenChange={setReverting}>

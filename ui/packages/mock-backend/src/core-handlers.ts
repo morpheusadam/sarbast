@@ -25,6 +25,7 @@ import {
 import { aiHandlers } from "./ai-mock";
 import { excelImportHandlers } from "./excel-import-mock";
 import { itemExtras, openItem, stockHandlers } from "./stock-mock";
+import { inUnits } from "./shop-mock";
 import { type Store, editionOf, nextNumber, today } from "./store";
 import { addDays, big, foldName, iqd, iso, monthStart } from "./util";
 
@@ -68,7 +69,7 @@ function mockFakeRate(base: string, code: string): string | null {
 const MOCK_SCALE: Record<string, number> = { IQD: 0, IRT: 0, IRR: 0, TRY: 2, AED: 2, USD: 2, EUR: 2, GBP: 2 };
 
 /** amount (minor of `unit`) times rate, in minor units of the base, half away from zero. */
-function mockConvert(minor: bigint, unit: string, rate: string, base: string): bigint {
+export function mockConvert(minor: bigint, unit: string, rate: string, base: string): bigint {
   const [w = "0", f = ""] = rate.split(".");
   const num = BigInt(w + f) * minor * 10n ** BigInt(MOCK_SCALE[base] ?? 2);
   const den = 10n ** BigInt(f.length) * 10n ** BigInt(MOCK_SCALE[unit] ?? 2);
@@ -146,7 +147,7 @@ export const MOCK_BACKEND_MARKER = "sarbast-mock-backend-v0";
 
 type In<K extends keyof CoreCapabilityTable> = CoreCapabilityTable[K]["input"];
 type Out<K extends keyof CoreCapabilityTable> = CoreCapabilityTable[K]["output"];
-export type CoreHandlers = { [K in keyof CoreCapabilityTable]: (input: In<K>) => Out<K> };
+export type CoreHandlers = { [K in Exclude<keyof CoreCapabilityTable, "core.invoice.page">]: (input: In<K>) => Out<K> };
 
 export class MockFailure extends Error {
   readonly envelope: ReturnType<typeof errorEnvelope>;
@@ -164,7 +165,7 @@ function omit<T extends object, K extends keyof T>(o: T, keys: readonly K[]): Om
   >;
 }
 
-function fail(code: string, path?: string): never {
+export function fail(code: string, path?: string): never {
   const envelope = errorEnvelope(code, "validation", { retryable: false });
   if (path) envelope.issues.push({ path, code, params: {} });
   throw new MockFailure(envelope);
@@ -1050,7 +1051,11 @@ function ledger(store: Store, accountId: string): LedgerLine[] {
 function priceLines(store: Store, draft: In<"core.invoice.save">): InvoiceLine[] {
   return draft.lines.map((l, n) => {
     const item = store.items.find((i) => i.id === l.item_id);
-    if (!item) fail("invoice.line.item_required", `lines.${n}.item_id`);
+    const words = l.item_id ? "" : (l.description?.trim() ?? "");
+    if (!item && !words) fail("invoice.line.item_required", `lines.${n}.item_id`);
+    const size = l.pack ? (l.pack_size ?? item?.pack?.size ?? "") : "";
+    if (l.pack && !size) fail("invoice.line.no_pack", `lines.${n}.pack_size`);
+    const taxRate = l.tax_rate ?? item?.tax_rate;
     if (!/^\d+(\.\d+)?$/.test(l.qty) || Number(l.qty) <= 0) fail("invoice.line.qty_positive", `lines.${n}.qty`);
     const price = BigInt(l.unit_price_minor);
     const discount = BigInt(l.discount_minor);
@@ -1064,11 +1069,12 @@ function priceLines(store: Store, draft: In<"core.invoice.save">): InvoiceLine[]
     return {
       seq: n + 1,
       ...(seller ? { seller_id: seller.id, seller_name: seller.name } : {}),
-      item_id: item.id,
-      item_name: item.name,
-      unit: item.unit,
-      qty: decStr(l.qty),
-      unit_price: iqd(price),
+      item_id: item?.id ?? "",
+      item_name: item?.name ?? words,
+      ...(words ? { description: words } : {}),
+      ...(taxRate ? { tax_rate: taxRate } : {}),
+      unit: item?.unit ?? "piece",
+      ...(size ? inUnits(l, size) : { qty: decStr(l.qty), unit_price: iqd(price) }),
       discount: iqd(discount),
       total: iqd(gross - discount),
       ...(l.settle_date ? { settle_date: l.settle_date } : {}),
@@ -2578,7 +2584,10 @@ export function coreHandlers(store: Store): CoreHandlers {
       const rate = draft.tax_exempt ? "0" : store.settings.profile.tax_rate_pct;
       const tax =
         club === 0n
-          ? lines.reduce((s, l) => s + BigInt(vatOf(String(big(l.total)), rate)), 0n)
+          ? lines.reduce(
+              (s, l) => s + BigInt(vatOf(String(big(l.total)), draft.tax_exempt ? "0" : (l.tax_rate ?? rate))),
+              0n,
+            )
           : BigInt(vatOf(String(lines.reduce((s, l) => s + big(l.total), 0n) - club), rate));
       // a cash buyer cannot carry a balance, whatever limit is typed
       const limit = party.profile?.category === "cash_buyer" ? iqd(0n) : party.credit_limit;
@@ -2921,6 +2930,22 @@ export function coreHandlers(store: Store): CoreHandlers {
       const pay = store.payments.find((p) => p.id === id);
       if (pay?.status !== "posted") fail("validation", "id");
       pay.status = "void";
+      const received = pay.kind === "receipt";
+      const [minor, inBase] = [BigInt(pay.amount.minor), BigInt(pay.base_minor ?? pay.amount.minor)];
+      const account = store.moneyAccounts.find((a) => a.id === pay.account_id);
+      if (account?.balance.unit === pay.amount.unit)
+        account.balance = {
+          unit: pay.amount.unit,
+          minor: intStr((BigInt(account.balance.minor) + (received ? -minor : minor)).toString()),
+        };
+      const party = store.parties.find((p) => p.id === pay.party_id);
+      if (party && !pay.received) party.balance = iqd(big(party.balance) + (received ? inBase : -inBase));
+      const inv = store.invoices.find((i) => i.payments.some((p) => p.id === id));
+      if (inv) {
+        inv.payments = inv.payments.filter((p) => p.id !== id);
+        inv.paid = iqd(big(inv.paid) - inBase);
+        inv.pay_status = big(inv.paid) > 0n ? "partial" : "unpaid";
+      }
       logAudit(store, "void", pay.number);
       return { ok: true };
     },
@@ -3017,7 +3042,7 @@ export function coreHandlers(store: Store): CoreHandlers {
       if (input.invoice_id) {
         const inv = store.invoices.find((i) => i.id === input.invoice_id);
         if (inv) {
-          inv.paid = iqd(big(inv.paid) + amount);
+          inv.paid = iqd(big(inv.paid) + inBase);
           inv.pay_status = big(inv.paid) >= big(inv.total) ? "paid" : "partial";
           inv.payments.push({ id: doc.id, number, date: doc.date, method: doc.method, amount: doc.amount });
         }

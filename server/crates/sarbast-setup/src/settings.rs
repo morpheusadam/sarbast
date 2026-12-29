@@ -478,7 +478,7 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
 }
 
 /// System accounts made on first use whose names the client may send in the setup language.
-const SYSTEM_NAME_KEYS: [&str; 43] = [
+const SYSTEM_NAME_KEYS: [&str; 44] = [
     // The core control accounts (`sarbast_posting::keys`), made on the first document that needs them.
     "cash",
     "bank",
@@ -502,6 +502,8 @@ const SYSTEM_NAME_KEYS: [&str; 43] = [
     "general_expense",
     "other_income",
     "fx_gain_loss",
+    // not an account: the party that stands for customers nobody names
+    "walk_in_customer",
     // The gold app's accounts (`sarbast-gold` `ACCOUNTS`), made on the first gold document.
     "gold_profit",
     "gold_sales_discount",
