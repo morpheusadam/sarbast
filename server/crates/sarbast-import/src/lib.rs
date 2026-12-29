@@ -305,6 +305,8 @@ async fn book(
     }
     let mut found = None;
     let out = sotun_engine::unit(ctx, async {
+        // a file moves thousands of items and invoices: one hold for them all
+        sarbast_posting::sql::hold_all_rows(ctx).await?;
         let run = Run::prepare(ctx, &shop, rate, unknown, progress).await?;
         let report = Box::pin(run.book()).await?;
         if report["differences"] != json!(0) && !accept {

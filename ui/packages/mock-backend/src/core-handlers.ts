@@ -1184,6 +1184,7 @@ function priceLines(store: Store, draft: In<"core.invoice.save">): InvoiceLine[]
     if (sale && !seller && store.settings.company.seller_required) fail("required", `lines.${n}.seller_id`);
     return {
       seq: n + 1,
+      ...(l.return_seq ? { return_seq: l.return_seq } : {}),
       ...(seller ? { seller_id: seller.id, seller_name: seller.name } : {}),
       item_id: item?.id ?? "",
       item_name: item?.name ?? words,
@@ -1205,13 +1206,17 @@ function asBought(store: Store, draft: In<"core.invoice.save">): In<"core.invoic
   return {
     ...draft,
     lines: draft.lines.map((l) => {
-      if (l.unit_price_minor !== undefined) return l;
-      const was = origin.lines.find((o) => o.item_id === l.item_id);
-      if (!was) return l;
+      const at = origin.lines.findIndex((o, n) =>
+        l.return_seq ? (o.seq ?? n + 1) === l.return_seq : o.item_id === l.item_id,
+      );
+      const was = origin.lines[at];
+      if (!was || was.item_id !== l.item_id) return l;
+      const named = { ...l, return_seq: was.seq ?? at + 1 };
+      if (l.unit_price_minor !== undefined) return named;
       const share = (minor: string) => String(Math.floor((Number(minor) * Number(l.qty)) / Number(was.qty)));
       return {
         ...(was.tax_rate ? { tax_rate: was.tax_rate } : {}),
-        ...l,
+        ...named,
         unit_price_minor: was.unit_price.minor,
         discount_minor: intStr(share(was.discount.minor)),
       };
@@ -1249,6 +1254,22 @@ function returnable(store: Store, invoice: Invoice) {
   return [...left]
     .filter(([, q]) => q > 0)
     .map(([item_id, q]) => ({ item_id, qty: decStr(String(Number(q.toFixed(6)))) }));
+}
+
+/** What returns have not taken of each line: those that name it, then the rest in item order. */
+function leftByLine(store: Store, invoice: Invoice) {
+  const left = invoice.lines.map((l) => Number(l.qty));
+  const given = returnsOf(store, invoice.id).flatMap((r) => r.lines);
+  for (const l of [...given.filter((g) => g.return_seq), ...given.filter((g) => !g.return_seq)]) {
+    let need = Number(l.qty);
+    invoice.lines.forEach((o, n) => {
+      if (o.item_id !== l.item_id || (l.return_seq && (o.seq ?? n + 1) !== l.return_seq)) return;
+      const take = Math.min(need, left[n] ?? 0);
+      left[n] = (left[n] ?? 0) - take;
+      need -= take;
+    });
+  }
+  return left.map((q) => decStr(String(Number(q.toFixed(6)))));
 }
 
 function partyBy(store: Store, id: string): Party {
@@ -2717,6 +2738,7 @@ export function coreHandlers(store: Store): CoreHandlers {
           : null,
         lines: inv.lines.map((l, n) => ({
           ...l,
+          ...(final ? { returnable_qty: leftByLine(store, inv)[n] } : {}),
           item_code: store.items.find((i) => i.id === l.item_id)?.code ?? "",
           unit_label: store.items.find((i) => i.id === l.item_id)?.unit_label,
           seq: l.seq ?? n + 1,
@@ -2789,7 +2811,10 @@ export function coreHandlers(store: Store): CoreHandlers {
         const passed = (Date.parse(draft.date) - Date.parse(origin.date)) / 86_400_000;
         if (draft.kind === "sale_return" && passed > days) fail("invoice.return.period", "return_of");
         const left = new Map(returnable(store, origin).map((r) => [r.item_id, Number(r.qty)]));
+        const byLine = leftByLine(store, origin);
         draft.lines.forEach((l, n) => {
+          const named = origin.lines.findIndex((o, k) => (o.seq ?? k + 1) === l.return_seq);
+          if (l.return_seq && Number(l.qty) > Number(byLine[named] ?? 0)) fail("invoice.return.qty", `lines.${n}.qty`);
           const rest = (left.get(l.item_id) ?? 0) - Number(l.qty);
           if (rest < 0) fail("invoice.return.qty", `lines.${n}.qty`);
           left.set(l.item_id, rest);
