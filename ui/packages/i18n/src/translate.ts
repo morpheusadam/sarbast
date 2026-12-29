@@ -84,6 +84,12 @@ function currencyName(unit: string, locale: Locale): string {
 
 export type Translate = (key: MessageKey, params?: MessageParams) => string;
 
+/** `overlay` is only passed: it makes the compiled hook answer a new function when the overlay changes. */
+function bind(locale: Locale, digits: "native" | "latn", overlay: number): Translate {
+  void overlay;
+  return (key, params) => translate(key, locale, params, digits);
+}
+
 /** Translator bound to the live locale; components re-render on a language switch. */
 export function useT(): Translate {
   const locale = useLocale();
@@ -91,7 +97,7 @@ export function useT(): Translate {
   // The profile overlay arrives after the first paint. The translator must be a new function then:
   // a compiled component keeps the texts it has for the same function.
   const version = useSyncExternalStore(subscribeOverlay, () => overlayVersion);
-  return (key, params) => (void version, translate(key, locale, params, digits));
+  return bind(locale, digits, version);
 }
 
 export interface Formatters {

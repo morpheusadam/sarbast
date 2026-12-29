@@ -236,7 +236,12 @@ export function MoneyScreen() {
           />
           {full ? (
             <>
-              <Button variant="outline" onClick={() => setTransfer(true)} data-testid="money-transfer">
+              <Button
+                variant="outline"
+                disabled={!accounts.data}
+                onClick={() => setTransfer(true)}
+                data-testid="money-transfer"
+              >
                 <ArrowLeftRight aria-hidden />
                 {t("core.money.transfer")}
               </Button>

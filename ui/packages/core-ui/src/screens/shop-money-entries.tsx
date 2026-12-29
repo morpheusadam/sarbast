@@ -59,13 +59,13 @@ function useMoneyEntry(account: MoneyAccount | undefined, kind: Kind) {
   return { amount, setAmount, fx, setFx, problem, code, foreign, save, pending: post.isPending };
 }
 
-function AmountField({ entry }: { entry: ReturnType<typeof useMoneyEntry> }) {
+function AmountField({ entry, label }: { entry: ReturnType<typeof useMoneyEntry>; label: string }) {
   const t = useT();
   const fmt = useFormat();
   return (
     <TextField
       className="min-w-0 grow"
-      label={`${t("core.shop.opening.amount")} (${fmt.currency(entry.code)})`}
+      label={`${label} (${fmt.currency(entry.code)})`}
       value={entry.amount}
       onChange={entry.setAmount}
       inputMode="decimal"
@@ -110,7 +110,7 @@ export function OpeningBox({ account }: { account: MoneyAccount }) {
           </p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
-          <AmountField entry={entry} />
+          <AmountField entry={entry} label={t("core.shop.opening.amount")} />
           <Button type="submit" className="min-h-11" disabled={entry.pending} data-testid="shop-opening-save">
             {t("core.common.save")}
           </Button>
@@ -163,7 +163,7 @@ export function OwnerMoneyDialog({ accounts, onClose }: { accounts: readonly Mon
         options={accounts.map((a) => ({ value: a.id, label: a.name }))}
         testId="owner-money-account"
       />
-      <AmountField entry={entry} />
+      <AmountField entry={entry} label={t("core.money.amount")} />
       <Rate entry={entry} />
       <MoneyEntries />
     </FormDialog>

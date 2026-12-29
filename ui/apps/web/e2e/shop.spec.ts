@@ -144,6 +144,10 @@ test("the gold edition has no Zhmeryar import in Settings", async ({ page }) => 
 test("after a reload the shop's own words are there at once", async ({ page }) => {
   await open(page, "/stock/count");
   await expect(page.getByText("موجودی با کم یا زیادِ آن")).toBeVisible();
+  // the header is drawn before the edition is known, and has to catch up
+  await open(page, "/opening");
+  await expect(page.getByTestId("shop-opening")).toBeVisible();
+  await expect(page.getByText("سند افتتاحیه", { exact: true })).toHaveCount(0);
 });
 
 test("the owner takes money out, and takes a wrong entry back", async ({ page }) => {
