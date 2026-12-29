@@ -6779,5 +6779,18 @@
   "core.zhmeryar.note.footer_not_taken": "لدى الشركة تذييل فاتورة بالفعل، فلم يُنقل القديم.",
   "core.zhmeryar.note.void_invoice_payment": "دفعات على فواتير مسودة أو ملغاة: {count}. لا يحتسبها جميريار في الأرصدة، وهنا تبقى رصيدًا دائنًا لصاحبها.",
   "core.error.import.busy": "تُقرأ ملفات أخرى الآن. حاول بعد دقيقة.",
-  "core.error.import.too_big": "حجم الملف بعد فكّه أكبر بكثير من بيانات متجر، لذا لم يُقرأ. أنشئ تصديرًا جديدًا في جميريار."
+  "core.error.import.too_big": "حجم الملف بعد فكّه أكبر بكثير من بيانات متجر، لذا لم يُقرأ. أنشئ تصديرًا جديدًا في جميريار.",
+  "core.shop.setup_section": "التقارير",
+  "core.shop.country_hint": "يملأ اختيار البلد العملة والتقويم والتقريب. يمكنك تغيير كل قيمة.",
+  "core.shop.live_rates_hint": "اختر العملات والعملات الرقمية التي تظهر في الرئيسية وفي اختيار السعر. اسحب الصفوف أو استخدم الأسهم لترتيبها.",
+  "core.shop.live_rates_search": "دولار، يورو، بيتكوين",
+  "core.shop.tagline": "محاسبة المبيعات والمخزون",
+  "core.shop.example.company": "متجر آرام",
+  "core.shop.example.address": "شارع الستين",
+  "core.shop.example.brand": "آرام",
+  "core.shop.example.item_name": "شاي أخضر ٥٠٠ غرام",
+  "core.shop.example.club_levels": "عادي=500;مميز=2000",
+  "core.shop.club_levels": "المستويات (اسم=نقاط;اسم=نقاط)",
+  "core.shop.example.trade": "بقالة",
+  "core.shop.report.currency_split": "أرصدة الصندوق والبنك منفصلة لكل عملة حتى تاريخ النهاية."
 }

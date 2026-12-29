@@ -1138,7 +1138,13 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
             })
         })
         .collect();
-    let mut role_ids: Vec<String> = KNOWN_ROLES.iter().map(|r| r.to_string()).collect();
+    // a shop is never offered a role of the gold trade
+    let shop = sarbast_posting::modules::edition_profile(ctx).await? == "inventory";
+    let mut role_ids: Vec<String> = KNOWN_ROLES
+        .iter()
+        .filter(|r| !(shop && r.starts_with("gold.")))
+        .map(|r| r.to_string())
+        .collect();
     for m in &members {
         for r in &m.roles {
             if !role_ids.contains(r) {

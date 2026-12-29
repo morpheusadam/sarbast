@@ -19,6 +19,7 @@ import {
   useLiveRates,
 } from "../home/live-rates";
 import { useCoreQuery, useDynamicT } from "../lib";
+import { useShop } from "../shop";
 
 /** Settings > Price sources: the ordered list of live rates shown on Home and offered as document currencies. */
 export function LiveRatesPanel() {
@@ -30,16 +31,23 @@ export function LiveRatesPanel() {
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const searchId = useId();
   const nameOf = (e: Pick<CatalogEntry, "nameKey">) => dt(e.nameKey);
-  const results = searchCatalog(query, (e) => nameOf(e)).filter((e) => !hasLiveRate(items, e.kind, e.code));
+  const shop = useShop();
+  const offered = (kind: LiveRateItem["kind"]) => !shop || kind !== "metal";
+  const results = searchCatalog(query, (e) => nameOf(e)).filter(
+    (e) => offered(e.kind) && !hasLiveRate(items, e.kind, e.code),
+  );
   const label = (i: LiveRateItem) => {
     const e = catalogEntry(i.kind, i.code);
     return e ? nameOf(e) : i.code;
   };
-  const isDefault = serializeLiveRates(items) === serializeLiveRates(defaultLiveRates(profile));
+  const isDefault =
+    serializeLiveRates(items) === serializeLiveRates(defaultLiveRates(profile).filter((i) => offered(i.kind)));
   return (
     <div className="flex flex-col gap-3 rounded-lg border p-3" data-testid="live-rates">
       <h3 className="text-small font-semibold">{t("core.settings.live_rates.title")}</h3>
-      <p className="text-caption text-muted-foreground">{t("core.settings.live_rates.hint")}</p>
+      <p className="text-caption text-muted-foreground">
+        {t(shop ? "core.shop.live_rates_hint" : "core.settings.live_rates.hint")}
+      </p>
       <ol
         className="flex flex-col divide-y rounded-md border"
         data-testid="live-rates-list"
@@ -149,7 +157,7 @@ export function LiveRatesPanel() {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          example={t("core.settings.live_rates.search_example")}
+          example={t(shop ? "core.shop.live_rates_search" : "core.settings.live_rates.search_example")}
           data-testid="live-rates-search"
         />
         <ul

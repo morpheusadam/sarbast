@@ -298,6 +298,7 @@ function GroupedSections({ expanded, onNavigate }: { expanded: boolean; onNaviga
 
 export function BrandBlock({ expanded }: { expanded: boolean }) {
   const t = useT();
+  const shop = useModules().profile?.id === "inventory";
   const hello = useQuery(capQuery(useCoreClient(), "core.system.hello", {}));
   return (
     <Link
@@ -314,7 +315,7 @@ export function BrandBlock({ expanded }: { expanded: boolean }) {
         <span className="flex min-w-0 flex-col leading-tight">
           <span className="text-body font-bold text-foreground">{t("shell.app.name")}</span>
           <span className="truncate text-caption text-muted-foreground">
-            {hello.data?.company_name ?? t("shell.app.tagline")}
+            {hello.data?.company_name ?? t(shop ? "core.shop.tagline" : "shell.app.tagline")}
           </span>
         </span>
       ) : null}

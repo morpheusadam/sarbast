@@ -6779,5 +6779,18 @@
   "core.zhmeryar.note.footer_not_taken": "این شرکت از قبل متن پایین فاکتور دارد؛ متن قبلی ژمیریار نیامد.",
   "core.zhmeryar.note.void_invoice_payment": "پرداخت روی فاکتور پیش‌نویس یا باطل‌شده: {count} مورد. ژمیریار آن‌ها را در مانده حساب نمی‌کند؛ اینجا به‌عنوان بستانکاری همان شخص می‌ماند.",
   "core.error.import.busy": "همین حالا فایل‌های دیگری در حال خوانده شدن‌اند. یک دقیقه دیگر دوباره تلاش کنید.",
-  "core.error.import.too_big": "این فایل بعد از باز شدن خیلی بزرگ‌تر از اطلاعات یک فروشگاه است و خوانده نشد. در ژمیریار خروجی تازه بگیرید."
+  "core.error.import.too_big": "این فایل بعد از باز شدن خیلی بزرگ‌تر از اطلاعات یک فروشگاه است و خوانده نشد. در ژمیریار خروجی تازه بگیرید.",
+  "core.shop.setup_section": "گزارش‌ها",
+  "core.shop.country_hint": "انتخاب کشور، ارز، تقویم و گرد کردن را پر می‌کند. هر مقدار قابل تغییر است.",
+  "core.shop.live_rates_hint": "انتخاب کنید کدام ارزها و رمزارزها در خانه و در انتخاب نرخ دیده شوند. برای ترتیب، ردیف را بکشید یا فلش‌ها را بزنید.",
+  "core.shop.live_rates_search": "دلار، یورو، بیت‌کوین",
+  "core.shop.tagline": "حسابداری فروش و انبار",
+  "core.shop.example.company": "فروشگاه آرام",
+  "core.shop.example.address": "خیابان ۶۰ متری",
+  "core.shop.example.brand": "آرام",
+  "core.shop.example.item_name": "چای سبز ۵۰۰ گرمی",
+  "core.shop.example.club_levels": "عادی=500;ویژه=2000",
+  "core.shop.club_levels": "سطح‌ها (نام=امتیاز;نام=امتیاز)",
+  "core.shop.example.trade": "خواربارفروشی",
+  "core.shop.report.currency_split": "موجودی صندوق و بانک جدا برای هر ارز، تا تاریخ پایان."
 }

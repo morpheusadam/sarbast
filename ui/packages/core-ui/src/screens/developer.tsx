@@ -2,6 +2,7 @@ import { useT } from "@sarbast/i18n";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, useViewFocus } from "@sarbast/ui-kit";
 import { useSearch } from "@tanstack/react-router";
 import { Code2 } from "lucide-react";
+import { useShop } from "../shop";
 import { Panel, Screen } from "../ui";
 
 const OPENAPI_LABEL = "OpenAPI 3.1";
@@ -23,6 +24,8 @@ export function DeveloperScreen() {
   const t = useT();
   const { view } = useSearch({ strict: false }) as { view?: string };
   useViewFocus(view, true);
+  const shop = useShop();
+  const rows = ROWS.filter(([, , path]) => !shop || !path.includes("gold"));
   const online = typeof navigator === "undefined" ? true : navigator.onLine;
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   const curl = `curl -H "Authorization: Bearer <token>" ${origin}/api/v1/t/<workspace>/party/party?limit=20`;
@@ -71,7 +74,7 @@ export function DeveloperScreen() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {ROWS.map(([id, method, path]) => (
+              {rows.map(([id, method, path]) => (
                 <TableRow key={id}>
                   <TableCell>{t(`core.dev.res.${id}`)}</TableCell>
                   <TableCell dir="ltr" className="font-mono">

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
 import { DialogKeys, FormGroup } from "../dialog-keys";
 import { baseEquivalent } from "../fx-math";
-import { useShop } from "../shop";
+import { useShop, useExample } from "../shop";
 import { CurrencyChip, FxRateBlock, NO_FX, type FxState, useDocCurrencies, useTypedBase } from "../fx";
 import { amountError, FormDialog, SelectField, TextField, toMinor } from "../ui";
 
@@ -562,6 +562,7 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
 
 /** Tahesab TBANKHA: the list of banks (name, address, three phones). Banks are hidden, never deleted. */
 export function BanksDialog({ onClose, onPick }: { onClose: () => void; onPick?: (name: string) => void }) {
+  const example = useExample();
   const t = useT();
   const shop = useShop();
   const errorText = useErrorText();
@@ -624,7 +625,7 @@ export function BanksDialog({ onClose, onPick }: { onClose: () => void; onPick?:
             label={t("gold.pmoney.bank.address")}
             value={address}
             onChange={setAddress}
-            example={t("core.example.address")}
+            example={example("address")}
           />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <TextField

@@ -22,6 +22,13 @@ export function seedShop(store: Store, handlers: Handlers, empty = false): void 
   store.settings.rates = [];
   for (const a of store.moneyAccounts) a.balance = { ...a.balance, minor: iqd(0).minor };
   for (const a of store.accounts) a.balance = { ...a.balance, minor: iqd(0).minor };
+  // a shop's books have no account of the gold trade
+  for (const code of ["1310", "4200", "4300"]) {
+    store.accounts.splice(
+      store.accounts.findIndex((a) => a.code === code),
+      1,
+    );
+  }
 
   store.companyName = "فروشگاه لوازم خانگی نمونه";
   Object.assign(store.settings.company, {

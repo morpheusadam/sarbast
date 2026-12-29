@@ -286,7 +286,7 @@ export function SetupScreen() {
                   required
                   error={nameError}
                   autoFocus
-                  example={t("core.example.company")}
+                  example={t(edition === "inventory" ? "core.shop.example.company" : "core.example.company")}
                   testId="setup-company"
                 />
                 <TextField

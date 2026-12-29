@@ -84,6 +84,9 @@ const MORE_ORDER = [
   "honorific",
   "fax",
 ] as const;
+/** Details only the gold trade keeps about a person. */
+const GOLD_ONLY = new Set<string>(["debt_limit_grams"]);
+
 /** The «more details» section of the contact dialog (same order as the old software). */
 export function ProfileFields({
   value,
@@ -98,13 +101,14 @@ export function ProfileFields({
   callCount?: number;
 }) {
   const t = useT();
+  const shop = useShop();
   const fields = useModules().enabled.find((m) => m.partyFields)?.partyFields;
   const set = (k: keyof ProfileForm, v: string) => onChange({ ...value, [k]: v });
   const patch = (p: Record<string, string>) => onChange({ ...value, ...p });
   const none = { value: "", label: t("core.common.none") };
   return (
     <div className="grid gap-4 md:col-span-2 md:grid-cols-2" data-testid="contact-profile">
-      {MORE_ORDER.map((k) => {
+      {MORE_ORDER.filter((k) => !shop || !GOLD_ONLY.has(k)).map((k) => {
         if (k === "@mid") return fields ? <fields.More key={k} profile={value} onChange={patch} part="mid" /> : null;
         if (k === "@end")
           return (
