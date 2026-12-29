@@ -31,12 +31,12 @@ test("invite a user, set their access, they change their password", async ({ bro
   await expect(invitee.getByText(account().company).first()).toBeVisible();
 
   await invitee.goto("/settings/account");
-  await invitee.getByLabel("Current password").fill("not-the-password");
+  await invitee.getByLabel("Current password", { exact: true }).fill("not-the-password");
   await invitee.getByLabel("New password", { exact: true }).fill(second);
   await invitee.getByLabel("New password again").fill(second);
   await invitee.getByRole("button", { name: "Change password" }).click();
   await expect(invitee.getByText("The current password is not right.")).toBeVisible();
-  await invitee.getByLabel("Current password").fill(first);
+  await invitee.getByLabel("Current password", { exact: true }).fill(first);
   await invitee.getByRole("button", { name: "Change password" }).click();
   await expect(invitee.getByText("Password changed.", { exact: false }).first()).toBeVisible();
 

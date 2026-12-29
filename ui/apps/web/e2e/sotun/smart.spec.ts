@@ -1,7 +1,8 @@
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
+import { newClient } from "./seed";
 
 /** The quick ways in of a shop, on the real server: a sentence, a question, a bank message, the counter. */
-const HEADERS = { "x-sotun": "1", "content-type": "application/json" };
+const HEADERS = { ...newClient(), "content-type": "application/json" };
 
 async function openShop(page: Page, api: APIRequestContext, baseURL: string | undefined) {
   const tag = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;

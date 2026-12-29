@@ -34,9 +34,10 @@ test("a new account goes straight to the setup, locks with its password and sign
 
   await page.goto("/lock");
   await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page.locator("#login-email")).toBeVisible();
+  // the whole app loads again, unbundled from the dev server
+  await expect(page.locator("#login-email")).toBeVisible({ timeout: 30_000 });
   await page.reload();
-  await expect(page.locator("#login-email")).toBeVisible();
+  await expect(page.locator("#login-email")).toBeVisible({ timeout: 30_000 });
   await ctx.close();
 });
 

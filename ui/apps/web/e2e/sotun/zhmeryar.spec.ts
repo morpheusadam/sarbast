@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { newClient } from "./seed";
 
 const DATA = "../../../server/crates/sarbast-import/tests/data";
 
@@ -7,7 +8,7 @@ for (const file of ["shop-export.jsonl.gz", "shop.sql"])
   test(`first setup takes over a whole Zhmeryar shop from ${file}`, async ({ page, request, baseURL }) => {
     test.setTimeout(240_000);
     const tag = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-    const headers = { "x-sotun": "1" };
+    const headers = newClient();
     const signup = await request.post("/api/v1/auth/signup", {
       headers,
       data: { email: `zh-${tag}@example.test`, password: `Pw-${tag}-zh`, display_name: "Shop Owner" },
