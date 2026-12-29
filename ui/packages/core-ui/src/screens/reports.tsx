@@ -81,8 +81,12 @@ import {
 } from "../lib";
 import { addRecent, sameView, toggleFavourite, toggleSavedView, useReportPrefs } from "../report-prefs";
 import { useCompanyPrintGate } from "../print-lock";
+import { useShop } from "../shop";
+import { SHOP_ONLY_REPORTS, SHOP_REPORT_GROUPS } from "../shop-reports";
 import { type PrintSettings, savePrintSettings, usePrintSettings } from "../report-print";
 import { Panel, plainAmount, Screen, DateBox } from "../ui";
+import { LINE_STYLE, ReportNotes } from "./report-shop-notes";
+import { bookPath } from "./shop-books";
 
 const TABS = ["favourites", "all", "recent", "saved"] as const;
 type Tab = (typeof TABS)[number];
@@ -142,7 +146,8 @@ export function ReportsHubScreen() {
   const fmt = useFormat();
   const navigate = useNavigate();
   const { enabled } = useModules();
-  const reports = enabled.flatMap((m) => m.reports ?? []);
+  const shop = useShop();
+  const reports = enabled.flatMap((m) => m.reports ?? []).filter((r) => shop || !SHOP_ONLY_REPORTS.includes(r.id));
   const byId = new Map(reports.map((r) => [r.id, r]));
   const prefs = useReportPrefs();
   const [search, setSearch] = useUrlFilters();
@@ -248,6 +253,19 @@ export function ReportsHubScreen() {
     ) : (
       empty(t("core.report.saved_empty"))
     );
+  } else if (tab === "all" && shop) {
+    const groups = Object.entries(SHOP_REPORT_GROUPS)
+      .map(([group, ids]) => [group, pick(ids)] as const)
+      .filter(([, items]) => items.length);
+    body = groups.length
+      ? groups.map(([group, items]) => (
+          <section key={group} className="flex flex-col gap-2" data-testid={`report-group-${group}`}>
+            <h2 className="text-small font-semibold">{dt(`core.report.group.${group}`)}</h2>
+            <p className="text-caption text-muted-foreground">{dt(`core.report.group_hint.${group}`)}</p>
+            {list(items)}
+          </section>
+        ))
+      : empty(t("core.report.empty"));
   } else if (tab === "all") {
     const groups = new Map<string, ModuleReport[]>();
     for (const r of reports.filter(found)) groups.set(r.groupKey, [...(groups.get(r.groupKey) ?? []), r]);
@@ -309,6 +327,11 @@ const SYNTHETIC_ROWS: Readonly<Record<string, MessageKey>> = {
   "Gold opening capital (at value)": "core.report.synthetic.gold_capital",
   "Gold inventory offset (cost of sales)": "core.report.synthetic.gold_inventory_offset",
   "Change in gold inventory": "core.report.synthetic.gold_inventory_change",
+  "Net sales": "core.report.synthetic.net_sales",
+  "Gross profit": "core.report.synthetic.gross_profit",
+  "Total expenses": "core.report.synthetic.total_expenses",
+  "Net profit": "core.report.synthetic.net_profit",
+  "Goods bought in this period": "core.report.synthetic.purchased",
 };
 
 function isMoney(cell: ReportCell | undefined): cell is Money {
@@ -350,6 +373,11 @@ function useDrill(data: ReportResult | undefined, from: string, to: string) {
     labels.has("customer") || labels.has("party") || partyReport,
   );
   return (row: Row): Drill | null => {
+    // a shop report says itself what a row is made of
+    const own = (key: string) => (typeof row[key] === "string" ? row[key] : "");
+    if (own("doc_type")) return bookPath(own("doc_type"), own("doc_id"), own("number"));
+    if (own("account_id")) return { to: "/ledger", search: { account: own("account_id"), from, to } };
+    if (own("open")) return { to: `/reports/${own("open")}`, search: { from, to } };
     for (const c of data?.columns ?? []) {
       const cell = row[c.key];
       if (typeof cell !== "string" || !cell) continue;
@@ -591,7 +619,11 @@ export function ReportViewScreen() {
     const open = () => target && void navigate({ to: target.to, search: (target.search ?? {}) as never });
     const linkKey = columns.find((c) => !isNumeric(c) && c.label !== "code")?.key ?? columns[0]?.key;
     return (
-      <TableRow key={key} className={target ? "cursor-pointer" : undefined} onClick={target ? open : undefined}>
+      <TableRow
+        key={key}
+        className={`${target ? "cursor-pointer" : ""} ${LINE_STYLE[String(row.style)] ?? ""}`}
+        onClick={target ? open : undefined}
+      >
         {columns.map((c) => (
           <TableCell key={c.key} className={endClass(c)}>
             {target && c.key === linkKey ? (
@@ -838,6 +870,7 @@ export function ReportViewScreen() {
         >
           {data ? (
             <div className="grid gap-4 xl:grid-cols-3">
+              <ReportNotes data={data} />
               <Panel className={chart ? "xl:col-span-2" : "xl:col-span-3"} testId="report-table">
                 {rows.length === 0 ? (
                   <p className="py-6 text-center text-muted-foreground">{t("core.report.no_rows")}</p>

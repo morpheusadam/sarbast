@@ -32,7 +32,7 @@ pub fn short_user(id: Option<uuid::Uuid>) -> String {
 }
 
 /// Display names of the company's users, by user id; empty when the member list is unavailable.
-async fn member_names(ctx: &Ctx) -> std::collections::HashMap<uuid::Uuid, String> {
+pub(crate) async fn member_names(ctx: &Ctx) -> std::collections::HashMap<uuid::Uuid, String> {
     let Ok(out) = ctx
         .kernel()
         .execute(ctx.internal(), "sotun.member.list", json!({}))

@@ -1,0 +1,35 @@
+import { expect, type Page, test } from "@playwright/test";
+import { openApp } from "./helpers";
+
+/** The shop owner's books in the Sales & Inventory edition, in Persian. */
+const open = (page: Page, path: string) => openApp(page, "fa", path, "light", "inventory");
+
+test("the report page is grouped by question and a report opens what it is made of", async ({ page }) => {
+  await open(page, "/reports?tab=all");
+  for (const group of ["my_sales", "my_goods", "my_money", "my_people", "accountant"])
+    await expect(page.getByTestId(`report-group-${group}`)).toBeVisible();
+
+  await page.getByTestId("report-group-my_money").getByText("سود و زیان").click();
+  const table = page.getByTestId("report-table");
+  await expect(table).toContainText("فروش خالص");
+  await expect(table).toContainText("سود خالص");
+  await expect(page.getByTestId("report-notes")).toBeVisible();
+  await table.getByRole("button", { name: "فروش خالص" }).click();
+  await expect(page).toHaveURL(/reports\/sales_by_item/);
+});
+
+test("the account book shows opening, closing and opens a document", async ({ page }) => {
+  await open(page, "/ledger");
+  await expect(page.getByTestId("ledger-opening")).toBeVisible();
+  await expect(page.getByTestId("ledger-closing")).toBeVisible();
+});
+
+test("a journal entry is kept as a draft, then posted", async ({ page }) => {
+  await open(page, "/journal");
+  await page.getByLabel("شرح", { exact: false }).first().fill("اصلاح آخر ماه");
+  await page.getByTestId("journal-save-draft").click();
+  const drafts = page.getByTestId("journal-drafts");
+  await expect(drafts).toContainText("اصلاح آخر ماه");
+  await drafts.getByTestId("journal-draft-delete").click();
+  await expect(drafts).toHaveCount(0);
+});

@@ -149,7 +149,12 @@ export const MOCK_BACKEND_MARKER = "sarbast-mock-backend-v0";
 
 type In<K extends keyof CoreCapabilityTable> = CoreCapabilityTable[K]["input"];
 type Out<K extends keyof CoreCapabilityTable> = CoreCapabilityTable[K]["output"];
-export type CoreHandlers = { [K in Exclude<keyof CoreCapabilityTable, "core.invoice.page">]: (input: In<K>) => Out<K> };
+/** Added by ledger-shop-mock.ts, like the invoice page by shop-mock.ts. */
+type BookId = "core.ledger.page" | `core.journal.draft_${"list" | "save" | "post" | "delete"}`;
+
+export type CoreHandlers = {
+  [K in Exclude<keyof CoreCapabilityTable, "core.invoice.page" | BookId>]: (input: In<K>) => Out<K>;
+};
 
 export class MockFailure extends Error {
   readonly envelope: ReturnType<typeof errorEnvelope>;

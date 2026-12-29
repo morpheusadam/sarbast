@@ -8,9 +8,12 @@ pub mod accounts;
 pub mod chart;
 pub mod close;
 pub mod documents;
+pub mod drafts;
 pub mod journal;
 pub mod opening;
+pub mod page;
 pub mod reports;
+pub mod shop;
 pub mod util;
 
 use serde_json::{Value, json};
@@ -121,6 +124,28 @@ impl sotun_kernel::Plugin for Plugin {
         sarbast_posting::strict::capability(
             r,
             CapabilityDescriptor::query(
+                "sb_ledger.ledger.page",
+                "Ledger of an account, one page",
+                json!({
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["account_id"],
+                    "properties": {
+                        "account_id": { "type": "string", "format": "uuid" },
+                        "from": { "type": "string" },
+                        "to": { "type": "string" },
+                        "search": { "type": "string" },
+                        "offset": { "type": "integer", "minimum": 0 },
+                        "limit": { "type": "integer", "minimum": 1 }
+                    }
+                }),
+            )
+            .describe("Opening, running and closing balance of an account over a period."),
+            handler(|ctx: Ctx, input: Value| async move { page::page(&ctx, &input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query(
                 "sb_ledger.ledger.get",
                 "Account ledger",
                 json!({
@@ -183,18 +208,77 @@ impl sotun_kernel::Plugin for Plugin {
                                     "account_id": { "type": "string", "format": "uuid" },
                                     "party_id": { "type": "string", "format": "uuid" },
                                     "debit_minor": { "type": ["string", "integer"] },
-                                    "credit_minor": { "type": ["string", "integer"] }
+                                    "credit_minor": { "type": ["string", "integer"] },
+                                    "unit": { "type": "string" },
+                                    "rate": { "type": "string" },
+                                    "base_minor": { "type": ["string", "integer"] }
                                 }
                             }
                         }
                     }
                 }),
             )
-            .describe("Posts a balanced manual entry in the base unit and answers {id, number}.")
+            .describe("Posts a balanced manual entry (a line may be in another currency, with its rate) and answers {id, number}.")
             .idempotent(),
             handler(
                 |ctx: Ctx, input: Value| async move { journal::post_journal(&ctx, &input).await },
             ),
+        );
+        let draft_id = || {
+            json!({ "type": "object", "additionalProperties": false, "required": ["id"],
+                    "properties": { "id": { "type": "string", "format": "uuid" } } })
+        };
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_ledger.journal.draft_save",
+                "Save a journal draft",
+                Tier::Draft,
+                json!({
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["date", "lines"],
+                    "properties": {
+                        "id": { "type": "string", "format": "uuid" },
+                        "version": { "type": "integer" },
+                        "date": { "type": "string", "format": "date" },
+                        "memo": { "type": "string", "maxLength": 500 },
+                        "lines": { "type": "array", "items": { "type": "object" } }
+                    }
+                }),
+            )
+            .describe("Saves a half-written journal entry; nothing reaches the books.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { drafts::save(&ctx, &input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query("sb_ledger.journal.draft_list", "Journal drafts", empty())
+                .describe("Every saved journal draft."),
+            handler(|ctx: Ctx, _input: Value| async move { drafts::list(&ctx).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_ledger.journal.draft_delete",
+                "Delete a journal draft",
+                Tier::Draft,
+                draft_id(),
+            )
+            .describe("Removes a saved draft."),
+            handler(|ctx: Ctx, input: Value| async move { drafts::delete(&ctx, &input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_ledger.journal.draft_post",
+                "Post a journal draft",
+                Tier::Post,
+                draft_id(),
+            )
+            .describe("Posts a saved draft as a journal entry and removes the draft.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { drafts::post(&ctx, &input).await }),
         );
         sarbast_posting::strict::capability(
             r,

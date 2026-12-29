@@ -15,6 +15,7 @@ pub mod invoice_page;
 pub mod moadian;
 pub mod moadian_live;
 pub mod reports;
+pub mod shop_reports;
 
 /// The area key used in output of `health.ping`.
 pub const AREA: &str = "trade";
@@ -274,6 +275,20 @@ impl sotun_kernel::Plugin for Plugin {
                 .describe("Trade report over {from, to} as a ReportResult."),
                 handler(move |ctx: Ctx, input: Value| async move {
                     reports::run(&ctx, key, &input).await
+                }),
+            );
+        }
+        for key in shop_reports::KEYS {
+            sarbast_posting::strict::capability(
+                r,
+                CapabilityDescriptor::query(
+                    format!("sb_trade.report.{key}").as_str(),
+                    &format!("Report {key}"),
+                    shop_reports::schema(),
+                )
+                .describe("Shop report over {from, to} as a ReportResult."),
+                handler(move |ctx: Ctx, input: Value| async move {
+                    shop_reports::run(&ctx, key, &input).await
                 }),
             );
         }

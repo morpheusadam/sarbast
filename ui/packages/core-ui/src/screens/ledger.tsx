@@ -3,11 +3,18 @@ import { useFormat, useT } from "@sarbast/i18n";
 import { Amount, type DataColumn, DataTable, KEYS, Lookup, matchKey, QueryState } from "@sarbast/ui-kit";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { useShop } from "../shop";
 import { docPath, docTypeKey, iqdOf, useCoreQuery, useErrorText, useMoney } from "../lib";
 import { plainAmount, Screen, DateBox } from "../ui";
+import { ShopLedger } from "./shop-ledger";
 
 /** Every posting to one account with the running balance; F2 picks the account. */
 export function LedgerScreen() {
+  // the shop keeps its own book screen: paged on the server, with opening and closing
+  return useShop() ? <ShopLedger /> : <FullLedger />;
+}
+
+function FullLedger() {
   const t = useT();
   const fmt = useFormat();
   const money = useMoney();
