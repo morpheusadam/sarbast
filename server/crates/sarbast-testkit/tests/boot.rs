@@ -18,7 +18,7 @@ async fn all_area_pings_respond() {
     assert_eq!(
         areas,
         [
-            "party", "ledger", "setup", "stock", "trade", "money", "gold", "import"
+            "party", "ledger", "setup", "stock", "trade", "money", "gold", "import", "portal"
         ]
     );
 }

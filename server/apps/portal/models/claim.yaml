@@ -1,0 +1,20 @@
+title: { en: Reported payment, fa: پرداخت اعلام‌شده }
+audit_values: true
+display: reference
+sort: [-created_at]
+fields:
+  party: { type: ref, to: party.party, on_delete: restrict, required: true, index: true }
+  invoice: { type: ref, to: trade.invoice, on_delete: set_null, index: true }
+  unit: { type: ref, to: ledger.unit, on_delete: restrict }
+  amount_minor: { type: decimal, scale: 0, default: 0, min: 0 }
+  method: { type: enum, values: [cash, card, transfer, cheque], default: transfer }
+  date: { type: date, required: true }
+  reference: { type: string, max: 120, index: true }
+  cheque_due_date: { type: date }
+  note: { type: string, max: 300 }
+  status: { type: enum, values: [pending, approved, rejected], default: pending, index: true }
+  reason: { type: string, max: 300 }
+  payment: { type: ref, to: money.payment, on_delete: set_null }
+  decided_at: { type: string, max: 40 }
+  # one form sent twice makes one claim
+  nonce: { type: string, max: 100, unique: true }

@@ -1,0 +1,14 @@
+title: { en: Self registration, fa: ثبت‌نام مشتری }
+audit_values: true
+display: name
+sort: [-created_at]
+fields:
+  name: { type: string, max: 200, required: true }
+  # digits only, the leading 0 form (09...)
+  mobile: { type: string, max: 20, required: true, index: true }
+  email: { type: string, max: 120 }
+  address: { type: string, max: 300 }
+  status: { type: enum, values: [pending, approved, rejected], default: pending, index: true }
+  reason: { type: string, max: 300 }
+  party: { type: ref, to: party.party, on_delete: set_null }
+  decided_at: { type: string, max: 40 }

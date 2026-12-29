@@ -6,8 +6,8 @@ use rust_decimal::Decimal;
 use serde_json::{Map, Value, json};
 
 use crate::source::{
-    Account, Category, Company, Customer, Expense, Invoice, Item, Journal, Movement, Payment,
-    Product, Source, Transaction, Warehouse,
+    Account, Category, Claim, Company, Customer, Expense, Invoice, Item, Journal, Movement,
+    Payment, Product, Source, Transaction, Warehouse,
 };
 
 /// Zhmeryar knows two currencies. Its `IRR` is what the owner reads as Toman.
@@ -45,7 +45,7 @@ pub struct Shop<'a> {
     pub journals: Vec<&'a Journal>,
     pub lines: HashMap<i64, Vec<&'a Transaction>>,
     pub users: Vec<String>,
-    pub open_claims: usize,
+    pub open_claims: Vec<&'a Claim>,
 }
 
 impl Invoice {
@@ -110,7 +110,7 @@ impl<'a> Shop<'a> {
                 .claims
                 .iter()
                 .filter(|c| c.company_id == id && c.status == "pending")
-                .count(),
+                .collect(),
         };
         for l in t.stock_levels.iter().filter(|l| l.company_id == id) {
             if !l.quantity.is_zero() {
@@ -287,7 +287,7 @@ impl<'a> Shop<'a> {
             ),
             ("journal_drafts", entries("draft")),
             ("journal_cancelled", entries("cancelled")),
-            ("open_claims", self.open_claims),
+            ("open_claims", self.open_claims.len()),
         ] {
             if n > 0 {
                 notes.insert(k.into(), json!(n));

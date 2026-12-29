@@ -17,7 +17,7 @@ use sotun_types::{Error, Result};
 use uuid::Uuid;
 
 use crate::shop::{Cur, Shop, day, debit_grows};
-use crate::source::{Expense, Invoice, Item, Journal, Movement, Payment};
+use crate::source::{Customer, Expense, Invoice, Item, Journal, Movement, Payment};
 
 /// `source_kind` of everything this import books by itself.
 const SOURCE: &str = "import.zhmeryar";
@@ -226,6 +226,7 @@ impl<'a> Run<'a> {
         Box::pin(self.goods()).await?;
         Box::pin(self.levels()).await?;
         Box::pin(self.money()).await?;
+        Box::pin(self.claims()).await?;
         self.restore_company(company).await?;
         Box::pin(self.report()).await
     }
@@ -453,10 +454,56 @@ impl<'a> Run<'a> {
             let norm = sarbast_party::search::NORM_ENGINE;
             let p = st::create(self.ctx, "party", "party", &r, norm).await?;
             self.parties.insert(c.id, st::id_of(&p)?);
+            if c.approval_status.as_deref() == Some("pending") {
+                self.sign_up(&c).await?;
+            }
             if !approved {
                 self.note("not_approved", &c.name);
             }
             self.step();
+        }
+        Ok(())
+    }
+
+    /// A customer still waiting for approval also waits on the customer page's list.
+    async fn sign_up(&self, c: &Customer) -> Result<()> {
+        let v = json!({
+            "name": cut(&c.name, 200),
+            "mobile": cut(&ascii_digits(c.phone.as_deref().unwrap_or("-")), 20),
+            "email": c.email.as_deref().map(|e| cut(e, 120)),
+            "address": c.address.as_deref().map(|a| cut(a, 300)),
+            "party": self.parties[&c.id].to_string(),
+        });
+        st::create(self.ctx, "portal", "registration", &st::rec(v), &[]).await?;
+        Ok(())
+    }
+
+    /// Payments customers reported that nobody answered yet: they keep waiting here.
+    async fn claims(&mut self) -> Result<()> {
+        for c in self.shop.open_claims.clone() {
+            let Some(b) = c.invoice_id.and_then(|i| self.invoices.get(&i)) else {
+                continue;
+            };
+            let day = |d: &Option<String>| d.as_deref().map(day).filter(|d| !d.is_empty());
+            let method = match c.method.as_str() {
+                "check" => "cheque",
+                "card" => "card",
+                "cash" => "cash",
+                _ => "transfer",
+            };
+            let v = json!({
+                "party": b.party.to_string(),
+                "invoice": b.id.to_string(),
+                "unit": self.unit(b.cur)?.id.to_string(),
+                "amount_minor": self.minor(c.amount, b.cur).to_string(),
+                "method": method,
+                "date": day(&c.payment_date).unwrap_or_else(|| self.last_day()),
+                "reference": c.reference.as_deref().map(|r| cut(r, 120)),
+                "cheque_due_date": day(&c.check_due_date),
+                "note": c.notes.as_deref().map(|n| cut(n, 300)),
+                "nonce": format!("zhmeryar:{}", c.id),
+            });
+            st::create(self.ctx, "portal", "claim", &st::rec(v), &[]).await?;
         }
         Ok(())
     }

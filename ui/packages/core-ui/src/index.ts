@@ -20,6 +20,7 @@ import {
   FileSpreadsheet,
   FileText,
   FolderTree,
+  Globe,
   HandCoins,
   House,
   Inbox,
@@ -84,6 +85,7 @@ import { StockCountScreen } from "./screens/stock-count";
 import { TransfersScreen, WarehousesScreen } from "./screens/warehouses";
 import { ZhmeryarImportScreen } from "./screens/zhmeryar-import";
 import { MoneyScreen } from "./screens/money";
+import { PortalScreen } from "./screens/portal";
 import { QuickContact, QuickItem, QuickJournal, QuickPayment, QuickReceipt } from "./screens/quick-entry";
 import { InstalmentsScreen } from "./screens/instalments";
 import { ExpensesScreen } from "./screens/expenses";
@@ -130,6 +132,7 @@ const nav: NavItem[] = [
     },
     { id: "purchases", path: "/purchases", icon: ShoppingBag, order: 11 },
     { id: "contacts", path: "/contacts", icon: Users, placement: "primary", order: 12, bottomBar: true },
+    { id: "portal", path: "/portal", icon: Globe, order: 12.3 },
     { id: "messages", path: "/messages", icon: MessageSquare, order: 12.5 },
   ]),
   ...navIn(money, [
@@ -202,6 +205,7 @@ const routes: ModuleRoute[] = [
     create: "/purchases/new",
   },
   { path: "/purchases/$id/edit", component: PurchaseEditScreen, titleKey: "core.shop.edit", draft: true },
+  { path: "/portal", component: PortalScreen, titleKey: "core.nav.portal" },
   { path: "/contacts", component: ContactsScreen, titleKey: "core.nav.contacts", create: "/contacts?new=1" },
   { path: "/contacts/$id", component: ContactScreen, titleKey: "core.nav.contacts" },
   { path: "/messages", component: MessagesScreen, titleKey: "core.nav.messages" },

@@ -1,0 +1,32 @@
+# Roles: portal.manager (everything in the app), portal.viewer (read only).
+permit:
+  - roles: [portal.manager]
+    capabilities: ["portal.*"]
+  - roles: [portal.viewer]
+    capabilities: ["portal.*.list", "portal.*.get", "portal.*.export"]
+# Every write goes through sb_portal.* or the public page, which hold the checks.
+forbid:
+  - roles: ["*"]
+    capabilities:
+      [
+        "portal.link.create",
+        "portal.link.update",
+        "portal.link.delete",
+        "portal.link.restore",
+        "portal.link.import",
+        "portal.claim.create",
+        "portal.claim.update",
+        "portal.claim.delete",
+        "portal.claim.restore",
+        "portal.claim.import",
+        "portal.registration.create",
+        "portal.registration.update",
+        "portal.registration.delete",
+        "portal.registration.restore",
+        "portal.registration.import",
+        "portal.setting.create",
+        "portal.setting.update",
+        "portal.setting.delete",
+        "portal.setting.restore",
+        "portal.setting.import",
+      ]

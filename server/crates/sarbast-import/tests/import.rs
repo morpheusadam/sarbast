@@ -94,13 +94,30 @@ async fn comes_over(file: &[u8], tag: &str, currency: &str, per_toman: i64) {
     let some = stock.values().filter(|v| !dec(v).is_zero()).count();
     assert!(r["stock"]["same"].as_u64().unwrap() >= some as u64);
     assert_eq!(r["stock"]["different"], 0);
-    // customers who never sold to the shop owe exactly what they owed there
+    // what still waited for the owner keeps waiting on the customer page
+    let waiting = |model: &'static str| st::list_all(&ctx, "portal", model, None, &[]);
     let ctx = h.ctx(&a);
+    let source = sarbast_import::source::read(file).unwrap();
+    let open = |c: &&sarbast_import::source::Claim| c.company_id == 1 && c.status == "pending";
+    let claims = waiting("claim").await.unwrap();
+    assert_eq!(
+        claims.len(),
+        source.tables.claims.iter().filter(open).count()
+    );
+    assert!(
+        claims
+            .iter()
+            .all(|c| st::str_of(c, "status") == Some("pending"))
+    );
+    let unapproved = (source.tables.customers.iter())
+        .filter(|c| c.company_id == 1 && c.approval_status.as_deref() == Some("pending"));
+    let signups = waiting("registration").await.unwrap();
+    assert_eq!(signups.len(), unapproved.count());
+    // customers who never sold to the shop owe exactly what they owed there
     let parties = st::list_all(&ctx, "party", "party", None, &[])
         .await
         .unwrap();
     let mut checked = 0;
-    let source = sarbast_import::source::read(file).unwrap();
     for (id, w) in want["totals"]["customers"].as_object().unwrap() {
         let c = (source.tables.customers.iter()).find(|c| c.id.to_string() == *id);
         let name = &c.expect("customer").name;

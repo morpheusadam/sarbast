@@ -86,3 +86,4 @@ export * from "./core";
 
 /** Core capabilities known to the v0.1 web UI. */
 export interface CoreCapabilities extends CapabilityMap, CoreCapabilityTable {}
+export type * from "./portal";

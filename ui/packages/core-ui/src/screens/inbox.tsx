@@ -29,6 +29,7 @@ import { AlertTriangle, ArrowRight, Check, Inbox, Pencil, ShieldCheck, Sparkles,
 import { useEffect, useState } from "react";
 import { iqdOf, useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useMoney, useStamp } from "../lib";
 import { Screen } from "../ui";
+import { PortalWaiting } from "./portal-waiting";
 
 const kindIcon = { approval: ShieldCheck, exception: AlertTriangle, ai_draft: Sparkles } as const;
 const kindTone: Record<InboxKind, Tone> = { approval: "info", exception: "warning", ai_draft: "brand" };
@@ -260,6 +261,7 @@ export function InboxScreen() {
   const tabs: Tab[] = ["all", "approval", "exception", "ai_draft", "done"];
   return (
     <Screen title={t("core.inbox.title")} description={t("core.inbox.description")}>
+      <PortalWaiting />
       <Tabs
         value={tab}
         onValueChange={(v) => {

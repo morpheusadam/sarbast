@@ -80,6 +80,8 @@ export default defineConfig(({ mode }) => {
           },
         ],
         navigateFallback: "/index.html",
+        // the customer page is the server's own, not this app
+        navigateFallbackDenylist: [/^\/c\//],
       },
     }),
   );
@@ -97,6 +99,7 @@ export default defineConfig(({ mode }) => {
         ? {
             proxy: {
               "/api": { target: process.env.SARBAST_API_ORIGIN ?? "http://127.0.0.1:8700", changeOrigin: false },
+              "/c": { target: process.env.SARBAST_API_ORIGIN ?? "http://127.0.0.1:8700", changeOrigin: false },
             },
           }
         : {}),

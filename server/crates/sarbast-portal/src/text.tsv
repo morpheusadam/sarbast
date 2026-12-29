@@ -1,0 +1,112 @@
+title | Your account | حساب شما | هەژمارەکەت | حسابك | Votre compte | Hesabınız
+account_of | Account of {name} | حساب {name} | هەژماری {name} | حساب {name} | Compte de {name} | {name} hesabı
+preview | Preview: this is what your customer sees. Nothing can be sent from here. | پیش‌نمایش: مشتری همین را می‌بیند. از اینجا چیزی فرستاده نمی‌شود. | پێشبینین: کڕیارەکە ئەمە دەبینێت. لێرەوە هیچ نانێردرێت. | معاينة: هذا ما يراه العميل. لا يمكن إرسال شيء من هنا. | Aperçu : voici ce que voit votre client. Rien ne peut être envoyé d’ici. | Önizleme: müşterinizin gördüğü budur. Buradan hiçbir şey gönderilemez.
+owe | You owe {amount} | شما {amount} بدهکارید | تۆ {amount} قەرزداریت | عليك {amount} | Vous devez {amount} | {amount} borcunuz var
+owed | The shop owes you {amount} | فروشگاه {amount} به شما بدهکار است | دوکانەکە {amount} قەرزداری تۆیە | لك على المحل {amount} | La boutique vous doit {amount} | Mağazanın size {amount} borcu var
+settled | Your account is settled | حساب شما تسویه است | هەژمارەکەت پاکە | حسابك مسدد | Votre compte est soldé | Hesabınız kapalı
+settled_in | Settled in {unit} | با {unit} تسویه است | بە {unit} پاکە | مسدد بعملة {unit} | Soldé en {unit} | {unit} hesabı kapalı
+i_paid | I paid | پرداخت کردم | پارەم دا | لقد دفعت | J’ai payé | Ödeme yaptım
+i_paid_this | I paid this | این را پرداخت کردم | ئەمەم دا | دفعت هذه | J’ai payé celle-ci | Bunu ödedim
+open_invoices | Waiting for payment | فاکتورهای باز | پسوولە نەدراوەکان | فواتير لم تسدد | Factures à payer | Ödenmeyi bekleyenler
+all_invoices | Invoices | فاکتورها | پسوولەکان | الفواتير | Factures | Faturalar
+kind_sale | Your purchase | خرید شما | کڕینی تۆ | مشترياتك | Votre achat | Alışverişiniz
+kind_sale_return | Returned by you | مرجوعی شما | گەڕێنراوەی تۆ | مرتجع منك | Retour de votre part | İadeniz
+kind_purchase | Bought from you | خرید فروشگاه از شما | کڕین لە تۆ | مشتريات منك | Acheté chez vous | Sizden alınan
+kind_purchase_return | Returned to you | برگشت به شما | گەڕێنراوە بۆ تۆ | مرتجع إليك | Retourné chez vous | Size iade
+number | No. {n} | شماره {n} | ژمارە {n} | رقم {n} | N° {n} | No. {n}
+total | Total | مبلغ کل | کۆی گشتی | الإجمالي | Total | Toplam
+paid | Paid | پرداخت‌شده | دراو | المدفوع | Payé | Ödenen
+remaining | Remaining | مانده | ماوە | المتبقي | Reste | Kalan
+fully_paid | Paid in full | تسویه | بە تەواوی دراوە | مسددة | Payée | Tamamı ödendi
+waiting_review | {amount} reported, waiting for the shop | {amount} اعلام شده، منتظر تأیید فروشگاه | {amount} ڕاگەیەنراوە، چاوەڕێی دوکانە | {amount} مبلغ مبلّغ عنه بانتظار المحل | {amount} signalé, en attente de la boutique | {amount} bildirildi, mağaza onayı bekliyor
+payments | Payments | پرداخت‌ها | پارەدانەکان | الدفعات | Paiements | Ödemeler
+you_paid | You paid | پرداخت شما | تۆ دات | دفعت | Vous avez payé | Siz ödediniz
+shop_paid | The shop paid you | فروشگاه به شما پرداخت | دوکان پێی دای | دفع لك المحل | La boutique vous a payé | Mağaza size ödedi
+m_cash | Cash | نقد | نەختینە | نقدًا | Espèces | Nakit
+m_card | Card | کارت | کارت | بطاقة | Carte | Kart
+m_transfer | Bank transfer | کارت‌به‌کارت یا واریز | حەواڵەی بانک | تحويل مصرفي | Virement | Havale
+m_cheque | Cheque | چک | چەک | شيك | Chèque | Çek
+ch_on_hand | With the shop | نزد فروشگاه | لای دوکانە | لدى المحل | Chez la boutique | Mağazada
+ch_deposited | Sent to the bank | به بانک سپرده شده | نێردراوە بۆ بانک | مودع في المصرف | Déposé en banque | Bankaya verildi
+ch_cleared | Cleared | وصول شده | وەرگیرا | تم صرفه | Encaissé | Tahsil edildi
+ch_bounced | Returned unpaid | برگشت خورده | گەڕایەوە | مرتجع | Impayé | Karşılıksız
+ch_issued | Given to you | صادر شده | دراوە بە تۆ | صادر لك | Émis pour vous | Size verildi
+ch_paid | Paid by the bank | پرداخت شده | دراوە | مدفوع | Payé | Ödendi
+ch_endorsed | Passed on | واگذار شده | گواستراوەتەوە | مظهّر | Endossé | Ciro edildi
+ch_returned | Given back | عودت داده شده | گەڕێنراوەتەوە بۆت | أعيد | Rendu | İade edildi
+claims | What you reported | پرداخت‌هایی که اعلام کردید | ئەوەی ڕاتگەیاندووە | ما أبلغت عنه | Vos signalements | Bildirdikleriniz
+s_pending | Waiting for the shop | در انتظار تأیید | چاوەڕێی پەسەندکردنە | بانتظار المحل | En attente | Onay bekliyor
+s_approved | Accepted | تأیید شد | پەسەندکرا | تم القبول | Accepté | Onaylandı
+s_rejected | Not accepted | رد شد | ڕەتکرایەوە | مرفوض | Refusé | Reddedildi
+reason | Reason: {r} | دلیل: {r} | هۆکار: {r} | السبب: {r} | Motif : {r} | Sebep: {r}
+statement | Full statement | صورت‌حساب کامل | کەشفی حیسابی تەواو | كشف الحساب الكامل | Relevé complet | Hesap dökümü
+st_in | in {unit} | به {unit} | بە {unit} | بعملة {unit} | en {unit} | {unit} olarak
+st_purchases | Added to your debt | به بدهی اضافه | زیادبوو بۆ قەرز | أضيف على حسابك | Ajouté à votre dette | Borca eklenen
+st_payments | Taken off your debt | از بدهی کم | کەمبوو لە قەرز | خُصم من حسابك | Déduit de votre dette | Borçtan düşen
+st_balance | Balance | مانده | باڵانس | الرصيد | Solde | Bakiye
+d_sale | Sale | فروش | فرۆشتن | بيع | Vente | Satış
+d_purchase | Purchase | خرید | کڕین | شراء | Achat | Alış
+d_receipt | Your payment | دریافت از شما | وەرگرتن لە تۆ | قبض منك | Votre paiement | Ödemeniz
+d_payment | Paid to you | پرداخت به شما | پارەدان بە تۆ | دفع لك | Versé à vous | Size ödeme
+d_transfer | Transfer | انتقال | گواستنەوە | تحويل | Transfert | Virman
+d_journal | Adjustment | اصلاح حساب | ڕاستکردنەوە | تسوية | Ajustement | Düzeltme
+nothing | Nothing here yet | هنوز چیزی ثبت نشده | هێشتا هیچ نییە | لا يوجد شيء بعد | Rien pour le moment | Henüz bir şey yok
+f_title | Tell the shop you paid | پرداختتان را به فروشگاه خبر دهید | دوکان ئاگادار بکە کە پارەت داوە | أبلغ المحل بأنك دفعت | Signalez votre paiement | Ödemenizi mağazaya bildirin
+f_help | The shop checks it and then your balance changes. | فروشگاه بررسی می‌کند و بعد مانده‌ی حساب عوض می‌شود. | دوکان پشکنینی دەکات و دواتر باڵانسەکەت دەگۆڕێت. | يتحقق المحل ثم يتغير رصيدك. | La boutique vérifie, puis votre solde change. | Mağaza kontrol eder, sonra bakiyeniz değişir.
+f_for | For | بابت | بۆ | مقابل | Pour | Ne için
+f_general | My account in {unit} | حساب کلی ({unit}) | هەژمارەکەم ({unit}) | حسابي العام ({unit}) | Mon compte ({unit}) | Genel hesabım ({unit})
+f_amount | Amount | مبلغ | بڕ | المبلغ | Montant | Tutar
+f_method | How you paid | روش پرداخت | ڕێگای پارەدان | طريقة الدفع | Moyen de paiement | Ödeme şekli
+f_date | Date | تاریخ پرداخت | بەروار | التاريخ | Date | Tarih
+f_reference | Tracking or cheque number | شماره پیگیری یا شماره چک | ژمارەی بەدواداچوون یان چەک | رقم المتابعة أو رقم الشيك | Référence ou numéro de chèque | Takip veya çek numarası
+f_due | Cheque due date (only for cheques) | سررسید چک (فقط برای چک) | بەرواری چەک (تەنها بۆ چەک) | تاريخ استحقاق الشيك (للشيك فقط) | Échéance du chèque (chèque uniquement) | Çek vadesi (yalnız çek için)
+f_note | Note (optional) | توضیح (اختیاری) | تێبینی (ئارەزوومەندانە) | ملاحظة (اختياري) | Note (facultatif) | Not (isteğe bağlı)
+f_photo | Picture of the slip (optional, up to 5 MB) | عکس رسید (اختیاری، تا ۵ مگابایت) | وێنەی پسوولەکە (ئارەزوومەندانە، تا ٥ مێگابایت) | صورة الإيصال (اختياري، حتى ٥ ميغابايت) | Photo du reçu (facultatif, 5 Mo max) | Dekont fotoğrafı (isteğe bağlı, en çok 5 MB)
+f_send | Send to the shop | فرستادن برای فروشگاه | ناردن بۆ دوکان | إرسال إلى المحل | Envoyer à la boutique | Mağazaya gönder
+f_confirm | Send it anyway | بله، با همین شماره بفرست | بەڵێ، هەر بینێرە | أرسله على أي حال | Envoyer quand même | Yine de gönder
+sent | Sent. The shop will check it. | فرستاده شد. فروشگاه بررسی می‌کند. | نێردرا. دوکان دەیپشکنێت. | تم الإرسال. سيتحقق المحل. | Envoyé. La boutique va vérifier. | Gönderildi. Mağaza kontrol edecek.
+err_amount | Write an amount above zero. | مبلغ را درست بنویسید. | بڕێکی دروست بنووسە. | اكتب مبلغًا أكبر من صفر. | Saisissez un montant supérieur à zéro. | Sıfırdan büyük bir tutar yazın.
+err_too_much | This is more than what is left to pay (counting what already waits). | این مبلغ از مانده بیشتر است (با حساب اعلام‌های در انتظار). | ئەم بڕە لە ماوەکە زیاترە (بە ژماردنی چاوەڕوانەکان). | المبلغ أكبر من المتبقي (مع احتساب ما ينتظر). | Ce montant dépasse le reste à payer (attentes comprises). | Bu tutar kalan borçtan fazla (bekleyenler dahil).
+err_method | Choose how you paid. | روش پرداخت را انتخاب کنید. | ڕێگای پارەدان هەڵبژێرە. | اختر طريقة الدفع. | Choisissez le moyen de paiement. | Ödeme şeklini seçin.
+err_date | The date is not right, or it is in the future. | تاریخ درست نیست یا مربوط به آینده است. | بەروارەکە دروست نییە یان هی داهاتووە. | التاريخ غير صحيح أو في المستقبل. | La date est incorrecte ou dans le futur. | Tarih hatalı ya da ileri bir tarih.
+err_due | Write the cheque's due date. | سررسید چک را بنویسید. | بەرواری چەکەکە بنووسە. | اكتب تاريخ استحقاق الشيك. | Indiquez l’échéance du chèque. | Çek vadesini yazın.
+err_cheque_number | Write the cheque number. | شماره چک را بنویسید. | ژمارەی چەکەکە بنووسە. | اكتب رقم الشيك. | Indiquez le numéro du chèque. | Çek numarasını yazın.
+err_photo | Only a JPG, PNG or WebP picture up to 5 MB. | فقط عکس JPG، PNG یا WebP تا ۵ مگابایت. | تەنها وێنەی JPG یان PNG یان WebP تا ٥ مێگابایت. | صورة JPG أو PNG أو WebP فقط حتى ٥ ميغابايت. | Uniquement une image JPG, PNG ou WebP de 5 Mo max. | Yalnız 5 MB’a kadar JPG, PNG veya WebP.
+err_too_many | Many reports are already waiting. Please wait for the shop. | چند اعلام پرداخت در انتظار است؛ کمی صبر کنید تا فروشگاه بررسی کند. | چەند ڕاگەیاندنێک چاوەڕوانن، تکایە چاوەڕێی دوکان بە. | هناك تبليغات كثيرة بانتظار المحل. | Plusieurs signalements attendent déjà la boutique. | Zaten bekleyen çok bildirim var.
+err_rate | Too many tries. Wait a minute and try again. | تلاش‌ها زیاد بود. یک دقیقه بعد دوباره امتحان کنید. | هەوڵی زۆر درا. خولەکێک چاوەڕێ بە. | محاولات كثيرة. انتظر دقيقة. | Trop d’essais. Attendez une minute. | Çok fazla deneme. Bir dakika bekleyin.
+warn_duplicate | This tracking number was already recorded. If it is another payment, send it again with the box ticked. | این شماره پیگیری قبلاً ثبت شده. اگر پرداخت دیگری است، تیک زیر را بزنید و دوباره بفرستید. | ئەم ژمارەیە پێشتر تۆمار کراوە. ئەگەر پارەدانێکی ترە، نیشانەی خوارەوە دابنێ و دووبارە بینێرە. | رقم المتابعة مسجل من قبل. إذا كانت دفعة أخرى فأشر على الخانة وأرسل مجددًا. | Cette référence existe déjà. Si c’est un autre paiement, cochez la case et renvoyez. | Bu numara daha önce kaydedildi. Başka bir ödemeyse kutuyu işaretleyip yeniden gönderin.
+print | Print | چاپ | چاپکردن | طباعة | Imprimer | Yazdır
+back | Back to my account | بازگشت به حساب | گەڕانەوە بۆ هەژمار | العودة إلى الحساب | Retour au compte | Hesabıma dön
+invoice | Invoice {n} | فاکتور {n} | پسوولەی {n} | فاتورة {n} | Facture {n} | Fatura {n}
+item | Item | شرح | کاڵا | الصنف | Article | Ürün
+qty | Qty | تعداد | ژمارە | الكمية | Qté | Adet
+price | Price | قیمت | نرخ | السعر | Prix | Fiyat
+subtotal | Subtotal | جمع | کۆ | المجموع | Sous-total | Ara toplam
+discount | Discount | تخفیف | داشکاندن | الخصم | Remise | İndirim
+tax | Tax | مالیات | باج | الضريبة | Taxe | Vergi
+j_title | Open an account at {name} | عضویت در {name} | خۆتۆمارکردن لە {name} | افتح حسابًا لدى {name} | Créer un compte chez {name} | {name} için hesap açın
+j_help | The shop checks your details and then your account page opens here. | فروشگاه مشخصات شما را بررسی می‌کند و بعد صفحه حسابتان باز می‌شود. | دوکان زانیارییەکانت دەپشکنێت و دواتر پەڕەی هەژمارەکەت دەکرێتەوە. | يتحقق المحل من بياناتك ثم تفتح صفحة حسابك. | La boutique vérifie vos informations, puis votre page s’ouvre. | Mağaza bilgilerinizi kontrol eder, sonra hesap sayfanız açılır.
+j_name | Full name | نام و نام خانوادگی | ناوی تەواو | الاسم الكامل | Nom complet | Ad soyad
+j_mobile | Mobile number | شماره موبایل | ژمارەی مۆبایل | رقم الجوال | Numéro de mobile | Cep telefonu
+j_email | Email (optional) | ایمیل (اختیاری) | ئیمەیڵ (ئارەزوومەندانە) | البريد الإلكتروني (اختياري) | E-mail (facultatif) | E-posta (isteğe bağlı)
+j_address | Address (optional) | نشانی (اختیاری) | ناونیشان (ئارەزوومەندانە) | العنوان (اختياري) | Adresse (facultatif) | Adres (isteğe bağlı)
+j_send | Register | ثبت‌نام | خۆتۆمارکردن | تسجيل | S’inscrire | Kaydol
+err_name | Write your name. | نام خود را بنویسید. | ناوت بنووسە. | اكتب اسمك. | Indiquez votre nom. | Adınızı yazın.
+err_mobile | Write a correct mobile number. | شماره موبایل را درست بنویسید. | ژمارەی مۆبایلی دروست بنووسە. | اكتب رقم جوال صحيحًا. | Saisissez un numéro de mobile valide. | Geçerli bir telefon numarası yazın.
+err_email | The email address is not right. | نشانی ایمیل درست نیست. | ئیمەیڵەکە دروست نییە. | البريد الإلكتروني غير صحيح. | L’adresse e-mail est incorrecte. | E-posta adresi hatalı.
+err_known | This number is already registered. Ask the shop for your account link. | این شماره قبلاً ثبت شده است. لینک حسابتان را از فروشگاه بخواهید. | ئەم ژمارەیە پێشتر تۆمار کراوە. بەستەری هەژمارەکەت لە دوکان داوا بکە. | هذا الرقم مسجل من قبل. اطلب رابط حسابك من المحل. | Ce numéro est déjà enregistré. Demandez votre lien à la boutique. | Bu numara zaten kayıtlı. Hesap bağlantınızı mağazadan isteyin.
+err_closed | Registration is not possible right now. Please contact the shop. | فعلاً ثبت‌نام ممکن نیست؛ با فروشگاه تماس بگیرید. | ئێستا خۆتۆمارکردن ناکرێت، پەیوەندی بە دوکانەوە بکە. | التسجيل غير متاح الآن، تواصل مع المحل. | L’inscription est impossible pour le moment. | Şu an kayıt yapılamıyor.
+w_title | Your registration is waiting | ثبت‌نام شما در انتظار تأیید است | خۆتۆمارکردنەکەت چاوەڕێی پەسەندکردنە | تسجيلك بانتظار الموافقة | Votre inscription est en attente | Kaydınız onay bekliyor
+w_help | Keep this page's address. After the shop accepts you, your account appears here. | نشانی همین صفحه را نگه دارید؛ بعد از تأیید فروشگاه، حسابتان همین‌جا دیده می‌شود. | ناونیشانی ئەم پەڕەیە هەڵبگرە؛ دوای پەسەندکردن هەژمارەکەت لێرە دەردەکەوێت. | احتفظ بعنوان هذه الصفحة، وبعد القبول يظهر حسابك هنا. | Gardez l’adresse de cette page : votre compte y apparaîtra. | Bu sayfanın adresini saklayın; onaydan sonra hesabınız burada görünür.
+w_copy | Copy the address | کپی نشانی این صفحه | کۆپیکردنی ناونیشان | نسخ العنوان | Copier l’adresse | Adresi kopyala
+w_rejected | Your registration was not accepted | ثبت‌نام شما پذیرفته نشد | خۆتۆمارکردنەکەت پەسەند نەکرا | لم يقبل تسجيلك | Votre inscription n’a pas été acceptée | Kaydınız kabul edilmedi
+gone_title | This link does not work | این لینک کار نمی‌کند | ئەم بەستەرە کار ناکات | هذا الرابط لا يعمل | Ce lien ne fonctionne pas | Bu bağlantı çalışmıyor
+gone_help | It may be old or switched off. Ask the shop for a new one. | ممکن است قدیمی یا غیرفعال شده باشد. از فروشگاه لینک تازه بگیرید. | لەوانەیە کۆن بووبێت یان ناچالاک کرابێت. بەستەرێکی نوێ لە دوکان داوا بکە. | ربما انتهت صلاحيته أو أُلغي. اطلب رابطًا جديدًا من المحل. | Il est peut-être expiré ou désactivé. Demandez-en un nouveau. | Süresi dolmuş veya kapatılmış olabilir. Mağazadan yenisini isteyin.
+busy_title | Please wait a minute | لطفاً یک دقیقه صبر کنید | تکایە خولەکێک چاوەڕێ بە | انتظر دقيقة من فضلك | Veuillez patienter une minute | Lütfen bir dakika bekleyin
+u_IRT | toman | تومان | تمەن | تومان | tomans | tümen
+u_IRR | rial | ریال | ڕیاڵ | ريال | rials | riyal
+u_IQD | dinar | دینار | دینار | دينار | dinars | dinar
+u_USD | dollars | دلار | دۆلار | دولار | dollars | dolar
+u_EUR | euros | یورو | یۆرۆ | يورو | euros | euro
+u_TRY | lira | لیر | لیرە | ليرة | livres turques | lira
+u_AED | dirham | درهم | درهەم | درهم | dirhams | dirhem
