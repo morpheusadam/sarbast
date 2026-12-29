@@ -140,7 +140,8 @@ export function ExpenseForm({
       onOpenChange={(o) => !o && onClose()}
       title={seed?.correct ? t("core.money.correct_title", { number: seed.row.number }) : t("core.expense.shop.new")}
       submitLabel={t("core.common.save")}
-      pending={save.isPending}
+      // a ready-made category is created on the spot: saving waits for it instead of doing nothing
+      pending={save.isPending || addAccount.isPending}
       onSubmit={submit}
       testId="shop-expense-form"
     >
