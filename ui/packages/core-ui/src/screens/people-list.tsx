@@ -20,6 +20,7 @@ import { BellRing, ChevronLeft, ChevronRight, Phone, Search } from "lucide-react
 import { useEffect, useState } from "react";
 import { moneyTone, useCoreQuery, useErrorText, useMoney } from "../lib";
 import { SelectField } from "../ui";
+import { useSeesCost } from "./staff";
 
 const PAGE = 25;
 const TABS = ["all", "owes_us", "we_owe", "settled"] as const;
@@ -192,7 +193,9 @@ export function PeopleList() {
     limit: PAGE,
     offset: page * PAGE,
   });
-  const follow = useCoreQuery("core.party.followups", { limit: 1, promised_only: true });
+  // following up promises, and what the shop owes, are the owner's
+  const full = useSeesCost();
+  const follow = useCoreQuery("core.party.followups", { limit: 1, promised_only: true }, full);
   const data = list.data;
   const due = follow.data?.promised_due ?? 0;
   const href = (p: Party) => `/contacts/${p.id}`;
@@ -211,7 +214,9 @@ export function PeopleList() {
       ) : null}
       <div className="grid gap-3 md:grid-cols-2">
         <Totals label={t("core.people.total_owed_us")} cells={data?.owes_us ?? []} testId="total-owes-us" />
-        <Totals label={t("core.people.total_we_owe")} cells={data?.we_owe ?? []} testId="total-we-owe" />
+        {full ? (
+          <Totals label={t("core.people.total_we_owe")} cells={data?.we_owe ?? []} testId="total-we-owe" />
+        ) : null}
       </div>
       <ToggleGroup
         aria-label={t("core.contact.balance")}

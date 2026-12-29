@@ -251,12 +251,11 @@ function MobileWidget() {
 /** The Sales & Inventory edition has a home of its own; the others keep theirs. */
 export function HomeScreen() {
   const shop = useShop();
-  const me = useCoreQuery("core.session.me", {}, shop);
   const reach = useStaffReach();
-  if (!shop) return <GoldHome />;
-  // wait for the job first, so staff never ask for (or glimpse) the money panels
-  if (me.isPending) return null;
-  return reach ? <StaffHome /> : <ShopHome shortcuts={<Tiles />} />;
+  // wait for the job first, so staff never ask for (or glimpse) the money panels; a new device does
+  // not know the edition yet either
+  if (reach) return <StaffHome />;
+  return shop ? <ShopHome shortcuts={<Tiles />} /> : <GoldHome />;
 }
 
 function HomeHeader({ name, date, children }: { name?: string; date?: string; children?: ReactNode }) {
