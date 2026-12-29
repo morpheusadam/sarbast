@@ -38,7 +38,7 @@ test("an expense says how it was paid and the list goes to a file", async ({ pag
   await page.keyboard.press("Escape");
   const file = page.waitForEvent("download");
   await page.getByTestId("expense-export").click();
-  expect((await file).suggestedFilename()).toContain("expenses");
+  expect((await file).suggestedFilename()).toBe("expenses.xlsx");
 });
 
 test("the invoice list takes its own dates", async ({ page }) => {
