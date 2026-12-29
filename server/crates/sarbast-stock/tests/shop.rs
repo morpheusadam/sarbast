@@ -272,7 +272,8 @@ async fn what_to_order_and_what_does_not_sell() {
 
     let idle = call(&h, "sb_stock.reorder.idle", json!({})).await;
     assert_eq!(idle["rows"][0]["name"], "Slow", "{idle}");
-    assert_eq!(idle["total"]["minor"], "1400");
+    // both last moved months ago: 7 x 200 of the one never sold, 3 x 100 of the other
+    assert_eq!(idle["total"]["minor"], "1700");
 
     let report = call(
         &h,
