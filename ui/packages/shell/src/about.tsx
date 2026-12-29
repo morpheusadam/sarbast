@@ -1,5 +1,6 @@
 import { capQuery, useCoreClient } from "@sarbast/client-core";
 import { getAppLocale, isMessageKey, useT } from "@sarbast/i18n";
+import { useModules } from "@sarbast/sdk";
 import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@sarbast/ui-kit";
 import { useQuery } from "@tanstack/react-query";
 import { Info } from "lucide-react";
@@ -10,6 +11,7 @@ import { WhatsNewButton } from "./whats-new";
 export function AboutDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const t = useT();
   const client = useCoreClient();
+  const shop = useModules().profile?.id === "inventory";
   const [copied, setCopied] = useState(false);
   const hello = useQuery({ ...capQuery(client, "core.system.hello", {}), enabled: open });
   const update = useQuery({ ...capQuery(client, "core.system.update", {}), enabled: open });
@@ -17,7 +19,8 @@ export function AboutDialog({ open, onOpenChange }: { open: boolean; onOpenChang
   const debug = [
     `server=${hello.data?.server_version ?? "?"}`,
     `latest=${info?.version ?? "?"}`,
-    `gold=${hello.data?.gold_enabled ?? "?"}`,
+    // a shop has no gold module to report
+    ...(shop ? [] : [`gold=${hello.data?.gold_enabled ?? "?"}`]),
     `locale=${getAppLocale()}`,
     `mode=${import.meta.env.MODE}`,
     `online=${navigator.onLine}`,

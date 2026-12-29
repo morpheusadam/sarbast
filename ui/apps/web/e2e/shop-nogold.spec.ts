@@ -46,7 +46,9 @@ function readPage(page: Page): Promise<string> {
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
       if (!n.parentElement?.closest("script,style")) out.push(n.textContent ?? "");
     }
-    for (const el of document.querySelectorAll("[placeholder],[title],[aria-label],[alt],input,textarea")) {
+    // what the test itself typed into the settings search is not the app's text
+    const fields = "[placeholder],[title],[aria-label],[alt],input:not([data-testid=settings-search]),textarea";
+    for (const el of document.querySelectorAll(fields)) {
       for (const a of ["placeholder", "title", "aria-label", "alt"]) out.push(el.getAttribute(a) ?? "");
       if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) out.push(el.value);
     }
@@ -104,6 +106,7 @@ for (const locale of ["fa", "en"] as const) {
 
     const queue = [...SEEDS, ...SECTIONS.map((s) => `/settings/${s}`), "/settings"];
     const seen = new Set<string>();
+    const opened = new Set<string>();
     const shapes = new Map<string, number>();
     for (let at = queue.shift(); at !== undefined; at = queue.shift()) {
       if (seen.has(at)) continue;
@@ -121,10 +124,14 @@ for (const locale of ["fa", "en"] as const) {
         }
       }
       const url = page.url();
-      const openers = Math.min(await page.locator(OPENERS).count(), 25);
+      const openers = Math.min(await page.locator(OPENERS).count(), 40);
       for (let i = 0; i < openers; i++) {
         const button = page.locator(OPENERS).nth(i);
         if (!(await button.isVisible()) || !(await button.isEnabled())) continue;
+        // the header and its like come back on every screen: each is opened once
+        const name = await button.evaluate((el) => `${el.getAttribute("data-testid")}|${el.textContent}`);
+        if (opened.has(name)) continue;
+        opened.add(name);
         await button.click({ timeout: 1_000 }).catch(() => {});
         await page.waitForTimeout(150);
         await read(`${at} (button ${i})`);
@@ -141,9 +148,22 @@ for (const locale of ["fa", "en"] as const) {
     await page.waitForTimeout(500);
     await read("command palette");
     await page.keyboard.press("Escape");
-    await page.keyboard.press("?");
+    // the help sheet with its shortcuts and tips, then the about box and the release notes
+    await page.keyboard.press("F1");
     await page.waitForTimeout(500);
-    await read("keyboard shortcuts");
+    await read("help sheet");
+    await page.getByRole("dialog").getByRole("button").last().click();
+    await page.waitForTimeout(500);
+    await read("about");
+    await page.getByTestId("whats-new-open").click();
+    await page.waitForTimeout(500);
+    await read("release notes");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Control+j");
+    await page.waitForTimeout(800);
+    await read("assistant panel");
     await page.keyboard.press("Escape");
 
     // settings search must not lead to a hidden setting
@@ -157,7 +177,8 @@ for (const locale of ["fa", "en"] as const) {
       await read(`settings search "${q}"`);
     }
 
+    expect(seen.size).toBeGreaterThan(SEEDS.length);
+    expect.soft([...outside]).toEqual([]);
     expect([...found].map(([hit, where]) => `${where}: ${hit}`)).toEqual([]);
-    expect([...outside]).toEqual([]);
   });
 }
