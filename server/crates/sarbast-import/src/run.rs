@@ -455,7 +455,7 @@ impl<'a> Run<'a> {
             let p = st::create(self.ctx, "party", "party", &r, norm).await?;
             self.parties.insert(c.id, st::id_of(&p)?);
             if c.approval_status.as_deref() == Some("pending") {
-                self.sign_up(&c).await?;
+                self.sign_up(c).await?;
             }
             if !approved {
                 self.note("not_approved", &c.name);
