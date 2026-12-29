@@ -6790,5 +6790,11 @@
   "core.expense.shop.method": "طريقة الدفع",
   "core.expense.shop.new_item": "منتج جديد",
   "core.expense.shop.export": "ملف Excel",
-  "core.item.buy_price_locked": "يتغير سعر شراء الصنف المعدود عند تسجيل شراء أو جرد."
+  "core.item.buy_price_locked": "يتغير سعر شراء الصنف المعدود عند تسجيل شراء أو جرد.",
+  "core.shophome.receivable": "مستحقاتك لدى العملاء",
+  "core.shophome.payable": "مستحقات الموردين",
+  "core.shophome.money_flow": "المال الداخل والخارج",
+  "core.shophome.money_in": "داخل",
+  "core.shophome.money_out": "خارج",
+  "core.shophome.latest": "أحدث الفواتير"
 }

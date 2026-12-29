@@ -6790,5 +6790,11 @@
   "core.expense.shop.method": "How it was paid",
   "core.expense.shop.new_item": "New product",
   "core.expense.shop.export": "Excel file",
-  "core.item.buy_price_locked": "The buy price of a counted item changes when you record a purchase or a count."
+  "core.item.buy_price_locked": "The buy price of a counted item changes when you record a purchase or a count.",
+  "core.shophome.receivable": "Customers owe you",
+  "core.shophome.payable": "You owe suppliers",
+  "core.shophome.money_flow": "Money in and out",
+  "core.shophome.money_in": "Money in",
+  "core.shophome.money_out": "Money out",
+  "core.shophome.latest": "Latest invoices"
 }

@@ -6790,5 +6790,11 @@
   "core.expense.shop.method": "ڕێگای پارەدان",
   "core.expense.shop.new_item": "کاڵای نوێ",
   "core.expense.shop.export": "فایلی ئێکسڵ",
-  "core.item.buy_price_locked": "نرخی کڕینی کاڵای ژمێردراو بە تۆمارکردنی کڕین یان ژماردنی کۆگا دەگۆڕێت."
+  "core.item.buy_price_locked": "نرخی کڕینی کاڵای ژمێردراو بە تۆمارکردنی کڕین یان ژماردنی کۆگا دەگۆڕێت.",
+  "core.shophome.receivable": "قەرز لای کڕیاران",
+  "core.shophome.payable": "قەرزی دابینکەران",
+  "core.shophome.money_flow": "پارەی هاتوو و دەرچوو",
+  "core.shophome.money_in": "هاتوو",
+  "core.shophome.money_out": "دەرچوو",
+  "core.shophome.latest": "دوایین پسووڵەکان"
 }

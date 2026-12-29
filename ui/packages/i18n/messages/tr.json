@@ -6790,5 +6790,11 @@
   "core.expense.shop.method": "Ödeme şekli",
   "core.expense.shop.new_item": "Yeni ürün",
   "core.expense.shop.export": "Excel dosyası",
-  "core.item.buy_price_locked": "Sayılan ürünün alış fiyatı bir alış veya sayım kaydedince değişir."
+  "core.item.buy_price_locked": "Sayılan ürünün alış fiyatı bir alış veya sayım kaydedince değişir.",
+  "core.shophome.receivable": "Müşterilerden alacak",
+  "core.shophome.payable": "Tedarikçilere borç",
+  "core.shophome.money_flow": "Para girişi ve çıkışı",
+  "core.shophome.money_in": "Giren",
+  "core.shophome.money_out": "Çıkan",
+  "core.shophome.latest": "Son faturalar"
 }

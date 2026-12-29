@@ -120,6 +120,30 @@ async fn figures_compare_like_with_like() {
     assert_eq!(out["outlook"]["days"].as_array().unwrap().len(), 14);
     // the late bill is expected out today
     assert_eq!(minor(&out["outlook"]["days"][0]["out"]), 40_000);
+    assert_eq!(minor(&out["receivable"]["amount"]), 14_000);
+    assert_eq!(minor(&out["payable"]["amount"]), 40_000);
+    assert_eq!(out["flow"].as_array().unwrap().len(), 6);
+    assert_eq!(minor(&out["flow"][5]["in"]), 0);
+
+    let accounts = h
+        .call(&h.admin, "sb_money.account.list", json!({}))
+        .await
+        .expect("accounts");
+    for (kind, party, amount) in [("receipt", shop.customer, "3000"), ("payment", shop.supplier, "1000")] {
+        h.call(
+            &h.admin,
+            "sb_money.payment.save",
+            json!({"kind": kind, "party_id": party, "account_id": accounts[0]["id"],
+                   "date": day(now), "amount_minor": amount}),
+        )
+        .await
+        .unwrap_or_else(|e| panic!("{kind}: {e} {}", e.body));
+    }
+    let out = dash(&h, &h.admin, json!({})).await;
+    assert_eq!(minor(&out["flow"][5]["in"]), 3_000);
+    assert_eq!(minor(&out["flow"][5]["out"]), 1_000);
+    assert_eq!(minor(&out["receivable"]["amount"]), 11_000);
+    assert_eq!(minor(&out["payable"]["amount"]), 39_000);
 }
 
 #[tokio::test]
@@ -144,10 +168,10 @@ async fn money_and_cost_stay_with_those_allowed_to_see_them() {
     basic_books(&h.ctx(&owner)).await;
     let seller = h.member(&owner, "dashseller", &["trade.manager"]).await;
     let out = dash(&h, &seller, json!({})).await;
-    assert!(out.get("sales").is_some());
+    assert!(out.get("sales").is_some() && out.get("receivable").is_some());
     for hidden in [
         "profit", "expenses", "received", "cash", "cheques", "bills", "outlook", "stock",
-        "usd_rate",
+        "usd_rate", "flow", "payable",
     ] {
         assert!(out.get(hidden).is_none(), "{hidden} leaked: {out}");
     }
