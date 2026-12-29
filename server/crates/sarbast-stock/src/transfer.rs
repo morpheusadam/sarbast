@@ -150,6 +150,7 @@ async fn save_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
 
 /// `sb_stock.transfer.void` `{id}` -> `{ok: true}`: bring the goods back.
 pub async fn void(ctx: &Ctx, input: Value) -> Result<Value> {
+    sarbast_posting::limits::check_reversal(ctx).await?;
     sotun_engine::unit(ctx, Box::pin(void_in_unit(ctx, input))).await
 }
 

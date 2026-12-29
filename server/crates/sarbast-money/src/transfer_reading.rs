@@ -340,6 +340,7 @@ pub async fn cancel(ctx: &Ctx, input: &Value) -> Result<Value> {
 /// `sb_money.transfer_read.void`: reverse an announced deposit (`id` of the announcement), or
 /// withdraw a request with nothing deposited (`id` of the request).
 pub async fn void_entry(ctx: &Ctx, input: &Value) -> Result<Value> {
+    sarbast_posting::limits::check_reversal(ctx).await?;
     let id = in_uuid(input, "id").ok_or_else(|| bad("id", BAD, "choose what to void"))?;
     let date = in_date(ctx, input, "date").await?;
     match records::get(ctx, &TRANSFER_ASSIGNMENT, id).await {

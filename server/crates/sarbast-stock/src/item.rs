@@ -186,9 +186,14 @@ pub fn to_ui(r: &Record, unit: &str, on_hand: Decimal) -> Value {
     })
 }
 
-/// A restricted shop role does not see what goods cost.
-fn hide_cost(ctx: &Ctx, mut item: Value) -> Value {
-    if sarbast_posting::shop_roles::restricted(ctx) {
+/// Whether an item answer may carry its cost (outside the shop: all but the restricted roles).
+async fn may_see_cost(ctx: &Ctx) -> Result<bool> {
+    let open = !sarbast_posting::shop_roles::restricted(ctx);
+    sarbast_posting::shop_roles::sees_cost(ctx, open).await
+}
+
+fn hide_cost(see: bool, mut item: Value) -> Value {
+    if !see {
         drop_cost(&mut item);
     }
     item
@@ -205,6 +210,7 @@ pub async fn list(ctx: &Ctx, _input: Value) -> Result<Value> {
     let unit = base_unit_code(ctx).await?;
     let stock = on_hand_all(ctx).await?;
     let items = st::list_all(ctx, "stock", "item", None, &["code"]).await?;
+    let see = may_see_cost(ctx).await?;
     let out: Vec<Value> = items
         .iter()
         .map(|r| {
@@ -212,7 +218,7 @@ pub async fn list(ctx: &Ctx, _input: Value) -> Result<Value> {
                 .ok()
                 .and_then(|id| stock.get(&id).copied())
                 .unwrap_or(Decimal::ZERO);
-            hide_cost(ctx, to_ui(r, &unit, q))
+            hide_cost(see, to_ui(r, &unit, q))
         })
         .collect();
     Ok(Value::Array(out))
@@ -495,7 +501,7 @@ pub async fn create(ctx: &Ctx, input: Value) -> Result<Value> {
 
 async fn create_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
     let mut it = NewItem::parse(&input)?;
-    if sarbast_posting::shop_roles::restricted(ctx) {
+    if !may_see_cost(ctx).await? {
         it.cost_minor = 0;
         it.cost_unit = None;
     }
@@ -627,7 +633,7 @@ async fn update_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
     crate::prices::record(ctx, Some(&current), &r, "").await?;
     let unit = base_unit_code(ctx).await?;
     let stock = on_hand(ctx, id).await?;
-    Ok(hide_cost(ctx, to_ui(&r, &unit, stock)))
+    Ok(hide_cost(may_see_cost(ctx).await?, to_ui(&r, &unit, stock)))
 }
 
 #[cfg(test)]

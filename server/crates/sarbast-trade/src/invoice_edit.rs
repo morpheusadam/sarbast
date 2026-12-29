@@ -223,6 +223,10 @@ pub(crate) async fn settle(ctx: &Ctx, id: Uuid, d: &Draft, rows: &[Value]) -> Re
     } else {
         "payment"
     };
+    // taking money at the till is part of selling; paying it out is not
+    if kind == "payment" && !rows.is_empty() {
+        sarbast_posting::shop_roles::require_money(ctx, "sb_money.payment.save").await?;
+    }
     for (i, row) in rows.iter().enumerate() {
         let mut p = row.clone();
         let Some(o) = p.as_object_mut() else {

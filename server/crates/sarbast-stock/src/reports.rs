@@ -33,6 +33,10 @@ fn col(key: &str, label: &str, kind: &str) -> Value {
 
 /// `sb_stock.report.stock_valuation`.
 pub async fn valuation(ctx: &Ctx, input: &Value) -> Result<Value> {
+    // the whole report is cost: in the shop only for those who may see it
+    if !sarbast_posting::shop_roles::sees_cost(ctx, true).await? {
+        return Err(Code::Forbidden.with("your role does not see what goods cost", &[]));
+    }
     let date = |k: &str| -> Result<String> {
         sarbast_posting::posting::check_date(input.get(k).and_then(Value::as_str).unwrap_or(""))
     };

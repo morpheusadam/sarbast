@@ -16,10 +16,11 @@ use crate::item::{drop_cost, on_hand, to_ui};
 use crate::moves::{id_input, value_of};
 use crate::prices::{level_of, price_of};
 
-/// Cost and value are for those who run the stock, not for a read-only role.
-pub(crate) fn sees_cost(ctx: &Ctx) -> bool {
+/// Cost and value: the shop's one rule; other editions keep them for those who run the stock.
+pub(crate) async fn sees_cost(ctx: &Ctx) -> Result<bool> {
     let p = &ctx.principal;
-    p.is_tenant_admin() || p.has_role("stock.manager")
+    let runs_stock = p.is_tenant_admin() || p.has_role("stock.manager");
+    sarbast_posting::shop_roles::sees_cost(ctx, runs_stock).await
 }
 
 /// Arabic letters and eastern digits read like the Persian and Latin ones.
@@ -98,7 +99,7 @@ async fn rows_of(ctx: &Ctx, ids: &[(Uuid, Decimal)], party: Option<Uuid>) -> Res
         Some(p) => Some(level_of(ctx, p).await?),
         None => None,
     };
-    let see = sees_cost(ctx);
+    let see = sees_cost(ctx).await?;
     Ok(ids
         .iter()
         .filter_map(|(id, q)| {
@@ -205,7 +206,7 @@ pub async fn item(ctx: &Ctx, input: Value) -> Result<Value> {
     let record = st::get(ctx, "stock", "item", id).await?;
     let mut out = to_ui(&record, &unit, on_hand(ctx, id).await?);
     out["picture"] = json!(st::str_of(&record, "picture").unwrap_or(""));
-    let see = sees_cost(ctx);
+    let see = sees_cost(ctx).await?;
     if !see {
         drop_cost(&mut out);
     }
@@ -399,7 +400,7 @@ pub async fn journal(ctx: &Ctx, input: Value) -> Result<Value> {
     tx.commit().await?;
     let names = member_names(ctx).await;
     let unit = base_unit_code(ctx).await?;
-    let see = sees_cost(ctx);
+    let see = sees_cost(ctx).await?;
     let total = rows.first().map_or(0, |r| r.get::<i64, _>("total"));
     let out: Vec<Value> = rows
         .iter()
@@ -474,7 +475,8 @@ pub async fn warehouse_goods(ctx: &Ctx, input: Value) -> Result<Value> {
         .collect();
     let value: Decimal = value.parse().unwrap_or(Decimal::ZERO);
     let unit = base_unit_code(ctx).await?;
-    let value =
-        sees_cost(ctx).then(|| money(&unit, value.trunc().to_string().parse().unwrap_or(0)));
+    let value = sees_cost(ctx)
+        .await?
+        .then(|| money(&unit, value.trunc().to_string().parse().unwrap_or(0)));
     Ok(json!({ "rows": rows_of(ctx, &ids, None).await?, "total": total, "value": value }))
 }

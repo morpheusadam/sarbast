@@ -1833,7 +1833,12 @@ pub(crate) async fn void_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
             let mut inv = inv.clone();
             if input.get("with_payments").and_then(Value::as_bool) == Some(true) {
                 let paid = json!({ "invoice": id.to_string(), "state": "posted" });
-                for p in records::list(ctx, &records::PAYMENT, Some(paid), &["date"]).await? {
+                let paid = records::list(ctx, &records::PAYMENT, Some(paid), &["date"]).await?;
+                if !paid.is_empty() {
+                    sarbast_posting::shop_roles::require_money(ctx, "sb_money.payment.void")
+                        .await?;
+                }
+                for p in paid {
                     let one = json!({ "id": st::id_of(&p)?.to_string(), "date": date });
                     Box::pin(sarbast_money::payments::void(ctx, &one)).await?;
                 }
