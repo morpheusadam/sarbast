@@ -21,6 +21,10 @@ test("a customer reports a payment and the owner books it", async ({ page, brows
 
   // a shop taken over from Zhmeryar comes with customers, invoices and a claim already waiting
   await page.goto("/setup");
+  await page.getByTestId("setup-company").fill("Test Shop");
+  await page.getByTestId("setup-next").click();
+  await page.getByTestId("setup-next").click();
+  await page.getByTestId("setup-edition-inventory").click();
   await page.getByTestId("setup-zhmeryar").click();
   await page.getByTestId("import-file").setInputFiles("../../../server/crates/sarbast-import/tests/data/shop.sql");
   await expect(page.getByTestId("import-preview")).toBeVisible();

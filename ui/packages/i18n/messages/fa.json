@@ -6795,5 +6795,10 @@
   "core.error.import.too_big": "این فایل بعد از باز شدن خیلی بزرگ‌تر از اطلاعات یک فروشگاه است و خوانده نشد. در ژمیریار خروجی تازه بگیرید.",
   "core.error.invoice.edit.rate_paid": "روی این فاکتور پول گرفته شده و نرخ آن عوض نمی‌شود؛ اول دریافت را برگردانید.",
   "core.error.invoice.return.currency": "برگشت باید با همان ارز فاکتور باشد.",
-  "core.shop.club_kept": "پرداخت‌شده با امتیاز باشگاه"
+  "core.shop.club_kept": "پرداخت‌شده با امتیاز باشگاه",
+  "core.assistant.classic.sales_today": "فروش امروز {amount} در {count} فاکتور است.",
+  "core.assistant.classic.top_debtor": "بیشترین بدهی مربوط به {name} است: {amount}.",
+  "core.assistant.classic.cash": "موجودی صندوق اصلی {amount} است.",
+  "core.assistant.classic.low_stock": "{count} کالا به حد سفارش رسیده یا کمتر است.",
+  "core.assistant.classic.unknown": "فعلاً می‌توانم دربارهٔ فروش، صندوق، بدهکاران و موجودی پاسخ بدهم."
 }

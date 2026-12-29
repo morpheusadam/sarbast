@@ -24,6 +24,10 @@ for (const file of ["shop-export.jsonl.gz", "shop.sql"])
     }, slug);
 
     await page.goto("/setup");
+    await page.getByTestId("setup-company").fill("Test Shop");
+    await page.getByTestId("setup-next").click();
+    await page.getByTestId("setup-next").click();
+    await page.getByTestId("setup-edition-inventory").click();
     await page.getByTestId("setup-zhmeryar").click();
     await page.getByTestId("import-file").setInputFiles(`${DATA}/${file}`);
     const preview = page.getByTestId("import-preview");

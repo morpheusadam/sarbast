@@ -6795,5 +6795,10 @@
   "core.error.import.too_big": "Une fois décompressé, ce fichier est bien trop gros pour une boutique ; il n’a pas été lu. Refaites un export dans Zhmeryar.",
   "core.error.invoice.edit.rate_paid": "De l'argent a déjà été encaissé, le taux ne peut pas changer. Annulez d'abord le paiement.",
   "core.error.invoice.return.currency": "Un retour se fait dans la devise de sa facture.",
-  "core.shop.club_kept": "Payé avec des points fidélité"
+  "core.shop.club_kept": "Payé avec des points fidélité",
+  "core.assistant.classic.sales_today": "Les ventes du jour s'élèvent à {amount} sur {count} factures.",
+  "core.assistant.classic.top_debtor": "{name} doit le plus : {amount}.",
+  "core.assistant.classic.cash": "La caisse principale contient {amount}.",
+  "core.assistant.classic.low_stock": "{count} articles sont au niveau de réapprovisionnement ou en dessous.",
+  "core.assistant.classic.unknown": "Pour l'instant, je peux répondre aux questions sur les ventes, la caisse, les débiteurs et le stock."
 }

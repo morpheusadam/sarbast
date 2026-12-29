@@ -7,6 +7,7 @@
 
 pub mod art;
 pub mod assistant;
+mod assistant_classic;
 pub mod attachment;
 pub mod audit;
 pub mod backup;

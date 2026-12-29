@@ -1162,7 +1162,7 @@ function currencyLocked(store: Store): boolean {
 function priceLines(store: Store, draft: In<"core.invoice.save">): InvoiceLine[] {
   return draft.lines.map((l, n) => {
     const item = store.items.find((i) => i.id === l.item_id);
-    const words = l.item_id ? "" : (l.description?.trim() ?? "");
+    const words = l.item_id || editionOf(store) !== "inventory" ? "" : (l.description?.trim() ?? "");
     if (!item && !words) fail("invoice.line.item_required", `lines.${n}.item_id`);
     const size = l.pack ? (l.pack_size ?? item?.pack?.size ?? "") : "";
     if (l.pack && !size) fail("invoice.line.no_pack", `lines.${n}.pack_size`);
@@ -1196,7 +1196,7 @@ function priceLines(store: Store, draft: In<"core.invoice.save">): InvoiceLine[]
 /** A return line without a price takes its part of the line it gives back, as the server prices it. */
 function asBought(store: Store, draft: In<"core.invoice.save">): In<"core.invoice.save"> {
   const origin = store.invoices.find((i) => i.id === draft.return_of);
-  if (!origin) return draft;
+  if (!origin || editionOf(store) !== "inventory") return draft;
   return {
     ...draft,
     lines: draft.lines.map((l) => {

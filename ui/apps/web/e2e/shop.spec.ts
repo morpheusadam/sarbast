@@ -87,6 +87,10 @@ const zhmeryarFile = { name: "backup.sql", mimeType: "application/sql", buffer: 
 
 test("a shop from Zhmeryar is taken over at first setup", async ({ page }) => {
   await openApp(page, "fa", "/setup");
+  await page.getByTestId("setup-company").fill("Test Shop");
+  await page.getByTestId("setup-next").click();
+  await page.getByTestId("setup-next").click();
+  await page.getByTestId("setup-edition-inventory").click();
   await page.getByTestId("setup-zhmeryar").click();
   await page.getByTestId("import-file").setInputFiles(zhmeryarFile);
   await expect(page.getByTestId("import-preview")).toContainText("فروشگاه نمونه");

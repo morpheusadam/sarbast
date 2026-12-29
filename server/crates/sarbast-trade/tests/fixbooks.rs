@@ -106,7 +106,27 @@ impl Shop {
                 .find(|w| *w != back)
                 .unwrap_or_default();
         }
+        shop.edition("inventory").await;
         shop
+    }
+
+    async fn edition(&self, profile: &str) {
+        let ctx = self.h.ctx(&self.h.admin);
+        let co = st::list(&ctx, "setup", "company", None, &[], 1)
+            .await
+            .expect("company")
+            .remove(0);
+        st::update(
+            &ctx,
+            "setup",
+            "company",
+            st::id_of(&co).expect("id"),
+            st::version_of(&co),
+            &st::rec(json!({ "edition_profile": profile })),
+            &[],
+        )
+        .await
+        .expect("edition");
     }
 
     async fn call(&self, cap: &str, v: Value) -> Result<Value, ApiError> {
@@ -171,6 +191,16 @@ impl Shop {
         st::list_all(&ctx, "ledger", "journal_line", filter, &[])
             .await
             .expect("lines")
+    }
+
+    /// How many cost true-up entries the books hold.
+    async fn cost_entries(&self) -> usize {
+        let ctx = self.h.ctx(&self.h.admin);
+        let filter = Some(json!({ "source_kind": "stock.cost" }));
+        st::list_all(&ctx, "ledger", "journal_entry", filter, &[])
+            .await
+            .expect("entries")
+            .len()
     }
 
     /// Balance of an account in base money.
@@ -449,6 +479,22 @@ async fn returned_goods_go_back_to_the_warehouse_of_the_invoice() {
 async fn a_dollar_cheque_passed_to_the_supplier_leaves_nothing_in_cheques_on_hand() {
     let Some(h) = harness!() else { return };
     let s = Shop::open(h).await;
+    pass_a_dollar_cheque_on(&s).await;
+    assert_eq!(s.base(keys::CHEQUES_ON_HAND).await, 0);
+}
+
+/// Outside Sales & Inventory the cheque leaves at the rate of the day it is passed on.
+#[tokio::test]
+async fn in_the_gold_edition_a_passed_cheque_is_valued_on_the_day_it_leaves() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    s.edition("gold").await;
+    pass_a_dollar_cheque_on(&s).await;
+    assert_ne!(s.base(keys::CHEQUES_ON_HAND).await, 0);
+}
+
+/// A dollar cheque comes in at 1400 and goes to the supplier when the day's rate is 1500.
+async fn pass_a_dollar_cheque_on(s: &Shop) {
     s.buy("10", "400").await;
     let sold = s.sell_usd("4", "500").await;
     s.must(
@@ -464,11 +510,15 @@ async fn a_dollar_cheque_passed_to_the_supplier_leaves_nothing_in_cheques_on_han
         .expect("cheques");
     let cheque = st::id_of(&cheques[0]).expect("id").to_string();
     s.must(
+        "sb_money.rate.set",
+        json!({"code": "USD", "rate": "1500", "date": "2026-03-03"}),
+    )
+    .await;
+    s.must(
         "sb_money.cheque.endorse",
         json!({"id": cheque, "party_id": s.supplier, "date": "2026-03-03"}),
     )
     .await;
-    assert_eq!(s.base(keys::CHEQUES_ON_HAND).await, 0);
 }
 
 #[tokio::test]
@@ -826,4 +876,46 @@ async fn a_long_day_of_mixed_work_never_breaks_the_books() {
         done.iter().all(|n| *n > 0),
         "every kind of work happened at least once: {done:?}"
     );
+}
+
+#[tokio::test]
+async fn only_the_shop_prices_a_return_from_its_invoice_and_takes_lines_in_words() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    s.buy("20", "100").await;
+    // sold below the list price of 1000, then given back without a price
+    let back = |sold: &Value| {
+        json!({"kind": "sale_return", "party_id": s.customer, "return_of": sold["id"],
+               "lines": [{"item_id": s.items[0], "qty": "4"}]})
+    };
+    let words = json!({"kind": "sale", "party_id": s.customer,
+                       "lines": [{"description": "Delivery", "qty": "1", "unit_price_minor": "50"}]});
+
+    let sold = s.sell("4", "900").await;
+    assert_eq!(minor(&s.save(back(&sold)).await["total"]), 3600);
+    s.save(words.clone()).await;
+
+    s.edition("gold").await;
+    let sold = s.sell("4", "900").await;
+    assert_eq!(minor(&s.save(back(&sold)).await["total"]), 4000);
+    assert_eq!(s.refused(words).await, "invoice.line.item_required");
+}
+
+#[tokio::test]
+async fn only_the_shop_books_what_a_voided_purchase_leaves_on_the_cost_account() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    for (profile, item, booked) in [("inventory", 0, true), ("gold", 1, false)] {
+        s.edition(profile).await;
+        let line = |qty: &str, price: &str| json!({"item_id": s.items[item], "qty": qty, "unit_price_minor": price});
+        let buy = |price: &str| json!({"kind": "purchase", "party_id": s.supplier, "lines": [line("10", price)]});
+        s.save(buy("100")).await;
+        let typo = s.save(buy("2000")).await;
+        s.save(json!({"kind": "sale", "party_id": s.customer, "lines": [line("10", "3000")]}))
+            .await;
+        let before = s.cost_entries().await;
+        s.must("sb_trade.invoice.void", json!({"id": typo["id"]}))
+            .await;
+        assert_eq!(s.cost_entries().await > before, booked, "{profile}");
+    }
 }

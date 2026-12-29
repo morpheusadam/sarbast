@@ -6795,5 +6795,10 @@
   "core.error.import.too_big": "Bu dosya açıldığında bir dükkânın verisinden çok daha büyük, bu yüzden okunmadı. Zhmeryar’da yeni bir dışa aktarım alın.",
   "core.error.invoice.edit.rate_paid": "Bu faturada tahsilat var, kuru değişmez. Önce ödemeyi geri alın.",
   "core.error.invoice.return.currency": "İade, faturasının para birimiyle yapılır.",
-  "core.shop.club_kept": "Kulüp puanıyla ödendi"
+  "core.shop.club_kept": "Kulüp puanıyla ödendi",
+  "core.assistant.classic.sales_today": "Bugünkü satışlar {count} faturada toplam {amount}.",
+  "core.assistant.classic.top_debtor": "En borçlu cari {name}: {amount}.",
+  "core.assistant.classic.cash": "Ana kasada {amount} var.",
+  "core.assistant.classic.low_stock": "{count} ürün yeniden sipariş seviyesinde veya altında.",
+  "core.assistant.classic.unknown": "Şimdilik satış, nakit, borçlular ve stok hakkındaki soruları yanıtlayabilirim."
 }

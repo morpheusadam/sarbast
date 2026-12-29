@@ -313,11 +313,18 @@ pub(crate) async fn ready(ctx: &Ctx, path: &str) -> Result<String> {
             "e-invoices need the Iran country profile",
         ));
     }
-    if rials_per_unit(&base_unit_code(ctx).await?).is_none() {
+    let base = base_unit_code(ctx).await?;
+    let shop = sarbast_posting::shop_roles::shop_edition(ctx).await?;
+    // Toman books send e-invoices in Sales & Inventory only
+    if rials_per_unit(&base).is_none() || (!shop && base != "IRR") {
         return Err(field_err(
             path,
             "einvoice.currency",
-            "e-invoices are sent from rial or Toman books only",
+            if shop {
+                "e-invoices are sent from rial or Toman books only"
+            } else {
+                "e-invoices are sent in rial books only"
+            },
         ));
     }
     let setting = first(ctx, APP, "einvoice_setting").await?;

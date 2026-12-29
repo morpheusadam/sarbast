@@ -831,13 +831,23 @@ async fn devices(ctx: &Ctx) -> Vec<Value> {
 /// roles a member may hold.
 /// Replaces a member's roles. Sotun allows it to owners and admins only; the owner role is
 /// never given or taken away here.
+/// The roles that can be given out here: the shop roles exist in Sales & Inventory only.
+async fn offered_roles(ctx: &Ctx) -> Result<Vec<&'static str>> {
+    let shop = sarbast_posting::shop_roles::shop_edition(ctx).await?;
+    Ok(KNOWN_ROLES
+        .into_iter()
+        .filter(|r| shop || !r.starts_with("shop."))
+        .collect())
+}
+
 async fn set_roles(ctx: &Ctx, id: &str, held: &[String], wanted: &[Value]) -> Result<()> {
+    let offered = offered_roles(ctx).await?;
     let mut roles: Vec<&str> = Vec::new();
     for v in wanted {
         let Some(role) = v.as_str() else {
             return Err(invalid("roles", "`roles` must be a list of role names"));
         };
-        if !KNOWN_ROLES.contains(&role) && !held.iter().any(|h| h == role) {
+        if !offered.contains(&role) && !held.iter().any(|h| h == role) {
             return Err(invalid("roles", "unknown role"));
         }
         if !roles.contains(&role) {
@@ -1138,7 +1148,11 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
             })
         })
         .collect();
-    let mut role_ids: Vec<String> = KNOWN_ROLES.iter().map(|r| r.to_string()).collect();
+    let mut role_ids: Vec<String> = offered_roles(ctx)
+        .await?
+        .into_iter()
+        .map(String::from)
+        .collect();
     for m in &members {
         for r in &m.roles {
             if !role_ids.contains(r) {

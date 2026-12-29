@@ -16,6 +16,7 @@ use sarbast_party::util::{base_unit_code, dec_of, dec_str, field_err, text};
 use sarbast_posting::num::div_round_decimal;
 use sarbast_posting::posting::AccountRef;
 use sarbast_posting::records::{self, STOCK_ITEM, STOCK_MOVE};
+use sarbast_posting::shop_roles::shop_edition;
 use sarbast_posting::{Code, EntryDraft, LineDraft, Mode, keys, post, sql, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
@@ -199,9 +200,9 @@ async fn set_cost(ctx: &Ctx, item: Uuid, cost: i128) -> Result<()> {
 }
 
 /// Book `rest` (what the inventory account holds above the value of the stock) to the cost of
-/// goods sold; negative goes the other way.
+/// goods sold; negative goes the other way. Sales & Inventory only.
 async fn true_up(ctx: &Ctx, m: &Move<'_>, rest: i128) -> Result<()> {
-    if rest == 0 {
+    if rest == 0 || !shop_edition(ctx).await? {
         return Ok(());
     }
     let unit = base_unit_code(ctx).await?;
@@ -412,7 +413,12 @@ async fn undo(
         // Taking a receipt back takes its value out of the stock too, so the moving average
         // goes back to what it was without that receipt (the exact inverse of `receive`).
         let cost = st::minor_of(&st::get(ctx, "stock", "item", item).await?, "cost_minor");
-        let (new, rest) = without(have, cost, m.qty, m.unit_cost_minor);
+        let (mut new, rest) = without(have, cost, m.qty, m.unit_cost_minor);
+        let pool = have * whole(cost) - m.qty * whole(m.unit_cost_minor);
+        // outside Sales & Inventory the last cost stays when nothing sensible is left to average
+        if (have <= m.qty || pool <= Decimal::ZERO) && !shop_edition(ctx).await? {
+            new = cost;
+        }
         let r = write(ctx, &m, "out", m.unit_cost_minor).await?;
         set_cost(ctx, item, new).await?;
         true_up(ctx, &m, rest).await?;

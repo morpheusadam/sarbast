@@ -230,8 +230,9 @@ pub async fn endorse(ctx: &Ctx, input: &Value) -> Result<Value> {
     });
     let held = st::bool_of(&r, "held");
     // a held foreign cheque leaves at the value it came in at; a rate change since is a gain or
-    // loss of the debt it pays, not something left on the cheques account
-    let booked = received.get("base_minor").filter(|v| held && !v.is_null());
+    // loss of the debt it pays, not something left on the cheques account (Sales & Inventory)
+    let kept = held && sarbast_posting::shop_roles::shop_edition(ctx).await?;
+    let booked = received.get("base_minor").filter(|v| kept && !v.is_null());
     if let Some(base) = input.get("base_minor").or(booked) {
         pay["base_minor"] = base.clone();
     }

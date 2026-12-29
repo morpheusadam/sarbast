@@ -67,7 +67,8 @@ export function AssistantSheet() {
   };
 
   const render = (answer: AssistantAnswer) => {
-    const key = `core.assistant.answer.${answer.key}`;
+    // this sheet is outside Sales & Inventory, which asks in its smart box: the four sentences it had
+    const key = `core.assistant.classic.${answer.key}`;
     const params: Record<string, string> = {};
     for (const [name, value] of Object.entries(answer.params)) {
       const period = `core.smart.period.${value}`;
@@ -75,7 +76,7 @@ export function AssistantSheet() {
       else if (name === "count") params[name] = fmt.number(value);
       else params[name] = name === "period" && isMessageKey(period) ? t(period) : value;
     }
-    return isMessageKey(key) ? t(key, params) : t("core.assistant.answer.unknown");
+    return isMessageKey(key) ? t(key, params) : t("core.assistant.classic.unknown");
   };
 
   const submit = (e: FormEvent) => {

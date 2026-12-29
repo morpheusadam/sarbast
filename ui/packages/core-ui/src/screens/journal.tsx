@@ -131,7 +131,7 @@ export function JournalScreen({ onDone }: { onDone?: () => void } = {}) {
     setLines(
       // the balancing lines of a foreign currency are written again when the copy is posted
       from.lines
-        .filter((l) => !l.clearing)
+        .filter((l) => !shop || !l.clearing)
         .map((l, i) => ({
           ...(shop && l.rate && (l.debit.unit !== baseUnit() || l.credit.unit !== baseUnit())
             ? { unit: l.debit.unit, fx: { rate: l.rate, source: "manual", at: "" } }

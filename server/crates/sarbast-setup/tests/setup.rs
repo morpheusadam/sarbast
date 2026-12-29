@@ -1739,3 +1739,42 @@ async fn the_tax_of_an_invoice_can_be_one_rate_or_a_rate_per_line() {
         .expect("get");
     assert_eq!(got["sales"]["tax_mode"], "invoice");
 }
+
+#[tokio::test]
+async fn shop_roles_and_the_wider_assistant_stay_in_the_shop_edition() {
+    for (edition, shop) in [("gold", false), ("inventory", true)] {
+        let Some(h) = harness!() else { return };
+        let a = h.actor(&format!("gate{edition}")).await;
+        h.call(
+            &a,
+            "sb_setup.setup.complete",
+            json!({ "company": { "name": "Test Co" }, "profile": profile(), "edition_profile": edition }),
+        )
+        .await
+        .expect("complete");
+        let got = h
+            .call(&a, "sb_setup.settings.get", json!({}))
+            .await
+            .expect("settings");
+        let offered = got["roles"]
+            .as_array()
+            .expect("roles")
+            .iter()
+            .any(|r| r["id"] == "shop.seller");
+        assert_eq!(offered, shop, "{edition}");
+        let clerk = h.member(&a, "clerk", &["ledger.clerk"]).await;
+        let seller = json!({ "section": "user", "value": {
+            "id": clerk.user_id.to_string(), "active": true, "roles": ["shop.seller"] } });
+        let saved = h.call(&a, "sb_setup.settings.save", seller).await;
+        assert_eq!(saved.is_ok(), shop, "{edition}");
+        let answer = h
+            .call(
+                &a,
+                "sb_setup.assistant.ask",
+                json!({ "question": "سود این ماه" }),
+            )
+            .await
+            .expect("ask");
+        assert_eq!(answer["key"] == "unknown", !shop, "{edition}: {answer}");
+    }
+}

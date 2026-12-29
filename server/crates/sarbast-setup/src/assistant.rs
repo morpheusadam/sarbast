@@ -486,6 +486,9 @@ async fn cheques(ctx: &Ctx, direction: &str, to: Date) -> Result<(i128, i128, Ve
 
 /// `sb_setup.assistant.ask`.
 pub async fn ask(ctx: &Ctx, input: &Value) -> Result<Value> {
+    if !sarbast_posting::shop_roles::shop_edition(ctx).await? {
+        return crate::assistant_classic::ask(ctx, input).await;
+    }
     let question = input.get("question").and_then(Value::as_str).unwrap_or("");
     let q = fold(question);
     let d = sarbast_ledger::close::business_date(ctx).await?;

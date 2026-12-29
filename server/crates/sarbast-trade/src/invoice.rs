@@ -696,9 +696,11 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
     let ids: Vec<Uuid> = raw.iter().filter_map(|l| in_uuid(l, "item_id")).collect();
     let items = by_id(ctx, "stock", "item", &ids).await?;
     let replaces = in_uuid(input, "replaces");
+    // words-only lines and returns priced from their original belong to Sales & Inventory
+    let shop = sarbast_posting::shop_roles::shop_edition(ctx).await?;
     // what a return brings back is priced, and put where, as the invoice it takes back told
     let origin = match in_uuid(input, "return_of").filter(|_| is_return(&kind)) {
-        Some(id) => returns::Origin::load(ctx, id, replaces).await?,
+        Some(id) => returns::Origin::load(ctx, id, replaces, shop).await?,
         None => None,
     };
     let warehouse = warehouse.or_else(|| origin.as_ref().and_then(|o| o.warehouse()));
@@ -715,7 +717,7 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
         // a line may be told in words alone, but an item that is named must exist
         let words = in_str(l, "description")
             .map(|w| w.chars().take(300).collect::<String>())
-            .filter(|_| in_str(l, "item_id").is_none());
+            .filter(|_| shop && in_str(l, "item_id").is_none());
         if item.is_none() && words.is_none() {
             errs.push(FieldError::new(
                 format!("lines.{i}.item_id"),
