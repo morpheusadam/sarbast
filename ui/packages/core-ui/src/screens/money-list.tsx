@@ -1,3 +1,4 @@
+import { useYearName, useYearRange } from "../years";
 import { type PaymentDoc, type ShopMoneyQuery, type ShopPaymentDoc } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
 import {
@@ -30,11 +31,14 @@ const SUMS = ["received", "paid"] as const;
 
 /** The shop's money in and out: found, paged and summed by the server. */
 export function ShopMoneyList({
+  asked,
   account,
   onPrint,
   onVoid,
   onCorrect,
 }: {
+  /** What a link from the home asks for: one kind of movement in one period. */
+  asked: { from?: string; to?: string; kind?: string };
   account: string;
   onPrint: (doc: PaymentDoc) => void;
   onVoid: (doc: PaymentDoc) => void;
@@ -43,10 +47,14 @@ export function ShopMoneyList({
   const t = useT();
   const fmt = useFormat();
   const money = useMoney();
+  const yearName = useYearName();
   const errorText = useErrorText();
-  const [period, setPeriod] = useState<Period>("any");
-  const [range, setRange] = useState({ from: "", to: "" });
-  const [kind, setKind] = useState("");
+  // the shop starts on the fiscal year being looked at, unless a link asks for its own days
+  const year = useYearRange();
+  const [pick, setPeriod] = useState<Period | "year" | null>(asked.from || asked.to ? "custom" : null);
+  const period = pick ?? (year ? "year" : "any");
+  const [range, setRange] = useState({ from: asked.from ?? "", to: asked.to ?? "" });
+  const [kind, setKind] = useState(asked.kind ?? "");
   const [method, setMethod] = useState("");
   const [text, setText] = useState("");
   const [search, setSearch] = useState("");
@@ -57,15 +65,16 @@ export function ShopMoneyList({
   }, [text]);
 
   const today = workingDate();
+  const fiscal = period === "year" ? year : null;
   const from =
-    period === "any"
-      ? ""
+    period === "any" || period === "year"
+      ? (fiscal?.from ?? "")
       : period === "custom"
         ? range.from
         : period === "today"
           ? today
           : addDaysIso(today, 1 - Number(period));
-  const to = period === "custom" ? range.to : "";
+  const to = period === "custom" ? range.to : (fiscal?.to ?? "");
   const filters = [account, from, to, kind, method, search].join("|");
   // any change of filter starts again at the first page
   const [shown, setShown] = useState(filters);
@@ -172,11 +181,20 @@ export function ShopMoneyList({
         <SelectField
           label={t("core.shop.period")}
           value={period}
-          onChange={(v) => setPeriod(v as Period)}
-          options={PERIODS.map((p) => ({
-            value: p,
-            label: t(p === "custom" ? "core.money.period_custom" : `core.shop.period.${p}`),
-          }))}
+          onChange={(v) => setPeriod(v as Period | "year")}
+          options={[
+            ...(year ? [{ value: "year", label: t("core.years.option", { year: yearName(year) }) }] : []),
+            ...PERIODS.map((p) => ({
+              value: p,
+              label: t(
+                p === "custom"
+                  ? "core.money.period_custom"
+                  : p === "any" && year
+                    ? "core.period.all_years"
+                    : `core.shop.period.${p}`,
+              ),
+            })),
+          ]}
           testId="money-period"
         />
         <SelectField

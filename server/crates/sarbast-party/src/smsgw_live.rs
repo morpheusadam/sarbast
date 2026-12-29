@@ -18,6 +18,8 @@ pub struct Account {
     /// Melipayamak only.
     pub username: String,
     pub sender: String,
+    /// IPPanel only: the phonebook that keeps who was texted; empty for none.
+    pub phonebook: String,
 }
 
 impl Account {
@@ -44,6 +46,10 @@ pub struct Outgoing {
     pub body: String,
     pub pattern: String,
     pub vars: Vec<(String, String)>,
+    /// The names in `vars` are already the pattern's own.
+    pub named: bool,
+    /// Who is texted, for the panel's phonebook.
+    pub contact: String,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -75,6 +81,7 @@ fn kavenegar_slot(var: &str) -> &'static str {
         "shop" => "token20",
         "amount" => "token",
         "number" => "token2",
+        "code" => "token",
         _ => "token3",
     }
 }
@@ -100,7 +107,11 @@ pub fn request(a: &Account, m: &Outgoing, base: Option<&str>) -> Request {
                     .vars
                     .iter()
                     .map(|(k, v)| {
-                        let slot = kavenegar_slot(k);
+                        let slot = if m.named {
+                            k.as_str()
+                        } else {
+                            kavenegar_slot(k)
+                        };
                         let spaces = matches!(slot, "token10" | "token20");
                         let v = if spaces {
                             v.clone()
@@ -130,7 +141,7 @@ pub fn request(a: &Account, m: &Outgoing, base: Option<&str>) -> Request {
             }
         }
         "ippanel" => {
-            let body = if pattern {
+            let mut body = if pattern {
                 let params: serde_json::Map<String, Value> =
                     m.vars.iter().map(|(k, v)| (k.clone(), json!(v))).collect();
                 json!({ "sending_type": "pattern", "from_number": a.sender, "code": m.pattern,
@@ -139,6 +150,10 @@ pub fn request(a: &Account, m: &Outgoing, base: Option<&str>) -> Request {
                 json!({ "sending_type": "webservice", "from_number": a.sender, "message": m.body,
                         "params": { "recipients": [m.international] } })
             };
+            // a pattern send can file the recipient by itself
+            if pattern && let Some(id) = phonebook_id(a) {
+                body["phonebook"] = json!({ "id": id, "name": m.contact });
+            }
             Request {
                 url: at("https://edge.ippanel.com", "/v1/api/send"),
                 headers: vec![content(JSON), ("Authorization", a.key.clone())],
@@ -150,7 +165,14 @@ pub fn request(a: &Account, m: &Outgoing, base: Option<&str>) -> Request {
                 let parameters: Vec<Value> = m
                     .vars
                     .iter()
-                    .map(|(k, v)| json!({ "name": k.to_ascii_uppercase(), "value": v }))
+                    .map(|(k, v)| {
+                        let name = if m.named {
+                            k.clone()
+                        } else {
+                            k.to_ascii_uppercase()
+                        };
+                        json!({ "name": name, "value": v })
+                    })
                     .collect();
                 (
                     "/v1/send/verify",
@@ -202,6 +224,31 @@ pub fn request(a: &Account, m: &Outgoing, base: Option<&str>) -> Request {
             }
         }
     }
+}
+
+fn phonebook_id(a: &Account) -> Option<i64> {
+    a.phonebook.parse().ok().filter(|id| *id > 0)
+}
+
+/// Files the recipient of a plain message in the chosen phonebook (IPPanel).
+fn phonebook_request(a: &Account, m: &Outgoing, base: Option<&str>) -> Option<Request> {
+    if a.provider != "ippanel" || !m.pattern.is_empty() {
+        return None;
+    }
+    let id = phonebook_id(a)?;
+    Some(Request {
+        url: format!(
+            "{}/v1/api/phonebooks/numbers/add-list-new",
+            base.unwrap_or("https://edge.ippanel.com")
+        ),
+        headers: vec![
+            ("Content-Type", JSON.to_string()),
+            ("Authorization", a.key.clone()),
+        ],
+        body: json!({ "list": [{ "number": m.international, "name": m.contact,
+                                 "phonebook_id": id.to_string() }] })
+        .to_string(),
+    })
 }
 
 /// The receipt in the panel's answer, or `None` when it refused.
@@ -270,12 +317,22 @@ fn client() -> Result<reqwest::Client, Failure> {
         .map_err(|_| Failure::Offline)
 }
 
-/// Sends one message; returns the panel's receipt.
-pub async fn send(a: &Account, m: &Outgoing) -> Result<String, Failure> {
-    let base = TEST_BASE.lock().ok().and_then(|g| g.clone());
-    let r = request(a, m, base.as_deref());
-    let mut call = client()?.post(&r.url).body(r.body);
-    for (k, v) in &r.headers {
+fn test_base() -> Option<String> {
+    TEST_BASE.lock().ok().and_then(|g| g.clone())
+}
+
+/// One HTTP call: a POST with a body, or a GET without one. Returns the status and the answer.
+async fn call(
+    url: &str,
+    headers: &[(&str, String)],
+    body: Option<String>,
+) -> Result<(u16, String), Failure> {
+    let client = client()?;
+    let mut call = match body {
+        Some(body) => client.post(url).body(body),
+        None => client.get(url),
+    };
+    for (k, v) in headers {
         call = call.header(*k, v);
     }
     let answer = call.send().await.map_err(|e| {
@@ -287,7 +344,37 @@ pub async fn send(a: &Account, m: &Outgoing) -> Result<String, Failure> {
     })?;
     let status = answer.status().as_u16();
     let body = answer.text().await.map_err(|_| Failure::Unreachable)?;
-    receipt(&a.provider, status, &body).ok_or_else(|| Failure::Rejected(masked(a, &body)))
+    Ok((status, body))
+}
+
+/// Sends one message; returns the panel's receipt.
+pub async fn send(a: &Account, m: &Outgoing) -> Result<String, Failure> {
+    let base = test_base();
+    let r = request(a, m, base.as_deref());
+    let (status, body) = call(&r.url, &r.headers, Some(r.body)).await?;
+    let receipt =
+        receipt(&a.provider, status, &body).ok_or_else(|| Failure::Rejected(masked(a, &body)))?;
+    if let Some(r) = phonebook_request(a, m, base.as_deref()) {
+        // the message has gone: a phonebook that refuses does not undo it
+        let _ = call(&r.url, &r.headers, Some(r.body)).await;
+    }
+    Ok(receipt)
+}
+
+/// Asks the panel for a list (`path` under its host): the parsed answer, or why not.
+pub(crate) async fn ask(
+    a: &Account,
+    host: &str,
+    path: &str,
+    headers: &[(&str, String)],
+    body: Option<String>,
+) -> Result<Value, Failure> {
+    let url = format!("{}{path}", test_base().as_deref().unwrap_or(host));
+    let (status, text) = call(&url, headers, body).await?;
+    if status / 100 != 2 {
+        return Err(Failure::Rejected(masked(a, &text)));
+    }
+    serde_json::from_str(&text).map_err(|_| Failure::Rejected(masked(a, &text)))
 }
 
 #[cfg(test)]
@@ -300,6 +387,7 @@ mod tests {
             key: "k-secret".into(),
             username: "u".into(),
             sender: "1000".into(),
+            phonebook: String::new(),
         }
     }
 
@@ -313,6 +401,8 @@ mod tests {
                 ("name".into(), "A B".into()),
                 ("amount".into(), "5 000".into()),
             ],
+            named: false,
+            contact: "A B".into(),
         }
     }
 
@@ -332,6 +422,31 @@ mod tests {
         assert_eq!(ip.url, "http://x/v1/api/send");
         assert!(ip.body.contains("\"sending_type\":\"pattern\""));
         assert!(ip.body.contains("+989350000001"));
+    }
+
+    #[test]
+    fn own_names_and_the_phonebook() {
+        let mut m = outgoing("debt");
+        m.named = true;
+        m.vars = vec![
+            ("token2".into(), "A B".into()),
+            ("client".into(), "x".into()),
+        ];
+        let lookup = request(&account("kavenegar"), &m, None);
+        assert!(lookup.body.contains("token2=A%E2%80%8CB"));
+        let sms = request(&account("smsir"), &m, None);
+        assert!(sms.body.contains("\"name\":\"client\""));
+        let mut ip = account("ippanel");
+        assert!(!request(&ip, &m, None).body.contains("phonebook"));
+        assert!(phonebook_request(&ip, &outgoing(""), None).is_none());
+        ip.phonebook = "77".into();
+        assert!(
+            request(&ip, &m, None)
+                .body
+                .contains("\"phonebook\":{\"id\":77")
+        );
+        let add = phonebook_request(&ip, &outgoing(""), None).expect("add");
+        assert!(add.url.ends_with("/add-list-new") && add.body.contains("\"77\""));
     }
 
     #[test]

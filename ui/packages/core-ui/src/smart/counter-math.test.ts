@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { cartTotal, split, step } from "./counter-math";
+import { cartTotal, split, step, typedQty } from "./counter-math";
 
 test("the total adds lines and tax without floats", () => {
   expect(
@@ -29,4 +29,12 @@ test("stepping a quantity never reaches nothing", () => {
   expect(step("1", -1)).toBe("1");
   expect(step("2.5", 1)).toBe("3.5");
   expect(step("1.25", -1)).toBe("0.25");
+});
+
+test("typed quantities read Persian and Arabic digits and refuse empty or zero", () => {
+  expect(typedQty("۲")).toBe("2");
+  expect(typedQty("١٫٥")).toBe("1.5");
+  expect(typedQty("")).toBeNull();
+  expect(typedQty("۰")).toBeNull();
+  expect(step("۲", 1)).toBe("3");
 });

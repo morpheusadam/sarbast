@@ -60,7 +60,7 @@ export function useQuotedRates(units: readonly string[], date: IsoDate) {
     rows.push({ code: uniq[i] ?? "", rate: q.rate, date: q.rate_date ?? undefined });
     if (q.stale) stale.push(uniq[i] ?? "");
   });
-  return { rows, stale };
+  return { rows, stale, pending: results.some((r) => r.isPending) };
 }
 
 /** The names a system account may carry in report rows: its raw key or the seeded English name. */
@@ -118,16 +118,28 @@ export function useCoreMutation<K extends CoreId>(id: K) {
   // clears it, so the next request of the same form gets a new key
   const attempt = useRef<Attempt | null>(null);
   return useMutation({
-    mutationFn: (input: CoreCapabilities[K]["input"]) =>
-      capCall(client, id, input, {
-        idempotencyKey: attemptKey(attempt, input, () => globalThis.crypto?.randomUUID?.()),
-      }),
+    mutationFn: (input: CoreCapabilities[K]["input"]) => {
+      const send = () =>
+        capCall(client, id, input, {
+          idempotencyKey: attemptKey(attempt, input, () => globalThis.crypto?.randomUUID?.()),
+        });
+      const asked = saveGuard?.(id, input);
+      return asked ? asked.then(send) : send();
+    },
     onSuccess: (result) => {
       attempt.current = null;
       insertPostedDocument(queryClient, result);
       return refreshAfter(queryClient, id);
     },
   });
+}
+
+type SaveGuard = (id: string, input: unknown) => Promise<void> | undefined;
+let saveGuard: SaveGuard | null = null;
+
+/** A check every save passes first: it may ask the user and reject (see `years.tsx`). */
+export function setSaveGuard(guard: SaveGuard | null): void {
+  saveGuard = guard;
 }
 
 /** Translate an error from a capability (or anything thrown) into a sentence. */
@@ -230,9 +242,9 @@ export type { Period };
  * First day of the period that holds `iso`. Persian uses Solar Hijri months and
  * years; the week starts on Saturday (Monday in English).
  */
-export function periodStart(iso: string, period: Period, locale: string): string {
+export function periodStart(iso: string, period: Period, locale: string, persian = locale === "fa"): string {
   return kitPeriodStart(iso, period, {
-    persian: locale === "fa",
+    persian,
     weekStartsOn: locale === "en" || locale === "tr" || locale === "fr" ? 1 : 6,
   });
 }

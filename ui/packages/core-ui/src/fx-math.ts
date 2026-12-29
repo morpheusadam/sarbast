@@ -9,6 +9,11 @@ export function parseRate(text: string): { digits: bigint; frac: number } | null
   return digits > 0n ? { digits, frac: frac.length } : null;
 }
 
+/** A rate as the server reads it: the one on screen, with a decimal comma written as a point. */
+export function wireRate(typed: string | undefined, table: string | undefined): string {
+  return (typed || table || "").trim().replace(",", ".");
+}
+
 /**
  * The base-currency equivalent, in base minor units, of an amount in another currency:
  * amount x rate (base units per 1 unit), half away from zero. null when the rate is not usable.

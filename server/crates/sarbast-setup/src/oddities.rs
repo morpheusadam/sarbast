@@ -44,7 +44,8 @@ pub async fn find(ctx: &Ctx) -> Result<Vec<Value>> {
     let mut found = Vec::new();
     let mut tx = sql::read_tx(ctx).await?;
 
-    // The same person, amount and day, entered more than once.
+    // The same person, amount and day, entered more than once. The walk-in customer is everybody
+    // at the counter, so two equal sales there are normal.
     for (table, code) in [(&inv, "double_invoice"), (&pay, "double_payment")] {
         let total = if code == "double_invoice" {
             "d.total_minor"
@@ -57,6 +58,7 @@ pub async fn find(ctx: &Ctx) -> Result<Vec<Value>> {
              (array_agg(d.id::text order by d.created_at desc))[1] as doc, d.kind::text as kind \
              from {table} d join {pt} p on p.id = d.party \
              where d.state::text = 'posted' and d.archived_at is null and d.\"date\" >= $1::date \
+             and coalesce(p.code::text, '') <> 'WALKIN' \
              group by d.kind, d.party, p.name, {total}, d.\"date\" having count(*) > 1 \
              order by d.\"date\" desc limit {MAX}"
         )))
@@ -106,7 +108,8 @@ pub async fn find(ctx: &Ctx) -> Result<Vec<Value>> {
     }
 
     let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "select id::text as key, name, trim_scale(q)::text as qty from (select it.id, it.name, \
+        "select id::text || ':' || trim_scale(q)::text as key, name, trim_scale(q)::text as qty \
+         from (select it.id, it.name, \
          coalesce((select sum(case when m.direction::text = 'in' then m.qty else -m.qty end) \
          from {mv} m where m.item = it.id and m.state::text = 'posted' and m.archived_at is null), \
          0) as q from {it} it where it.archived_at is null and it.track_stock) t \
@@ -116,7 +119,7 @@ pub async fn find(ctx: &Ctx) -> Result<Vec<Value>> {
     .await?;
     for r in &rows {
         found.push(Found {
-            code: "negative_stock",
+            code: "stock_below_zero",
             key: r.get("key"),
             params: json!({
                 "name": r.get::<String, _>("name"),
@@ -132,7 +135,8 @@ pub async fn find(ctx: &Ctx) -> Result<Vec<Value>> {
         if !a.is_group && cash.contains(&a.id) && a.balance() < 0 {
             found.push(Found {
                 code: "negative_cash",
-                key: a.id.to_string(),
+                // The balance is part of the id: a dismissal does not silence a box for good.
+                key: format!("{}:{}", a.id, a.balance()),
                 params: json!({ "name": a.name }),
                 doc: None,
             });

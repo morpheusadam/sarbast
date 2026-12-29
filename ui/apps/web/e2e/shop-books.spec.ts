@@ -32,5 +32,33 @@ test("a journal entry is kept as a draft, then deleted", async ({ page }) => {
   const drafts = page.getByTestId("journal-drafts");
   await expect(drafts).toContainText("اصلاح آخر ماه");
   await drafts.getByTestId("journal-draft-delete").click();
+  await page.getByTestId("journal-draft-yes").click();
   await expect(drafts).toHaveCount(0);
+});
+
+test("a foreign journal line posts with the table rate nobody touched", async ({ page }) => {
+  await open(page, "/journal/new");
+  // after openApp, which clears storage: without this a live market rate would fill the field
+  await page.evaluate(() => localStorage.setItem("sarbast.pref.fx.defaultMode", JSON.stringify("manual")));
+  const account = async (line: number, name: string) => {
+    await page.getByTestId(`journal-account-${line}`).click();
+    await page.keyboard.type(name);
+    await expect(page.getByRole("option", { name }).first()).toBeVisible();
+    await page.keyboard.press("Enter");
+    await page.getByTestId("currency-chip").nth(line).selectOption("USD");
+  };
+  // the first line types a rate and keeps it in the rate table
+  await account(0, "صندوق");
+  await page.getByTestId("journal-debit-0").fill("10");
+  await page.getByTestId("fx-rate").fill("1450");
+  await page.getByTestId("fx-save-rate").click();
+  // the second line never touches the rate field: the table rate must go with it
+  await account(1, "سرمایه");
+  await page.getByTestId("journal-credit-1").fill("10");
+  await expect(page.getByTestId("fx-rate").nth(1)).toHaveAttribute("placeholder", "1450");
+  await expect(page.getByTestId("fx-rate").nth(1)).toHaveValue("");
+  await expect(page.getByTestId("fx-equivalent").nth(1)).toContainText("۱۴");
+  await page.getByTestId("journal-post").click();
+  await page.getByTestId("journal-confirm").click();
+  await expect(page.getByText(/سند .+ ثبت شد/).first()).toBeVisible();
 });

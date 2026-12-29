@@ -1,6 +1,7 @@
 import {
   type Account,
   toUserDecimal,
+  CapabilityError,
   decIsZero,
   decSub,
   decSum,
@@ -45,6 +46,7 @@ import { Fragment, type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, 
 import { DrCrFooter } from "../drcr-footer";
 import { getDocDescription } from "../doc-descriptions";
 import { CurrencyChip, FxRateBlock, NO_FX, type FxState } from "../fx";
+import { wireRate } from "../fx-math";
 import { useShop } from "../shop";
 import { JournalDrafts } from "./journal-drafts";
 import { iqdOf, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
@@ -64,6 +66,8 @@ interface JLine {
   /** Foreign currency of the typed amount; empty = the base currency. */
   unit?: string;
   fx?: FxState;
+  /** The rate the line shows when none is typed: the company table's for the date. */
+  tableRate?: string;
   /** Base-currency minor units of the typed foreign amount (frozen with the rate on the line). */
   base?: string;
 }
@@ -114,6 +118,8 @@ export function JournalScreen({ onDone }: { onDone?: () => void } = {}) {
   const [current, setCurrent] = useState(1);
   // the saved draft the form holds, if any
   const [draft, setDraft] = useDraftState<{ id: string; version: number } | null>("draft", null);
+  // the form as that draft last had it: anything else on screen is unsaved
+  const [kept, setKept] = useDraftState("draft_kept", "");
   // an entry copied from the document list fills the form once the accounts are known
   const seed = useRef(takeJournalSeed());
   useEffect(() => {
@@ -125,7 +131,7 @@ export function JournalScreen({ onDone }: { onDone?: () => void } = {}) {
     setLines(
       // the balancing lines of a foreign currency are written again when the copy is posted
       from.lines
-        .filter((l) => !l.clearing)
+        .filter((l) => !shop || !l.clearing)
         .map((l, i) => ({
           ...(shop && l.rate && (l.debit.unit !== baseUnit() || l.credit.unit !== baseUnit())
             ? { unit: l.debit.unit, fx: { rate: l.rate, source: "manual", at: "" } }
@@ -214,7 +220,7 @@ export function JournalScreen({ onDone }: { onDone?: () => void } = {}) {
     return {
       ...head,
       unit,
-      ...(l.fx?.rate ? { rate: l.fx.rate } : {}),
+      ...(wireRate(l.fx?.rate, l.tableRate) ? { rate: wireRate(l.fx?.rate, l.tableRate) } : {}),
       ...(l.base ? { base_minor: intStr(l.base) } : {}),
       debit_minor: own(l.debit),
       credit_minor: own(l.credit),
@@ -227,6 +233,20 @@ export function JournalScreen({ onDone }: { onDone?: () => void } = {}) {
     memo,
     lines: lines.filter((l) => !isEmpty(l)).map(wire),
   });
+  const formKey = (day: string, text: string, rows: JLine[]) =>
+    JSON.stringify([
+      day,
+      text,
+      rows.filter((l) => !isEmpty(l)).map((l) => [l.account, l.party, l.unit, l.debit, l.credit, l.fx?.rate]),
+    ]);
+  const dirty = draft ? formKey(isoDate(date), memo, lines) !== kept : lines.some((l) => !isEmpty(l));
+  /** A draft posted or deleted on another device: keep what is on screen, forget its id. */
+  const draftFailed = (e: unknown) => {
+    if (!(draft && e instanceof CapabilityError && `${e.envelope.kind} ${e.envelope.code}`.includes("not_found")))
+      return failed(e);
+    setDraft(null);
+    toast.add({ title: t("core.journal.draft_gone"), type: "error" });
+  };
   const clear = () => {
     setDraft(null);
     setMemo("");
@@ -237,7 +257,7 @@ export function JournalScreen({ onDone }: { onDone?: () => void } = {}) {
     setDate(d.date);
     setMemo(d.memo);
     const text = (unit: string, minor?: string) => (!minor || minor === "0" ? "" : plainAmount({ unit, minor }));
-    const kept = d.lines.map((l, i) => ({
+    const rows = d.lines.map((l, i) => ({
       key: i + 1,
       account: l.account_id ?? "",
       party: l.party_id,
@@ -247,16 +267,20 @@ export function JournalScreen({ onDone }: { onDone?: () => void } = {}) {
       debit: text(l.unit ?? baseUnit(), l.debit_minor),
       credit: text(l.unit ?? baseUnit(), l.credit_minor),
     }));
-    setLines(kept.length > 1 ? kept : [...kept, blank(kept.length + 1)]);
+    setLines(rows.length > 1 ? rows : [...rows, blank(rows.length + 1)]);
+    setKept(formKey(d.date, d.memo, rows));
   };
-  const saveDraft = () =>
+  const saveDraft = () => {
+    const now = formKey(isoDate(date), memo, lines);
     save.mutate(draftBody(), {
       onSuccess: (done) => {
         setDraft(done);
+        setKept(now);
         toast.add({ title: t("core.journal.draft_saved"), type: "success" });
       },
-      onError: failed,
+      onError: draftFailed,
     });
+  };
 
   const submit = () => {
     setReview(false);
@@ -296,7 +320,7 @@ export function JournalScreen({ onDone }: { onDone?: () => void } = {}) {
         if (onDone) onDone();
         else navigate({ to: "/documents" });
       },
-      onError: failed,
+      onError: draftFailed,
     };
     if (!draft) {
       post.mutate(entry, done_);
@@ -308,7 +332,7 @@ export function JournalScreen({ onDone }: { onDone?: () => void } = {}) {
         setDraft(kept);
         postSaved.mutate({ id: kept.id }, done_);
       },
-      onError: failed,
+      onError: draftFailed,
     });
   };
 
@@ -428,7 +452,12 @@ export function JournalScreen({ onDone }: { onDone?: () => void } = {}) {
       }
     >
       {shop ? (
-        <JournalDrafts current={draft?.id} onOpen={openDraft} onGone={(id) => id === draft?.id && clear()} />
+        <JournalDrafts
+          current={draft?.id}
+          dirty={dirty}
+          onOpen={openDraft}
+          onGone={(id) => id === draft?.id && clear()}
+        />
       ) : null}
       <Panel>
         <div className="grid gap-4 md:grid-cols-3">
@@ -550,7 +579,12 @@ export function JournalScreen({ onDone }: { onDone?: () => void } = {}) {
                         value={l.unit ?? baseUnit()}
                         label={`${t("core.fx.currency")} ${n + 1}`}
                         onChange={(u) =>
-                          setLine(l.key, { unit: u === baseUnit() ? undefined : u, fx: NO_FX, base: undefined })
+                          setLine(l.key, {
+                            unit: u === baseUnit() ? undefined : u,
+                            fx: NO_FX,
+                            tableRate: undefined,
+                            base: undefined,
+                          })
                         }
                       />
                       <Button
@@ -574,7 +608,9 @@ export function JournalScreen({ onDone }: { onDone?: () => void } = {}) {
                           amount={l.debit.trim() || l.credit.trim()}
                           value={l.fx ?? NO_FX}
                           onChange={(fx) => setLine(l.key, { fx })}
-                          onBase={(b) => setLine(l.key, { base: b === null ? undefined : b.toString() })}
+                          onBase={(b, rate) =>
+                            setLine(l.key, { base: b === null ? undefined : b.toString(), tableRate: rate })
+                          }
                         />
                       </TableCell>
                     </TableRow>

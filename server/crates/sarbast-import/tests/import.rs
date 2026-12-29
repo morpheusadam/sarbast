@@ -30,9 +30,18 @@ async fn shop_owner(h: &Harness, tag: &str, currency: &str) -> Actor {
 
 async fn read(h: &Harness, a: &Actor, file: &[u8]) -> Result<Value, String> {
     let data = base64::engine::general_purpose::STANDARD.encode(file);
-    (h.call(a, "sb_import.file.read", json!({ "data": data }))
-        .await)
-        .map_err(|e| e.code)
+    loop {
+        let out = h
+            .call(a, "sb_import.file.read", json!({ "data": data }))
+            .await;
+        match out.map_err(|e| e.code) {
+            // the tests run side by side and only a few files are read at once
+            Err(code) if code == "import.busy" => {
+                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            }
+            done => return done,
+        }
+    }
 }
 
 async fn book(h: &Harness, a: &Actor, token: &Value, shop: &str) -> Value {

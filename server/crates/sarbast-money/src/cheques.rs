@@ -149,6 +149,10 @@ pub async fn list(ctx: &Ctx) -> Result<Value> {
 pub async fn set_status(ctx: &Ctx, input: &Value) -> Result<Value> {
     let id = need_uuid(input, "id")?;
     let to = in_str(input, "status").unwrap_or("");
+    // both take back the money the cheque recorded
+    if to == "bounced" || to == "returned" {
+        sarbast_posting::limits::check_reversal(ctx).await?;
+    }
     let r = records::get(ctx, &CHEQUE, id).await?;
     let from = st::str_of(&r, "status").unwrap_or("");
     if !allowed(from, to) {
@@ -224,10 +228,15 @@ pub async fn endorse(ctx: &Ctx, input: &Value) -> Result<Value> {
         "method": "cheque",
         "reference": st::str_of(&r, "number").unwrap_or(""),
     });
-    if let Some(base) = input.get("base_minor") {
+    let held = st::bool_of(&r, "held");
+    // a held foreign cheque leaves at the value it came in at; a rate change since is a gain or
+    // loss of the debt it pays, not something left on the cheques account (Sales & Inventory)
+    let kept = held && sarbast_posting::shop_roles::shop_edition(ctx).await?;
+    let booked = received.get("base_minor").filter(|v| kept && !v.is_null());
+    if let Some(base) = input.get("base_minor").or(booked) {
         pay["base_minor"] = base.clone();
     }
-    let done = save_without_cheque(ctx, &pay, st::bool_of(&r, "held")).await?;
+    let done = save_without_cheque(ctx, &pay, held).await?;
     records::update(
         ctx,
         &CHEQUE,

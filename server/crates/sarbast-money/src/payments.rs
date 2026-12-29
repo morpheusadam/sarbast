@@ -250,6 +250,8 @@ async fn check_invoice(
     base: Option<Uuid>,
     amount: i128,
 ) -> Result<Record> {
+    // two receipts, or a receipt and an edit, of one invoice take turns
+    sarbast_posting::sql::hold(ctx, &format!("invoice:{id}"), true).await?;
     let inv = match records::get(ctx, &INVOICE, id).await {
         Ok(r) => r,
         Err(e) if is_code(&e, Code::NotFound) => {
@@ -784,6 +786,7 @@ async fn save_with_in_unit(
 /// `sb_money.payment.void`: reverse a posted receipt or payment and give the amount back to
 /// its invoice.
 pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
+    sarbast_posting::limits::check_reversal(ctx).await?;
     let id = need_uuid(input, "id")?;
     let date = in_date(ctx, input, "date").await?;
     // a cheque keeps its own life: voiding only the money would leave it still due
@@ -1046,6 +1049,7 @@ pub async fn transfer_save(ctx: &Ctx, input: &Value) -> Result<Value> {
 
 /// `sb_money.transfer.void`: reverse a posted transfer.
 pub async fn transfer_void(ctx: &Ctx, input: &Value) -> Result<Value> {
+    sarbast_posting::limits::check_reversal(ctx).await?;
     let id = need_uuid(input, "id")?;
     let date = in_date(ctx, input, "date").await?;
     let r = records::get(ctx, &TRANSFER, id).await?;

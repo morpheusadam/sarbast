@@ -56,6 +56,8 @@ export interface JournalRow {
   warehouse_name: string;
   doc_no: string;
   source: string;
+  /** What was typed on a manual receipt or issue; empty = none. */
+  note?: string;
   /** Empty when the movement comes from something other than an invoice. */
   invoice_id: string;
   invoice_kind: string;

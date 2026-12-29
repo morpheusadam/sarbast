@@ -185,9 +185,14 @@ pub fn to_ui(r: &Record, unit: &str, on_hand: Decimal) -> Value {
     })
 }
 
-/// A restricted shop role does not see what goods cost.
-fn hide_cost(ctx: &Ctx, mut item: Value) -> Value {
-    if sarbast_posting::shop_roles::restricted(ctx) {
+/// Whether an item answer may carry its cost (outside the shop: all but the restricted roles).
+async fn may_see_cost(ctx: &Ctx) -> Result<bool> {
+    let open = !sarbast_posting::shop_roles::restricted(ctx);
+    sarbast_posting::shop_roles::sees_cost(ctx, open).await
+}
+
+fn hide_cost(see: bool, mut item: Value) -> Value {
+    if !see {
         drop_cost(&mut item);
     }
     item
@@ -204,6 +209,7 @@ pub async fn list(ctx: &Ctx, _input: Value) -> Result<Value> {
     let unit = base_unit_code(ctx).await?;
     let stock = on_hand_all(ctx).await?;
     let items = sql::all_in_order(ctx, "stock", "item", None, "code").await?;
+    let see = may_see_cost(ctx).await?;
     let out: Vec<Value> = items
         .iter()
         .map(|r| {
@@ -211,7 +217,7 @@ pub async fn list(ctx: &Ctx, _input: Value) -> Result<Value> {
                 .ok()
                 .and_then(|id| stock.get(&id).copied())
                 .unwrap_or(Decimal::ZERO);
-            hide_cost(ctx, to_ui(r, &unit, q))
+            hide_cost(see, to_ui(r, &unit, q))
         })
         .collect();
     Ok(Value::Array(out))
@@ -493,7 +499,7 @@ pub async fn create(ctx: &Ctx, input: Value) -> Result<Value> {
 
 async fn create_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
     let mut it = NewItem::parse(&input)?;
-    if sarbast_posting::shop_roles::restricted(ctx) {
+    if !may_see_cost(ctx).await? {
         it.cost_minor = 0;
         it.cost_unit = None;
     }
@@ -555,8 +561,10 @@ async fn cost_in_base(ctx: &Ctx, it: &mut NewItem, input: &Value) -> Result<()> 
 
 /// `sb_stock.item.update` `ItemInput & { id, active? }` -> `Item`.
 ///
-/// The cost is kept by posting, so an edit never sets it. The unit is locked once the item has a
-/// stock move: the booked quantities are in that unit.
+/// The cost of a counted item is kept by posting, so an edit never sets it. A service or an item
+/// that is not counted has no books behind its cost: `buy_price_minor` (base currency) sets the
+/// default for its next sale. The unit is locked once the item has a stock move: the booked
+/// quantities are in that unit.
 pub async fn update(ctx: &Ctx, input: Value) -> Result<Value> {
     sotun_engine::unit(ctx, Box::pin(update_in_unit(ctx, input))).await
 }
@@ -623,9 +631,29 @@ async fn update_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
         Err(e) => return Err(e),
     };
     crate::prices::record(ctx, Some(&current), &r, "").await?;
+    let r = match text(&input, "buy_price_minor") {
+        Some(buy) if !tracked(&r) && crate::query::sees_cost(ctx).await? => {
+            let buy = buy
+                .parse::<i128>()
+                .ok()
+                .filter(|v| *v >= 0)
+                .ok_or_else(|| field_err("buy_price_minor", "validation", "not an amount"))?;
+            st::update(
+                ctx,
+                "stock",
+                "item",
+                id,
+                st::version_of(&r),
+                &st::rec(json!({ "cost_minor": buy.to_string(), "cost_unit": "" })),
+                &["cost_minor"],
+            )
+            .await?
+        }
+        _ => r,
+    };
     let unit = base_unit_code(ctx).await?;
     let stock = on_hand(ctx, id).await?;
-    Ok(hide_cost(ctx, to_ui(&r, &unit, stock)))
+    Ok(hide_cost(may_see_cost(ctx).await?, to_ui(&r, &unit, stock)))
 }
 
 #[cfg(test)]

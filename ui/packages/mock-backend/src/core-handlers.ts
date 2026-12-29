@@ -31,6 +31,7 @@ import type { smsHandlers } from "./sms-mock";
 import { aiHandlers } from "./ai-mock";
 import { artHandlers } from "./art-mock";
 import { excelImportHandlers } from "./excel-import-mock";
+import { yearHandlers } from "./years-mock";
 import { shopStockHandlers, stockMovement } from "./shop-stock-mock";
 import { portalHandlers, SLIP } from "./portal-mock";
 import { itemExtras, openItem, stockHandlers } from "./stock-mock";
@@ -161,7 +162,10 @@ type Out<K extends keyof CoreCapabilityTable> = CoreCapabilityTable[K]["output"]
 type BookId = "core.ledger.page" | `core.journal.draft_${"list" | "save" | "post" | "delete"}`;
 
 /** `core.sms.*` panel settings and the backup history live in `sms-mock.ts`, registered beside these. */
-type SmsId = Exclude<keyof ReturnType<typeof smsHandlers>, "core.sms.set_status">;
+type SmsId = Exclude<
+  keyof ReturnType<typeof smsHandlers>,
+  "core.sms.set_status" | "core.portal.registration_approve" | "core.portal.registration_reject"
+>;
 /** The paged lists live in their own mock files. */
 type PeopleId = `core.party.${"page" | "next_code" | "card" | "documents" | "debts" | "followups"}`;
 export type CoreHandlers = {
@@ -1162,14 +1166,14 @@ function currencyLocked(store: Store): boolean {
 function priceLines(store: Store, draft: In<"core.invoice.save">): InvoiceLine[] {
   return draft.lines.map((l, n) => {
     const item = store.items.find((i) => i.id === l.item_id);
-    const words = l.item_id ? "" : (l.description?.trim() ?? "");
+    const words = l.item_id || editionOf(store) !== "inventory" ? "" : (l.description?.trim() ?? "");
     if (!item && !words) fail("invoice.line.item_required", `lines.${n}.item_id`);
     const size = l.pack ? (l.pack_size ?? item?.pack?.size ?? "") : "";
     if (l.pack && !size) fail("invoice.line.no_pack", `lines.${n}.pack_size`);
     const taxRate = l.tax_rate ?? item?.tax_rate;
     if (!/^\d+(\.\d+)?$/.test(l.qty) || Number(l.qty) <= 0) fail("invoice.line.qty_positive", `lines.${n}.qty`);
-    const price = BigInt(l.unit_price_minor);
-    const discount = BigInt(l.discount_minor);
+    const price = BigInt(l.unit_price_minor ?? "0");
+    const discount = BigInt(l.discount_minor ?? "0");
     const [whole = "0", frac = ""] = l.qty.split(".");
     const scale = 10n ** BigInt(frac.length);
     const gross = (price * BigInt(`${whole}${frac}`)) / scale;
@@ -1191,6 +1195,27 @@ function priceLines(store: Store, draft: In<"core.invoice.save">): InvoiceLine[]
       ...(l.settle_date ? { settle_date: l.settle_date } : {}),
     };
   });
+}
+
+/** A return line without a price takes its part of the line it gives back, as the server prices it. */
+function asBought(store: Store, draft: In<"core.invoice.save">): In<"core.invoice.save"> {
+  const origin = store.invoices.find((i) => i.id === draft.return_of);
+  if (!origin || editionOf(store) !== "inventory") return draft;
+  return {
+    ...draft,
+    lines: draft.lines.map((l) => {
+      if (l.unit_price_minor !== undefined) return l;
+      const was = origin.lines.find((o) => o.item_id === l.item_id);
+      if (!was) return l;
+      const share = (minor: string) => String(Math.floor((Number(minor) * Number(l.qty)) / Number(was.qty)));
+      return {
+        ...(was.tax_rate ? { tax_rate: was.tax_rate } : {}),
+        ...l,
+        unit_price_minor: was.unit_price.minor,
+        discount_minor: intStr(share(was.discount.minor)),
+      };
+    }),
+  };
 }
 
 /** Which way a posted invoice moves what the party owes us. */
@@ -1735,7 +1760,10 @@ export function coreHandlers(store: Store): CoreHandlers {
       store.accounts.sort((a, b) => a.code.localeCompare(b.code));
       store.editionProfile = edition_profile ?? (gold ? "gold" : "general");
       store.goldEnabled = store.editionProfile === "gold";
-      store.settings.company = company;
+      store.settings.company =
+        store.editionProfile === "inventory" && profile.calendar === "jalali" && !company.fiscal_year_start
+          ? { ...company, fiscal_year_start: "03-21" }
+          : company;
       store.settings.profile = profile;
       store.companyName = company.name;
       logAudit(store, "settings", "setup");
@@ -2646,6 +2674,8 @@ export function coreHandlers(store: Store): CoreHandlers {
         active: input.active ?? item.active,
         ...itemExtras(input, item),
       });
+      if (input.buy_price_minor && (item.service || item.tracked === false))
+        item.cost = { unit: "IQD", minor: input.buy_price_minor };
       logAudit(store, "update", item.code, changesOf(before, { ...item }));
       return item;
     },
@@ -2707,7 +2737,7 @@ export function coreHandlers(store: Store): CoreHandlers {
     "core.invoice.save": (draft) => {
       const party = partyBy(store, draft.party_id);
       if (draft.lines.length === 0) fail("invoice.lines_required", "lines");
-      const lines = priceLines(store, draft);
+      const lines = priceLines(store, asBought(store, draft));
       const subtotal = lines.reduce((s, l) => s + big(l.total) + big(l.discount), 0n);
       const clubRows = clubLog.get(store) ?? [];
       const redeemPts = draft.club_redeem_points ? BigInt(Number.parseInt(draft.club_redeem_points, 10) || 0) : 0n;
@@ -2720,6 +2750,11 @@ export function coreHandlers(store: Store): CoreHandlers {
         if (redeemPts < 0n || redeemPts > BigInt(have)) fail("party.club_points_short", "club_redeem_points");
         club = redeemPts * BigInt(rule.redeem_per ?? "0");
         if (club > lines.reduce((s, l) => s + big(l.total), 0n)) fail("validation", "club_redeem_points");
+      } else if (draft.replaces && draft.kind === "sale" && draft.post) {
+        const old = store.invoices.find((i) => i.id === draft.replaces && i.party_id === party.id);
+        const kept = big(old?.club_discount ?? iqd(0n));
+        const net = lines.reduce((s, l) => s + big(l.total), 0n);
+        club = kept < net ? kept : net;
       }
       const discount = lines.reduce((s, l) => s + big(l.discount), 0n) + club;
       const rate = draft.tax_exempt ? "0" : store.settings.profile.tax_rate_pct;
@@ -2788,6 +2823,7 @@ export function coreHandlers(store: Store): CoreHandlers {
         lines,
         subtotal: iqd(subtotal),
         discount: iqd(discount),
+        ...(club > 0n ? { club_discount: iqd(club) } : {}),
         tax: iqd(tax),
         notes: draft.notes,
         payments: [],
@@ -2973,6 +3009,17 @@ export function coreHandlers(store: Store): CoreHandlers {
       return { id: copy.id, number };
     },
     "core.money.accounts": ({ all }) => store.moneyAccounts.filter((a) => all || a.active !== false),
+    "core.money.account_delete": ({ id }) => {
+      const at = store.moneyAccounts.findIndex((a) => a.id === id);
+      const found = store.moneyAccounts[at];
+      if (!found) fail("validation", "id");
+      if (at === 0) fail("account.builtin", "id");
+      if (BigInt(found.balance.minor) !== 0n || store.payments.some((p) => p.account_id === id))
+        fail("account.used", "id");
+      store.moneyAccounts.splice(at, 1);
+      logAudit(store, "update", found.name);
+      return { ok: true };
+    },
     "core.money.account_save": (input) => {
       if (!input.name.trim()) fail("account.name_required", "name");
       if (input.id) {
@@ -3452,6 +3499,7 @@ export function coreHandlers(store: Store): CoreHandlers {
     ...stockHandlers(store, fail),
     ...artHandlers(store, fail),
     ...shopStockHandlers(store, fail),
+    ...yearHandlers(store, fail),
     ...portalHandlers(store, fail),
     "core.excel.export": ({ as }) => ({
       export_id: "mock-export",

@@ -300,6 +300,23 @@ export function dashboardHandler(store: Store, core: Base) {
       },
       months: monthsBack(6).map(([a, b]) => ({ from: isoDate(a), to: isoDate(b), ...sideOf(a, b) })),
       statuses,
+      receivable: { amount: iqd(sum(open("sale"), (i) => big(i.total) - big(i.paid))), foreign: [] },
+      payable: { amount: iqd(sum(open("purchase"), (i) => big(i.total) - big(i.paid))), foreign: [] },
+      flow: monthsBack(6).map(([a, b]) => {
+        const paid = (kind: "receipt" | "payment") =>
+          sum(
+            store.payments.filter(
+              (p) => p.kind === kind && p.status === "posted" && p.amount.unit === baseUnit() && within(p.date, a, b),
+            ),
+            (p) => big(p.amount.minor),
+          );
+        return {
+          from: isoDate(a),
+          to: isoDate(b),
+          in: iqd(paid("receipt")),
+          out: iqd(paid("payment") + expensesIn(a, b)),
+        };
+      }),
       usd_rate:
         baseUnit() === "USD" ? null : { rate: (rate?.rate ?? null) as never, date: (rate?.date ?? null) as never },
     };

@@ -1,0 +1,89 @@
+# The app against a real server and Postgres 18: the live adapter tests and the browser tests of
+# `ui/apps/web/e2e/sotun`. The mock e2e in ci.yml never opens the sign-in gate, this one does.
+name: Real server
+
+on:
+  push:
+    branches: [main]
+    paths: ["server/**", "ui/**", "package.json", "pnpm-lock.yaml", ".github/workflows/real.yml"]
+  pull_request:
+    paths: ["server/**", "ui/**", "package.json", "pnpm-lock.yaml", ".github/workflows/real.yml"]
+
+concurrency:
+  group: real-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CI: "true"
+  CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  SARBAST_TEST_DATABASE_URL: postgres://sotun_app:ci-app@127.0.0.1:5432/sarbast_test_e2e
+  SARBAST_TEST_OWNER_DATABASE_URL: postgres://sotun_owner:ci-owner@127.0.0.1:5432/sarbast_test_e2e
+
+jobs:
+  browser:
+    name: Browser and adapters on a real server
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: ci-superuser
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+          --shm-size 1g
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/sotun
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: server
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @sarbast/web exec playwright install --with-deps chromium
+
+      - name: Create roles and the test database
+        env:
+          PGPASSWORD: ci-superuser
+          PGHOST: 127.0.0.1
+        run: |
+          set -euo pipefail
+          q() { psql -X -q -v ON_ERROR_STOP=1 -U postgres -d "${2:-postgres}" -tAc "$1"; }
+          q "alter system set max_locks_per_transaction = 1024"
+          q "alter system set fsync = off"
+          docker restart "${{ job.services.postgres.id }}"
+          for _ in $(seq 1 30); do pg_isready -q -U postgres && break; sleep 1; done
+          q "create role sotun_owner with login nobypassrls password 'ci-owner'"
+          q "create role sotun_app with login nobypassrls password 'ci-app'"
+          q "create database sarbast_test_e2e owner sotun_owner"
+          q "revoke all on database sarbast_test_e2e from public; grant connect on database sarbast_test_e2e to sotun_app; revoke create on schema public from public" sarbast_test_e2e
+
+      - name: Build the server
+        working-directory: server
+        run: |
+          cargo build -p sarbast-server
+          echo "SARBAST_SERVER_BIN=$PWD/target/debug/sarbast-server" >> "$GITHUB_ENV"
+      - run: pnpm test:live
+      - if: success() || failure()
+        run: pnpm e2e:sotun
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: real-server-report
+          path: ui/apps/web/test-results
+          retention-days: 7

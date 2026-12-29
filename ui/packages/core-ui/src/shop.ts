@@ -19,3 +19,12 @@ export function useUnitName(): (item: Pick<Item, "unit" | "unit_label">) => stri
 export function warehouseName(w: Pick<Warehouse, "name">, t: (key: MessageKey) => string): string {
   return w.name === "Main warehouse" ? t("core.warehouse.main") : w.name;
 }
+
+type Example = "company" | "address" | "brand" | "item_name" | "club_levels" | "trade";
+
+/** The made-up sample written in an empty field: a shop's own, not the gold trade's. */
+export function useExample(): (of: Example) => string {
+  const t = useT();
+  const shop = useShop();
+  return (of) => t(shop ? `core.shop.example.${of}` : `core.example.${of}`);
+}

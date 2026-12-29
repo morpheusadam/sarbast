@@ -1,8 +1,10 @@
+import { useYearName, useYearRange } from "../years";
 import { intStr, type Money, type PartyStatement, type StatementLine } from "@sarbast/client-core";
 import { useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
   Amount,
   Button,
+  downloadCsv,
   PrintPortal,
   Table,
   TableBody,
@@ -23,8 +25,6 @@ import { TextField } from "../ui";
 import { StatementShare } from "./statement-share";
 
 const PAGE_STYLE = "@page { size: A4; margin: 12mm; }";
-/** Byte order mark, so spreadsheets read the CSV as UTF-8. */
-const BOM = String.fromCharCode(0xfeff);
 
 type PeriodChoice = "all" | "month" | "year" | "custom";
 
@@ -72,7 +72,11 @@ export function StatementTab({
   const fmt = useFormat();
   const company = useCoreQuery("core.settings.get", {}).data?.company;
   const askPrint = useCompanyPrintGate();
-  const [period, setPeriod] = useState<PeriodChoice>("all");
+  // the shop starts on the fiscal year being looked at, with what was owed before it carried in
+  const year = useYearRange();
+  const yearName = useYearName();
+  const [pick, setPeriod] = useState<PeriodChoice | null>(null);
+  const period: PeriodChoice = pick ?? (year ? "year" : "all");
   const [custom, setCustom] = useState({ from: "", to: "" });
   const [printing, setPrinting] = useState(false);
   const fileName = `statement-${statement.party.code}-${workingDate()}`;
@@ -92,21 +96,32 @@ export function StatementTab({
     };
   }, [printing, fileName]);
 
-  const from = period === "custom" ? custom.from : period === "all" ? "" : periodStart(workingDate(), period, locale);
-  const to = period === "custom" ? custom.to : "";
+  const fiscal = period === "year" ? year : null;
+  const from =
+    period === "custom"
+      ? custom.from
+      : fiscal
+        ? fiscal.from
+        : period === "all"
+          ? ""
+          : periodStart(workingDate(), period, locale);
+  const to = period === "custom" ? custom.to : (fiscal?.to ?? "");
   const shop = useShop();
   const sliced = slice(statement, from, to);
   const view = { ...sliced, closing: sliced.lines.at(-1)?.balance ?? sliced.opening };
   const unit = fmt.currency(statement.opening.unit);
+  const range = (all: string) => {
+    if (from) return `${fmt.date(from)} – ${fmt.date(to || workingDate())}`;
+    return to ? `${t("core.report.to")} ${fmt.date(to)}` : all;
+  };
   const label: Record<PeriodChoice, string> = {
     all: t("core.contact.period_all"),
     month: t("core.period.month"),
-    year: t("core.period.year"),
+    year: year ? t("core.years.option", { year: yearName(year) }) : t("core.period.year"),
     custom: t("core.contact.period_custom"),
   };
 
   const exportCsv = () => {
-    const quote = (v: string) => `"${v.replaceAll('"', '""')}"`;
     const rows = [
       [
         t("core.invoice.date"),
@@ -127,13 +142,7 @@ export function StatementTab({
       ]),
       ["", "", t("core.report.col.total"), view.debit.minor, view.credit.minor, ""],
     ];
-    const csv = rows.map((r) => r.map(quote).join(",")).join("\n");
-    const url = URL.createObjectURL(new Blob([BOM, csv], { type: "text/csv;charset=utf-8" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `statement-${statement.party.code}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadCsv(`statement-${statement.party.code}`, rows);
   };
 
   return (
@@ -192,7 +201,7 @@ export function StatementTab({
             <Printer aria-hidden />
             {t("core.contact.statement_print")}
           </Button>
-          <Button size="sm" variant="outline" onClick={exportCsv}>
+          <Button size="sm" variant="outline" onClick={exportCsv} data-testid="statement-csv">
             <Download aria-hidden />
             {t("core.report.export_csv")}
           </Button>
@@ -205,14 +214,15 @@ export function StatementTab({
           {t("core.contact.statement_empty")}
         </p>
       ) : (
-        <StatementTable view={view} unit={unit} closing={shop ? view.closing : undefined} />
+        <StatementTable view={view} unit={unit} closing={shop ? view.closing : undefined} stacked={shop} />
       )}
       {shop ? (
         <StatementShare
           statement={statement}
           view={view}
           company={company?.name ?? ""}
-          period={from ? `${fmt.date(from)} – ${fmt.date(to || workingDate())}` : label.all}
+          period={range(label.all)}
+          to={to}
         />
       ) : null}
       {extraPanels.map((P, i) => (
@@ -227,10 +237,7 @@ export function StatementTab({
             <p>
               {t("core.contact.statement")}: <bdi>{statement.party.name}</bdi>
             </p>
-            <p className="text-small">
-              {from ? fmt.date(from) : label.all}
-              {from ? ` – ${fmt.date(to || workingDate())}` : ""}
-            </p>
+            <p className="text-small">{range(label.all)}</p>
           </div>
           <StatementTable view={view} unit={unit} closing={shop ? view.closing : undefined} />
         </PrintPortal>
@@ -240,7 +247,18 @@ export function StatementTab({
 }
 
 /** Opening balance first, totals last; a row opens its document. */
-function StatementTable({ view, unit, closing }: { view: Slice; unit: string; closing?: Money }) {
+function StatementTable({
+  view,
+  unit,
+  closing,
+  stacked,
+}: {
+  view: Slice;
+  unit: string;
+  closing?: Money;
+  /** On a phone, rows one under another so no amount hides off the side. */
+  stacked?: boolean;
+}) {
   const t = useT();
   const fmt = useFormat();
   const money = useMoney();
@@ -257,8 +275,15 @@ function StatementTable({ view, unit, closing }: { view: Slice; unit: string; cl
     }
   };
 
-  return (
-    <div className="overflow-x-auto">
+  const line = (text: string, value: Money) => (
+    <p className="flex justify-between gap-3 p-3 font-semibold">
+      <span>{heading(text)}</span>
+      <Amount value={money.amount(value)} />
+    </p>
+  );
+
+  const table = (
+    <div className={stacked ? "hidden overflow-x-auto md:block" : "overflow-x-auto"}>
       <Table>
         <TableHeader>
           <TableRow>
@@ -330,5 +355,54 @@ function StatementTable({ view, unit, closing }: { view: Slice; unit: string; cl
         </TableFooter>
       </Table>
     </div>
+  );
+  if (!stacked) return table;
+  return (
+    <>
+      {table}
+      <ul className="divide-y rounded-xl border md:hidden" data-testid="statement-stacked">
+        <li>{line(t("core.people.opening"), view.opening)}</li>
+        {view.lines.map((l, n) => {
+          const path = docPath({ type: l.doc_type, id: l.doc_id });
+          const debit = l.debit.minor !== "0";
+          const body = (
+            <>
+              <span className="flex justify-between gap-3">
+                <span>
+                  {t(docTypeKey(l.doc_type))} <bdi dir="ltr">{l.doc_no}</bdi>
+                </span>
+                <span className="flex gap-1">
+                  {t(debit ? "core.contact.filter.owes_us" : "core.contact.filter.we_owe")}
+                  <Amount value={money.amount(debit ? l.debit : l.credit)} tone={debit ? "debit" : "credit"} />
+                </span>
+              </span>
+              <span className="flex justify-between gap-3 text-caption text-muted-foreground">
+                <span>{fmt.date(l.date)}</span>
+                <span className="flex gap-1">
+                  {t("core.contact.balance")}
+                  <Amount value={money.amount(l.balance)} />
+                </span>
+              </span>
+            </>
+          );
+          return (
+            <li key={`${l.doc_no}-${n}`}>
+              {path ? (
+                <button
+                  type="button"
+                  className="flex w-full flex-col p-3 text-start"
+                  onClick={() => navigate({ to: path })}
+                >
+                  {body}
+                </button>
+              ) : (
+                <div className="flex flex-col p-3">{body}</div>
+              )}
+            </li>
+          );
+        })}
+        {closing ? <li data-testid="statement-closing-phone">{line(t("core.people.closing"), closing)}</li> : null}
+      </ul>
+    </>
   );
 }

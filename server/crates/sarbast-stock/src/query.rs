@@ -16,10 +16,11 @@ use crate::item::{drop_cost, on_hand, to_ui};
 use crate::moves::{id_input, value_of};
 use crate::prices::{level_of, price_of};
 
-/// Cost and value are for those who run the stock, not for a read-only role.
-pub(crate) fn sees_cost(ctx: &Ctx) -> bool {
+/// Cost and value: the shop's one rule; other editions keep them for those who run the stock.
+pub(crate) async fn sees_cost(ctx: &Ctx) -> Result<bool> {
     let p = &ctx.principal;
-    p.is_tenant_admin() || p.has_role("stock.manager")
+    let runs_stock = p.is_tenant_admin() || p.has_role("stock.manager");
+    sarbast_posting::shop_roles::sees_cost(ctx, runs_stock).await
 }
 
 /// Arabic letters and eastern digits read like the Persian and Latin ones.
@@ -58,10 +59,14 @@ pub(crate) fn haystack() -> String {
     )
 }
 
+/// `(rows, rows to skip)`; pages count from 1, as the screens show them.
 pub(crate) fn page_of(input: &Value, default: i64) -> (i64, i64) {
     let n = |k: &str| input.get(k).and_then(Value::as_i64);
     let size = n("page_size").unwrap_or(default).clamp(1, 200);
-    (size, n("page").unwrap_or(0).max(0) * size)
+    (
+        size,
+        (n("page").unwrap_or(1).clamp(1, 1_000_000) - 1) * size,
+    )
 }
 
 /// Stock on hand per item, as a subquery `(item, q)`; `$1` is an optional warehouse.
@@ -98,7 +103,7 @@ async fn rows_of(ctx: &Ctx, ids: &[(Uuid, Decimal)], party: Option<Uuid>) -> Res
         Some(p) => Some(level_of(ctx, p).await?),
         None => None,
     };
-    let see = sees_cost(ctx);
+    let see = sees_cost(ctx).await?;
     Ok(ids
         .iter()
         .filter_map(|(id, q)| {
@@ -205,7 +210,7 @@ pub async fn item(ctx: &Ctx, input: Value) -> Result<Value> {
     let record = st::get(ctx, "stock", "item", id).await?;
     let mut out = to_ui(&record, &unit, on_hand(ctx, id).await?);
     out["picture"] = json!(st::str_of(&record, "picture").unwrap_or(""));
-    let see = sees_cost(ctx);
+    let see = sees_cost(ctx).await?;
     if !see {
         drop_cost(&mut out);
     }
@@ -349,6 +354,7 @@ pub async fn journal(ctx: &Ctx, input: Value) -> Result<Value> {
     let it = sql::table(ctx, "stock", "item")?;
     let wh = sql::table(ctx, "stock", "warehouse")?;
     let inv = sql::table(ctx, "trade", "invoice")?;
+    let count = sql::table(ctx, "stock", "stock_count")?;
     let (size, skip) = page_of(&input, 50);
     let date = |k: &str| -> Result<Option<String>> {
         text(&input, k)
@@ -378,9 +384,10 @@ pub async fn journal(ctx: &Ctx, input: Value) -> Result<Value> {
          select m.id, m.date::text date, m.item, i.name item_name, m.warehouse, w.name warehouse_name, \
                 m.qty::text qty, m.direction::text direction, m.kind, m.unit_cost_minor::text cost, \
                 coalesce(m.doc_no, '') doc_no, coalesce(m.source_kind, '') source_kind, m.created_by, m.balance, \
-                v.id invoice_id, v.kind::text invoice_kind, count(*) over() total \
+                v.id invoice_id, v.kind::text invoice_kind, coalesce(c.reason, '') note, count(*) over() total \
          from m join {it} i on i.id = m.item join {wh} w on w.id = m.warehouse \
          left join {inv} v on m.source_kind like 'trade.invoice%' and v.id::text = split_part(m.source_id, ':', 1) \
+         left join {count} c on m.source_kind = 'stock.count' and c.id::text = split_part(m.source_id, ':', 1) \
          where ($3::date is null or m.date >= $3::date) and ($4::date is null or m.date <= $4::date) \
            and ($5::text is null or m.kind = $5) \
          order by m.date desc, m.created_at desc, m.id desc limit $6 offset $7"
@@ -399,7 +406,7 @@ pub async fn journal(ctx: &Ctx, input: Value) -> Result<Value> {
     tx.commit().await?;
     let names = member_names(ctx).await;
     let unit = base_unit_code(ctx).await?;
-    let see = sees_cost(ctx);
+    let see = sees_cost(ctx).await?;
     let total = rows.first().map_or(0, |r| r.get::<i64, _>("total"));
     let out: Vec<Value> = rows
         .iter()
@@ -425,6 +432,7 @@ pub async fn journal(ctx: &Ctx, input: Value) -> Result<Value> {
                 "invoice_id": r.get::<Option<Uuid>, _>("invoice_id").map(|i| i.to_string()).unwrap_or_default(),
                 "invoice_kind": r.get::<Option<String>, _>("invoice_kind").unwrap_or_default(),
                 "kind": kind,
+                "note": r.get::<String, _>("note"),
                 "qty": dec_str(if signed { -qty } else { qty }),
                 "unit_cost": see.then(|| money(&unit, cost)),
                 "value": see.then(|| money(&unit, value_of(qty, cost))),
@@ -474,7 +482,8 @@ pub async fn warehouse_goods(ctx: &Ctx, input: Value) -> Result<Value> {
         .collect();
     let value: Decimal = value.parse().unwrap_or(Decimal::ZERO);
     let unit = base_unit_code(ctx).await?;
-    let value =
-        sees_cost(ctx).then(|| money(&unit, value.trunc().to_string().parse().unwrap_or(0)));
+    let value = sees_cost(ctx)
+        .await?
+        .then(|| money(&unit, value.trunc().to_string().parse().unwrap_or(0)));
     Ok(json!({ "rows": rows_of(ctx, &ids, None).await?, "total": total, "value": value }))
 }

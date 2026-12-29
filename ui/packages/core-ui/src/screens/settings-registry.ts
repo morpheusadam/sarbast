@@ -63,6 +63,7 @@ export const PREF_REGISTRY: Record<CorePrefName, RegistryRow> = {
   [PREF.reportRange]: row("setupprefs", "core.prefs.setup.report_range"),
   [PREF.rateStaleDays]: row("market", "core.prefs.setup.rate_stale_days"),
   [PREF.rateDefaultMode]: row("market", "core.prefs.setup.rate_default_mode"),
+  [PREF.vatMethod]: row("setupprefs", "core.prefs.setup.vat_method"),
   [PREF.weightDigits]: row("setupprefs", "core.prefs.setup.weight_digits"),
   [PREF.baseGold]: row("setupprefs", "core.prefs.setup.base_gold"),
   [PREF.basePlatinum]: row("setupprefs", "core.prefs.setup.base_platinum"),
@@ -134,10 +135,28 @@ export interface SearchRow {
   labelKey: string;
 }
 
+/**
+ * What the shop edition neither shows nor finds, by stored key or label key: everything of the gold
+ * trade, and the tax method (a shop sets its tax under "sales").
+ */
+export const SHOP_HIDDEN: ReadonlySet<string> = new Set([
+  PREF.vatMethod,
+  PREF.weightDigits,
+  PREF.baseGold,
+  PREF.basePlatinum,
+  PREF.baseSilver,
+  PREF.coinInBalance,
+  PREF.costMethod,
+  PREF.metalPriceSource,
+  "core.settings.country.weight_unit",
+  "core.settings.country.mithqal_grams",
+  "core.settings.market.metals",
+]);
+
 /** The visible core rows, in registry order. */
-export function coreSearchRows(): SearchRow[] {
+export function coreSearchRows(shop = false): SearchRow[] {
   return Object.entries(PREF_REGISTRY).flatMap(([anchor, r]) =>
-    r.hidden ? [] : [{ anchor, section: r.section, labelKey: r.labelKey }],
+    r.hidden || (shop && SHOP_HIDDEN.has(anchor)) ? [] : [{ anchor, section: r.section, labelKey: r.labelKey }],
   );
 }
 

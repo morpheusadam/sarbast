@@ -3,12 +3,13 @@ import { useT } from "@sarbast/i18n";
 import { Button, FormField, Input, useToast } from "@sarbast/ui-kit";
 import { type FormEvent, useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
+import { useShop } from "../shop";
 import { Panel } from "../ui";
 
 /** Your own name and e-mail; absent when the backend cannot change them. */
 export function ProfileSection() {
   const me = useCoreQuery("core.session.me", {}).data;
-  return me?.can_edit_profile ? <ProfileForm key={`${me.display_name}:${me.email}`} me={me} /> : null;
+  return useShop() && me?.can_edit_profile ? <ProfileForm key={`${me.display_name}:${me.email}`} me={me} /> : null;
 }
 
 function ProfileForm({ me }: { me: SessionMe }) {

@@ -42,6 +42,7 @@ permit:
       - "sb_party.sms.log"
       - "sb_party.sms.sweep"
       - "sb_party.sms.send"
+      - "sb_party.sms.opt_state"
       - "sb_party.sms.opt_out"
       - "sb_party.import.preview"
       - "sb_party.import.commit"

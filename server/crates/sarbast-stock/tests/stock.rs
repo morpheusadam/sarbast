@@ -365,6 +365,23 @@ async fn items_are_edited_and_the_unit_locks_after_a_move() {
     assert_eq!(out["price"]["minor"], json!("150"));
     assert_eq!(out["cost"]["minor"], json!("40"));
     assert_eq!(out["active"], json!(false));
+    // a counted item's cost is what the books say; a service's is the shop's own default
+    let mut buy = edit("P-1", "gram");
+    buy["buy_price_minor"] = json!("77");
+    let out = h
+        .call(a, "sb_stock.item.update", buy.clone())
+        .await
+        .expect("edit");
+    assert_eq!(out["cost"]["minor"], json!("40"));
+    buy["service"] = json!(true);
+    let out = h
+        .call(a, "sb_stock.item.update", buy.clone())
+        .await
+        .expect("service");
+    assert_eq!(out["cost"]["minor"], json!("77"));
+    buy["service"] = json!(false);
+    buy["tracked"] = json!(true);
+    h.call(a, "sb_stock.item.update", buy).await.expect("back");
     let dup = h
         .call(a, "sb_stock.item.update", edit("C-1", "gram"))
         .await
@@ -562,9 +579,25 @@ async fn warehouses_transfer_and_count_apart() {
     .await
     .expect("quick");
     assert_eq!(at(store).await, 3.0);
-    h.call(a, "sb_stock.transfer.void", json!({"id": t["id"]}))
+    let moves = json!({"item_id": item.to_string(), "kind": "adjust"});
+    let moves = h
+        .call(a, "sb_stock.stock.journal", moves)
+        .await
+        .expect("journal");
+    assert!(
+        moves["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["note"] == json!("broken")),
+        "{moves}"
+    );
+    let undo = json!({"id": t["id"], "reason": "wrong shelf"});
+    let e = h
+        .call(a, "sb_stock.transfer.void", undo)
         .await
         .expect_err("only 3 of the 4 are still there");
+    assert_eq!(e.code, "insufficient_stock", "{e}");
 
     let card = json!({"item_id": item.to_string(), "warehouse_id": store.to_string()});
     let card = h.call(a, "sb_stock.stock.moves", card).await.expect("card");
@@ -580,4 +613,60 @@ async fn warehouses_transfer_and_count_apart() {
         .await
         .unwrap();
     assert_eq!(entries.len(), 3);
+}
+
+/// Ten counted as eight, five more received before the count is posted: the shop books the two that
+/// were missing when it counted, the other editions make the shelf say eight.
+#[tokio::test]
+async fn an_open_count_keeps_its_stock_snapshot_in_the_shop_edition_only() {
+    for (edition, expected, left) in [("gold", "15", 8), ("inventory", "10", 13)] {
+        let Some(h) = harness!() else { return };
+        let a = &h.admin;
+        let ctx = h.ctx(a);
+        basic_books(&ctx).await;
+        let company = st::list(&ctx, "setup", "company", None, &[], 1)
+            .await
+            .expect("company")
+            .remove(0);
+        st::update(
+            &ctx,
+            "setup",
+            "company",
+            st::id_of(&company).expect("id"),
+            st::version_of(&company),
+            &st::rec(json!({ "edition_profile": edition })),
+            &[],
+        )
+        .await
+        .expect("edition");
+        let item = id_of(
+            &h.call(a, "sb_stock.item.create", json!({"name": "Coin"}))
+                .await
+                .expect("create"),
+        );
+        receive(&ctx, &mv(item, 10, 100, "p1:1"))
+            .await
+            .expect("receive");
+        let counted =
+            json!({"lines": [{"item_id": item.to_string(), "counted": "8"}], "post": false});
+        h.call(a, "sb_stock.count.save", counted)
+            .await
+            .expect("save");
+        receive(&ctx, &mv(item, 5, 100, "p2:1"))
+            .await
+            .expect("receive");
+        let c = h
+            .call(a, "sb_stock.count.get", json!({}))
+            .await
+            .expect("get");
+        assert_eq!(c["lines"][0]["expected"], json!(expected), "{edition}");
+        h.call(a, "sb_stock.count.save", json!({"lines": [], "post": true}))
+            .await
+            .expect("post");
+        assert_eq!(
+            on_hand(&ctx, item).await.unwrap(),
+            Decimal::from(left),
+            "{edition}"
+        );
+    }
 }

@@ -82,7 +82,7 @@ pub async fn suggest(ctx: &Ctx, _input: Value) -> Result<Value> {
         .await?;
     tx.commit().await?;
     let unit = base_unit_code(ctx).await?;
-    let see = sees_cost(ctx);
+    let see = sees_cost(ctx).await?;
     let out: Vec<Value> = rows
         .iter()
         .map(|r| {
@@ -144,7 +144,7 @@ pub async fn idle(ctx: &Ctx, input: Value) -> Result<Value> {
         .await?;
     tx.commit().await?;
     let unit = base_unit_code(ctx).await?;
-    let see = sees_cost(ctx);
+    let see = sees_cost(ctx).await?;
     let cash = |s: Option<String>| {
         see.then(|| {
             money(

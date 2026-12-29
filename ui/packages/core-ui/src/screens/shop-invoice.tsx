@@ -33,7 +33,7 @@ import {
   writeLast,
 } from "@sarbast/ui-kit";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { prefillOf } from "../smart/intake";
+import { type Prefill, prefillOf } from "../smart/intake";
 import { PhotoBeside, useAttachPhoto } from "../smart/photo";
 import { PenLine } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -93,11 +93,13 @@ function linesOf(inv: Invoice): ShopLine[] {
   return inv.lines.map((l, n) => {
     const as = l.input;
     const discount = as?.discount_minor ?? l.discount.minor;
+    // A prefill with no price said leaves it empty: the form then uses the item's own.
+    const price = as?.unit_price_minor ?? l.unit_price.minor;
     return shopLine(n + 1, {
       item: l.item_id ?? "",
       words: l.item_id ? "" : (l.description ?? l.item_name),
       qty: toUserDecimal(as?.qty ?? l.qty),
-      price: toUserDecimal(typedAmount(as?.unit_price_minor ?? l.unit_price.minor, unit)),
+      price: price === "" ? null : toUserDecimal(typedAmount(price, unit)),
       discount: BigInt(discount) === 0n ? "" : toUserDecimal(typedAmount(discount, unit)),
       pack: as?.pack === true,
       warehouse: as?.warehouse_id && as.warehouse_id !== inv.warehouse_id ? as.warehouse_id : "",
@@ -115,7 +117,7 @@ export function ShopInvoiceNew({ kind }: { kind: Kind }) {
   if (filled)
     return (
       <PhotoBeside photo={filled.photo}>
-        <ShopInvoiceForm key={quick} kind={kind} source={filled.source} copy photo={filled.photo} />
+        <ShopInvoiceForm key={quick} kind={kind} source={filled.source} copy photo={filled.photo} said={filled.said} />
       </PhotoBeside>
     );
   return copy ? <Loaded kind={kind} id={copy} copy /> : <ShopInvoiceForm kind={kind} />;
@@ -155,11 +157,13 @@ function ShopInvoiceForm({
   source,
   copy,
   photo,
+  said,
 }: {
   kind: Kind;
   source?: Invoice;
   copy?: boolean;
   photo?: File;
+  said?: Prefill["said"];
 }) {
   const attachPhoto = useAttachPhoto();
   const t = useT();
@@ -187,7 +191,7 @@ function ShopInvoiceForm({
 
   const closeDraft = useDraftClose();
   const [partyId, setPartyId] = useDraftState("party", source?.party_id ?? "");
-  const [date, setDate] = useDraftState<string>("date", () => old?.date ?? workingDate());
+  const [date, setDate] = useDraftState<string>("date", () => said?.date ?? old?.date ?? workingDate());
   const [due, setDue] = useDraftState<string>("due", old?.due_date ?? "");
   const [notes, setNotes] = useDraftState("notes", source?.notes ?? "");
   const [docNo, setDocNo] = useDraftState("docno", "");
@@ -205,11 +209,19 @@ function ShopInvoiceForm({
   );
   const [tax, setTax] = useDraftState<string | null>("tax", null);
   const [mode, setMode] = useDraftState<SettleMode>("mode", () => {
+    if (said?.method) return "full";
     if (old) return "none";
     const last = lastOr(`shop.settle.${kind}`, ["full", "none"], "full");
     return last === "none" ? "none" : "full";
   });
-  const [tenders, setTenders] = useDraftState<ShopTender[]>("tenders", () => [shopTender(1, null)]);
+  const [tenders, setTenders] = useDraftState<ShopTender[]>("tenders", () => [
+    said?.method
+      ? {
+          ...shopTender(1, null, said.method === "bank" ? "transfer" : said.method),
+          account: said.accountId ?? "",
+        }
+      : shopTender(1, null),
+  ]);
   const extraWas = sale ? undefined : source?.extra;
   const [extra, setExtra] = useDraftState("extra", () => {
     if (!extraWas) return "";
@@ -255,6 +267,7 @@ function ShopInvoiceForm({
     docUnit,
     ...(accounts.data ?? []).map((a) => a.balance.unit),
     ...lines.map((l) => itemMap.get(l.item)?.price.unit ?? home),
+    ...lines.map((l) => itemMap.get(l.item)?.cost.unit ?? home),
   ].filter((u) => u !== home);
   const quoted = useQuotedRates(foreign, isoDate(date)).rows;
   const rateOf = (unit: string) =>
@@ -295,7 +308,10 @@ function ShopInvoiceForm({
   const clubStatus = useCoreQuery("core.club.status", { id: partyId }, sale && !!clubRule?.enabled && !!party).data;
   const clubOn =
     !!clubStatus && !owed && !old && Number(clubRule?.redeem_per ?? 0) > 0 && Number(clubStatus.balance) > 0;
-  const clubOff = clubOn && clubPts ? BigInt(clubPts) * BigInt(clubRule?.redeem_per ?? "0") : 0n;
+  // an edit keeps the discount its points bought, as the server does
+  const clubKept =
+    old?.status === "posted" && old.party_id === partyId && !owed ? BigInt(old.club_discount?.minor ?? "0") : 0n;
+  const clubOff = clubKept || (clubOn && clubPts ? BigInt(clubPts) * BigInt(clubRule?.redeem_per ?? "0") : 0n);
   // points come off after the other discounts, from the first line on, as the server takes them
   let clubLeft = clubOff;
   const before = invoiceSum(
@@ -917,6 +933,7 @@ function ShopInvoiceForm({
                 />
               )}
               {onBill > 0n ? sumRow(t("core.shop.extra_amount"), onBill) : null}
+              {clubKept > 0n ? sumRow(t("core.shop.club_kept"), clubKept, true) : null}
               {clubOn ? (
                 <label className="flex items-center justify-between gap-2 text-small" data-testid="club-chip">
                   {t("core.shop.club_use", { n: fmt.number(clubStatus.balance) })}

@@ -28,10 +28,12 @@ function Group({ title, children, testId }: { title: string; children: ReactNode
 
 function Cheques({
   side,
+  dir,
   title,
   shown,
   testId,
 }: {
+  dir: "received" | "issued";
   side: ShopChequeSide;
   title: string;
   shown: Shown;
@@ -46,7 +48,7 @@ function Cheques({
       {rows.map((k) => (
         <Line
           key={k}
-          go={{ to: "/cheques" }}
+          go={{ to: "/cheques", search: { dir, due: k } }}
           label={t(`core.shophome.cheque_${k}`, { count: fmt.number(String(side[k].count)) })}
           figure={shown.full(side[k].amount)}
         />
@@ -64,7 +66,7 @@ function Debts({
 }: {
   debts: ShopDebts;
   title: string;
-  report: string;
+  report: Go;
   shown: Shown;
   testId: string;
 }) {
@@ -91,7 +93,7 @@ function Debts({
         />
       ))}
       <Line
-        go={{ to: report }}
+        go={report}
         label={t("core.shophome.all_of", { count: fmt.number(String(debts.count)) })}
         figure={[debts.amount, ...debts.foreign].map((m) => shown.full(m)).join(" · ")}
       />
@@ -118,12 +120,14 @@ export function Today({ data, drafts, shown }: { data: ShopDashboard; drafts: nu
           <>
             <Cheques
               testId="today-cheques-in"
+              dir="received"
               title={t("core.shophome.cheques_in")}
               side={cheques.received}
               shown={shown}
             />
             <Cheques
               testId="today-cheques-out"
+              dir="issued"
               title={t("core.shophome.cheques_out")}
               side={cheques.issued}
               shown={shown}
@@ -134,7 +138,7 @@ export function Today({ data, drafts, shown }: { data: ShopDashboard; drafts: nu
           <Debts
             testId="today-debts"
             title={t("core.shophome.debts")}
-            report="/reports/aged_receivables"
+            report={{ to: "/reports/aged_receivables" }}
             debts={debts}
             shown={shown}
           />
@@ -143,7 +147,7 @@ export function Today({ data, drafts, shown }: { data: ShopDashboard; drafts: nu
           <Debts
             testId="today-bills"
             title={t("core.shophome.bills")}
-            report="/reports/aged_payables"
+            report={{ to: "/purchases", search: { view: "open" } }}
             debts={bills}
             shown={shown}
           />

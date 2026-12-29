@@ -131,7 +131,7 @@ function Row({ message, ready }: { message: SmsLogRow; ready: boolean }) {
       {message.error ? <p className="text-small text-destructive">{t(`core.sms.problem.${message.error}`)}</p> : null}
       {open ? (
         <div className="flex flex-wrap items-center gap-2">
-          {ready ? (
+          {ready && !message.opted_out ? (
             <Button
               disabled={send.isPending}
               onClick={() => send.mutate({ id: message.id }, { onError: fail })}
@@ -140,10 +140,12 @@ function Row({ message, ready }: { message: SmsLogRow; ready: boolean }) {
               {t(waiting ? "core.sms.shop.send_now" : "core.sms.shop.retry")}
             </Button>
           ) : null}
-          <a href={smsHref(message.phone, message.body)} className={LINK}>
-            {t("core.sms.open_phone")}
-          </a>
-          {whatsapp ? (
+          {message.opted_out ? null : (
+            <a href={smsHref(message.phone, message.body)} className={LINK}>
+              {t("core.sms.open_phone")}
+            </a>
+          )}
+          {whatsapp && !message.opted_out ? (
             <a href={whatsapp} target="_blank" rel="noreferrer" className={LINK}>
               {t("core.sms.shop.whatsapp")}
             </a>

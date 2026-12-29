@@ -19,6 +19,7 @@ pub mod people;
 mod profile;
 pub mod search;
 mod sms;
+mod sms_catalog;
 mod sms_config;
 pub mod sms_events;
 pub mod smsgw;
@@ -370,6 +371,7 @@ impl sotun_kernel::Plugin for Plugin {
                     "clear_key",
                     "username",
                     "sender",
+                    "phonebook",
                     "from_hour",
                     "to_hour",
                     "days_before",
@@ -377,6 +379,16 @@ impl sotun_kernel::Plugin for Plugin {
             )
             .describe("Saves the panel, key, sender line and hours."),
             handler(|ctx: Ctx, input: Value| async move { sms_config::save(&ctx, input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query(
+                "sb_party.sms.catalog",
+                "Lists of the SMS panel",
+                strict(&[]),
+            )
+            .describe("Sender lines, patterns and phonebooks, as far as the panel offers them."),
+            handler(|ctx: Ctx, input: Value| async move { sms_catalog::get(&ctx, input).await }),
         );
         sarbast_posting::strict::capability(
             r,
@@ -390,7 +402,7 @@ impl sotun_kernel::Plugin for Plugin {
                 "sb_party.sms.event_save",
                 "Save an automatic message",
                 Tier::Draft,
-                strict(&["key", "on", "body", "pattern"]),
+                strict(&["key", "on", "body", "pattern", "slots"]),
             )
             .describe("Switches an event on or off and saves its text."),
             handler(
@@ -445,10 +457,22 @@ impl sotun_kernel::Plugin for Plugin {
                 "sb_party.sms.test",
                 "Send a test message",
                 Tier::Draft,
-                strict(&["phone"]),
+                strict(&["phone", "key"]),
             )
             .describe("One message to a typed number."),
             handler(|ctx: Ctx, input: Value| async move { sms_events::test(&ctx, input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query(
+                "sb_party.sms.opt_state",
+                "Messages to a contact stopped",
+                strict(&["party_id"]),
+            )
+            .describe("Whether this contact gets no messages."),
+            handler(
+                |ctx: Ctx, input: Value| async move { sms_events::opt_state(&ctx, input).await },
+            ),
         );
         sarbast_posting::strict::capability(
             r,
@@ -588,7 +612,7 @@ const PEOPLE: &[(&str, &str, &[&str], Run)] = &[
     (
         "sb_party.party.followups",
         "Debts to chase",
-        &["as_of", "sort", "limit", "offset"],
+        &["as_of", "sort", "limit", "offset", "promised_only"],
         run!(people::followups),
     ),
 ];

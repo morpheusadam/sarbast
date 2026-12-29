@@ -71,6 +71,8 @@ export interface ExpenseInput {
   unit?: string;
   /** The number printed on the receipt or bill. */
   receipt_no?: string;
+  /** How it was paid; left out, the box or bank says it. */
+  method?: PayMethod;
   /** The goods this cost belongs to. */
   item_id?: string;
   /** Paid every month: offered again as one tap when the next month has none. */
@@ -86,6 +88,8 @@ export interface ShopExpenseRow extends ExpenseRow {
   party_id: string | null;
   party_name: string;
   receipt_no: string;
+  /** "" = booked on credit, nothing was paid yet. */
+  method: PayMethod | "";
   item_id: string | null;
   item_name: string;
   repeat: boolean;
@@ -389,7 +393,11 @@ export type SmsEventKey =
   | "instalment_due"
   | "approved"
   | "rejected"
-  | "birthday";
+  | "birthday"
+  | "otp";
+
+/** The values a message text can name. */
+export type SmsWord = "name" | "shop" | "amount" | "number" | "date" | "code";
 
 /** The shop's SMS panel. The key is never sent back, only a hint of it. */
 export interface SmsConfig {
@@ -397,6 +405,8 @@ export interface SmsConfig {
   provider: SmsProviderCode;
   username: string;
   sender: string;
+  /** The provider's phonebook new recipients are added to; empty = none. */
+  phonebook: string;
   key_hint: string;
   from_hour: number;
   to_hour: number;
@@ -412,6 +422,20 @@ export interface SmsEvent {
   body: string;
   default_body: string;
   pattern: string;
+  /** The approved pattern's own variable name, pointing at our value. */
+  slots: Record<string, SmsWord>;
+}
+
+export type SmsOffer = "senders" | "patterns" | "phonebooks";
+
+/** What the shop's account at the provider holds; `offers` says what that provider can list. */
+export interface SmsCatalog {
+  offers: Record<SmsOffer, boolean>;
+  senders: string[];
+  patterns: { code: string; title: string; text: string; vars: string[] }[];
+  phonebooks: { id: string; name: string }[];
+  error: "" | "offline" | "no_answer" | "rejected";
+  answer: string;
 }
 
 export interface SmsLogRow {
@@ -601,7 +625,8 @@ export type PartyDocumentType = "sale" | "purchase" | "sale_return" | "purchase_
 export interface PartyDocumentsInput {
   id: string;
   kind?: PartyDocumentType;
-  status?: "draft" | "posted" | "void";
+  /** A document state, or how far a sale or purchase is paid. */
+  status?: "draft" | "posted" | "void" | "unpaid" | "partial" | "paid" | "overdue";
   from?: IsoDate;
   to?: IsoDate;
   limit?: number;
@@ -805,6 +830,8 @@ export interface StockMove {
   warehouse_name?: string;
   /** The invoice behind the move, when there is one. */
   invoice_id?: string;
+  /** What was typed on a manual receipt or issue. */
+  note?: string;
 }
 
 export interface StockMoveQuery {
@@ -954,6 +981,8 @@ export interface Invoice extends InvoiceSummary {
   replaced_by?: string | null;
   /** The invoice this return takes back. */
   return_of?: { id: string; number: string } | null;
+  /** The part of the discount bought with club points; an edit keeps it. */
+  club_discount?: Money;
   /** Returns of this invoice that are not void. */
   returns?: InvoiceSummary[];
   /** What is left to give back of each item of a posted invoice. */
@@ -971,8 +1000,9 @@ export interface InvoiceDraftLine {
   pack_size?: DecStr;
   pack_label?: string;
   qty: DecStr;
-  unit_price_minor: IntStr;
-  discount_minor: IntStr;
+  /** A line of a return may leave both out: it then takes its part of the line it gives back. */
+  unit_price_minor?: IntStr;
+  discount_minor?: IntStr;
   /** Settlement date of this line when it differs from the due date. */
   settle_date?: IsoDate;
   /** Who sold this line (sales only): an employee party. */
@@ -1510,6 +1540,8 @@ export interface ReportResult {
   chart: { kind: "bar" | "line" | "donut"; label_key: string; value_key: string } | null;
   /** Profit and loss of the shop: the period the "previous" column covers. */
   compared?: { from: IsoDate; to: IsoDate };
+  /** A list of debts: everything up to `to`, however old; `from` does not limit it. */
+  as_of?: boolean;
   /** Sale lines of goods with no known cost: the profit shown is too high. */
   cost_missing?: number;
   /** Some amounts had no exchange rate and are left out of the second currency. */
@@ -2147,6 +2179,19 @@ export interface StockCount {
   lines: StockCountLine[];
 }
 
+/** One fiscal year, from the company's year start. A closed year takes no more bookings. */
+export interface FiscalYear {
+  from: IsoDate;
+  to: IsoDate;
+  closed: boolean;
+  drafts: number;
+}
+/** Newest first; never empty. */
+export interface FiscalYears {
+  today: IsoDate;
+  years: FiscalYear[];
+}
+
 export interface CloseState {
   business_date: IsoDate;
   /** The last closed day: nothing may be posted on or before it (null = no lock). */
@@ -2507,7 +2552,7 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   "core.party.documents": CapabilitySpec<PartyDocumentsInput, { total: number; rows: PartyDocument[] }>;
   "core.party.debts": CapabilitySpec<{ as_of?: IsoDate }, { as_of: IsoDate; units: DebtUnit[] }>;
   "core.party.followups": CapabilitySpec<
-    { as_of?: IsoDate; sort?: "amount" | "days"; limit?: number; offset?: number },
+    { as_of?: IsoDate; sort?: "amount" | "days"; limit?: number; offset?: number; promised_only?: boolean },
     FollowUps
   >;
   /** Balances in currencies other than the base unit, one row per party that has any. */
@@ -2662,7 +2707,7 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   >;
   "core.sms.events": CapabilitySpec<Empty, SmsEvent[]>;
   "core.sms.event_save": CapabilitySpec<
-    { key: SmsEventKey; on: boolean; body: string; pattern: string },
+    { key: SmsEventKey; on: boolean; body: string; pattern: string; slots?: Record<string, SmsWord> },
     { ok: boolean }
   >;
   "core.sms.preview": CapabilitySpec<{ key: SmsEventKey; body: string }, { text: string }>;
@@ -2673,7 +2718,13 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   /** Writes the messages that are due now and sends the waiting ones. */
   "core.sms.sweep": CapabilitySpec<Empty, { created: number; sent: number; failed: number }>;
   "core.sms.send": CapabilitySpec<{ id: string }, { status: SmsMessage["status"] }>;
-  "core.sms.test": CapabilitySpec<{ phone: string }, { status: "sent" | "failed"; error: string; answer: string }>;
+  /** With `key`, that event's own text or pattern is sent, filled with example values. */
+  "core.sms.test": CapabilitySpec<
+    { phone: string; key?: SmsEventKey },
+    { status: "sent" | "failed"; error: string; answer: string }
+  >;
+  "core.sms.catalog": CapabilitySpec<Empty, SmsCatalog>;
+  "core.sms.opt_state": CapabilitySpec<{ party_id: string }, { off: boolean }>;
   "core.sms.opt_out": CapabilitySpec<{ party_id: string; off: boolean }, { ok: boolean }>;
   /** A backup kept on the server or computer, next to the automatic ones. */
   "core.backup.keep": CapabilitySpec<Empty, { written: boolean; file_name?: string }>;
@@ -2682,14 +2733,14 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   "core.backup.mirror": CapabilitySpec<{ folder?: string }, { available: boolean; folder: string; error: string }>;
   "core.item.list": CapabilitySpec<Empty, Item[]>;
   "core.item.create": CapabilitySpec<ItemInput, Item>;
-  "core.item.update": CapabilitySpec<ItemInput & { id: string; active?: boolean }, Item>;
+  "core.item.update": CapabilitySpec<ItemInput & { id: string; active?: boolean; buy_price_minor?: IntStr }, Item>;
   "core.stock.moves": CapabilitySpec<StockMoveQuery, StockMove[]>;
   "core.stock.levels": CapabilitySpec<Empty, StockLevel[]>;
   "core.warehouse.list": CapabilitySpec<Empty, Warehouse[]>;
   "core.warehouse.save": CapabilitySpec<WarehouseInput, { id: string }>;
   "core.stocktransfer.list": CapabilitySpec<Empty, StockTransfer[]>;
   "core.stocktransfer.save": CapabilitySpec<StockTransferInput, { id: string; number: string }>;
-  "core.stocktransfer.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "core.stocktransfer.void": CapabilitySpec<{ id: string; reason: string }, { ok: boolean }>;
   "core.invoice.list": CapabilitySpec<{ kind: InvoiceKind }, InvoiceSummary[]>;
   "core.invoice.page": CapabilitySpec<InvoicePageQuery, InvoicePage>;
   "core.invoice.get": CapabilitySpec<{ id: string }, Invoice>;
@@ -2706,6 +2757,8 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   >;
   "core.money.accounts": CapabilitySpec<{ all?: boolean }, MoneyAccount[]>;
   "core.money.account_save": CapabilitySpec<CashAccountInput, { id: string }>;
+  /** Only a box or bank that nothing ever named; anything else is switched off instead. */
+  "core.money.account_delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "core.bank.list": CapabilitySpec<{ all?: boolean }, Bank[]>;
   "core.bank.save": CapabilitySpec<BankInput, { id: string }>;
   "core.transfer.save": CapabilitySpec<TransferInput, Done>;
@@ -2735,7 +2788,16 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   "core.journal.draft_post": CapabilitySpec<{ id: string }, Done>;
   "core.journal.draft_delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "core.ledger.page": CapabilitySpec<
-    { account_id: string; from?: string; to?: string; search?: string; offset?: number; limit?: number },
+    {
+      account_id: string;
+      from?: string;
+      to?: string;
+      search?: string;
+      offset?: number;
+      limit?: number;
+      /** `offset` counts back from the newest line; the rows still come oldest first. */
+      latest?: boolean;
+    },
     LedgerPage
   >;
   "core.journal.post": CapabilitySpec<JournalInput, Done>;
@@ -2896,6 +2958,8 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   "core.document.void": CapabilitySpec<{ id: string; reason?: string }, { ok: boolean }>;
   /** Posts the closing entry: income and expense up to `date` move to retained earnings. */
   "core.close.year": CapabilitySpec<{ date: IsoDate }, Done>;
+  "core.years.list": CapabilitySpec<Empty, FiscalYears>;
+  "core.years.close": CapabilitySpec<{ date: IsoDate }, { ok: boolean; number: string | null }>;
   "core.close.period": CapabilitySpec<{ month: IsoDate; status: "closed" | "locked" }, { ok: boolean }>;
   "core.import.preview": CapabilitySpec<{ target: "parties" | "items"; text: string }, ImportPreview>;
   "core.import.commit": CapabilitySpec<{ target: "parties" | "items"; text: string }, { imported: number }>;

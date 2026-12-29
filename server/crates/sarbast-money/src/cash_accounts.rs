@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use sotun_types::Result;
 
-use sarbast_posting::{Code, st};
+use sarbast_posting::{Code, sql, st};
 
 use crate::common::{APP, acc_balance, base_unit, cash_acc, field_err, in_str, in_uuid};
 
@@ -145,4 +145,74 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
     let rec = st::rec(rec);
     let saved = st::create(ctx, APP, "cash_account", &rec, &[]).await?;
     Ok(json!({ "id": st::id_of(&saved)? }))
+}
+
+/// `sb_money.account.delete {id}`: removes a cash box or bank that no entry and no document ever
+/// named, together with the chart line made for it. Anything else is only ever switched off.
+pub async fn delete(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let id = in_uuid(input, "id").ok_or_else(|| {
+        field_err(
+            Code::Validation,
+            "id",
+            "validation",
+            "choose a cash box or bank",
+        )
+    })?;
+    let current = st::get(ctx, APP, "cash_account", id).await?;
+    let line = match st::uuid_of(&current, "account") {
+        Some(ledger) => Some(st::get(ctx, "ledger", "account", ledger).await?),
+        None => None,
+    };
+    // the box the books were opened with is what entries without a chosen box fall back to
+    if line
+        .as_ref()
+        .is_some_and(|l| st::str_of(l, "system_key").is_some())
+    {
+        return Err(field_err(
+            Code::Validation,
+            "id",
+            "account.builtin",
+            "this account came with the books, so it can only be switched off",
+        ));
+    }
+    let t = |app: &str, m: &str| sql::table(ctx, app, m);
+    // $1 is the box, $2 its chart line
+    let q = format!(
+        "select exists (select 1 from {entry} where account = $2 \
+         union all select 1 from {draft} where lines::text like '%' || $2::text || '%' \
+         union all select 1 from {payment} where cash_account = $1 \
+         union all select 1 from {transfer} where from_account = $1 or to_account = $1 \
+         union all select 1 from {count} where cash_account = $1 \
+         union all select 1 from {statement} where cash_account = $1 \
+         union all select 1 from {provider} where cash_account = $1 \
+         union all select 1 from {terminal} where cash_account = $1)",
+        entry = t("ledger", "journal_line")?,
+        draft = t("ledger", "journal_draft")?,
+        payment = t(APP, "payment")?,
+        transfer = t(APP, "transfer")?,
+        count = t(APP, "cash_count")?,
+        statement = t(APP, "statement_line")?,
+        provider = t(APP, "pay_provider")?,
+        terminal = t(APP, "pos_terminal")?,
+    );
+    let mut tx = sql::read_tx(ctx).await?;
+    let (used,): (bool,) = sqlx::query_as(sqlx::AssertSqlSafe(q))
+        .bind(id)
+        .bind(line.as_ref().map(st::id_of).transpose()?)
+        .fetch_one(tx.conn())
+        .await?;
+    tx.commit().await?;
+    if used {
+        return Err(field_err(
+            Code::Validation,
+            "id",
+            "account.used",
+            "this account was used, so it can only be switched off",
+        ));
+    }
+    st::delete(ctx, APP, "cash_account", id, st::version_of(&current)).await?;
+    if let Some(l) = line {
+        st::delete(ctx, "ledger", "account", st::id_of(&l)?, st::version_of(&l)).await?;
+    }
+    Ok(json!({ "ok": true }))
 }

@@ -5,6 +5,7 @@ import { FileDown } from "lucide-react";
 import { useState } from "react";
 import { useCustomerLink } from "../customer-link";
 import { docTypeKey, useMoney, workingDate } from "../lib";
+import { shareBalances } from "../share";
 import { ShareLinks } from "../share-menu";
 import { sheetToPdf, shareOrSave } from "../statement-pdf";
 
@@ -22,11 +23,14 @@ export function StatementShare({
   view,
   company,
   period,
+  to,
 }: {
   statement: PartyStatement;
   view: StatementView;
   company: string;
   period: string;
+  /** Last day of the chosen period, empty when it runs up to now. */
+  to: string;
 }) {
   const t = useT();
   const fmt = useFormat();
@@ -35,16 +39,27 @@ export function StatementShare({
   const [busy, setBusy] = useState(false);
   const link = useCustomerLink(statement.party.id);
   const { party } = statement;
-  const closing = view.closing.minor;
-  const state = closing.startsWith("-") ? "we_owe" : closing === "0" ? "settled" : "owes_us";
-  const amount = money.full({ ...view.closing, minor: closing.replace("-", "") } as Money);
-  const text = [
-    t(`core.people.share_text.${state}`, { name: party.name, amount, date: fmt.date(workingDate()) }),
-    link ?? "",
-    company,
-  ]
-    .filter(Boolean)
-    .join("\n");
+  const today = workingDate();
+  const open = shareBalances(
+    statement.balances ?? [view.closing],
+    view.closing,
+    statement.units?.length ?? 1,
+    to,
+    today,
+  );
+  const date = fmt.date(open.date);
+  const side = (m: Money) => (m.minor.startsWith("-") ? "we_owe" : "owes_us");
+  const amount = (m: Money) => money.full({ ...m, minor: m.minor.replace("-", "") } as Money);
+  const [first, ...more] = open.cells;
+  const state = !first
+    ? [t("core.people.share_text.settled", { name: party.name, date })]
+    : more.length === 0
+      ? [t(`core.people.share_text.${side(first)}`, { name: party.name, amount: amount(first), date })]
+      : [
+          t("core.people.share_text.several", { name: party.name, date }),
+          ...open.cells.map((m) => t(`core.people.share_line.${side(m)}`, { amount: amount(m) })),
+        ];
+  const text = [...state, link ?? "", company].filter(Boolean).join("\n");
 
   const pdf = async () => {
     setBusy(true);
@@ -86,7 +101,7 @@ export function StatementShare({
         rtl: document.documentElement.dir === "rtl",
         font: getComputedStyle(document.body).fontFamily,
       });
-      await shareOrSave(bytes, `statement-${party.code}-${workingDate()}.pdf`, text);
+      await shareOrSave(bytes, `statement-${party.code}-${to && to < today ? to : today}.pdf`, text);
     } catch {
       toast.add({ title: t("core.people.pdf_failed"), type: "error" });
     } finally {

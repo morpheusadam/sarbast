@@ -33,6 +33,8 @@ test("a pasted bank message becomes a receipt to confirm", async ({ page }) => {
 test("the counter sells with the keyboard and keeps a second sale open", async ({ page }) => {
   await open(page, "/counter");
   await page.getByTestId("counter-search").fill("انگشتر");
+  // The goods may still be loading: Enter takes the first match, so wait for one.
+  await expect(page.getByTestId("counter-hits")).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("counter-qty-0")).toBeVisible();
   await page.keyboard.press("F7");
@@ -50,4 +52,22 @@ test("goods come in from a pasted sheet with prices and stock", async ({ page })
   // A reload would empty the mock, so move inside the app.
   await page.locator('a[href="/items"]').first().click();
   await expect(page.getByText("چای کیسه‌ای").first()).toBeVisible();
+});
+
+test("a quantity typed in Persian digits sells", async ({ page }) => {
+  await open(page, "/counter");
+  await page.getByTestId("counter-quick").first().click();
+  await page.getByTestId("counter-qty-0").fill("۲");
+  await page.getByTestId("counter-sell").click();
+  await expect(page.getByTestId("counter-qty-0")).toHaveCount(0);
+});
+
+test("a scan on a new invoice stays on the invoice", async ({ page }) => {
+  await open(page, "/sales/new");
+  await expect(page.getByTestId("scan-box")).toBeVisible();
+  await page.locator("body").click({ position: { x: 1, y: 1 } });
+  await page.keyboard.type("626000000999");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("scan-missing")).toBeVisible();
+  await expect(page).toHaveURL(/\/sales\/new/);
 });

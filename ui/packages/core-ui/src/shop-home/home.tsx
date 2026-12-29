@@ -1,4 +1,5 @@
-import { useFormat, useLocale, useT } from "@sarbast/i18n";
+import { useCalendar, useFormat, useLocale, useT } from "@sarbast/i18n";
+import { useYearRange } from "../years";
 import { Button, Popover, PopoverContent, PopoverTrigger, QueryState, Skeleton } from "@sarbast/ui-kit";
 import { Link } from "@tanstack/react-router";
 import { Eye, EyeOff } from "lucide-react";
@@ -12,6 +13,8 @@ import {
   BestSellers,
   CashAccounts,
   Counts,
+  LatestInvoices,
+  MoneyFlow,
   MonthCompare,
   Outlook,
   SalesExpenses,
@@ -19,7 +22,7 @@ import {
   Statuses,
   StockValue,
 } from "./panels";
-import { HOME_PERIODS, type HomePeriod, homeRange } from "./period";
+import { HOME_PERIODS, type HomePeriod, homeRange, isBareShop } from "./period";
 import { HeadTiles } from "./tiles";
 import { Today } from "./today";
 
@@ -56,7 +59,7 @@ function RateChip({ rate, date, today }: { rate: string | null; date: string | n
             void save.mutateAsync({ code: "USD", rate: clean, date: today } as never).then(() => setOpen(false));
           }}
         >
-          <TextField label={t("core.shophome.rate_label")} value={value} onChange={setValue} />
+          <TextField label={t("core.shophome.rate_label")} value={value} onChange={setValue} inputMode="decimal" />
           <Button type="submit" disabled={save.isPending} data-testid="rate-save">
             {t("core.common.save")}
           </Button>
@@ -150,10 +153,12 @@ export function ShopHome({ shortcuts }: { shortcuts?: ReactNode }) {
   const [custom, setCustom] = useState({ from: "", to: "" });
   const [hidden, setHidden] = useState(() => localStorage.getItem(HIDE_KEY) === "1");
   const shown = useShown(hidden);
-  const range = homeRange(workingDate(), period, locale, custom);
+  // Persian months only for a Persian reader who keeps the local calendar, as in the reports
+  const persian = useCalendar() === "local" && locale === "fa";
+  const range = homeRange(workingDate(), period, locale, custom, persian, useYearRange()?.from);
   const dash = useCoreQuery("core.dashboard.shop", {
     ...range,
-    calendar: locale === "fa" ? "jalali" : "gregorian",
+    calendar: persian ? "jalali" : "gregorian",
   });
   const desk = useCoreQuery("core.home.desk", {});
   const d = desk.data;
@@ -164,6 +169,7 @@ export function ShopHome({ shortcuts }: { shortcuts?: ReactNode }) {
   useDraftsAlert(d ? Number(d.open_documents) : undefined);
   const data = dash.data;
   const fresh = data?.counts.invoices === 0;
+  const bare = !!data && isBareShop(data);
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 p-3 md:p-6" data-testid="shop-home">
@@ -194,9 +200,8 @@ export function ShopHome({ shortcuts }: { shortcuts?: ReactNode }) {
       </header>
       {shortcuts}
       <SampleBanner />
-      {fresh ? (
-        <Welcome />
-      ) : (
+      {fresh ? <Welcome /> : null}
+      {bare ? null : (
         <>
           <div className="flex flex-wrap items-end gap-1" role="group" aria-label={t("core.shophome.period")}>
             {HOME_PERIODS.map((p) => (
@@ -252,6 +257,10 @@ export function ShopHome({ shortcuts }: { shortcuts?: ReactNode }) {
               <div className="grid gap-3 xl:grid-cols-3">
                 <SalesExpenses data={data} shown={shown} />
                 <StockValue data={data} shown={shown} />
+              </div>
+              <div className="grid gap-3 xl:grid-cols-2">
+                <MoneyFlow data={data} shown={shown} />
+                {data.can.sales ? <LatestInvoices shown={shown} /> : null}
               </div>
               <div className="grid gap-3 xl:grid-cols-2">
                 <Statuses data={data} range={range} shown={shown} />

@@ -3,6 +3,7 @@ import { useT } from "@sarbast/i18n";
 import { Button, Input, loadScanLayout, resolveScan, type ScanResult, WedgeDetector } from "@sarbast/ui-kit";
 import { Camera, CameraOff, ScanBarcode } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { claimScans } from "../smart/intake";
 import { CameraScan } from "./camera-scan";
 
 export type ScanFound = Extract<ScanResult<Item>, { type: "found" }>;
@@ -70,7 +71,11 @@ export function ScanBox({
       }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const release = claimScans();
+    return () => {
+      release();
+      window.removeEventListener("keydown", onKey);
+    };
   }, [handle]);
 
   return (

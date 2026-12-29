@@ -44,6 +44,8 @@
  *   - core.sms.sweep
  *   - core.sms.send
  *   - core.sms.test
+ *   - core.sms.catalog
+ *   - core.sms.opt_state
  *   - core.sms.opt_out
  *
  * The `sb_party.*` capabilities already answer in the UI contract's shapes (`Party`,
@@ -92,6 +94,8 @@ export const adapters: AdapterMap = {
   "core.sms.sweep": (input, api) => api.cap("sb_party.sms.sweep", input ?? {}),
   "core.sms.send": (input, api) => api.cap("sb_party.sms.send", input),
   "core.sms.test": (input, api) => api.cap("sb_party.sms.test", input),
+  "core.sms.catalog": (input, api) => api.cap("sb_party.sms.catalog", input ?? {}),
+  "core.sms.opt_state": (input, api) => api.cap("sb_party.sms.opt_state", input),
   "core.sms.opt_out": (input, api) => api.cap("sb_party.sms.opt_out", input),
   "core.party.update": (input, api) => api.cap("sb_party.party.update", input),
   "core.party.delete": (input, api) => api.cap("sb_party.party.delete", input),

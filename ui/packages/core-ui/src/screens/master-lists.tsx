@@ -14,6 +14,7 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
 import { SelectField, TextField } from "../ui";
+import { useAskDelete } from "./ask-delete";
 
 /** A labelled box that groups the inputs of one step, like the group boxes of the old forms. */
 export function Group({
@@ -100,6 +101,7 @@ export function MasterDialog({
   const all = useCoreQuery("core.list.list", {});
   const save = useCoreMutation("core.list.save");
   const remove = useCoreMutation("core.list.delete");
+  const [askDelete, askDialog] = useAskDelete();
   const rows = (all.data ?? []).filter((x) => x.kind === kind);
   const [name, setName] = useState("");
   const [target, setTarget] = useState("");
@@ -129,16 +131,18 @@ export function MasterDialog({
   const del = () => {
     const row = rows.find((r) => r.id === selected);
     if (!row) return;
-    remove.mutate(
-      { id: row.id },
-      {
-        onSuccess: () => {
-          toast.add({ title: t("gold.ppeople.master.deleted"), type: "success" });
-          setSelected("");
-          setName("");
+    askDelete(row.name, () =>
+      remove.mutate(
+        { id: row.id },
+        {
+          onSuccess: () => {
+            toast.add({ title: t("gold.ppeople.master.deleted"), type: "success" });
+            setSelected("");
+            setName("");
+          },
+          onError: fail,
         },
-        onError: fail,
-      },
+      ),
     );
   };
   useFormKeys({ F6: submit, [deleteKey]: del });
@@ -245,6 +249,7 @@ export function MasterDialog({
           </div>
         </form>
       </DialogContent>
+      {askDialog}
     </Dialog>
   );
 }

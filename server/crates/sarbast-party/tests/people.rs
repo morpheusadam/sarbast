@@ -225,6 +225,37 @@ async fn follow_ups_show_overdue_debts_with_the_persons_habit_and_promises() {
     assert_eq!(f["promised_due"], json!(1), "{f}");
     let log = call!(h, a, "sb_party.party.calls", {"id": dina});
     assert_eq!(log[0]["promised_on"], json!("2026-05-20"), "{log}");
+
+    // hiding a debtor does not make the debt disappear
+    let shown = call!(h, a, "sb_party.party.page", {});
+    let row = st::get(&ctx, "party", "party", dina).await.expect("dina");
+    st::update(
+        &ctx,
+        "party",
+        "party",
+        dina,
+        st::version_of(&row),
+        &st::rec(json!({ "active": false })),
+        &[],
+    )
+    .await
+    .expect("hide");
+    let hidden = call!(h, a, "sb_party.party.page", {});
+    assert_eq!(hidden["owes_us"], shown["owes_us"], "{hidden}");
+    assert_eq!(hidden["counts"], shown["counts"], "{hidden}");
+    let due =
+        call!(h, a, "sb_party.party.followups", {"as_of": "2026-05-20", "promised_only": true});
+    assert_eq!(due["promised_due"], json!(1), "{due}");
+
+    // a new debt, not yet due; paying the old one after the promise closes the promise
+    sale(&ctx, dina, "s10", "2026-05-12", 1000).await;
+    receipt(&ctx, dina, "r10", "2026-05-15", 500).await;
+    let f = call!(h, a, "sb_party.party.followups", {"as_of": "2026-05-20"});
+    assert_eq!(f["total"], json!(0), "{f}");
+    assert_eq!(f["promised_due"], json!(0), "{f}");
+    let due =
+        call!(h, a, "sb_party.party.followups", {"as_of": "2026-05-20", "promised_only": true});
+    assert_eq!(due["promised_due"], json!(0), "{due}");
 }
 
 #[tokio::test]
@@ -283,6 +314,37 @@ async fn the_card_counts_invoices_money_and_the_last_visit() {
     assert_eq!(d["rows"][0]["amount"]["minor"], json!("1500"));
     let d = call!(h, a, "sb_party.party.documents", {"id": dina, "from": "2026-03-01"});
     assert_eq!(d["total"], json!(0), "{d}");
+
+    // by how far an invoice is paid; receipts are never part of it
+    let cara = id_of(&call!(h, a, "sb_party.party.create", {"name": "Cara"}));
+    for (number, paid, due) in [
+        ("P-0", "0", "2999-01-01"),
+        ("P-1", "40", "2026-01-02"),
+        ("P-2", "100", "2026-01-02"),
+    ] {
+        st::create(
+            &ctx,
+            "trade",
+            "invoice",
+            &st::rec(
+                json!({"kind": "sale", "party": cara, "date": "2026-01-01", "number": number,
+                "state": "posted", "total_minor": "100", "paid_minor": paid, "due_date": due}),
+            ),
+            &["state", "total_minor", "paid_minor"],
+        )
+        .await
+        .expect("invoice");
+    }
+    for (status, number) in [
+        ("unpaid", "P-0"),
+        ("partial", "P-1"),
+        ("paid", "P-2"),
+        ("overdue", "P-1"),
+    ] {
+        let d = call!(h, a, "sb_party.party.documents", {"id": cara, "status": status});
+        assert_eq!(d["total"], json!(1), "{status}: {d}");
+        assert_eq!(d["rows"][0]["number"], json!(number), "{status}");
+    }
 }
 
 #[tokio::test]

@@ -459,17 +459,26 @@ pub async fn spend_for_invoice(
 }
 /// The per-line money split of the points discount an invoice used (empty when none or unknown).
 pub async fn redeem_takes(ctx: &Ctx, party: Uuid, invoice: Uuid) -> Result<Vec<i128>> {
+    Ok(redeemed(ctx, party, invoice).await?.1)
+}
+
+/// The points spent on `invoice` and the discount they took from each of its lines.
+pub async fn redeemed(ctx: &Ctx, party: Uuid, invoice: Uuid) -> Result<(i128, Vec<i128>)> {
     let source = format!("invoice:{invoice}");
     let rows = source_rows(ctx, party, &source).await?;
-    let note = rows
+    let Some(row) = rows
         .iter()
         .find(|r| st::str_of(r, "kind") == Some("redeem"))
-        .and_then(|r| st::str_of(r, "note"))
-        .unwrap_or("");
-    Ok(note
+    else {
+        return Ok((0, Vec::new()));
+    };
+    let takes = st::str_of(row, "note")
+        .unwrap_or("")
         .split(',')
         .filter_map(|p| p.trim().parse::<i128>().ok())
-        .collect())
+        .collect();
+    let points = -i128::from(st::int_of(row, "points").unwrap_or(0));
+    Ok((points, takes))
 }
 /// Earn the points a posted sale is worth (net of any points discount); once per invoice.
 /// Returns the points earned. A text notice goes out through the fake provider when `notify` is on.

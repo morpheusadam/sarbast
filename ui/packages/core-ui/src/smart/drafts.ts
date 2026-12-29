@@ -1,5 +1,6 @@
 /** From what was read (a sentence, a bank message, a slip) to the form it fills. */
 import type { Invoice, Item, MoneyAccount, Party } from "@sarbast/client-core";
+import { decMul } from "@sarbast/client-core";
 import { baseUnit } from "@sarbast/i18n";
 
 import { toBaseAmount } from "../slip/apply";
@@ -35,6 +36,7 @@ export function slipDraft(f: SlipFields, accounts: readonly MoneyAccount[], part
     ...(date ? { date } : {}),
     ...(account ? { accountId: account.id } : {}),
     ...(party ? { partyId: party.id } : {}),
+    ...(other ? {} : { mayGuess: true }),
     ...(f.ref ? { reference: f.ref.value } : {}),
   };
 }
@@ -59,7 +61,7 @@ function thousandths(qty: string): bigint {
   return BigInt(whole) * 1000n + BigInt(frac.padEnd(3, "0").slice(0, 3));
 }
 
-/** The goods of a sentence as the start of a new sale or purchase, priced by what was said. */
+/** The goods of a sentence as the start of a new sale or purchase, priced only by what was said. */
 export function invoiceSource(
   s: {
     kind: "sale" | "purchase";
@@ -75,11 +77,18 @@ export function invoiceSource(
   const zero = { unit, minor: "0" };
   const lines = s.lines.map((l) => {
     const item = items.find((i) => i.id === l.itemId);
-    let price = l.priceMinor ?? (s.kind === "sale" ? item?.price.minor : item?.cost.minor) ?? "0";
+    let price = l.priceMinor ?? "";
+    let discount = 0n;
     if (s.totalMinor && s.each) price = s.totalMinor;
     else if (s.totalMinor && s.lines.length === 1) {
       const qty = thousandths(l.qty);
-      if (qty > 0n) price = String((BigInt(s.totalMinor) * 1000n) / qty);
+      if (qty > 0n) {
+        // Round the price up and take the difference off the line, so the total stays what was said.
+        const total = BigInt(s.totalMinor);
+        const each = (total * 1000n + qty - 1n) / qty;
+        price = String(each);
+        discount = BigInt(decMul(l.qty, String(each), 0)) - total;
+      }
     }
     return {
       item_id: item?.id ?? "",
@@ -87,8 +96,9 @@ export function invoiceSource(
       description: item ? null : l.name,
       unit: item?.unit ?? "piece",
       qty: l.qty,
+      // Empty: nothing was said, so the form takes the item's own price, converted when foreign.
       unit_price: { unit, minor: price },
-      discount: zero,
+      discount: { unit, minor: String(discount) },
       total: zero,
     };
   });

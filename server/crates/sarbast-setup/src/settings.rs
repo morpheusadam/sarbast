@@ -84,7 +84,7 @@ const PRINT_FLAGS: [(&str, bool); 20] = [
 /// Free text printed on every page, with its maximum length.
 const PRINT_TEXTS: [(&str, usize); 3] = [("header_note", 200), ("footer_note", 2000), ("lock", 64)];
 /// Currencies with two decimal places; every other new currency unit gets scale 0.
-const SCALE_2: [&str; 5] = ["USD", "EUR", "GBP", "TRY", "AED"];
+pub(crate) const SCALE_2: [&str; 5] = ["USD", "EUR", "GBP", "TRY", "AED"];
 
 /// Find the row matching `filter` and patch it, or create it from `filter` + `fields`.
 async fn upsert(ctx: &Ctx, app: &str, m: &str, filter: Value, fields: Value) -> Result<Record> {
@@ -537,6 +537,12 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
     }
     fields.insert("setup_done".into(), Value::Bool(true));
     fields.insert("edition_profile".into(), json!(edition));
+    // a Solar Hijri shop's books run from Nowruz unless it says otherwise
+    if edition == "inventory" && text(profile, "calendar") == "jalali" {
+        fields
+            .entry("fiscal_year_start")
+            .or_insert_with(|| json!("03-21"));
+    }
     upsert_company(ctx, fields).await?;
     sync_gold_flag(ctx, edition).await?;
     seed_cash_box(ctx, input).await?;
@@ -827,17 +833,26 @@ async fn devices(ctx: &Ctx) -> Vec<Value> {
         .collect()
 }
 
-/// Turn a member on or off. A change of role is refused: this screen cannot express the several
-/// roles a member may hold.
+/// The roles that can be given out here: a shop is never offered a role of the gold trade, and
+/// the shop roles exist in Sales & Inventory only.
+async fn offered_roles(ctx: &Ctx) -> Result<Vec<&'static str>> {
+    let shop = sarbast_posting::shop_roles::shop_edition(ctx).await?;
+    Ok(KNOWN_ROLES
+        .into_iter()
+        .filter(|r| !r.starts_with(if shop { "gold." } else { "shop." }))
+        .collect())
+}
+
 /// Replaces a member's roles. Sotun allows it to owners and admins only; the owner role is
 /// never given or taken away here.
 async fn set_roles(ctx: &Ctx, id: &str, held: &[String], wanted: &[Value]) -> Result<()> {
+    let offered = offered_roles(ctx).await?;
     let mut roles: Vec<&str> = Vec::new();
     for v in wanted {
         let Some(role) = v.as_str() else {
             return Err(invalid("roles", "`roles` must be a list of role names"));
         };
-        if !KNOWN_ROLES.contains(&role) && !held.iter().any(|h| h == role) {
+        if !offered.contains(&role) && !held.iter().any(|h| h == role) {
             return Err(invalid("roles", "unknown role"));
         }
         if !roles.contains(&role) {
@@ -1138,7 +1153,11 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
             })
         })
         .collect();
-    let mut role_ids: Vec<String> = KNOWN_ROLES.iter().map(|r| r.to_string()).collect();
+    let mut role_ids: Vec<String> = offered_roles(ctx)
+        .await?
+        .into_iter()
+        .map(String::from)
+        .collect();
     for m in &members {
         for r in &m.roles {
             if !role_ids.contains(r) {

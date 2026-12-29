@@ -43,4 +43,3 @@ sotun-auth = { workspace = true }
 sotun-tenancy = { workspace = true }
 axum = { workspace = true }
 tower = { workspace = true }
-sqlx = { workspace = true }

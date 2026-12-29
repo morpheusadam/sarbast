@@ -92,6 +92,10 @@ function trades(store: Store, id: string): (ItemTrade & { party_id: string })[] 
     .sort((a, b) => b.date.localeCompare(a.date));
 }
 
+/** The sample data writes a sale's quantity without its minus sign; the server always signs it. */
+const signed = (m: { kind: string; qty: DecStr }): DecStr =>
+  m.kind === "out" && !m.qty.startsWith("-") ? decStr(`-${m.qty}`) : m.qty;
+
 function journalRows(store: Store) {
   return store.moves.map((m) => {
     const item = store.items.find((i) => i.id === m.item_id);
@@ -106,10 +110,11 @@ function journalRows(store: Store) {
       warehouse_name: m.warehouse_name ?? mainOf(store).name,
       doc_no: m.doc_no,
       source: invoice ? "invoice" : "manual",
+      note: m.note ?? "",
       invoice_id: invoice?.id ?? "",
       invoice_kind: invoice?.kind ?? "",
       kind: m.kind,
-      qty: m.qty,
+      qty: signed(m),
       unit_cost: cost,
       value: iqd(worth((m.qty.startsWith("-") ? m.qty.slice(1) : m.qty) as DecStr, cost)),
       user: "Owner",
@@ -126,11 +131,12 @@ export function stockMovement(store: Store, from: string, to: string): Record<st
     let out = decStr("0");
     let inside = decStr("0");
     for (const m of store.moves.filter((x) => x.item_id === i.id && x.kind !== "transfer")) {
-      if (m.date > to) after = decStr(decAdd(after, m.qty));
+      const qty = signed(m);
+      if (m.date > to) after = decStr(decAdd(after, qty));
       else if (m.date >= from) {
-        inside = decStr(decAdd(inside, m.qty));
-        if (m.qty.startsWith("-")) out = decStr(decSub(out, m.qty));
-        else into = decStr(decAdd(into, m.qty));
+        inside = decStr(decAdd(inside, qty));
+        if (qty.startsWith("-")) out = decStr(decSub(out, qty));
+        else into = decStr(decAdd(into, qty));
       }
     }
     const closing = decStr(decSub(i.on_hand, after));

@@ -317,6 +317,42 @@ async fn totals(ctx: &Ctx, query: String, binds: &[String]) -> Result<(i128, i12
 }
 
 /// The goods or person whose name (or a word of it, three letters or more) stands in the question.
+/// Rows of (currency code, minor amount); an empty code is the base currency.
+async fn priced(ctx: &Ctx, query: String, binds: &[String]) -> Result<Vec<(String, i128)>> {
+    let mut tx = sql::read_tx(ctx).await?;
+    let mut q = sqlx::query(sqlx::AssertSqlSafe(query));
+    for b in binds {
+        q = q.bind(b.clone());
+    }
+    let rows = q.fetch_all(tx.conn()).await?;
+    tx.commit().await?;
+    Ok(rows.iter().map(|r| (r.get("unit"), num(r, "n"))).collect())
+}
+
+/// `amount` of `unit` in the base currency at the company's rate of `day`; `None` without a rate.
+async fn in_base(ctx: &Ctx, unit: &str, amount: i128, day: Date) -> Result<Option<i128>> {
+    if unit.is_empty() {
+        return Ok(Some(amount));
+    }
+    let day = util::fmt_date(day);
+    let Some(rate) = sarbast_money::rates::table_rate(ctx, unit, &day, None).await? else {
+        return Ok(None);
+    };
+    // A currency only priced in, never held, has no ledger unit yet: it gets the usual decimals.
+    let scale = match st::find_one(ctx, "ledger", "unit", json!({ "code": unit })).await? {
+        Some(u) => sarbast_money::rates::scale_of(ctx, st::id_of(&u)?).await?,
+        None if crate::settings::SCALE_2.contains(&unit) => 2,
+        None => 0,
+    };
+    let base_scale = match sarbast_money::common::base_unit(ctx).await? {
+        Some(id) => sarbast_money::rates::scale_of(ctx, id).await?,
+        None => 0,
+    };
+    Ok(sarbast_posting::fx::convert(
+        amount, scale, rate, base_scale,
+    ))
+}
+
 async fn named(ctx: &Ctx, app: &str, model: &str, q: &str) -> Result<Option<(String, String)>> {
     let t = sql::table(ctx, app, model)?;
     let norm = "replace(replace(replace(lower(x.name), 'ي', 'ی'), 'ك', 'ک'), chr(8204), ' ')";
@@ -486,6 +522,9 @@ async fn cheques(ctx: &Ctx, direction: &str, to: Date) -> Result<(i128, i128, Ve
 
 /// `sb_setup.assistant.ask`.
 pub async fn ask(ctx: &Ctx, input: &Value) -> Result<Value> {
+    if !sarbast_posting::shop_roles::shop_edition(ctx).await? {
+        return crate::assistant_classic::ask(ctx, input).await;
+    }
     let question = input.get("question").and_then(Value::as_str).unwrap_or("");
     let q = fold(question);
     let d = sarbast_ledger::close::business_date(ctx).await?;
@@ -551,6 +590,8 @@ pub async fn ask(ctx: &Ctx, input: &Value) -> Result<Value> {
             let mut spent: Vec<_> = accounts
                 .iter()
                 .filter(|a| !a.is_group && a.kind == "expense" && a.balance() != 0)
+                // What the sold goods cost is part of the profit, not a shop expense.
+                .filter(|a| kind == "profit" || a.system_key.as_deref() != Some("cogs"))
                 .collect();
             spent.sort_by_key(|a| -a.balance());
             let cost: i128 = spent.iter().map(|a| a.balance()).sum();
@@ -725,21 +766,24 @@ pub async fn ask(ctx: &Ctx, input: &Value) -> Result<Value> {
         "item_price" => match item {
             Some((id, name)) => {
                 let it = sql::table(ctx, "stock", "item")?;
-                let (price, _) = totals(
+                let rows = priced(
                     ctx,
                     format!(
-                        "select coalesce(sale_price_minor, 0)::text as n, '0' as c from {it} \
-                         where id::text = $1"
+                        "select coalesce(price_unit::text, '') as unit, \
+                         coalesce(sale_price_minor, 0)::text as n from {it} where id::text = $1"
                     ),
                     &[id],
                 )
                 .await?;
-                answer(
-                    "item_price",
-                    json!({ "name": name, "amount": price.to_string() }),
-                    Vec::new(),
-                    Some("/items".into()),
-                )
+                let (unit, price) = rows.into_iter().next().unwrap_or_default();
+                let (key, params) = match in_base(ctx, &unit, price, d).await? {
+                    Some(v) => (
+                        "item_price",
+                        json!({ "name": name, "amount": v.to_string() }),
+                    ),
+                    None => ("item_price_no_rate", json!({ "name": name, "unit": unit })),
+                };
+                answer(key, params, Vec::new(), Some("/items".into()))
             }
             None => unknown(),
         },
@@ -764,21 +808,34 @@ pub async fn ask(ctx: &Ctx, input: &Value) -> Result<Value> {
         }
         "stock_value" => {
             let base = stock_sql(ctx)?;
-            let (value, _) = totals(
+            let it = sql::table(ctx, "stock", "item")?;
+            let rows = priced(
                 ctx,
                 format!(
-                    "select coalesce(round(sum(greatest(q, 0) * coalesce(cost_minor, 0))), 0)::text \
-                     as n, '0' as c from ({base}) t"
+                    "select coalesce(i.cost_unit::text, '') as unit, \
+                     coalesce(round(sum(greatest(t.q, 0) * coalesce(t.cost_minor, 0))), 0)::text \
+                     as n from ({base}) t join {it} i on i.id = t.id group by 1 order by 1"
                 ),
                 &[],
             )
             .await?;
-            answer(
-                "stock_value",
-                json!({ "amount": value.to_string() }),
-                Vec::new(),
-                Some("/stock".into()),
-            )
+            let mut value = 0;
+            let mut missing = Vec::new();
+            for (unit, amount) in rows {
+                match in_base(ctx, &unit, amount, d).await? {
+                    Some(v) => value += v,
+                    None => missing.push(unit),
+                }
+            }
+            let (key, params) = if missing.is_empty() {
+                ("stock_value", json!({ "amount": value.to_string() }))
+            } else {
+                (
+                    "stock_value_partial",
+                    json!({ "amount": value.to_string(), "unit": missing.join(", ") }),
+                )
+            };
+            answer(key, params, Vec::new(), Some("/stock".into()))
         }
         "best_items" | "unsold" | "best_customers" => {
             let inv = sql::table(ctx, "trade", "invoice")?;

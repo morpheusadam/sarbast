@@ -56,7 +56,7 @@ import {
   todayIso,
   workingDate,
 } from "../lib";
-import { useShop } from "../shop";
+import { useShop, useExample } from "../shop";
 import { amountError, Facts, FormDialog, Panel, Screen, SelectField, plainAmount, TextField, toMinor } from "../ui";
 import { FxRateBlock, NO_FX, type FxState, useTypedBase } from "../fx";
 import { PersonCard, PersonDocuments } from "./person-card";
@@ -69,6 +69,7 @@ import { MessageDialog } from "./messages";
 import { AccountHintDialog } from "./party-hint";
 import { PhonebookDialog } from "./phonebook";
 import { CallLog, ClubPoints, profileForm, profileInput, ProfileFields, useProfileFacts } from "./party-profile";
+import { SmsOptOut } from "./sms-optout";
 import { foreignRows, statementUnits } from "./foreign-rows";
 import { StatementTab } from "./statement";
 
@@ -146,6 +147,7 @@ export function ContactDialog(props: { party?: Party; onClose: () => void }) {
 
 /** New or edited contact, with client-side and server-side validation. */
 function ContactForm({ party, onClose }: { party?: Party; onClose: () => void }) {
+  const example = useExample();
   const t = useT();
   const cities = useListNames("city");
   const [citiesOpen, setCitiesOpen] = useState(false);
@@ -410,7 +412,7 @@ function ContactForm({ party, onClose }: { party?: Party; onClose: () => void })
           options={[
             { value: "", label: t("core.common.none") },
             { value: "cash_buyer", label: t("core.profile.cash_buyer") },
-            { value: "stone_dealer", label: t("core.profile.stone_dealer") },
+            ...(shop ? [] : [{ value: "stone_dealer", label: t("core.profile.stone_dealer") }]),
           ]}
         />
         <div className="flex flex-col items-start gap-1">
@@ -475,7 +477,7 @@ function ContactForm({ party, onClose }: { party?: Party; onClose: () => void })
           label={t("core.contact.address")}
           value={form.address}
           onChange={(v) => set({ address: v })}
-          example={t("core.example.address")}
+          example={example("address")}
         />
         <SelectField
           label={t("core.profile.currency2")}
@@ -1542,6 +1544,7 @@ export function ContactScreen() {
                   <Panel>
                     <PartyPhoto key={p.id} party={p} />
                     <PartyCard key={`card-${p.id}`} party={p} />
+                    <SmsOptOut key={`sms-${p.id}`} partyId={p.id} />
                     <Facts
                       items={[
                         { label: t("core.contact.code"), value: <bdi dir="ltr">{p.code}</bdi> },

@@ -31,6 +31,8 @@ pub(crate) struct Shop {
     pub name: String,
     pub phone: String,
     pub address: String,
+    /// A checked data URL (`sb_setup.art.save` cleans it), or empty.
+    pub logo: String,
     pub jalali: bool,
 }
 
@@ -53,10 +55,15 @@ pub(crate) async fn shop(ctx: &Ctx) -> Result<Shop> {
         .and_then(|d| d.get("calendar"))
         .and_then(Value::as_str)
         == Some("jalali");
+    let logo = st::find_one(ctx, "setup", "company_art", json!({ "kind": "logo" }))
+        .await?
+        .and_then(|r| st::str_of(&r, "data").map(str::to_string))
+        .unwrap_or_default();
     Ok(Shop {
         name: text("name"),
         phone: text("phone"),
         address: text("address"),
+        logo,
         jalali,
     })
 }
@@ -305,10 +312,38 @@ pub(crate) async fn balances(ctx: &Ctx, m: &Money, party: Uuid) -> Result<Vec<(U
         .remove(&party)
         .unwrap_or_default();
     let mut out = vec![(m.by_code(&m.base), cells.remove(&m.base).unwrap_or(0))];
-    let mut rest: Vec<(String, i128)> = cells.into_iter().filter(|(_, v)| *v != 0).collect();
+    // a currency the customer dealt in stays on the page when it is settled to zero
+    for code in dealt_in(ctx, party).await? {
+        if code != m.base {
+            cells.entry(code).or_insert(0);
+        }
+    }
+    let mut rest: Vec<(String, i128)> = cells.into_iter().collect();
     rest.sort();
     out.extend(rest.into_iter().map(|(c, v)| (m.by_code(&c), v)));
     Ok(out)
+}
+
+/// The currencies the customer ever had a debt or a credit in.
+async fn dealt_in(ctx: &Ctx, party: Uuid) -> Result<Vec<String>> {
+    let q = format!(
+        "select distinct u.code::text from {jl} l join {je} e on e.id = l.entry \
+         join {acc} a on a.id = l.account join {un} u on u.id = l.unit \
+         where l.party = $1 and l.archived_at is null and e.archived_at is null \
+           and e.state in {states} and a.system_key in ('ar', 'ap')",
+        jl = sql::table(ctx, "ledger", "journal_line")?,
+        je = sql::table(ctx, "ledger", "journal_entry")?,
+        acc = sql::table(ctx, "ledger", "account")?,
+        un = sql::table(ctx, "ledger", "unit")?,
+        states = sql::COUNTED_STATES,
+    );
+    let mut tx = sql::read_tx(ctx).await?;
+    let codes: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(q))
+        .bind(party)
+        .fetch_all(tx.conn())
+        .await?;
+    tx.commit().await?;
+    Ok(codes)
 }
 
 /// The statement in one currency, as the shop sees it (`sb_party.party.statement`).
@@ -667,8 +702,9 @@ pub(crate) async fn signup_open(ctx: &Ctx, secret: &str) -> Result<()> {
     }
 }
 
-/// Keep a sign-up and give back the path of their own page, or why not.
-pub(crate) async fn sign_up(
+/// What is wrong with a sign-up as typed, or its mobile number in the stored form. It says nothing
+/// about whether the number is known.
+pub(crate) async fn check(
     ctx: &Ctx,
     form: &SignUpForm,
 ) -> Result<std::result::Result<String, Refused>> {
@@ -686,13 +722,25 @@ pub(crate) async fn sign_up(
     if staff::waiting(ctx, "registration").await? >= SIGNUPS_WAITING {
         return Ok(Err("err_closed"));
     }
+    Ok(Ok(number))
+}
+
+/// Keep a sign-up and give back the path of their own page, or why not.
+pub(crate) async fn sign_up(
+    ctx: &Ctx,
+    form: &SignUpForm,
+) -> Result<std::result::Result<String, Refused>> {
+    let number = match check(ctx, form).await? {
+        Ok(number) => number,
+        Err(why) => return Ok(Err(why)),
+    };
     if mobile_known(ctx, &number).await? {
         return Ok(Err("err_known"));
     }
     let row = json!({
-        "name": name,
+        "name": cut(&form.name, 200),
         "mobile": number,
-        "email": email,
+        "email": cut(&form.email, 120),
         "address": cut(&form.address, 300),
         "status": "pending",
     });

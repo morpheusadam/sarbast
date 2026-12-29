@@ -155,6 +155,50 @@ const SUPPLIERS = [
   "کارگاه جعبه‌سازی راد",
 ];
 
+/**
+ * The calls that write a document. The server replays them by their key, so they must be made every time, in the
+ * same order; everything else is looked up first and made only when it is missing.
+ */
+const DOCUMENTS: ReadonlySet<string> = new Set([
+  "core.opening.post",
+  "core.invoice.save",
+  "core.money.save",
+  "core.expense.save",
+]);
+
+/**
+ * Runs the sample shop against a server. After a closed tab or a failed call, running it again with the same
+ * `today` and `key` finishes the job: nothing is made twice.
+ */
+export async function runShopDemo(
+  run: DemoRun,
+  key: string,
+  call: (id: string, input: Record<string, unknown>, idempotencyKey: string) => Promise<unknown>,
+  onStep?: (done: number) => void,
+): Promise<void> {
+  let sent: unknown;
+  let documents = 0;
+  let done = 0;
+  for (let step = run.next(); !step.done; step = run.next(sent)) {
+    const { id, input } = step.value;
+    sent = await call(id, input, DOCUMENTS.has(id) ? `${key}:${++documents}` : crypto.randomUUID());
+    onStep?.(++done);
+  }
+}
+
+/** How many calls a fresh sample takes. */
+export function shopDemoSteps(today: string, base: string, scale: number): number {
+  const run = shopDemo(today, base, scale);
+  let sent: unknown;
+  let steps = 0;
+  for (let step = run.next(); !step.done; step = run.next(sent)) {
+    const { id } = step.value;
+    sent = id.endsWith(".list") || id === "core.money.accounts" ? [] : { id: "" };
+    steps += 1;
+  }
+  return steps;
+}
+
 const CASH_KEY = "cash";
 const BANK_KEY = "bank";
 
@@ -192,12 +236,22 @@ export function* shopDemo(today: string, base: string, scale: number): DemoRun {
 
   if (base !== "USD") yield { id: "core.rate.set", input: { code: "USD", rate: String(perDollar), date: day(0) } };
 
-  const houses = (yield { id: "core.warehouse.list", input: {} }) as { id: string; is_default: boolean }[];
+  const houses = (yield { id: "core.warehouse.list", input: {} }) as {
+    id: string;
+    name: string;
+    is_default: boolean;
+  }[];
   const shop = (houses.find((w) => w.is_default) ?? houses[0])?.id ?? "";
-  const back = (yield* made("core.warehouse.save", { name: "انبار پشتی", address: "" })).id;
-  const depot = (yield* made("core.warehouse.save", { name: "انبار شهرک", address: "" })).id;
+  const house = function* (name: string) {
+    return houses.find((w) => w.name === name)?.id ?? (yield* made("core.warehouse.save", { name, address: "" })).id;
+  };
+  const back = yield* house("انبار پشتی");
+  const depot = yield* house("انبار شهرک");
 
   const goods: Good[] = [];
+  const stocked = new Map(
+    ((yield { id: "core.item.list", input: {} }) as { id: string; code: string }[]).map((i) => [i.code, i.id]),
+  );
   let code = 100;
   for (const [category, rows] of GOODS) {
     for (const row of rows) {
@@ -205,25 +259,36 @@ export function* shopDemo(today: string, base: string, scale: number): DemoRun {
       const price = money(Number(cents));
       const cost = money(Math.round(Number(cents) * (0.68 + next(12) / 100)));
       code += 1;
-      const { id } = yield* made("core.item.create", {
-        name,
-        code: String(code),
-        category,
-        unit: "piece",
-        price_minor: String(price),
-        cost_minor: String(cost),
-        reorder_level: goods.length % 9 === 4 ? "5" : "3",
-        barcode: `200000${code}`,
-      });
+      const id =
+        stocked.get(String(code)) ??
+        (yield* made("core.item.create", {
+          name,
+          code: String(code),
+          category,
+          unit: "piece",
+          price_minor: String(price),
+          cost_minor: String(cost),
+          reorder_level: goods.length % 9 === 4 ? "5" : "3",
+          barcode: `200000${code}`,
+        })).id;
       goods.push({ id, price, cost, dollars: Number(cents), most: Number(most) });
     }
   }
 
+  const known = new Map(
+    ((yield { id: "core.party.list", input: { kind: "all" } }) as { id: string; phone: string }[]).map((p) => [
+      p.phone,
+      p.id,
+    ]),
+  );
   const party = function* (name: string, kind: "customer" | "supplier", n: number) {
+    const phone = `0935000${String(n).padStart(4, "0")}`;
+    const had = known.get(phone);
+    if (had) return had;
     const { id } = yield* made("core.party.create", {
       name,
       kind,
-      phone: `0935000${String(n).padStart(4, "0")}`,
+      phone,
       city: "",
       credit_limit_minor: null,
       tax_id: "",
@@ -243,7 +308,11 @@ export function* shopDemo(today: string, base: string, scale: number): DemoRun {
     balance: { unit: string };
   }[];
   const account = (kind: string) => accounts.find((a) => a.kind === kind && a.balance.unit === base)?.id ?? "";
-  const money_of = { [CASH_KEY]: account("cash"), [BANK_KEY]: account("bank") || account("cash") };
+  // a new company has a cash box only
+  const bank =
+    account("bank") ||
+    (yield* made("core.money.account_save", { name: "بانک", kind: "bank", account_no: "", active: true })).id;
+  const money_of = { [CASH_KEY]: account("cash"), [BANK_KEY]: bank };
   yield {
     id: "core.opening.post",
     input: {

@@ -8,7 +8,7 @@ const WEB = `http://127.0.0.1:${WEB_PORT}`;
 /**
  * E2E of the `sotun` mode: a real sarbast-server (own database `sarbast_test_e2e`, never dropped)
  * behind the vite dev proxy, driven in Chromium. Run with `pnpm e2e:sotun`; needs the Postgres of
- * `server/tools/test_db.sh` and a Rust toolchain, so it is not part of the mock `pnpm e2e` or of CI.
+ * `server/tools/test_db.sh` and a Rust toolchain, so it is not part of the mock `pnpm e2e`; CI runs it in `real.yml`.
  */
 export default defineConfig({
   testDir: "./e2e/sotun",

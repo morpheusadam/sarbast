@@ -1,4 +1,5 @@
-import { capCall, decIsZero, type LedgerPage, useCoreClient } from "@sarbast/client-core";
+import { capCall, capQuery, decIsZero, type LedgerPage, useCoreClient } from "@sarbast/client-core";
+import { useYearRange } from "../years";
 import { useFormat, useT } from "@sarbast/i18n";
 import {
   Amount,
@@ -11,17 +12,18 @@ import {
   useToast,
   type XlsxCell,
 } from "@sarbast/ui-kit";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useCoreQuery, useErrorText, useMoney } from "../lib";
 import { DateBox, plainAmount, Screen } from "../ui";
-import { bookPath } from "./shop-books";
+import { allPages, bookPath, PHONE_CARDS } from "./shop-books";
 
 type Line = LedgerPage["rows"][number];
 
 const SIZE = 100;
-/** Print and Excel take the whole period, not only the page on screen. */
-const ALL = 5000;
+/** The page size print and Excel fetch with, until the whole period is in. */
+const CHUNK = 5000;
 
 /** The shop's account book: opening, every line of the period with its balance, closing. */
 export function ShopLedger() {
@@ -31,17 +33,23 @@ export function ShopLedger() {
   const navigate = useNavigate();
   const errorText = useErrorText();
   const search = useSearch({ strict: false }) as { account?: string; from?: string; to?: string };
+  const client = useCoreClient();
   const accounts = useCoreQuery("core.account.list", {});
   const leaves = (accounts.data ?? []).filter((a) => !a.is_group);
   const accountId = search.account ?? leaves[0]?.id ?? "";
   const account = leaves.find((a) => a.id === accountId);
-  const [from, setFrom] = useState(search.from ?? "");
-  const [to, setTo] = useState(search.to ?? "");
+  // untouched boxes follow the fiscal year being looked at
+  const year = useYearRange();
+  const [fromPick, setFrom] = useState<string | null>(search.from ?? (search.to ? "" : null));
+  const [toPick, setTo] = useState<string | null>(search.to ?? (search.from ? "" : null));
+  const from = fromPick ?? year?.from ?? "";
+  const to = toPick ?? year?.to ?? "";
+  const [typed, setTyped] = useState("");
   const [word, setWord] = useState("");
-  const [page, setPage] = useState(0);
+  // pages counted back from the newest: the book opens at today
+  const [back, setBack] = useState(0);
   // the whole period, held only while it prints
   const [sheet, setSheet] = useState<LedgerPage | null>(null);
-  const client = useCoreClient();
   const toast = useToast();
   const filter = {
     account_id: accountId,
@@ -49,7 +57,13 @@ export function ShopLedger() {
     ...(to ? { to } : {}),
     ...(word.trim() ? { search: word.trim() } : {}),
   };
-  const list = useCoreQuery("core.ledger.page", { ...filter, offset: page * SIZE, limit: SIZE }, accountId !== "");
+  // the rows stay while the next ones load, so the table and its search box are never torn down
+  const list = useQuery({
+    ...capQuery(client, "core.ledger.page", { ...filter, latest: true, offset: back * SIZE, limit: SIZE }),
+    enabled: accountId !== "",
+    placeholderData: (previous, query) =>
+      query && JSON.stringify(query.queryKey).includes(accountId) ? previous : undefined,
+  });
   const data = list.data;
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / SIZE));
 
@@ -64,8 +78,9 @@ export function ShopLedger() {
   ];
 
   const withAll = (use: (full: LedgerPage) => void) =>
-    void capCall(client, "core.ledger.page", { ...filter, offset: 0, limit: ALL }).then(use, (e: unknown) =>
-      toast.add({ title: errorText(e), type: "error" }),
+    void allPages((offset) => capCall(client, "core.ledger.page", { ...filter, offset, limit: CHUNK })).then(
+      use,
+      (e: unknown) => toast.add({ title: errorText(e), type: "error" }),
     );
   const excel = (full: LedgerPage) => {
     const figure = (value: Line["debit"]): XlsxCell => ({ number: plainAmount(value) });
@@ -91,6 +106,15 @@ export function ShopLedger() {
   };
 
   useEffect(() => {
+    if (typed === word) return;
+    const timer = window.setTimeout(() => {
+      setWord(typed);
+      setBack(0);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [typed, word]);
+
+  useEffect(() => {
     if (!sheet) return;
     const done = () => setSheet(null);
     window.addEventListener("afterprint", done, { once: true });
@@ -102,30 +126,36 @@ export function ShopLedger() {
   }, [sheet]);
 
   const open = (r: Line) => void navigate(bookPath(r.doc_type, r.doc_id, r.doc_no));
-  const shown = (sheet ?? data)?.rows ?? [];
+  // on a phone each line is a card, so the figures carry their own names
+  const named = (name: string, value: Line["debit"], tone?: "debit" | "credit", className?: string) => (
+    <>
+      <span className="me-1 text-muted-foreground md:hidden">{name}</span>
+      <Amount value={money.amount(value)} tone={tone} className={className} />
+    </>
+  );
 
   const columns: DataColumn<Line>[] = [
-    { id: "date", header: head[0] ?? "", cell: (r) => fmt.date(r.date), sortValue: (r) => r.date },
+    { id: "date", header: head[0] ?? "", cell: (r) => fmt.date(r.date) },
     { id: "number", header: head[1] ?? "", cell: (r) => <bdi dir="ltr">{r.doc_no}</bdi> },
-    { id: "party", header: head[2] ?? "", cell: (r) => <bdi dir="auto">{r.party}</bdi>, hideable: true },
-    { id: "memo", header: head[3] ?? "", cell: (r) => <bdi dir="auto">{r.memo}</bdi>, hideable: true },
+    { id: "party", header: head[2] ?? "", cell: (r) => r.party && <bdi dir="auto">{r.party}</bdi>, hideable: true },
+    { id: "memo", header: head[3] ?? "", cell: (r) => r.memo && <bdi dir="auto">{r.memo}</bdi>, hideable: true },
     {
       id: "debit",
       header: head[4] ?? "",
       align: "end",
-      cell: (r) => (decIsZero(r.debit.minor) ? null : <Amount value={money.amount(r.debit)} tone="debit" />),
+      cell: (r) => (decIsZero(r.debit.minor) ? null : named(head[4] ?? "", r.debit, "debit")),
     },
     {
       id: "credit",
       header: head[5] ?? "",
       align: "end",
-      cell: (r) => (decIsZero(r.credit.minor) ? null : <Amount value={money.amount(r.credit)} tone="credit" />),
+      cell: (r) => (decIsZero(r.credit.minor) ? null : named(head[5] ?? "", r.credit, "credit")),
     },
     {
       id: "balance",
       header: head[6] ?? "",
       align: "end",
-      cell: (r) => <Amount value={money.amount(r.balance)} className="font-medium" />,
+      cell: (r) => named(head[6] ?? "", r.balance, undefined, "font-medium"),
     },
   ];
 
@@ -154,7 +184,7 @@ export function ShopLedger() {
             }))}
             value={accountId}
             onSelect={(v) => {
-              setPage(0);
+              setBack(0);
               void navigate({ to: "/ledger", search: { account: v } });
             }}
           />
@@ -165,10 +195,11 @@ export function ShopLedger() {
           </span>
           <DateBox
             aria-label={t("core.report.from")}
+            placeholder={t("core.ledger.from_start")}
             value={from}
             onChange={(v) => {
               setFrom(v);
-              setPage(0);
+              setBack(0);
             }}
           />
         </div>
@@ -178,10 +209,11 @@ export function ShopLedger() {
           </span>
           <DateBox
             aria-label={t("core.report.to")}
+            placeholder={t("core.ledger.until_now")}
             value={to}
             onChange={(v) => {
               setTo(v);
-              setPage(0);
+              setBack(0);
             }}
           />
         </div>
@@ -193,7 +225,7 @@ export function ShopLedger() {
         </Button>
       </div>
       <QueryState
-        pending={accounts.isPending || list.isPending}
+        pending={accounts.isPending || (list.isPending && !data)}
         error={list.error ? errorText(list.error) : accounts.error ? errorText(accounts.error) : null}
         onRetry={() => list.refetch()}
         rows={8}
@@ -214,33 +246,44 @@ export function ShopLedger() {
             ))}
           </p>
         ) : null}
-        <DataTable
-          viewKey="shop-ledger"
-          testId="ledger-table"
-          caption={t("core.ledger.title")}
-          columns={columns}
-          rows={shown}
-          rowId={(r) => r.id}
-          searchText={(r) => `${r.doc_no} ${r.memo} ${r.party}`}
-          onSearch={(q) => {
-            setWord(q);
-            setPage(0);
-          }}
-          key={sheet ? "sheet" : "screen"}
-          pageSize={sheet ? ALL : SIZE}
-          onRowClick={open}
-          rowMenu={(r) => [{ label: t("core.common.open"), onRun: () => open(r) }]}
-          emptyText={t("core.ledger.empty")}
-        />
+        <div className={`${PHONE_CARDS} ${sheet ? "print:hidden" : ""}`}>
+          <DataTable
+            viewKey="shop-ledger"
+            testId="ledger-table"
+            caption={t("core.ledger.title")}
+            columns={columns}
+            rows={data?.rows ?? []}
+            rowId={(r) => r.id}
+            searchText={(r) => `${r.doc_no} ${r.memo} ${r.party}`}
+            onSearch={setTyped}
+            pageSize={SIZE}
+            onRowClick={open}
+            rowMenu={(r) => [{ label: t("core.common.open"), onRun: () => open(r) }]}
+            emptyText={t("core.ledger.empty")}
+          />
+        </div>
+        {sheet ? (
+          <div className="hidden print:block">
+            <DataTable
+              testId="ledger-sheet"
+              caption={t("core.ledger.title")}
+              columns={columns}
+              rows={sheet.rows}
+              rowId={(r) => r.id}
+              pageSize={sheet.rows.length || 1}
+              emptyText={t("core.ledger.empty")}
+            />
+          </div>
+        ) : null}
         {pages > 1 && (
           <div className="flex items-center justify-center gap-3 print:hidden" data-testid="ledger-pager">
-            <Button variant="outline" disabled={page === 0} onClick={() => setPage(page - 1)}>
+            <Button variant="outline" disabled={back + 1 >= pages} onClick={() => setBack(back + 1)}>
               {t("core.ledger.earlier")}
             </Button>
             <span className="text-caption text-muted-foreground" dir="ltr">
-              {fmt.number(String(page + 1))} / {fmt.number(String(pages))}
+              {fmt.number(String(pages - back))} / {fmt.number(String(pages))}
             </span>
-            <Button variant="outline" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>
+            <Button variant="outline" disabled={back === 0} onClick={() => setBack(back - 1)}>
               {t("core.ledger.later")}
             </Button>
           </div>

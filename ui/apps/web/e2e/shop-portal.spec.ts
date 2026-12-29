@@ -15,8 +15,7 @@ test("what customers sent is answered from the customer page", async ({ page }) 
   const dialog = page.getByTestId("portal-accept-dialog");
   await dialog.getByRole("button", { name: "تأیید" }).click();
   await expect(page.getByTestId("portal-claim")).toHaveCount(1);
-  await page.getByTestId("portal-apply-to").click();
-  await page.getByRole("option", { name: "علی‌الحساب" }).click();
+  await page.getByTestId("portal-apply-to").selectOption("account");
   await dialog.getByRole("button", { name: "تأیید" }).click();
   await expect(page.getByTestId("portal-claim")).toHaveCount(0);
 
@@ -31,18 +30,20 @@ test("what customers sent is answered from the customer page", async ({ page }) 
 
 test("a customer's link is offered only once the shop has a web address", async ({ page }) => {
   await open(page, "/contacts");
-  await page.locator("tbody tr").first().click();
+  await page.locator("tbody tr", { hasText: "C-" }).first().getByRole("link").first().click();
   await page.getByTestId("portal-link").click();
   await expect(page.getByTestId("portal-unreachable")).toBeVisible();
 
   await page.getByTestId("portal-unreachable").getByRole("link", { name: "تنظیم نشانی" }).click();
   await page.getByTestId("portal-address").fill("https://shop.example.test");
   await page.getByTestId("portal-address-save").click();
+  // the next button would be pressed while this save is still running
+  await expect(page.getByText("ذخیره شد")).toBeVisible();
   await page.getByTestId("portal-signup-new").click();
   await expect(page.getByTestId("portal-url")).toContainText("https://shop.example.test/c/join/");
 
   await page.locator('a[href="/contacts"]').first().click();
-  await page.locator("tbody tr").first().click();
+  await page.locator("tbody tr", { hasText: "C-" }).first().getByRole("link").first().click();
   await page.getByTestId("portal-link").click();
   await page.getByTestId("portal-link-dialog").getByRole("button", { name: "ساختن پیوند" }).click();
   await expect(page.getByTestId("portal-url")).toContainText("https://shop.example.test/c/");

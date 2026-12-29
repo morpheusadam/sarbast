@@ -1,6 +1,6 @@
 /** The signed-in person in the demo: the lock screen, their profile, the staff and the keys. */
 import { type ApiKey, type CoreCapabilityTable, STAFF_ROLES } from "@sarbast/client-core";
-import type { Store } from "./store";
+import { type Store, editionOf } from "./store";
 
 /** The demo account's password (the lock screen of the shop edition asks it). */
 const DEMO_PASSWORD = "demo1234";
@@ -30,7 +30,10 @@ export function accessHandlers(
   lock: "password" | "pin",
   fail: (code: string, path?: string) => never,
 ): AccessHandlers {
-  const self = { display_name: "سامان رحیمی", email: "saman@example.test" };
+  const self = {
+    display_name: editionOf(store) === "inventory" ? "سامان رحیمی" : "سامان",
+    email: "saman@example.test",
+  };
   const keys: ApiKey[] = [];
   let made = 0;
   // the shop demo's people each hold one of the plain jobs

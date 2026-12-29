@@ -85,6 +85,7 @@ fn split(whole: i128, weights: &[i128]) -> Vec<i128> {
 
 /// Reverse a saved receipt or payment so that it can be entered again.
 async fn cancel(ctx: &Ctx, id: Uuid) -> Result<()> {
+    sarbast_posting::limits::check_reversal(ctx).await?;
     let parts = siblings(ctx, id).await?;
     for p in &parts {
         let key = p.to_string();

@@ -174,6 +174,23 @@ impl Shop {
 }
 
 #[tokio::test]
+async fn a_currency_settled_to_zero_stays_on_the_page() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h, "inventory").await;
+    let link = s.link(&s.customer).await;
+    for side in ["owes_us", "we_owe"] {
+        s.call(
+            "sb_ledger.opening.post",
+            json!({"date": "2026-03-02", "lines": [{"party_id": s.customer, "side": side,
+                "amount_minor": "400", "unit": "USD", "base_minor": "524000"}]}),
+        )
+        .await;
+    }
+    let (_, body) = s.page(&format!("{link}?l=en")).await;
+    assert!(body.contains("Settled in dollars"), "{body}");
+}
+
+#[tokio::test]
 async fn the_page_shows_only_the_customers_own_account() {
     let Some(h) = harness!() else { return };
     let s = Shop::open(h, "inventory").await;
@@ -182,8 +199,16 @@ async fn the_page_shows_only_the_customers_own_account() {
         "lines": [{"description": "DRAFT-LINE", "qty": "1", "unit_price_minor": "555000"}]});
     s.call("sb_trade.invoice.save", draft).await;
 
+    let logo = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    s.call("sb_setup.art.save", json!({"kind": "logo", "data": logo}))
+        .await;
+
     let (status, headers, body) = s.request(Method::GET, &format!("{link}?l=en"), &[]).await;
     assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(
+        body.contains("<img class=\"logo\" src=\"data:image/png;base64,iVBOR"),
+        "{body}"
+    );
     assert_eq!(headers["cache-control"], "no-store");
     assert_eq!(headers["referrer-policy"], "no-referrer");
     assert_eq!(headers["x-robots-tag"], "noindex, nofollow");
@@ -730,4 +755,140 @@ async fn a_new_customer_signs_up_waits_and_is_accepted() {
     s.call("sb_portal.setting.save", json!({"register": "new"}))
         .await;
     assert_eq!(s.page(&join).await.0, StatusCode::NOT_FOUND);
+}
+
+/// A panel on this machine that accepts everything and remembers what it got: nothing leaves.
+async fn fake_panel() -> std::sync::Arc<std::sync::Mutex<Vec<Value>>> {
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<Value>::new()));
+    let got = seen.clone();
+    let app = axum::Router::new().route(
+        "/v1/api/send",
+        axum::routing::post(move |body: String| {
+            let got = got.clone();
+            async move {
+                let sent = serde_json::from_str(&body).expect("json");
+                got.lock().expect("lock").push(sent);
+                r#"{"data":{"message_outbox_ids":[41]},"meta":{"status":true}}"#
+            }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind");
+    let url = format!("http://{}", listener.local_addr().expect("addr"));
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    sarbast_party::smsgw_live::set_test_base(Some(url));
+    seen
+}
+
+#[tokio::test]
+async fn a_sign_up_proves_its_number_and_the_shop_answers_by_text() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h, "inventory").await;
+    let panel = fake_panel().await;
+    let on = s
+        .call("sb_portal.setting.save", json!({"register": "new"}))
+        .await;
+    let join = on["register_path"].as_str().unwrap().to_string();
+    s.call(
+        "sb_party.sms.config_save",
+        json!({"enabled": true, "provider": "ippanel", "key": "test-key-123456",
+               "sender": "+983000505"}),
+    )
+    .await;
+    for key in ["otp", "approved", "rejected"] {
+        s.call(
+            "sb_party.sms.event_save",
+            json!({"key": key, "on": true, "body": "", "pattern": ""}),
+        )
+        .await;
+    }
+
+    let post = async |mobile: &str, code: &str| {
+        let fields = [
+            ("name", "New Person".as_bytes()),
+            ("mobile", mobile.as_bytes()),
+            ("code", code.as_bytes()),
+        ];
+        let (status, _, body) = s
+            .request(Method::POST, &format!("{join}?l=en"), &fields)
+            .await;
+        (status, body)
+    };
+    let last_code = || -> String {
+        let sent = panel.lock().expect("lock");
+        let text = sent.last().expect("a message")["message"]
+            .as_str()
+            .expect("text");
+        text.chars().filter(char::is_ascii_digit).collect()
+    };
+    let wrong = |code: &str| {
+        if code == "000000" { "000001" } else { "000000" }
+    };
+
+    let (status, body) = post("09350000002", "").await;
+    assert!(
+        status == StatusCode::OK && body.contains("Code from the text message"),
+        "{body}"
+    );
+    let code = last_code();
+    assert_eq!(code.len(), 6);
+    let (_, body) = post("09350000002", "").await;
+    assert!(body.contains("just sent"), "{body}");
+    assert_eq!(panel.lock().expect("lock").len(), 1);
+    let (status, body) = post("09350000002", wrong(&code)).await;
+    assert!(
+        status == StatusCode::UNPROCESSABLE_ENTITY && body.contains("not right"),
+        "{body}"
+    );
+    let (status, body) = post("09350000002", &code).await;
+    assert_eq!(status, StatusCode::SEE_OTHER, "{body}");
+
+    // a number the shop knows looks like any other until it is proven
+    let (status, body) = post("09350000001", "").await;
+    assert!(
+        status == StatusCode::OK
+            && body.contains("Code from the text message")
+            && !body.contains("already registered"),
+        "{body}"
+    );
+    let (_, body) = post("09350000001", &last_code()).await;
+    assert!(body.contains("already registered"), "{body}");
+
+    // codes are not kept where staff read messages
+    let log = s.call("sb_party.sms.log", json!({})).await;
+    assert_eq!(log["total"], 0, "{log}");
+
+    let list = s.call("sb_portal.registration.list", json!({})).await;
+    assert_eq!(list["pending"], 1);
+    let out = s
+        .call(
+            "sb_portal.registration.approve",
+            json!({"id": list["items"][0]["id"]}),
+        )
+        .await;
+    assert_eq!(out["message"], true, "{out}");
+
+    let (status, _) = post("09350000003", "").await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, _) = post("09350000003", &last_code()).await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    let list = s.call("sb_portal.registration.list", json!({})).await;
+    let out = s
+        .call(
+            "sb_portal.registration.reject",
+            json!({"id": list["items"][0]["id"]}),
+        )
+        .await;
+    assert_eq!(out["message"], true, "{out}");
+
+    let log = s.call("sb_party.sms.log", json!({})).await;
+    let rows = log["rows"].as_array().expect("rows");
+    assert_eq!(rows.len(), 2, "{log}");
+    assert_eq!(rows[0]["event"], "rejected");
+    assert_eq!(rows[0]["party_id"], "");
+    assert_eq!(rows[0]["phone"], "09350000003");
+    assert_eq!(rows[1]["event"], "approved");
+    assert_eq!(rows[1]["status"], "queued");
+    sarbast_party::smsgw_live::set_test_base(None);
 }

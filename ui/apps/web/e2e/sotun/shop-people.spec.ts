@@ -21,6 +21,10 @@ test("the shop's people, one person's page, the report and the follow-ups", asyn
     localStorage.setItem("sarbast.locale", "fa");
   }, slug);
   await page.goto("/setup");
+  await page.getByTestId("setup-company").fill("Test Shop");
+  await page.getByTestId("setup-next").click();
+  await page.getByTestId("setup-next").click();
+  await page.getByTestId("setup-edition-inventory").click();
   await page.getByTestId("setup-zhmeryar").click();
   await page.getByTestId("import-file").setInputFiles(`${DATA}/shop-export.jsonl.gz`);
   await expect(page.getByTestId("import-preview")).toBeVisible();

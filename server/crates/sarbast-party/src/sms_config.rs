@@ -18,6 +18,8 @@ pub struct Config {
     pub key: String,
     pub username: String,
     pub sender: String,
+    /// IPPanel only: the phonebook recipients are added to.
+    pub phonebook: String,
     /// Reminders only go out from this hour (shop time) …
     pub from_hour: i64,
     /// … up to, not including, this one.
@@ -34,6 +36,7 @@ impl Default for Config {
             key: String::new(),
             username: String::new(),
             sender: String::new(),
+            phonebook: String::new(),
             from_hour: 9,
             to_hour: 20,
             days_before: 3,
@@ -48,6 +51,7 @@ impl Config {
             key: self.key.clone(),
             username: self.username.clone(),
             sender: self.sender.clone(),
+            phonebook: self.phonebook.clone(),
         }
     }
 
@@ -113,6 +117,7 @@ fn view(c: &Config) -> Value {
         "provider": c.provider,
         "username": c.username,
         "sender": c.sender,
+        "phonebook": c.phonebook,
         "key_hint": hint,
         "from_hour": c.from_hour,
         "to_hour": c.to_hour,
@@ -137,6 +142,7 @@ pub async fn save(ctx: &Ctx, input: Value) -> Result<Value> {
         // a key belongs to one panel
         if p != c.provider {
             c.key.clear();
+            c.phonebook.clear();
         }
         c.provider = p;
     }
@@ -152,7 +158,13 @@ pub async fn save(ctx: &Ctx, input: Value) -> Result<Value> {
     if let Some(v) = word("sender") {
         c.sender = v;
     }
-    if [&c.key, &c.username, &c.sender]
+    if let Some(v) = word("phonebook") {
+        if !v.chars().all(|d| d.is_ascii_digit()) {
+            return Err(field_err("phonebook", "validation", "unknown phonebook"));
+        }
+        c.phonebook = v;
+    }
+    if [&c.key, &c.username, &c.sender, &c.phonebook]
         .iter()
         .any(|v| v.chars().count() > 300)
     {

@@ -27,6 +27,11 @@ if (file) {
     localStorage.setItem("sarbast.locale", "fa");
   });
   await page.goto(`${origin}/setup`);
+  // the move from Zhmeryar is offered once the shop edition is chosen
+  await page.getByTestId("setup-company").fill("Trial shop");
+  await page.getByTestId("setup-next").click();
+  await page.getByTestId("setup-next").click();
+  await page.getByTestId("setup-edition-inventory").click();
   await page.getByTestId("setup-zhmeryar").click();
   await page.getByTestId("import-file").setInputFiles(file);
   await page.getByTestId("import-preview").waitFor();

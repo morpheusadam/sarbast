@@ -21,6 +21,7 @@ import { HelpSheet } from "./help";
 import { barNav } from "./nav";
 import { SHORTCUTS, useOverlay } from "./overlays";
 import { CommandPalette } from "./palette";
+import { useCompanyIcon } from "./company-icon";
 import { usePrefs } from "./prefs";
 import { BrandBlock, NavSections, UserMenu } from "./sidebar";
 import { TopMenuBar } from "./topmenu";
@@ -91,6 +92,7 @@ function useWorkspaceModules() {
   useEffect(() => {
     if (profile !== undefined) setProfile(profile);
   }, [profile, setProfile]);
+  useCompanyIcon(profile === "inventory");
 }
 
 function StatusStrip() {
@@ -281,6 +283,7 @@ export function ShellLayout() {
         {showRail ? <TopMenuBar /> : null}
         <OfflineBanner />
         <UpdateBanner />
+        {modules.all.map((m) => (m.bannerSlot ? <m.bannerSlot key={m.id} /> : null))}
         {showRail ? <DraftTabs /> : null}
         <main
           id="main"

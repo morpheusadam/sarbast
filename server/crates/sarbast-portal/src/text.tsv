@@ -111,3 +111,13 @@ u_USD | dollars | دلار | دۆلار | دولار | dollars | dolar
 u_EUR | euros | یورو | یۆرۆ | يورو | euros | euro
 u_TRY | lira | لیر | لیرە | ليرة | livres turques | lira
 u_AED | dirham | درهم | درهەم | درهم | dirhams | dirhem
+c_help | We sent a 6-digit code to {mobile}. It works for 10 minutes. | یک کد ۶ رقمی به {mobile} فرستادیم. تا ۱۰ دقیقه کار می‌کند. | کۆدێکی ٦ ژمارەییمان بۆ {mobile} نارد. تا ١٠ خولەک کار دەکات. | أرسلنا رمزًا من ٦ أرقام إلى {mobile}. يعمل لمدة ١٠ دقائق. | Nous avons envoyé un code à 6 chiffres au {mobile}. Il est valable 10 minutes. | {mobile} numarasına 6 haneli bir kod gönderdik. 10 dakika geçerlidir.
+c_code | Code from the text message | کد پیامک‌شده | کۆدی ناو نامەکە | الرمز الوارد في الرسالة | Code reçu par SMS | SMS ile gelen kod
+c_check | Confirm and register | تأیید و ثبت‌نام | دڵنیاکردنەوە و خۆتۆمارکردن | تأكيد وتسجيل | Confirmer et s’inscrire | Onayla ve kaydol
+c_resend | Send the code again | ارسال دوباره کد | دووبارە ناردنی کۆد | إعادة إرسال الرمز | Renvoyer le code | Kodu yeniden gönder
+c_change | Change the number | تغییر شماره | گۆڕینی ژمارە | تغيير الرقم | Changer de numéro | Numarayı değiştir
+err_code | The code is not right. | کد درست نیست. | کۆدەکە دروست نییە. | الرمز غير صحيح. | Le code n’est pas correct. | Kod doğru değil.
+err_code_old | This code no longer works. Ask for a new one. | این کد دیگر کار نمی‌کند. کد تازه بگیرید. | ئەم کۆدە چیتر کار ناکات. کۆدێکی نوێ داوا بکە. | لم يعد هذا الرمز يعمل. اطلب رمزًا جديدًا. | Ce code n’est plus valable. Demandez-en un nouveau. | Bu kod artık geçerli değil. Yeni kod isteyin.
+err_code_wait | A code was just sent. Wait a little before asking again. | همین الان کد فرستاده شد. کمی صبر کنید و دوباره بخواهید. | هەر ئێستا کۆد نێردرا. کەمێک چاوەڕێ بکە و دووبارە داوای بکە. | أُرسل رمز للتو. انتظر قليلًا قبل طلب غيره. | Un code vient d’être envoyé. Patientez un peu avant d’en redemander un. | Az önce bir kod gönderildi. Yeniden istemeden önce biraz bekleyin.
+err_code_limit | Too many codes today. Please contact the shop. | امروز کدهای زیادی خواسته شده. با فروشگاه تماس بگیرید. | ئەمڕۆ کۆدی زۆر داوا کراوە. پەیوەندی بە دوکانەکەوە بکە. | طُلبت رموز كثيرة اليوم. يرجى الاتصال بالمحل. | Trop de codes aujourd’hui. Contactez la boutique. | Bugün çok fazla kod istendi. Lütfen mağazayla iletişime geçin.
+err_code_send | The text message could not be sent. Try again shortly or contact the shop. | پیامک فرستاده نشد. کمی بعد دوباره امتحان کنید یا با فروشگاه تماس بگیرید. | نامەکە نەنێردرا. کەمێکی تر هەوڵ بدەرەوە یان پەیوەندی بە دوکانەکەوە بکە. | تعذر إرسال الرسالة. حاول بعد قليل أو اتصل بالمحل. | Le SMS n’a pas pu être envoyé. Réessayez bientôt ou contactez la boutique. | SMS gönderilemedi. Birazdan yeniden deneyin ya da mağazayla iletişime geçin.

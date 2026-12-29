@@ -3,7 +3,7 @@
 # instead; every pattern here must start with `sb_ledger.` (checked when the kernel is built).
 permit:
   - roles: ["*"]
-    capabilities: ["sb_ledger.health.ping"]
+    capabilities: ["sb_ledger.health.ping", "sb_ledger.year.list"]
   - roles: [ledger.accountant]
     capabilities: ["sb_ledger.*"]
   - roles: [ledger.clerk]

@@ -254,6 +254,7 @@ async fn save_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
     let warehouse = warehouse_input(ctx, &input, "warehouse_id").await?;
     let stock = stock_of(ctx, warehouse).await?;
     let open = open_count(ctx, warehouse).await?;
+    let shop = sarbast_posting::shop_roles::shop_edition(ctx).await?;
     let mut counts = counts_of(open.as_ref());
     for (id, c) in &lines {
         let key = id.to_string();
@@ -264,7 +265,13 @@ async fn save_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
         // a screen sends every line again; an unchanged one keeps the stock it was counted against
         if counts.get(&key).and_then(counted_of).map(|c| c.0) != Some(*q) {
             let now = stock.get(id).copied().unwrap_or(Decimal::ZERO);
-            counts.insert(key, json!({ "qty": dec_str(*q), "stock": dec_str(now) }));
+            // Sales & Inventory compares with the stock as it was when the number was typed
+            let typed = if shop {
+                json!({ "qty": dec_str(*q), "stock": dec_str(now) })
+            } else {
+                json!(dec_str(*q))
+            };
+            counts.insert(key, typed);
         }
     }
     let count = store_counts(ctx, open, date, warehouse, counts.clone()).await?;
