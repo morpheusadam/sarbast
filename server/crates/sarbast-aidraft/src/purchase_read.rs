@@ -1,7 +1,7 @@
 //! A photo of a supplier's invoice, read by the company's own model (its key, its choice). The
 //! answer only fills the purchase form: the owner checks it beside the photo and saves it.
 use sarbast_agent::types::{ChatRequest, Image, Message};
-use sarbast_agent::{AgentRuntime, ProviderResolver as _};
+use sarbast_agent::AgentRuntime;
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use sotun_types::{Error, Result};
