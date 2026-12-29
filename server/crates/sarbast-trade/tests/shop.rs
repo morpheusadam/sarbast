@@ -762,3 +762,93 @@ async fn a_dollar_quotation_is_sold_at_the_rate_of_the_sale_day() {
     assert_eq!(s.bal("inventory").await, stock + 15950 + 50);
     s.books_balance().await;
 }
+
+/// What a passer-by brings back: paid out of the money the sale took, never more than each account
+/// and way received, and out of the account the user picks when that money does not cover it.
+#[tokio::test]
+async fn a_passers_by_return_is_paid_back_from_the_money_the_sale_took() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    s.as_shop_edition().await;
+    let pay = |account: &str, minor: &str, method: &str| json!({"account_id": account, "amount_minor": minor, "method": method});
+    let sell = |payments: Value| json!({"kind": "sale", "walk_in": true, "post": true, "lines": [s.cups("10", "1000")], "payments": payments});
+    let back = |sale: &Value, qty: &str| {
+        json!({"kind": "sale_return", "post": true, "return_of": sale["id"], "party_id": sale["party_id"],
+               "lines": [{"item_id": s.cup, "qty": qty}]})
+    };
+    let paid_back = |r: &Value| {
+        let mut rows: Vec<(String, String)> = r["payments"]
+            .as_array()
+            .expect("payments")
+            .iter()
+            .map(|p| {
+                let text = |v: &Value| v.as_str().unwrap_or_default().to_string();
+                (text(&p["method"]), text(&p["amount"]["minor"]))
+            })
+            .collect();
+        rows.sort();
+        rows
+    };
+    let row = |method: &str, minor: &str| (method.to_string(), minor.to_string());
+
+    // split: 3,000 cash and 7,000 card; the second return gets only what is left of each
+    let sale = s
+        .save(sell(json!([
+            pay(&s.till, "3000", "cash"),
+            pay(&s.till, "7000", "card")
+        ])))
+        .await;
+    let first = s.save(back(&sale, "4")).await;
+    assert_eq!(
+        paid_back(&first),
+        [row("card", "1000"), row("cash", "3000")]
+    );
+    let rest = s.save(back(&sale, "6")).await;
+    assert_eq!(paid_back(&rest), [row("card", "6000")]);
+    assert_eq!(s.bal("cash").await, 0);
+
+    // a cheque is not money yet
+    let sale = s
+        .save(sell(json!([
+            pay(&s.till, "1000", "cash"),
+            {"account_id": s.till, "amount_minor": "9000", "method": "cheque",
+             "cheque_no": "778", "cheque_due": "2026-05-01"},
+        ])))
+        .await;
+    let (path, code) = s.refused(back(&sale, "10")).await;
+    assert_eq!(
+        (path.as_str(), code.as_str()),
+        ("refund_account_id", "invoice.walk_in_refund")
+    );
+    assert_eq!(
+        paid_back(&s.save(back(&sale, "1")).await),
+        [row("cash", "1000")]
+    );
+    assert_eq!(
+        s.refused(back(&sale, "9")).await.1,
+        "invoice.walk_in_refund"
+    );
+    // another sale puts money in the till, and the user says to pay from it
+    s.save(sell(json!([pay(&s.till, "10000", "cash")]))).await;
+    let mut chosen = back(&sale, "9");
+    chosen["refund_account_id"] = json!(s.till_usd);
+    assert_eq!(s.refused(chosen.clone()).await.1, "invoice.walk_in_refund");
+    chosen["refund_account_id"] = json!(s.till);
+    assert_eq!(paid_back(&s.save(chosen).await), [row("cash", "9000")]);
+    assert_eq!(s.bal("cash").await, 1000);
+
+    // dollars taken on a dinar sale do not go back out of the dinar till on their own
+    let sale = s
+        .save(sell(
+            json!([{"account_id": s.till_usd, "amount_minor": "1000", "method": "cash",
+                           "rate": "1000"}]),
+        ))
+        .await;
+    assert_eq!(sale["pay_status"], "paid");
+    assert_eq!(
+        s.refused(back(&sale, "1")).await.1,
+        "invoice.walk_in_refund"
+    );
+    assert_eq!(s.bal("cash").await, 1000);
+    s.books_balance().await;
+}

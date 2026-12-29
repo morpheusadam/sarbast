@@ -68,7 +68,8 @@ impl File {
 
 /// The shop as the file another program would hand over. Every 7th invoice is a
 /// purchase; sales are paid (by cash, or some by cheque) until the receipts run out.
-fn shop(s: &Size) -> Vec<u8> {
+/// Also answers the pieces each store should end up holding.
+fn shop(s: &Size) -> (Vec<u8>, [i64; WAREHOUSES]) {
     let mut f = File {
         gz: flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast()),
         counts: BTreeMap::new(),
@@ -192,10 +193,11 @@ fn shop(s: &Size) -> Vec<u8> {
     }
     let footer = json!({ "t": "footer", "counts": f.counts, "totals": {} });
     writeln!(f.gz, "{footer}").expect("write");
-    f.gz.finish().expect("finish")
+    let held = std::array::from_fn(|w| stock.iter().map(|levels| levels[w]).sum());
+    (f.gz.finish().expect("finish"), held)
 }
 
-async fn open(h: &Harness, s: &Size) -> Actor {
+async fn open(h: &Harness, s: &Size) -> (Actor, [i64; WAREHOUSES]) {
     let a = h.actor("large-shop").await;
     let v = json!({
         "company": { "name": "Shop" },
@@ -206,7 +208,8 @@ async fn open(h: &Harness, s: &Size) -> Actor {
     h.call(&a, "sb_setup.setup.complete", v)
         .await
         .expect("setup");
-    let data = base64::engine::general_purpose::STANDARD.encode(shop(s));
+    let (file, held) = shop(s);
+    let data = base64::engine::general_purpose::STANDARD.encode(file);
     let t = Instant::now();
     let seen = h
         .call(&a, "sb_import.file.read", json!({ "data": data }))
@@ -235,7 +238,7 @@ async fn open(h: &Harness, s: &Size) -> Actor {
                 st["report"]["differences"]
             );
             assert_eq!(st["state"], "done", "{st}");
-            return a;
+            return (a, held);
         }
         if said.elapsed() > Duration::from_secs(60) {
             eprintln!("LARGE| import {}/{}", st["done"], st["total"]);
@@ -258,7 +261,30 @@ fn rows(v: &Value) -> usize {
 async fn a_large_shop_stays_quick() {
     let Some(h) = harness!() else { return };
     let s = size();
-    let a = open(&h, &s).await;
+    let (a, held) = open(&h, &s).await;
+    // the stock the books hold is the stock the file says
+    let call = |capability: &'static str| h.call(&a, capability, json!({}));
+    let stores = call("sb_stock.warehouse.list").await.expect("stores");
+    let levels = call("sb_stock.stock.levels").await.expect("levels");
+    let mut found: Vec<i64> = stores
+        .as_array()
+        .expect("stores")
+        .iter()
+        .map(|w| {
+            let of_store = levels.as_array().expect("levels").iter();
+            of_store
+                .filter(|l| l["warehouse_id"] == w["id"])
+                .map(|l| {
+                    let n = l["on_hand"].as_str().expect("on hand");
+                    n.parse::<i64>().expect("whole pieces")
+                })
+                .sum()
+        })
+        .collect();
+    let mut expected = held.to_vec();
+    found.sort_unstable();
+    expected.sort_unstable();
+    assert_eq!(found, expected, "stock after the import");
 
     let found = h
         .call(

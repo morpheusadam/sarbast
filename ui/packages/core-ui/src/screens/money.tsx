@@ -10,12 +10,14 @@ import {
   Building2,
   Landmark,
   Pencil,
+  HandCoins,
   Plus,
   Printer,
   Wallet,
 } from "lucide-react";
 import { useState } from "react";
 import { useShop } from "../shop";
+import { OwnerMoneyDialog } from "./shop-money-entries";
 import { ShopMoneyList } from "./money-list";
 import { docStatusTone, workingDate, useCoreMutation, useCoreQuery, useErrorText, useMoney } from "../lib";
 import { ReceiptSheet } from "./print";
@@ -43,6 +45,7 @@ export function MoneyScreen() {
   const [transfer, setTransfer] = useState(false);
   const [revaluing, setRevaluing] = useState<ExchangePosition["positions"][number] | null>(null);
   const [banks, setBanks] = useState(false);
+  const [owner, setOwner] = useState(false);
   const [printing, setPrinting] = useState<PaymentDoc | null>(null);
   const [voiding, setVoiding] = useState<PaymentDoc | null>(null);
   const shop = useShop();
@@ -233,10 +236,21 @@ export function MoneyScreen() {
           />
           {full ? (
             <>
-              <Button variant="outline" onClick={() => setTransfer(true)} data-testid="money-transfer">
+              <Button
+                variant="outline"
+                disabled={!accounts.data}
+                onClick={() => setTransfer(true)}
+                data-testid="money-transfer"
+              >
                 <ArrowLeftRight aria-hidden />
                 {t("core.money.transfer")}
               </Button>
+              {shop ? (
+                <Button variant="outline" onClick={() => setOwner(true)} data-testid="money-owner">
+                  <HandCoins aria-hidden />
+                  {t("core.shop.owner.button")}
+                </Button>
+              ) : null}
               <Button variant="ghost" onClick={() => setEditing({ account: null })} data-testid="money-account-add">
                 <Plus aria-hidden />
                 {t("core.money.account_new")}
@@ -251,6 +265,7 @@ export function MoneyScreen() {
       }
     >
       <PortalWaiting />
+      {owner ? <OwnerMoneyDialog accounts={accounts.data ?? []} onClose={() => setOwner(false)} /> : null}
       <QueryState
         pending={accounts.isPending}
         error={accounts.error ? errorText(accounts.error) : null}
