@@ -37,22 +37,22 @@ sb_import.file.read
 sb_import.file.status
 sb_import.health.ping cashier seller keeper accountant viewer
 sb_ledger.account.list accountant viewer
-sb_ledger.account.save accountant
+sb_ledger.account.save
 sb_ledger.close.day accountant
 sb_ledger.close.get accountant viewer
-sb_ledger.close.period accountant
-sb_ledger.close.unlock accountant
-sb_ledger.close.year accountant
+sb_ledger.close.period
+sb_ledger.close.unlock
+sb_ledger.close.year
 sb_ledger.document.list accountant viewer
 sb_ledger.health.ping cashier seller keeper accountant viewer
-sb_ledger.journal.approve accountant
+sb_ledger.journal.approve
 sb_ledger.journal.draft_delete accountant
 sb_ledger.journal.draft_list accountant
 sb_ledger.journal.draft_post accountant
 sb_ledger.journal.draft_save accountant
 sb_ledger.journal.get accountant
 sb_ledger.journal.post accountant
-sb_ledger.journal.reject accountant
+sb_ledger.journal.reject
 sb_ledger.journal.reverse accountant
 sb_ledger.ledger.get accountant viewer
 sb_ledger.ledger.page accountant viewer
@@ -65,7 +65,7 @@ sb_ledger.report.expenses_by_category accountant viewer
 sb_ledger.report.profit_loss accountant viewer
 sb_ledger.report.trial_balance accountant viewer
 sb_ledger.unit.list seller keeper accountant viewer
-sb_ledger.unit.save accountant
+sb_ledger.unit.save
 sb_money.account.list cashier seller accountant viewer
 sb_money.account.save accountant
 sb_money.bank.list accountant
