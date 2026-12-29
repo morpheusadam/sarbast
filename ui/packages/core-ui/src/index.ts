@@ -313,8 +313,6 @@ const reports: ModuleReport[] = [
 ];
 
 const commands: ModuleCommand[] = [
-  { id: "smart", labelKey: "core.smart.title", path: "/smart", icon: Wand2 },
-  { id: "counter", labelKey: "core.counter.title", path: "/counter", icon: ShoppingBasket },
   { id: "new-sale", labelKey: "core.action.new_sale", path: "/sales/new", icon: ShoppingCart, quick: true },
   { id: "new-purchase", labelKey: "core.action.new_purchase", path: "/purchases/new", icon: ShoppingBag, quick: true },
   {

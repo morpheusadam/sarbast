@@ -6790,5 +6790,10 @@
   "core.error.import.too_big": "This file unpacks to far more than a shop holds, so it was not read. Make a new export in Zhmeryar.",
   "core.error.invoice.edit.rate_paid": "Money was already taken on this invoice, so its rate cannot change. Undo the payment first.",
   "core.error.invoice.return.currency": "A return is in the currency of its invoice.",
-  "core.shop.club_kept": "Paid with club points"
+  "core.shop.club_kept": "Paid with club points",
+  "core.assistant.classic.sales_today": "Today's sales are {amount} across {count} invoices.",
+  "core.assistant.classic.top_debtor": "{name} owes the most: {amount}.",
+  "core.assistant.classic.cash": "The main cash box holds {amount}.",
+  "core.assistant.classic.low_stock": "{count} items are at or below their reorder level.",
+  "core.assistant.classic.unknown": "I can answer questions about sales, cash, debtors and stock for now."
 }

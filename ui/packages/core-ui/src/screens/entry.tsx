@@ -267,11 +267,7 @@ export function SetupScreen() {
         <StepList current={step} onPick={setStep} />
         <div className="flex min-w-0 flex-1 flex-col gap-6">
           {step === 0 ? (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Button type="button" variant="outline" onClick={() => setMoving(true)} data-testid="setup-zhmeryar">
-                <ArrowLeftRight aria-hidden className="size-4" />
-                {t("core.zhmeryar.from_setup")}
-              </Button>
+            <div className="flex justify-end">
               <RestoreLink />
             </div>
           ) : null}
@@ -374,6 +370,18 @@ export function SetupScreen() {
                   })}
                 </div>
                 <p className="text-caption text-muted-foreground">{t("core.setup.edition_later")}</p>
+                {edition === "inventory" ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="self-start"
+                    onClick={() => setMoving(true)}
+                    data-testid="setup-zhmeryar"
+                  >
+                    <ArrowLeftRight aria-hidden className="size-4" />
+                    {t("core.zhmeryar.from_setup")}
+                  </Button>
+                ) : null}
                 <div className="flex flex-col gap-2" data-testid="setup-coa">
                   <p className="font-semibold">{t("core.setup.coa.title")}</p>
                   <p className="text-small text-muted-foreground">{t("core.setup.coa.hint")}</p>

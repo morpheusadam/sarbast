@@ -337,12 +337,14 @@ export function UserMenu({ expanded }: { expanded: boolean }) {
   const navigate = useNavigate();
   const show = useOverlay((s) => s.show);
   const client = useCoreClient();
-  const session = useQuery(capQuery(client, "core.session.me", {}));
-  const me = session.data;
-  // the desk adds up the whole books: asked only when the session has no name to show
+  // Sales & Inventory shows who is signed in; the other editions show the desk's name and "owner"
+  const shop = useModules().profile?.id === "inventory";
+  const session = useQuery({ ...capQuery(client, "core.session.me", {}), enabled: shop });
+  const me = shop ? session.data : undefined;
+  // the desk adds up the whole books: the shop asks it only when the session has no name to show
   const desk = useQuery({
     ...capQuery(client, "core.home.desk", {}),
-    enabled: !session.isPending && !me?.display_name,
+    enabled: !shop || (!session.isPending && !me?.display_name),
   });
   const transport = useTransport();
   const lock = () => {
@@ -390,7 +392,9 @@ export function UserMenu({ expanded }: { expanded: boolean }) {
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuItem onClick={() => void navigate({ to: "/settings/$section", params: { section: "account" } })}>
+          <DropdownMenuItem
+            onClick={() => void navigate({ to: "/settings/$section", params: { section: shop ? "account" : "users" } })}
+          >
             <UserRound aria-hidden />
             {t("shell.user.profile")}
           </DropdownMenuItem>

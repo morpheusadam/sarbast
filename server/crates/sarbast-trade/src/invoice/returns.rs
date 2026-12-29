@@ -36,18 +36,23 @@ fn share(whole: i128, from: Decimal, take: Decimal, qty: Decimal) -> i128 {
 }
 
 impl Origin {
-    /// `None` when there is no such invoice; the check of the return says so. `replaces` is the
-    /// older version of this return, which does not count.
+    /// `None` when there is no such invoice (the check of the return says so), and outside Sales &
+    /// Inventory, where a return is priced like any invoice unless its original is owed in another
+    /// currency. `replaces` is the older version of this return, which does not count.
     pub(super) async fn load(
         ctx: &Ctx,
         id: Uuid,
         replaces: Option<Uuid>,
+        shop: bool,
     ) -> Result<Option<Origin>> {
         let head = match st::get(ctx, APP, "invoice", id).await {
             Ok(r) => r,
             Err(e) if is_code(&e, Code::NotFound) => return Ok(None),
             Err(e) => return Err(e),
         };
+        if !shop && st::uuid_of(&head, "owed_unit").is_none() {
+            return Ok(None);
+        }
         let mut earlier = Vec::new();
         for r in returns_of(ctx, id).await? {
             let other = st::id_of(&r)?;

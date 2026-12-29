@@ -2289,7 +2289,7 @@ export function SettingsScreen() {
               <ProfileSection />
               <AccountSection />
               <TotpSection />
-              <ApiKeys />
+              {shop ? <ApiKeys /> : null}
             </>
           ) : null}
           {section === "companies" ? <CompaniesSection /> : null}

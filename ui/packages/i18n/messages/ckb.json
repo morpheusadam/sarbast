@@ -6790,5 +6790,10 @@
   "core.error.import.too_big": "ئەم پەڕگەیە دوای کردنەوەی زۆر گەورەترە لە زانیاریی دوکانێک، بۆیە نەخوێندرایەوە. لە ژمیریار دووبارە دەریبکە.",
   "core.error.invoice.edit.rate_paid": "پارە لەسەر ئەم پسوولەیە وەرگیراوە و نرخەکەی ناگۆڕێت؛ سەرەتا پارەدانەکە هەڵبوەشێنەوە.",
   "core.error.invoice.return.currency": "گەڕاندنەوە دەبێت بە هەمان دراوی پسوولەکە بێت.",
-  "core.shop.club_kept": "دراوە بە خاڵی یانە"
+  "core.shop.club_kept": "دراوە بە خاڵی یانە",
+  "core.assistant.classic.sales_today": "فرۆشتنی ئەمڕۆ {amount}ـە لە {count} پسوولە.",
+  "core.assistant.classic.top_debtor": "{name} زۆرترین قەرزی لەسەرە: {amount}.",
+  "core.assistant.classic.cash": "سندوقی سەرەکی {amount} لەخۆ دەگرێت.",
+  "core.assistant.classic.low_stock": "{count} کاڵا لە ئاستی داواکردنەوەدان یان لە خوارترن.",
+  "core.assistant.classic.unknown": "ئێستا دەتوانم وەڵامی پرسیار لەبارەی فرۆشتن، نەقدینە، قەرزدارەکان و کۆگا بدەمەوە."
 }
