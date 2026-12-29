@@ -13,7 +13,7 @@ import {
   useFormFactor,
 } from "@sarbast/ui-kit";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { BadgeDollarSign, HandCoins, ShoppingBag, ShoppingCart } from "lucide-react";
+import { BadgeDollarSign, HandCoins, ShoppingBag, ShoppingCart, Wand2 } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { ChecklistWidget } from "../home/checklist";
 import { ClocksWidget } from "../home/clocks";
@@ -226,7 +226,7 @@ export function HomeScreen() {
   useBirthdayAlert(parties.data, d?.business_date);
   useDraftsAlert(d ? Number(d.open_documents) : undefined);
   const start = useStartCard();
-  const { enabled } = useModules();
+  const { enabled, profile } = useModules();
   const homeWidgets = enabled
     .flatMap((m) => m.widgets ?? [])
     .filter((w) => w.home)
@@ -319,6 +319,12 @@ export function HomeScreen() {
       </header>
 
       {phone ? null : <Tiles />}
+      {profile?.id === "inventory" ? (
+        <Button variant="outline" className="self-start max-md:min-h-11" render={<Link to="/smart" />}>
+          <Wand2 aria-hidden />
+          {t("core.nav.smart")}
+        </Button>
+      ) : null}
 
       <QueryState
         pending={desk.isPending}

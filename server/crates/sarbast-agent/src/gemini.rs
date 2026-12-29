@@ -140,7 +140,13 @@ impl GeminiProvider {
         for m in &req.messages {
             match m.role {
                 Role::System => system.push(&m.content),
-                Role::User => Self::push(&mut contents, "user", vec![json!({"text": m.content})]),
+                Role::User => {
+                    let mut parts = vec![json!({"text": m.content})];
+                    if let Some(i) = &m.image {
+                        parts.push(json!({"inlineData": {"mimeType": i.mime, "data": i.base64}}));
+                    }
+                    Self::push(&mut contents, "user", parts);
+                }
                 Role::Assistant => {
                     let mut parts = Vec::new();
                     if !m.content.trim().is_empty() {

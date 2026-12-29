@@ -16,10 +16,12 @@ export const inventoryProfile: EditionProfile = {
       route("home", "/"),
       route("dashboard", "/dashboard"),
       route("inbox", "/inbox"),
+      route("smart", "/smart"),
     ]),
     section("sales", "core.menu.sales", [
       route("sales", "/sales"),
       cmd("new-sale", "core.action.new_sale"),
+      route("counter", "/counter"),
       cmd("pos", "core.paylink.pos_title"),
     ]),
     section("purchases", "core.menu.purchases", [
@@ -39,6 +41,7 @@ export const inventoryProfile: EditionProfile = {
     section("parties", "core.menu.parties", [
       route("contacts", "/contacts"),
       cmd("new-contact", "core.action.new_contact"),
+      cmd("club", "core.club.title"),
     ]),
     section("treasury", "core.menu.treasury", [
       route("money", "/money"),
@@ -76,8 +79,10 @@ export const inventoryProfile: EditionProfile = {
     section("system", "shell.nav.group.system", [
       route("settings", "/settings"),
       route("audit", "/audit"),
+      route("shop-import", "/shop-import"),
       route("import", "/import"),
       route("import-wizard", "/import-wizard"),
+      route("assistant", "/assistant"),
       route("help", "/help"),
     ]),
   ],

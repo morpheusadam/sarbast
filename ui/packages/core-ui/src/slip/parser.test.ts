@@ -111,3 +111,14 @@ describe("findDuplicateRef", () => {
     expect(findDuplicateRef("999999", docs)).toBeUndefined();
   });
 });
+
+describe("bank messages", () => {
+  it.each([
+    ["بانک ملت\nواریز: 5,000,000\nحساب: 1234\nمانده: 12,000,000\n05/10/07-10:22", "in", "5000000", "1405/10/07"],
+    ["بانک صادرات\nبرداشت:۲,۵۰۰,۰۰۰-\nمانده:۸۰۰,۰۰۰\n1405/10/06", "out", "2500000", "1405/10/06"],
+    ["*بانک ملی*\nانتقال:750,000+\nمانده:1,000,000\n05/09/30", "in", "750000", "1405/09/30"],
+  ])("%s", (text, direction, digits, date) => {
+    const f = parseSlip(text);
+    expect([f.direction?.value, f.amount?.value.digits, f.date?.value]).toEqual([direction, digits, date]);
+  });
+});

@@ -33,6 +33,8 @@ import {
   writeLast,
 } from "@sarbast/ui-kit";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { prefillOf } from "../smart/intake";
+import { PhotoBeside, useAttachPhoto } from "../smart/photo";
 import { PenLine } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { CurrencyChip, FxRateBlock, type FxState, NO_FX, useDocCurrencies } from "../fx";
@@ -104,7 +106,15 @@ function linesOf(inv: Invoice): ShopLine[] {
 
 /** New sale or purchase of the shop edition, starting from an older invoice when the address names one. */
 export function ShopInvoiceNew({ kind }: { kind: Kind }) {
-  const { copy } = useSearch({ strict: false }) as { copy?: string };
+  const { copy, quick } = useSearch({ strict: false }) as { copy?: string; quick?: string };
+  // Typed or photographed in the smart box: the form starts filled.
+  const filled = quick ? prefillOf(quick) : undefined;
+  if (filled)
+    return (
+      <PhotoBeside photo={filled.photo}>
+        <ShopInvoiceForm key={quick} kind={kind} source={filled.source} copy photo={filled.photo} />
+      </PhotoBeside>
+    );
   return copy ? <Loaded kind={kind} id={copy} copy /> : <ShopInvoiceForm kind={kind} />;
 }
 
@@ -137,7 +147,18 @@ function Loaded({ kind, id, copy }: { kind: Kind; id: string; copy?: boolean }) 
  * One screen for the whole job: pick the goods, say how it is paid, save. Nobody has to be named, no accounting word is
  * needed, and everything less common stays behind a small button.
  */
-function ShopInvoiceForm({ kind, source, copy }: { kind: Kind; source?: Invoice; copy?: boolean }) {
+function ShopInvoiceForm({
+  kind,
+  source,
+  copy,
+  photo,
+}: {
+  kind: Kind;
+  source?: Invoice;
+  copy?: boolean;
+  photo?: File;
+}) {
+  const attachPhoto = useAttachPhoto();
   const t = useT();
   const fmt = useFormat();
   const money = useMoney();
@@ -485,6 +506,7 @@ function ShopInvoiceForm({ kind, source, copy }: { kind: Kind; source?: Invoice;
           type: "success",
         });
         closeDraft();
+        if (photo) void attachPhoto(photo, done.id);
         if (print || (post && printAfter)) navigate({ to: "/print/$id", params: { id: done.id } });
         else if (!old && getAfterSave() === "clear")
           void navigate({ to: base[kind] }).then(() => navigate({ to: `${base[kind]}/new` }));

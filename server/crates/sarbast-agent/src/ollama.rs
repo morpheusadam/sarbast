@@ -50,7 +50,10 @@ impl OllamaProvider {
     fn message_json(m: &Message) -> Value {
         match m.role {
             Role::System => json!({"role": "system", "content": m.content}),
-            Role::User => json!({"role": "user", "content": m.content}),
+            Role::User => match &m.image {
+                None => json!({"role": "user", "content": m.content}),
+                Some(i) => json!({"role": "user", "content": m.content, "images": [i.base64]}),
+            },
             Role::Assistant => {
                 let mut v = json!({"role": "assistant", "content": m.content});
                 if !m.tool_calls.is_empty() {

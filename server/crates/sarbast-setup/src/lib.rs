@@ -12,6 +12,7 @@ pub mod backup;
 pub mod desk;
 pub mod exif;
 pub mod inbox;
+mod oddities;
 pub mod settings;
 pub mod system;
 pub mod util;
@@ -419,8 +420,8 @@ impl sotun_kernel::Plugin for Plugin {
                 object(&["question"], &["question"]),
             )
             .describe(
-                "Answers keyword questions about sales today, the top debtor, cash and low stock \
-                 from the books.",
+                "Answers plain-word questions (sales, profit, debts, stock, cheques and more) \
+                 from the books by keywords; no model is involved.",
             ),
             handler(|ctx: Ctx, input: Value| async move { assistant::ask(&ctx, &input).await }),
         );
