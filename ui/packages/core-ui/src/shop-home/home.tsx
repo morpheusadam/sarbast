@@ -159,7 +159,7 @@ export function ShopHome({ shortcuts }: { shortcuts?: ReactNode }) {
   const d = desk.data;
   const cheques = useDueCheques(d?.business_date);
   useChequeAlert(cheques, !!d);
-  const parties = useCoreQuery("core.party.list", { kind: "all" });
+  const parties = useCoreQuery("core.party.list", { kind: "all", born: true });
   useBirthdayAlert(parties.data, d?.business_date);
   useDraftsAlert(d ? Number(d.open_documents) : undefined);
   const data = dash.data;

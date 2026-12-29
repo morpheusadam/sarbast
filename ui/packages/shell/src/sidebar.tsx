@@ -336,9 +336,14 @@ export function UserMenu({ expanded }: { expanded: boolean }) {
   const t = useT();
   const navigate = useNavigate();
   const show = useOverlay((s) => s.show);
-  const desk = useQuery(capQuery(useCoreClient(), "core.home.desk", {}));
   const client = useCoreClient();
-  const me = useQuery(capQuery(client, "core.session.me", {})).data;
+  const session = useQuery(capQuery(client, "core.session.me", {}));
+  const me = session.data;
+  // the desk adds up the whole books: asked only when the session has no name to show
+  const desk = useQuery({
+    ...capQuery(client, "core.home.desk", {}),
+    enabled: !session.isPending && !me?.display_name,
+  });
   const transport = useTransport();
   const lock = () => {
     setLocked(true);

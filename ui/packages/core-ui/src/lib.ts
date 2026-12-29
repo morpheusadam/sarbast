@@ -28,7 +28,7 @@ import {
   useT,
 } from "@sarbast/i18n";
 import { addDaysIso as addDaysCalendar, getWorkingDate, localToday, type Tone } from "@sarbast/ui-kit";
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 
 type CoreId = keyof CoreCapabilities & string;
 
@@ -84,6 +84,32 @@ export function useListNames(kind: ListKind): string[] {
   return (useCoreQuery("core.list.list", {}).data ?? []).filter((x) => x.kind === kind).map((x) => x.name);
 }
 
+/**
+ * Reads that carry a whole master list or add up the books (slow in a large shop), each with the
+ * changes that must see it fresh before they finish: the ones to its own records, so a new item or
+ * contact is in the picker when the call returns.
+ */
+const HEAVY_READS: Partial<Record<string, RegExp>> = {
+  "core.item.list": /^core\.(item|barcode|price|import)\./,
+  "core.party.list": /^core\.(party|import)\./,
+  "core.stock.levels": /^core\.(stock|warehouse)\./,
+  "core.warehouse.list": /^core\.warehouse\./,
+  "core.home.desk": /^$/,
+};
+
+/**
+ * Every cached read is stale after a change and is fetched again. The call stays pending only for
+ * those its screen reads next; an unrelated heavy read reloads behind it.
+ */
+function refreshAfter(queryClient: QueryClient, mutation: string): Promise<void> {
+  const behind = (key: readonly unknown[]) => {
+    const own = HEAVY_READS[String(key[1])];
+    return own !== undefined && !own.test(mutation);
+  };
+  void queryClient.invalidateQueries({ queryKey: ["cap"], predicate: (q) => behind(q.queryKey) });
+  return queryClient.invalidateQueries({ queryKey: ["cap"], predicate: (q) => !behind(q.queryKey) });
+}
+
 /** Mutating call; every success invalidates cached reads so lists refresh. */
 export function useCoreMutation<K extends CoreId>(id: K) {
   const client = useCoreClient();
@@ -99,7 +125,7 @@ export function useCoreMutation<K extends CoreId>(id: K) {
     onSuccess: (result) => {
       attempt.current = null;
       insertPostedDocument(queryClient, result);
-      return queryClient.invalidateQueries({ queryKey: ["cap"] });
+      return refreshAfter(queryClient, id);
     },
   });
 }

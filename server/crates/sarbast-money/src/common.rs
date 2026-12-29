@@ -282,26 +282,7 @@ pub async fn acc_balance(ctx: &Ctx, a: &CashAcc) -> Result<i128> {
 
 /// Party names by id.
 pub async fn party_names(ctx: &Ctx, ids: &[Uuid]) -> Result<HashMap<Uuid, String>> {
-    let mut out = HashMap::new();
-    if ids.is_empty() {
-        return Ok(out);
-    }
-    let list: Vec<String> = ids.iter().map(Uuid::to_string).collect();
-    let rows = st::list_all(
-        ctx,
-        "party",
-        "party",
-        Some(json!({ "id": { "in": list } })),
-        &[],
-    )
-    .await?;
-    for r in rows {
-        out.insert(
-            st::id_of(&r)?,
-            st::str_of(&r, "name").unwrap_or("").to_string(),
-        );
-    }
-    Ok(out)
+    sarbast_posting::sql::column_of(ctx, "party", "party", "name", ids).await
 }
 
 /// Take the next number of `key`, falling back to the `payment` series when `key` has none.

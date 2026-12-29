@@ -2433,7 +2433,7 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   /** `all` also returns hidden parties. */
   /** `all` adds hidden parties; `staff` adds employees to `kind: "all"`. */
   "core.party.list": CapabilitySpec<
-    { kind?: PartyKind | "all"; all?: boolean; staff?: boolean; role?: string },
+    { kind?: PartyKind | "all"; all?: boolean; staff?: boolean; role?: string; born?: boolean },
     Party[]
   >;
   /** Server-side person search, most recently used first. */

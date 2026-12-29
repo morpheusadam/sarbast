@@ -105,6 +105,34 @@ pub async fn list_all(
     Ok(out)
 }
 
+/// One chunk of an `in` filter: one page, well within the 500 values the store accepts.
+const IN_CHUNK: usize = 200;
+
+/// Every record whose `field` is one of `values`, however many there are: they are asked for in
+/// chunks the store accepts.
+pub async fn list_in(
+    ctx: &Ctx,
+    app: &str,
+    m: &str,
+    field: &str,
+    mut values: Vec<String>,
+) -> Result<Vec<Record>> {
+    values.sort_unstable();
+    values.dedup();
+    let mut out = Vec::new();
+    for chunk in values.chunks(IN_CHUNK) {
+        let mut f = serde_json::Map::new();
+        f.insert(field.to_string(), serde_json::json!({ "in": chunk }));
+        out.extend(list_all(ctx, app, m, Some(Value::Object(f)), &[]).await?);
+    }
+    Ok(out)
+}
+
+/// The records with these ids.
+pub async fn by_ids(ctx: &Ctx, app: &str, m: &str, ids: &[Uuid]) -> Result<Vec<Record>> {
+    list_in(ctx, app, m, "id", ids.iter().map(Uuid::to_string).collect()).await
+}
+
 /// The first record matching the filter, if any.
 pub async fn find_one(ctx: &Ctx, app: &str, m: &str, f: Value) -> Result<Option<Record>> {
     Ok(list(ctx, app, m, Some(f), &[], 1).await?.into_iter().next())

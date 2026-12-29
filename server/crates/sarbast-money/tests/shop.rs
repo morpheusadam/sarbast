@@ -269,3 +269,83 @@ async fn the_day_shows_what_each_drawer_should_hold() {
     assert_eq!(till["expected"]["minor"], "700");
     assert_eq!(till["opening"]["minor"], "0");
 }
+
+/// The store takes at most 500 values in one `in` filter: the lists must go on working past that.
+#[tokio::test]
+async fn lists_name_more_parties_than_one_filter_takes() {
+    let Some(h) = harness!() else { return };
+    let s = shop(&h).await;
+    let mut ids = Vec::new();
+    for i in 0..501 {
+        let id = make(
+            &h,
+            "party",
+            "party",
+            json!({"code": format!("P{i:04}"), "name": format!("Person {i}"), "kind": "customer"}),
+        )
+        .await;
+        records::create(
+            &h.ctx(&h.admin),
+            &INVOICE,
+            st::rec(json!({
+                "kind": "sale", "number": format!("S-{i}"), "party": id, "date": "2026-02-01",
+                "unit": s.books.iqd.to_string(), "total_minor": "10", "paid_minor": "0",
+                "state": "posted",
+            })),
+        )
+        .await
+        .expect("invoice");
+        ids.push(id.parse::<Uuid>().expect("id"));
+    }
+    let names = sarbast_money::common::party_names(&h.ctx(&h.admin), &ids)
+        .await
+        .expect("names");
+    assert_eq!(names.len(), 501);
+    let list = exec(&h, "sb_trade.invoice.list", json!({ "kind": "sale" })).await;
+    let rows = list.as_array().expect("rows");
+    assert_eq!(rows.len(), 501);
+    assert!(rows.iter().all(|r| r["party_name"] != ""));
+    // the next code and the duplicate check read the table, not a list of everybody
+    let new = exec(
+        &h,
+        "sb_party.party.create",
+        json!({"name": "One More", "kind": "customer"}),
+    )
+    .await;
+    assert_eq!(new["code"], "C-0001");
+    let second = exec(
+        &h,
+        "sb_party.party.create",
+        json!({"name": "Another", "kind": "customer"}),
+    )
+    .await;
+    assert_eq!(second["code"], "C-0002");
+    let taken = h
+        .exec(
+            &h.admin,
+            "sb_party.party.create",
+            json!({"name": "person 7", "kind": "customer"}),
+        )
+        .await;
+    assert!(taken.is_err(), "a name in use is refused whatever its case");
+    // the catalogue comes in the order of its codes
+    let all = exec(&h, "sb_party.party.list", json!({ "kind": "all" })).await;
+    let codes: Vec<&str> = all
+        .as_array()
+        .expect("parties")
+        .iter()
+        .filter_map(|p| p["code"].as_str())
+        .collect();
+    assert_eq!(codes.len(), 504);
+    assert_eq!(codes.first(), Some(&"C-0001"));
+    assert_eq!(codes.last(), Some(&"P0500"));
+    let born = exec(&h, "sb_party.party.list", json!({ "born": true })).await;
+    assert_eq!(born, json!([]));
+    // the desk takes the newest documents without putting all of them in order first
+    let desk = exec(&h, "sb_setup.home.desk", json!({})).await;
+    let docs = exec(&h, "sb_ledger.document.list", json!({})).await;
+    assert_eq!(
+        desk["recent"].as_array().expect("recent").as_slice(),
+        &docs.as_array().expect("documents")[..6]
+    );
+}

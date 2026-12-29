@@ -690,27 +690,9 @@ pub async fn party_names(ctx: &Ctx, ids: &[Uuid]) -> Result<HashMap<Uuid, String
     Ok(out)
 }
 
-/// The party records of `ids`, each once. The store takes at most 500 values per `in` filter, so a
-/// long list (a report over thousands of vouchers) is asked for in chunks.
+/// The party records of `ids`, each once.
 pub async fn party_records(ctx: &Ctx, ids: &[Uuid]) -> Result<Vec<Record>> {
-    let mut uniq: Vec<Uuid> = ids.to_vec();
-    uniq.sort_unstable();
-    uniq.dedup();
-    let mut out = Vec::new();
-    for chunk in uniq.chunks(400) {
-        let list: Vec<String> = chunk.iter().map(Uuid::to_string).collect();
-        out.extend(
-            st::list_all(
-                ctx,
-                "party",
-                "party",
-                Some(json!({ "id": { "in": list } })),
-                &[],
-            )
-            .await?,
-        );
-    }
-    Ok(out)
+    st::by_ids(ctx, "party", "party", ids).await
 }
 
 /// A party that must exist; missing or unknown is `issue` at `path`.

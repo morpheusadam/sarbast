@@ -97,12 +97,8 @@ pub(crate) async fn by_id(
     model: &str,
     ids: &[Uuid],
 ) -> Result<HashMap<Uuid, Record>> {
-    if ids.is_empty() {
-        return Ok(HashMap::new());
-    }
-    let list: Vec<String> = ids.iter().map(Uuid::to_string).collect();
-    let rows = st::list_all(ctx, app, model, Some(json!({ "id": { "in": list } })), &[]).await?;
-    Ok(rows
+    Ok(st::by_ids(ctx, app, model, ids)
+        .await?
         .into_iter()
         .filter_map(|r| st::id_of(&r).ok().map(|id| (id, r)))
         .collect())
