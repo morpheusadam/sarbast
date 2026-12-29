@@ -24,6 +24,17 @@ test("a foreign sale of a shop takes the saved rate and asks nothing from the in
     edition_profile: "inventory",
   });
   await cap("sb_money.rate.set", { code: "USD", rate: "1450" });
+  await cap("sb_stock.item.create", {
+    name: "Tea",
+    code: "T1",
+    category: "",
+    unit: "piece",
+    price_minor: "120000",
+    cost_minor: "90000",
+    reorder_level: "0",
+    barcode: "",
+    opening_qty: "10",
+  });
   await page.context().addCookies((await request.storageState()).cookies);
   await page.goto(baseURL ?? "/");
   await page.evaluate((s) => {
@@ -36,8 +47,14 @@ test("a foreign sale of a shop takes the saved rate and asks nothing from the in
   });
 
   await page.goto("/sales/new");
+  await page.getByTestId("goods-search").fill("Tea");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("line-0-qty")).toBeVisible();
   await page.getByTestId("currency-chip").first().selectOption("USD");
-  await expect(page.getByTestId("fx-rate")).toHaveValue("1450");
+  // an empty field takes the company's own rate, shown in it, and nothing was fetched
+  await expect(page.getByTestId("fx-rate")).toHaveAttribute("placeholder", "1450");
+  await expect(page.getByTestId("fx-rate")).toHaveValue("");
+  await expect(page.getByTestId("fx-source")).toContainText("Rate table");
   await expect(page.getByTestId("fx-live")).not.toBeChecked();
 
   await page.goto("/settings/market");
