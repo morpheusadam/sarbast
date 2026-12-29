@@ -25,7 +25,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowLeftRight, Pencil, Plus, Trash2, Warehouse as WarehouseIcon } from "lucide-react";
 import { useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
-import { useShop, useUnitName, warehouseName } from "../shop";
+import { useShop, useUnitName, warehouseName, useExample } from "../shop";
 import { amountError, DateBox, FormDialog, Screen, SelectField, TextField, toMinor } from "../ui";
 
 /** The warehouses, and stock per item in each. */
@@ -77,6 +77,7 @@ export function WarehousePicker({
 }
 
 function WarehouseDialog({ warehouse, onClose }: { warehouse?: Warehouse; onClose: () => void }) {
+  const example = useExample();
   const t = useT();
   const toast = useToast();
   const errorText = useErrorText();
@@ -115,7 +116,7 @@ function WarehouseDialog({ warehouse, onClose }: { warehouse?: Warehouse; onClos
         label={t("core.warehouse.address")}
         value={address}
         onChange={setAddress}
-        example={t("core.example.address")}
+        example={example("address")}
       />
     </FormDialog>
   );

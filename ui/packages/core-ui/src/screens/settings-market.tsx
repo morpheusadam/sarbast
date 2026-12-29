@@ -7,6 +7,7 @@ import { saveMarketSettings, useMarketSettings } from "../market/use-market-sett
 import { useDynamicT } from "../lib";
 import { Panel, SelectField } from "../ui";
 import { LiveRatesPanel } from "./settings-live-rates";
+import { useShop } from "../shop";
 import { PREF } from "./settings-prefs";
 
 type Tag = "free" | "free_key" | "optional_key";
@@ -53,12 +54,13 @@ const REFRESH = [30, 60, 300, 900, 0] as const;
 /** Settings > Price sources: which provider feeds each live price, plus the user's own API keys. */
 export function MarketSection() {
   const t = useT();
+  const shop = useShop();
   const s = useMarketSettings();
   const update = (patch: Partial<MarketSettings>) => saveMarketSettings({ ...s, ...patch });
   return (
     <Panel title={t("core.settings.section.market")} testId="settings-market-panel">
       <p className="text-caption text-muted-foreground">{t("core.settings.market.intro")}</p>
-      {KINDS.map((kind) => (
+      {KINDS.filter((kind) => !shop || kind !== "metals").map((kind) => (
         <ProviderCard key={kind} kind={kind} settings={s} onChange={update} />
       ))}
       <LiveRatesPanel />

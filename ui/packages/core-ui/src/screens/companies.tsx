@@ -3,7 +3,7 @@ import { useT } from "@sarbast/i18n";
 import { Button, FormField, Input, useToast } from "@sarbast/ui-kit";
 import { type FormEvent, useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
-import { useShop } from "../shop";
+import { useShop, useExample } from "../shop";
 import { Counts } from "../shop-home/panels";
 import { Panel } from "../ui";
 import { useCreateSample } from "./sample-banner";
@@ -22,6 +22,7 @@ function CompanyCounts() {
 }
 
 export function CompaniesSection() {
+  const example = useExample();
   const t = useT();
   const toast = useToast();
   const errorText = useErrorText();
@@ -144,7 +145,7 @@ export function CompaniesSection() {
             required
           >
             <Input
-              example={t("core.example.company")}
+              example={example("company")}
               id="company-name"
               required
               dir="auto"

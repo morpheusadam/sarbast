@@ -827,19 +827,18 @@ async fn devices(ctx: &Ctx) -> Vec<Value> {
         .collect()
 }
 
-/// Turn a member on or off. A change of role is refused: this screen cannot express the several
-/// roles a member may hold.
-/// Replaces a member's roles. Sotun allows it to owners and admins only; the owner role is
-/// never given or taken away here.
-/// The roles that can be given out here: the shop roles exist in Sales & Inventory only.
+/// The roles that can be given out here: a shop is never offered a role of the gold trade, and
+/// the shop roles exist in Sales & Inventory only.
 async fn offered_roles(ctx: &Ctx) -> Result<Vec<&'static str>> {
     let shop = sarbast_posting::shop_roles::shop_edition(ctx).await?;
     Ok(KNOWN_ROLES
         .into_iter()
-        .filter(|r| shop || !r.starts_with("shop."))
+        .filter(|r| !r.starts_with(if shop { "gold." } else { "shop." }))
         .collect())
 }
 
+/// Replaces a member's roles. Sotun allows it to owners and admins only; the owner role is
+/// never given or taken away here.
 async fn set_roles(ctx: &Ctx, id: &str, held: &[String], wanted: &[Value]) -> Result<()> {
     let offered = offered_roles(ctx).await?;
     let mut roles: Vec<&str> = Vec::new();

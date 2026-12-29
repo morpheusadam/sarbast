@@ -8,6 +8,7 @@
 import { useDevicePref } from "@sarbast/ui-kit";
 import { useMemo, useState } from "react";
 import { useCoreMutation, useCoreQuery } from "../lib";
+import { useShop } from "../shop";
 import { CURRENCY_SETS, type CurrencyDef, FIAT_EXTRA, findCurrency } from "./currency-data";
 import type { MetalId } from "./market-data";
 
@@ -211,7 +212,12 @@ export function useLiveRates(): [LiveRateItem[], (items: readonly LiveRateItem[]
   const [pending, setPending] = useState<{ text: string; base: string } | null>(null);
   const raw = pending && pending.base === companyRaw ? pending.text : companyRaw !== "" ? companyRaw : deviceRaw;
   const profile = settings?.profile;
-  const items = useMemo(() => parseLiveRates(raw, profile), [raw, profile]);
+  // a shop quotes no metals
+  const shop = useShop();
+  const items = useMemo(
+    () => parseLiveRates(raw, profile).filter((i) => !shop || i.kind !== "metal"),
+    [raw, profile, shop],
+  );
   return [
     items,
     (next) => {

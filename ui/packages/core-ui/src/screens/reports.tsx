@@ -139,7 +139,10 @@ function periodLabel(t: ReturnType<typeof useT>, p: Period): string {
 function ReportDescription({ report }: { report: ModuleReport }) {
   const dt = useDynamicT();
   const params = report.useDescriptionParams?.();
-  return <>{dt(report.descriptionKey, params)}</>;
+  // a shop deals in no coins
+  const shopCoins = useShop() && report.descriptionKey === "core.report.desc.currency_split";
+  const key = shopCoins ? "core.shop.report.currency_split" : report.descriptionKey;
+  return <>{dt(key, params)}</>;
 }
 
 /** All reports of the switched-on modules: favourites, all, recent and saved views. */

@@ -3,7 +3,8 @@ import { useCalendar, useDigitSet, useLocale, useT } from "@sarbast/i18n";
 import { Button, DateInput, EXAMPLE_HINTS_PREF, setWorkingDate, useDevicePref, useWorkingDate } from "@sarbast/ui-kit";
 import { todayIso, useDynamicT } from "../lib";
 import { Panel } from "../ui";
-import { ESSENTIALS } from "./settings-registry";
+import { useShop } from "../shop";
+import { ESSENTIALS, SHOP_HIDDEN } from "./settings-registry";
 import { PREF } from "./settings-prefs";
 
 /**
@@ -19,6 +20,7 @@ export function EssentialsSection({
 }) {
   const t = useT();
   const dt = useDynamicT();
+  const shop = useShop();
   const [baseGold] = useDevicePref<number>(PREF.baseGold, 750);
   const [printLang] = useDevicePref<string>(PREF.printLang, "app");
   const [hints] = useDevicePref<boolean>(EXAMPLE_HINTS_PREF, true);
@@ -68,7 +70,7 @@ export function EssentialsSection({
     <Panel title={t("core.settings.section.essentials")}>
       <p className="text-small text-muted-foreground">{t("core.settings.essentials.hint")}</p>
       <ul className="flex flex-col divide-y rounded-lg border" data-testid="settings-essentials">
-        {ESSENTIALS.map((e) => (
+        {ESSENTIALS.filter((e) => !shop || !SHOP_HIDDEN.has(e.anchor ?? "")).map((e) => (
           <li key={e.id} className="flex min-h-touch items-center justify-between gap-3 px-3 py-2 text-small">
             <span className="flex min-w-0 flex-col">
               <span>{dt(e.labelKey)}</span>
