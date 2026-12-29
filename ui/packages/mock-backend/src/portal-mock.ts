@@ -120,7 +120,12 @@ export function portalHandlers(store: Store, fail: Fail) {
       return { ok: true };
     },
     "core.portal.registration_list": ({ status }: In<"core.portal.registration_list">) => ({
-      items: registrations.filter((r) => r.status === status),
+      items: registrations
+        .filter((r) => r.status === status)
+        .map((r) => ({
+          ...r,
+          known: r.status === "pending" ? (store.parties.find((p) => p.phone === r.mobile)?.name ?? null) : null,
+        })),
       pending: pending(registrations),
     }),
     "core.portal.registration_approve": ({ id }: In<"core.portal.registration_approve">) => {

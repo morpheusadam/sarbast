@@ -6796,5 +6796,8 @@
   "core.sms.auto.test": "پاشەکەوت و ناردنی تاقیکردنەوە",
   "core.portal.accepted_message": "پەسەندکرا. کورتەنامەی بۆ دەنێردرێت.",
   "core.portal.refused_message": "ڕەتکرایەوە. کورتەنامەی بۆ دەنێردرێت.",
-  "core.sms.auto.slot_title": "ناوەکان لە قاڵبەکەدا"
+  "core.sms.auto.slot_title": "ناوەکان لە قاڵبەکەدا",
+  "core.error.party.sms_no_code": "نامەی کۆدی خۆتۆمارکردن دەبێت کۆدەکەی تێدا بێت.",
+  "core.sms.auto.slot_all": "پێش پاشەکەوتکردن بۆ هەموو ناوەکان بەهایەک هەڵبژێرە.",
+  "core.portal.signup_known": "ئەم ژمارەیە ئێستا هی کڕیار «{name}»ە."
 }

@@ -6796,5 +6796,8 @@
   "core.sms.auto.test": "ذخیره و ارسال آزمایشی",
   "core.portal.accepted_message": "پذیرفته شد. پیامک برایش فرستاده می‌شود.",
   "core.portal.refused_message": "رد شد. پیامک برایش فرستاده می‌شود.",
-  "core.sms.auto.slot_title": "نام‌ها در الگو"
+  "core.sms.auto.slot_title": "نام‌ها در الگو",
+  "core.error.party.sms_no_code": "متن کد ثبت‌نام باید خودِ کد را داشته باشد.",
+  "core.sms.auto.slot_all": "پیش از ذخیره، برای همهٔ نام‌ها یک مقدار انتخاب کنید.",
+  "core.portal.signup_known": "این شماره الان مال مشتری «{name}» است."
 }

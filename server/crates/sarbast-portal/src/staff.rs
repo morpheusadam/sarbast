@@ -13,7 +13,7 @@ use time::format_description::well_known::Rfc3339;
 use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
-use crate::{APP, token};
+use crate::{APP, public, token};
 
 /// Days a link lives unless the maker says otherwise.
 pub(crate) const LINK_DAYS: i64 = 90;
@@ -444,12 +444,20 @@ pub(crate) async fn claim_reject(ctx: &Ctx, input: Value) -> Result<Value> {
 /// `sb_portal.registration.list` `{status?}` -> `{items, pending}`.
 pub(crate) async fn registration_list(ctx: &Ctx, input: Value) -> Result<Value> {
     require_shop(ctx).await?;
-    let items: Vec<Value> = newest(ctx, "registration", status_in(&input)?)
-        .await?
+    let rows = newest(ctx, "registration", status_in(&input)?).await?;
+    // still undecided and not one brought over with its own customer
+    let open = |r: &Record| {
+        st::str_of(r, "status") == Some("pending") && st::uuid_of(r, "party").is_none()
+    };
+    let tail = |r: &Record| public::tail(st::str_of(r, "mobile").unwrap_or("")).to_string();
+    let tails: Vec<String> = rows.iter().filter(|r| open(r)).map(tail).collect();
+    let holders = public::holders(ctx, &tails).await?;
+    let items: Vec<Value> = rows
         .iter()
         .map(|r| {
             let text = |k: &str| st::str_of(r, k).unwrap_or("").to_string();
             json!({
+                "known": open(r).then(|| holders.get(&tail(r))).flatten(),
                 "id": st::id_of(r).map(|i| i.to_string()).unwrap_or_default(),
                 "name": text("name"),
                 "mobile": text("mobile"),

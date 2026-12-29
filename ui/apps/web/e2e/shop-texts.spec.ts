@@ -23,6 +23,9 @@ test("the line, the phonebook and the pattern are picked from the panel, then tr
   const otp = page.getByTestId("sms-event-otp");
   await otp.getByRole("button", { name: "تغییر متن" }).click();
   await otp.getByTestId("sms-pattern").selectOption("welcome-1");
+  // nothing is saved while a name of the pattern has no value
+  await expect(otp.getByRole("button", { name: "ذخیره", exact: true })).toBeDisabled();
+  await expect(otp.getByTestId("sms-slot-missing")).toBeVisible();
   await otp.getByTestId("sms-slot-otp").selectOption("code");
   await otp.getByTestId("sms-slot-customer").selectOption("name");
   await otp.getByTestId("sms-event-phone").fill("09350000001");

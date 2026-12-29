@@ -107,7 +107,8 @@ function Row({ message, ready }: { message: SmsLogRow; ready: boolean }) {
   const stop = useCoreMutation("core.sms.opt_out");
   const fail = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
   const waiting = message.status === "queued";
-  const open = waiting || message.status === "failed";
+  // a sign-up code's row carries no code, so there is nothing to send again
+  const open = waiting || (message.status === "failed" && message.event !== "otp");
   const tone = message.status === "sent" ? "posted" : message.status === "cancelled" ? "neutral" : "warning";
   const whatsapp = message.international
     ? `https://wa.me/${message.international.slice(1)}?text=${encodeURIComponent(message.body)}`
@@ -115,9 +116,11 @@ function Row({ message, ready }: { message: SmsLogRow; ready: boolean }) {
   return (
     <li className="flex flex-col gap-2 border-b border-border py-3 last:border-0" data-testid="sms-row">
       <div className="flex flex-wrap items-center gap-2">
-        <Link to="/contacts/$id" params={{ id: message.party_id }} className="font-medium hover:underline">
-          {message.party_name}
-        </Link>
+        {message.party_id ? (
+          <Link to="/contacts/$id" params={{ id: message.party_id }} className="font-medium hover:underline">
+            {message.party_name}
+          </Link>
+        ) : null}
         <bdi dir="ltr" className="text-small text-muted-foreground">
           {message.phone}
         </bdi>
@@ -170,14 +173,16 @@ function Row({ message, ready }: { message: SmsLogRow; ready: boolean }) {
           ) : null}
         </div>
       ) : null}
-      <button
-        type="button"
-        className="min-h-touch self-start text-small text-muted-foreground hover:underline"
-        disabled={stop.isPending}
-        onClick={() => stop.mutate({ party_id: message.party_id, off: !message.opted_out }, { onError: fail })}
-      >
-        {t(message.opted_out ? "core.sms.shop.allow" : "core.sms.shop.stop")}
-      </button>
+      {message.party_id ? (
+        <button
+          type="button"
+          className="min-h-touch self-start text-small text-muted-foreground hover:underline"
+          disabled={stop.isPending}
+          onClick={() => stop.mutate({ party_id: message.party_id, off: !message.opted_out }, { onError: fail })}
+        >
+          {t(message.opted_out ? "core.sms.shop.allow" : "core.sms.shop.stop")}
+        </button>
+      ) : null}
     </li>
   );
 }

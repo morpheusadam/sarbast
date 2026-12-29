@@ -621,6 +621,32 @@ pub(crate) fn mobile(s: &str) -> Option<String> {
     (10..=15).contains(&d.len()).then_some(d)
 }
 
+/// The part of a mobile number that is the same however it was typed.
+pub(crate) fn tail(mobile: &str) -> &str {
+    &mobile[mobile.len().saturating_sub(10)..]
+}
+
+/// Which of these numbers (as [`tail`]) a customer already has, with that customer's name.
+pub(crate) async fn holders(ctx: &Ctx, tails: &[String]) -> Result<HashMap<String, String>> {
+    let parties = sql::table(ctx, "party", "party")?;
+    let q = format!(
+        "select distinct on (t) t, name from (\
+           select p.name::text as name, \
+                  right(regexp_replace(coalesce(v, ''), '\\D', '', 'g'), 10) as t \
+           from {parties} p cross join lateral \
+                (values (p.phone), (p.phone2), (p.phone3), (p.phone4)) x(v) \
+           where p.archived_at is null) s \
+         where t = any($1) order by t, name"
+    );
+    let mut tx = sql::read_tx(ctx).await?;
+    let found: Vec<(String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(q))
+        .bind(tails)
+        .fetch_all(tx.conn())
+        .await?;
+    tx.commit().await?;
+    Ok(found.into_iter().collect())
+}
+
 /// Whether a customer or a sign-up that was not refused already has this number.
 async fn mobile_known(ctx: &Ctx, mobile: &str) -> Result<bool> {
     let parties = sql::table(ctx, "party", "party")?;
@@ -636,7 +662,7 @@ async fn mobile_known(ctx: &Ctx, mobile: &str) -> Result<bool> {
         last("phone4"),
         last("mobile"),
     );
-    let tail = &mobile[mobile.len().saturating_sub(10)..];
+    let tail = tail(mobile);
     let mut tx = sql::read_tx(ctx).await?;
     let (found,): (bool,) = sqlx::query_as(sqlx::AssertSqlSafe(q))
         .bind(tail)
@@ -690,16 +716,19 @@ pub(crate) async fn check(
     Ok(Ok(number))
 }
 
-/// Keep a sign-up and give back the path of their own page, or why not.
+/// Keep a sign-up and give back the path of their own page, or why not. Only someone who proved
+/// the number is told it is already registered; anyone else gets the same answer for every number,
+/// and the shop sees whose it is.
 pub(crate) async fn sign_up(
     ctx: &Ctx,
     form: &SignUpForm,
+    proven: bool,
 ) -> Result<std::result::Result<String, Refused>> {
     let number = match check(ctx, form).await? {
         Ok(number) => number,
         Err(why) => return Ok(Err(why)),
     };
-    if mobile_known(ctx, &number).await? {
+    if proven && mobile_known(ctx, &number).await? {
         return Ok(Err("err_known"));
     }
     let row = json!({

@@ -450,8 +450,14 @@ async fn join(
             page::sign_up(l, &shop, &base, &form, Some(why)),
         )
     };
+    let mut proven = false;
     match sms_events::code_wanted(&ctx).await {
-        Ok(false) => {}
+        // without a code nothing but this slows a script down
+        Ok(false) => {
+            if !allow(format!("join-plain:{}", ip.as_deref().unwrap_or("?")), 5) {
+                return busy(l);
+            }
+        }
         Ok(true) => {
             let number = match public::check(&ctx, &form).await {
                 Ok(Ok(number)) => number,
@@ -490,14 +496,14 @@ async fn join(
                 };
             }
             match otp::check(tenant, &number, &typed) {
-                Check::Right => {}
+                Check::Right => proven = true,
                 Check::Wrong => return ask(StatusCode::UNPROCESSABLE_ENTITY, Some("err_code")),
                 Check::Gone => return ask(StatusCode::UNPROCESSABLE_ENTITY, Some("err_code_old")),
             }
         }
         Err(e) => return failed(l, &e),
     }
-    match public::sign_up(&ctx, &form).await {
+    match public::sign_up(&ctx, &form, proven).await {
         Ok(Ok(path)) => Redirect::to(&format!("{path}?l={}", l.0)).into_response(),
         Ok(Err(why)) => refused(why),
         Err(e) => failed(l, &e),

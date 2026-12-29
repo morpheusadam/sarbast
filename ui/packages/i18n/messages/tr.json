@@ -6796,5 +6796,8 @@
   "core.sms.auto.test": "Kaydet ve deneme gönder",
   "core.portal.accepted_message": "Kabul edildi. SMS gönderilecek.",
   "core.portal.refused_message": "Reddedildi. SMS gönderilecek.",
-  "core.sms.auto.slot_title": "Kalıptaki adlar"
+  "core.sms.auto.slot_title": "Kalıptaki adlar",
+  "core.error.party.sms_no_code": "Kayıt kodu mesajında kodun kendisi bulunmalı.",
+  "core.sms.auto.slot_all": "Kaydetmeden önce her ad için bir değer seçin.",
+  "core.portal.signup_known": "Bu numara zaten {name} adlı müşteriye ait."
 }

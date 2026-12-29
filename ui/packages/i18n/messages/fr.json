@@ -6796,5 +6796,8 @@
   "core.sms.auto.test": "Enregistrer et envoyer un essai",
   "core.portal.accepted_message": "Accepté. Un SMS sera envoyé.",
   "core.portal.refused_message": "Refusé. Un SMS sera envoyé.",
-  "core.sms.auto.slot_title": "Noms dans le modèle"
+  "core.sms.auto.slot_title": "Noms dans le modèle",
+  "core.error.party.sms_no_code": "Le message du code d’inscription doit contenir le code.",
+  "core.sms.auto.slot_all": "Choisissez une valeur pour chaque nom avant d’enregistrer.",
+  "core.portal.signup_known": "Ce numéro appartient déjà à {name}."
 }

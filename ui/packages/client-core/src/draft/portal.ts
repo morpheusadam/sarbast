@@ -33,6 +33,8 @@ export interface PortalClaim {
 
 export interface PortalRegistration {
   id: string;
+  /** A waiting sign-up whose number a customer already has: that customer's name. */
+  known?: string | null;
   name: string;
   mobile: string;
   email: string | null;
