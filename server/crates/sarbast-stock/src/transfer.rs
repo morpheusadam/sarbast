@@ -15,8 +15,8 @@ use uuid::Uuid;
 
 use crate::item::{on_hand_in, tracked};
 use crate::moves::{
-    Move, TRANSFER_SOURCE, TRANSFER_VOID_SOURCE, id_input, names, negative_allowed, short_stock,
-    write,
+    Move, TRANSFER_SOURCE, TRANSFER_VOID_SOURCE, id_input, lock, names, negative_allowed,
+    short_stock, write,
 };
 
 /// `sb_stock.transfer.list` -> `StockTransfer[]`, newest first.
@@ -185,6 +185,11 @@ async fn carry(
 ) -> Result<()> {
     let id = st::id_of(doc)?;
     let negative = negative_allowed(ctx).await?;
+    let ids = lines
+        .iter()
+        .map(|(item, _)| st::id_of(item))
+        .collect::<Result<Vec<_>>>()?;
+    lock(ctx, &ids).await?;
     for (i, (item, qty)) in lines.iter().enumerate() {
         let item_id = st::id_of(item)?;
         let have = on_hand_in(ctx, item_id, from).await?;

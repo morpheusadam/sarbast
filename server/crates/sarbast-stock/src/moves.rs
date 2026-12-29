@@ -4,16 +4,19 @@
 //! A move is idempotent on `(source_kind, source_id)`: calling again with the same source returns
 //! the move already written. `source_id` is `<document id>:<line no>`.
 //! Cost is a moving average kept on `item.cost_minor`: a receipt re-averages it, an issue takes
-//! the current cost.
+//! the current cost. The stock is worth `on hand x cost`; what the average cannot carry (goods sold
+//! before they were bought, a receipt taken back after its units were sold) is booked between the
+//! cost of goods sold and the inventory account, so the two stay equal.
 
 use std::collections::HashMap;
 
 use rust_decimal::Decimal;
 use rust_decimal::prelude::ToPrimitive;
-use sarbast_party::util::{dec_of, dec_str, field_err, text};
+use sarbast_party::util::{base_unit_code, dec_of, dec_str, field_err, text};
 use sarbast_posting::num::div_round_decimal;
+use sarbast_posting::posting::AccountRef;
 use sarbast_posting::records::{self, STOCK_ITEM, STOCK_MOVE};
-use sarbast_posting::{Code, Mode, st};
+use sarbast_posting::{Code, EntryDraft, LineDraft, Mode, keys, post, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use sotun_store::Record;
@@ -30,6 +33,8 @@ pub const OPENING_SOURCE: &str = "stock.opening";
 pub const TRANSFER_SOURCE: &str = "stock.transfer";
 /// `source_kind` of the moves that undo a transfer.
 pub const TRANSFER_VOID_SOURCE: &str = "stock.transfer.void";
+/// `source_kind` of the journal entries that keep the inventory account at the value of the stock.
+const COST_SOURCE: &str = "stock.cost";
 
 /// One move to write.
 #[derive(Debug, Clone)]
@@ -146,12 +151,92 @@ fn moved(r: Record) -> Moved {
     }
 }
 
+/// Hold the items until the unit ends, so two documents cannot both take the last units or
+/// average the same cost. Taken in id order, so two documents never wait for each other.
+pub async fn lock(ctx: &Ctx, items: &[Uuid]) -> Result<()> {
+    let mut ids = items.to_vec();
+    ids.sort_unstable();
+    ids.dedup();
+    for id in ids {
+        sarbast_posting::sql::hold(ctx, &format!("item:{id}"), true).await?;
+    }
+    Ok(())
+}
+
+fn whole(v: i128) -> Decimal {
+    Decimal::from_i128_with_scale(v, 0)
+}
+
+fn rounded(v: Decimal) -> i128 {
+    v.round_dp_with_strategy(0, rust_decimal::RoundingStrategy::MidpointAwayFromZero)
+        .to_i128()
+        .unwrap_or(0)
+}
+
+/// The cost after `qty` units worth `unit_cost` each leave an item with `have` on hand at `avg`,
+/// and the value the books still hold that no cost per unit can express (then `avg` stays).
+fn without(have: Decimal, avg: i128, qty: Decimal, unit_cost: i128) -> (i128, i128) {
+    let left = have - qty;
+    let pool = have * whole(avg) - qty * whole(unit_cost);
+    let fits = !left.is_zero()
+        && (pool.is_zero() && left > Decimal::ZERO
+            || !pool.is_zero() && pool.is_sign_negative() == left.is_sign_negative());
+    match fits
+        .then(|| div_round_decimal(pool, left, 0, Mode::HalfUp))
+        .flatten()
+    {
+        Some(new) => (rounded(new), 0),
+        None => (avg, rounded(pool - left * whole(avg))),
+    }
+}
+
+async fn set_cost(ctx: &Ctx, item: Uuid, cost: i128) -> Result<()> {
+    records::modify(ctx, &STOCK_ITEM, item, |_| {
+        st::rec(json!({ "cost_minor": cost.to_string() }))
+    })
+    .await?;
+    Ok(())
+}
+
+/// Book `rest` (what the inventory account holds above the value of the stock) to the cost of
+/// goods sold; negative goes the other way.
+async fn true_up(ctx: &Ctx, m: &Move<'_>, rest: i128) -> Result<()> {
+    if rest == 0 {
+        return Ok(());
+    }
+    let unit = base_unit_code(ctx).await?;
+    let (dr, cr) = if rest > 0 {
+        (keys::COGS, keys::INVENTORY)
+    } else {
+        (keys::INVENTORY, keys::COGS)
+    };
+    post(
+        ctx,
+        EntryDraft {
+            date: m.date.to_string(),
+            memo: format!("stock cost {}", m.doc_no),
+            source_kind: COST_SOURCE.into(),
+            source_id: format!("{}:{}", m.source_kind, m.source_id),
+            purpose: "cost".into(),
+            number: None,
+            lines: vec![
+                LineDraft::dr(AccountRef::key(dr), &unit, rest.abs()),
+                LineDraft::cr(AccountRef::key(cr), &unit, rest.abs()),
+            ],
+            rate: None,
+        },
+    )
+    .await?;
+    Ok(())
+}
+
 /// Stock in at `unit_cost_minor`; the item's moving-average cost is updated.
 pub async fn receive(ctx: &Ctx, m: &Move<'_>) -> Result<Moved> {
     check_qty(m.qty)?;
     if let Some(r) = existing(ctx, m).await? {
         return Ok(moved(r));
     }
+    lock(ctx, &[m.item]).await?;
     let item = st::get(ctx, "stock", "item", m.item).await?;
     if !tracked(&item) {
         return Ok(Moved {
@@ -160,20 +245,20 @@ pub async fn receive(ctx: &Ctx, m: &Move<'_>) -> Result<Moved> {
         });
     }
     let before = on_hand(ctx, m.item).await?;
+    let old = st::minor_of(&item, "cost_minor");
     let r = write(ctx, m, "in", m.unit_cost_minor).await?;
-    let qty = m.qty;
-    let unit_cost = m.unit_cost_minor;
-    records::modify(ctx, &STOCK_ITEM, m.item, |cur| {
-        let old = Decimal::from_i128_with_scale(st::minor_of(cur, "cost_minor"), 0);
-        let new = if before <= Decimal::ZERO {
-            Decimal::from_i128_with_scale(unit_cost, 0)
-        } else {
-            let total = before * old + qty * Decimal::from_i128_with_scale(unit_cost, 0);
-            div_round_decimal(total, before + qty, 0, Mode::HalfUp).unwrap_or(old)
-        };
-        st::rec(json!({ "cost_minor": new.trunc().to_string() }))
-    })
-    .await?;
+    // nothing (or less than nothing) on the shelf: the new cost is the cost of what is there, and
+    // units already sold short are now worth what they really cost
+    let (new, rest) = if before <= Decimal::ZERO {
+        let short = rounded(before * (whole(old) - whole(m.unit_cost_minor)));
+        (m.unit_cost_minor, short)
+    } else {
+        let total = before * whole(old) + m.qty * whole(m.unit_cost_minor);
+        let new = div_round_decimal(total, before + m.qty, 0, Mode::HalfUp);
+        (new.map_or(old, rounded), 0)
+    };
+    set_cost(ctx, m.item, new).await?;
+    true_up(ctx, m, rest).await?;
     Ok(moved(r))
 }
 
@@ -205,10 +290,22 @@ pub fn short_stock(item: &Record, have: Decimal, want: Decimal) -> sotun_types::
 /// Stock out at the item's current cost. Not enough stock of a tracked item is
 /// `insufficient_stock` with params `item`, `on_hand` and `requested`.
 pub async fn issue(ctx: &Ctx, m: &Move<'_>) -> Result<Moved> {
+    issue_again(ctx, m, Decimal::ZERO, 0).await
+}
+
+/// [`issue`] for a changed document: `covered` of the units left before at `old_cost` each and
+/// keep that cost; only the rest is taken at today's average.
+pub async fn issue_again(
+    ctx: &Ctx,
+    m: &Move<'_>,
+    covered: Decimal,
+    old_cost: i128,
+) -> Result<Moved> {
     check_qty(m.qty)?;
     if let Some(r) = existing(ctx, m).await? {
         return Ok(moved(r));
     }
+    lock(ctx, &[m.item]).await?;
     let item = st::get(ctx, "stock", "item", m.item).await?;
     let cost = st::minor_of(&item, "cost_minor");
     if !tracked(&item) {
@@ -221,7 +318,19 @@ pub async fn issue(ctx: &Ctx, m: &Move<'_>) -> Result<Moved> {
     if have < m.qty && !negative_allowed(ctx).await? {
         return Err(short_stock(&item, have, m.qty));
     }
-    Ok(moved(write(ctx, m, "out", cost).await?))
+    if covered <= Decimal::ZERO {
+        return Ok(moved(write(ctx, m, "out", cost).await?));
+    }
+    let all = on_hand(ctx, m.item).await?;
+    // taking the covered units out gives the average as it was before they came back
+    let (now, _) = without(all, cost, covered, old_cost);
+    let value = covered * whole(old_cost) + (m.qty - covered) * whole(now);
+    let unit = div_round_decimal(value, m.qty, 0, Mode::HalfUp).map_or(cost, rounded);
+    let (new, rest) = without(all, cost, m.qty, unit);
+    let r = write(ctx, m, "out", unit).await?;
+    set_cost(ctx, m.item, new).await?;
+    true_up(ctx, m, rest).await?;
+    Ok(moved(r))
 }
 
 /// The posted moves of one document (`source_id` starting with `<doc_id>:`).
@@ -244,6 +353,27 @@ pub async fn moves_of(ctx: &Ctx, source_kind: &str, doc_id: Uuid) -> Result<Vec<
 /// Undoing a receipt needs the stock still on hand (a receipt that was partly sold cannot be
 /// taken back), and it puts the item's moving-average cost back as it was before the receipt.
 pub async fn reverse_move(ctx: &Ctx, mv: &Record, source_kind: &str, date: &str) -> Result<Moved> {
+    undo(ctx, mv, source_kind, date, false).await
+}
+
+/// [`reverse_move`] for a document that is being replaced: the stock may run short until the new
+/// version is in, and the caller checks it then.
+pub async fn reverse_replaced(
+    ctx: &Ctx,
+    mv: &Record,
+    source_kind: &str,
+    date: &str,
+) -> Result<Moved> {
+    undo(ctx, mv, source_kind, date, true).await
+}
+
+async fn undo(
+    ctx: &Ctx,
+    mv: &Record,
+    source_kind: &str,
+    date: &str,
+    short_ok: bool,
+) -> Result<Moved> {
     let item = st::uuid_of(mv, "item").ok_or_else(sotun_types::Error::internal)?;
     let source_id = st::str_of(mv, "source_id").unwrap_or("").to_string();
     let doc_no = st::str_of(mv, "doc_no").unwrap_or("").to_string();
@@ -261,9 +391,10 @@ pub async fn reverse_move(ctx: &Ctx, mv: &Record, source_kind: &str, date: &str)
         if let Some(r) = existing(ctx, &m).await? {
             return Ok(moved(r));
         }
+        lock(ctx, &[item]).await?;
         let have = on_hand(ctx, item).await?;
         let here = on_hand_in(ctx, item, place(ctx, &m).await?).await?;
-        if here < m.qty {
+        if here < m.qty && !short_ok {
             let code = st::get(ctx, "stock", "item", item)
                 .await
                 .ok()
@@ -278,25 +409,13 @@ pub async fn reverse_move(ctx: &Ctx, mv: &Record, source_kind: &str, date: &str)
                 ],
             ));
         }
-        let r = write(ctx, &m, "out", m.unit_cost_minor).await?;
         // Taking a receipt back takes its value out of the stock too, so the moving average
         // goes back to what it was without that receipt (the exact inverse of `receive`).
-        let qty = m.qty;
-        let unit_cost = Decimal::from_i128_with_scale(m.unit_cost_minor, 0);
-        records::modify(ctx, &STOCK_ITEM, item, |cur| {
-            let avg = Decimal::from_i128_with_scale(st::minor_of(cur, "cost_minor"), 0);
-            let left = have - qty;
-            let pool = have * avg - qty * unit_cost;
-            // nothing left, or earlier issues were costed above this receipt so no sane
-            // average remains: keep the last cost rather than write a wrong one
-            let new = if left <= Decimal::ZERO || pool <= Decimal::ZERO {
-                avg
-            } else {
-                div_round_decimal(pool, left, 0, Mode::HalfUp).unwrap_or(avg)
-            };
-            st::rec(json!({ "cost_minor": new.trunc().to_string() }))
-        })
-        .await?;
+        let cost = st::minor_of(&st::get(ctx, "stock", "item", item).await?, "cost_minor");
+        let (new, rest) = without(have, cost, m.qty, m.unit_cost_minor);
+        let r = write(ctx, &m, "out", m.unit_cost_minor).await?;
+        set_cost(ctx, item, new).await?;
+        true_up(ctx, &m, rest).await?;
         Ok(moved(r))
     } else {
         receive(ctx, &m).await
@@ -405,5 +524,18 @@ mod tests {
         assert_eq!(value_of(Decimal::new(25, 1), 3), 8); // 7.5 -> 8
         assert_eq!(value_of(Decimal::new(2, 0), 1500), 3000);
         assert_eq!(value_of(Decimal::new(1, 3), 400), 0); // 0.4 -> 0
+    }
+
+    #[test]
+    fn taking_back_a_receipt_keeps_value_and_books_together() {
+        let d = |n: i64| Decimal::from(n);
+        // 10 at 100 and 10 at 200, the first taken back
+        assert_eq!(without(d(20), 150, d(10), 100), (200, 0));
+        // 10 bought at 100, 8 sold, the whole receipt replaced: 8 units short, still at 100
+        assert_eq!(without(d(2), 100, d(10), 100), (100, 0));
+        // nothing left but the books still hold 500
+        assert_eq!(without(d(10), 150, d(10), 100), (150, 500));
+        // the receipt was worth more than the stock: the cost stays, the rest is booked
+        assert_eq!(without(d(12), 50, d(10), 100), (50, -500));
     }
 }

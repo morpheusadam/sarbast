@@ -39,7 +39,7 @@ function spread(amount: bigint, totals: readonly bigint[]): bigint[] {
   });
 }
 
-const grossOf = (l: { qty: string; unit_price_minor: string }) => BigInt(decMul(l.qty, l.unit_price_minor, 0));
+const grossOf = (l: { qty: string; unit_price_minor?: string }) => BigInt(decMul(l.qty, l.unit_price_minor ?? "0", 0));
 
 /**
  * What the Sales & Inventory edition adds to the invoice calls, on top of the shared ones: an unnamed customer, packs,
@@ -154,11 +154,16 @@ export function shopHandlers(store: Store, base: Base, convert: Convert, fail: F
     const done = call("core.invoice.save", {
       ...plain,
       party_id: party,
-      lines: draft.lines.map((l, n) => ({
-        ...l,
-        unit_price_minor: intStr(books(BigInt(l.unit_price_minor)).toString()),
-        discount_minor: intStr(books((typed[n]?.discount ?? 0n) + (shares[n] ?? 0n)).toString()),
-      })),
+      // a return line without a price stays without one: it is priced from its invoice
+      lines: draft.lines.map((l, n) =>
+        l.unit_price_minor === undefined
+          ? l
+          : {
+              ...l,
+              unit_price_minor: intStr(books(BigInt(l.unit_price_minor)).toString()),
+              discount_minor: intStr(books((typed[n]?.discount ?? 0n) + (shares[n] ?? 0n)).toString()),
+            },
+      ),
     });
     const inv = byId(done.id);
     inv.lines.forEach((l, n) => {
@@ -287,5 +292,5 @@ export function shopHandlers(store: Store, base: Base, convert: Convert, fail: F
 /** A line as it was typed, in single units of the item. */
 export function inUnits(l: InvoiceDraft["lines"][number], size: string): Pick<InvoiceLine, "qty" | "unit_price"> {
   const qty = decStr(decAdd(decMul(l.qty, size, 6), "0"));
-  return { qty, unit_price: iqd((BigInt(l.unit_price_minor) * 1000n) / BigInt(decMul(size, "1000", 0))) };
+  return { qty, unit_price: iqd((BigInt(l.unit_price_minor ?? "0") * 1000n) / BigInt(decMul(size, "1000", 0))) };
 }

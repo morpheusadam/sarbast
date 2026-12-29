@@ -250,6 +250,8 @@ async fn check_invoice(
     base: Option<Uuid>,
     amount: i128,
 ) -> Result<Record> {
+    // two receipts, or a receipt and an edit, of one invoice take turns
+    sarbast_posting::sql::hold(ctx, &format!("invoice:{id}"), true).await?;
     let inv = match records::get(ctx, &INVOICE, id).await {
         Ok(r) => r,
         Err(e) if is_code(&e, Code::NotFound) => {

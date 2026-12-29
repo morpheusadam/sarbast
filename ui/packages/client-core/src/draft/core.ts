@@ -954,6 +954,8 @@ export interface Invoice extends InvoiceSummary {
   replaced_by?: string | null;
   /** The invoice this return takes back. */
   return_of?: { id: string; number: string } | null;
+  /** The part of the discount bought with club points; an edit keeps it. */
+  club_discount?: Money;
   /** Returns of this invoice that are not void. */
   returns?: InvoiceSummary[];
   /** What is left to give back of each item of a posted invoice. */
@@ -971,8 +973,9 @@ export interface InvoiceDraftLine {
   pack_size?: DecStr;
   pack_label?: string;
   qty: DecStr;
-  unit_price_minor: IntStr;
-  discount_minor: IntStr;
+  /** A line of a return may leave both out: it then takes its part of the line it gives back. */
+  unit_price_minor?: IntStr;
+  discount_minor?: IntStr;
   /** Settlement date of this line when it differs from the due date. */
   settle_date?: IsoDate;
   /** Who sold this line (sales only): an employee party. */
