@@ -736,6 +736,7 @@ function PartyList({ activeId }: { activeId?: string }) {
   const navigate = useNavigate();
   const errorText = useErrorText();
   const [showHidden, setShowHidden] = useState(false);
+  const full = useSeesCost();
   /* Contacts menu leaves: ?open=groups opens the group editor, ?view=groups lists the groups, ?do=edit|delete
    * turns the next row pick into the edit / delete dialog of that contact. */
   const search = useSearch({ strict: false }) as { open?: string; view?: string; do?: string };

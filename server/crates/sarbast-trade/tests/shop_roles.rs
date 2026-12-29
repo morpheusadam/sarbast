@@ -480,6 +480,8 @@ async fn each_job_reads_its_screens_and_nothing_beside_them() {
         let out = call(&h, &keeper, cap, input).await;
         clean(cap, &out);
     }
+    let people = call(&h, &seller, "sb_party.party.page", json!({})).await;
+    assert_eq!(people["we_owe"], json!([]), "{people}");
     for cap in [
         "sb_party.party.page",
         "sb_money.payment.page",

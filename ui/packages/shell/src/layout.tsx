@@ -83,7 +83,8 @@ function BottomNav() {
 function useWorkspaceModules() {
   const hello = useQuery(capQuery(useCoreClient(), "core.system.hello", {}));
   const setProfile = usePrefs((s) => s.setEditionProfile);
-  const roles = useQuery(capQuery(useCoreClient(), "core.session.me", {})).data?.roles;
+  const me = useQuery(capQuery(useCoreClient(), "core.session.me", {}));
+  const roles = me.data?.roles;
   useEffect(() => {
     if (roles) useStaffRoles.setState({ roles });
   }, [roles]);
@@ -95,6 +96,7 @@ function useWorkspaceModules() {
     if (profile !== undefined) setProfile(profile);
   }, [profile, setProfile]);
   useCompanyIcon(profile === "inventory");
+  return me.isLoading;
 }
 
 function StatusStrip() {
@@ -207,7 +209,8 @@ export function ShellLayout() {
   const currencies = useQuery(capQuery(useCoreClient(), "core.currency.list", {}));
   const base = (currencies.data ?? []).find((c) => c.base)?.code;
   if (base) setBaseUnit(base);
-  useWorkspaceModules();
+  // a screen asks only for what the person's job may, so it waits to be told the job
+  const jobUnknown = useWorkspaceModules();
   const modules = useModules();
   const t = useT();
   const formFactor = useFormFactor();
@@ -294,7 +297,7 @@ export function ShellLayout() {
           data-geo="main"
           style={backgroundImage ? { backgroundImage: `url("${backgroundImage}")` } : undefined}
         >
-          <Outlet key={baseUnit()} />
+          {jobUnknown ? null : <Outlet key={baseUnit()} />}
         </main>
         {isPhone && layout === "default" ? <BottomNav /> : null}
         {isPhone ? null : <StatusStrip />}
