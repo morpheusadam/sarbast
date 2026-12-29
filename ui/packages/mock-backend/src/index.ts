@@ -12,6 +12,7 @@ import { seedShop } from "./shop-seed";
 import { ledgerShopHandlers } from "./ledger-shop-mock";
 import { moneyHandlers } from "./money-mock";
 import { smsHandlers } from "./sms-mock";
+import { peopleHandlers } from "./people-mock";
 import { goldHandlers } from "./gold-handlers";
 import { addBackStore } from "./stock-mock";
 import { createStore } from "./store";
@@ -56,7 +57,7 @@ export class MockTransport implements Transport {
       if (options.edition === "inventory") addBackStore(store);
     }
     const core = coreHandlers(store);
-    this.#handlers = {
+    const merged = {
       ...core,
       ...goldHandlers(store),
       ...moneyHandlers(store, core, fail),
@@ -65,7 +66,9 @@ export class MockTransport implements Transport {
       "core.dashboard.shop": dashboardHandler(store, core),
       ...(options.edition === "inventory" ? shopHandlers(store, core, mockConvert, fail) : {}),
       ...ledgerShopHandlers(store, core, mockConvert, fail, options.edition === "inventory"),
-    } as unknown as Record<string, Handler>;
+    };
+    const people = options.edition === "inventory" ? peopleHandlers(store, merged) : {};
+    this.#handlers = { ...merged, ...people } as unknown as Record<string, Handler>;
     if (options.edition === "inventory" && options.demo === "shop") seedShop(store, this.#handlers, options.fresh);
   }
 

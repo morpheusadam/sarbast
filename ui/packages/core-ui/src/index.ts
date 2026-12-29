@@ -56,6 +56,7 @@ import { JournalScreen } from "./screens/journal";
 import { OpeningScreen } from "./screens/opening";
 import { ImportWizardScreen } from "./screens/import-wizard";
 import { LedgerScreen } from "./screens/ledger";
+import { DebtsScreen, FollowUpsScreen } from "./screens/people-reports";
 import { ContactScreen, ContactsScreen } from "./screens/contacts";
 import { ShopLabelsScreen } from "./screens/shop-labels";
 import { ShopOrderScreen } from "./screens/shop-order";
@@ -220,6 +221,8 @@ const routes: ModuleRoute[] = [
   { path: "/purchases/$id/edit", component: PurchaseEditScreen, titleKey: "core.shop.edit", draft: true },
   { path: "/portal", component: PortalScreen, titleKey: "core.nav.portal" },
   { path: "/contacts", component: ContactsScreen, titleKey: "core.nav.contacts", create: "/contacts?new=1" },
+  { path: "/contacts/debts", component: DebtsScreen, titleKey: "core.people.debts.title" },
+  { path: "/contacts/follow-ups", component: FollowUpsScreen, titleKey: "core.people.follow.title" },
   { path: "/contacts/$id", component: ContactScreen, titleKey: "core.nav.contacts" },
   { path: "/messages", component: MessagesScreen, titleKey: "core.nav.messages" },
   { path: "/tax-portal", component: TaxPortalScreen, titleKey: "core.einvoice.title" },

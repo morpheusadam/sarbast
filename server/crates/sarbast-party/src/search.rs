@@ -58,7 +58,7 @@ pub fn norm_fields(name: &str, phones: &[&str]) -> [(&'static str, Value); 2] {
     [("name_norm", json!(a)), ("search_norm", json!(b))]
 }
 
-fn like_escape(w: &str) -> String {
+pub(crate) fn like_escape(w: &str) -> String {
     let mut o = String::with_capacity(w.len() + 2);
     for c in w.chars() {
         if matches!(c, '\\' | '%' | '_') {
@@ -70,7 +70,7 @@ fn like_escape(w: &str) -> String {
 }
 
 /// The kind condition of `core.party.list`, as SQL over alias `p`.
-fn kind_sql(input: &Value) -> Result<String> {
+pub(crate) fn kind_sql(input: &Value) -> Result<String> {
     let staff = input.get("staff").and_then(Value::as_bool).unwrap_or(false);
     Ok(match input.get("kind").and_then(Value::as_str) {
         None | Some("all") | Some("") => {

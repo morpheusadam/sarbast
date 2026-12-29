@@ -4,6 +4,7 @@ import { Button, foldText, useToast } from "@sarbast/ui-kit";
 import { UserPlus } from "lucide-react";
 import { useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
+import { useShop } from "../shop";
 import { FormDialog, SelectField, TextField } from "../ui";
 
 const KINDS: readonly PartyKind[] = ["customer", "supplier", "both", "employee", "other"];
@@ -20,10 +21,18 @@ export function QuickParty({ onCreated }: { onCreated: (id: string) => void }) {
   const [kind, setKind] = useState<PartyKind>("customer");
   const [phone, setPhone] = useState("");
   const [tried, setTried] = useState(false);
+  const shop = useShop();
+  const [more, setMore] = useState(false);
+  const [address, setAddress] = useState("");
+  const [taxId, setTaxId] = useState("");
+  const nextCode = useCoreQuery("core.party.next_code", { kind }, shop && open).data?.code;
   const close = () => {
     setOpen(false);
     setName("");
     setPhone("");
+    setAddress("");
+    setTaxId("");
+    setMore(false);
     setKind("customer");
     setTried(false);
   };
@@ -49,8 +58,8 @@ export function QuickParty({ onCreated }: { onCreated: (id: string) => void }) {
         group: "",
         city: "",
         credit_limit_minor: null,
-        tax_id: "",
-        address: "",
+        tax_id: taxId.trim(),
+        address: address.trim(),
         notes: "",
       },
       {
@@ -104,6 +113,41 @@ export function QuickParty({ onCreated }: { onCreated: (id: string) => void }) {
             example={t("core.example.phone")}
             testId="quick-party-phone"
           />
+          {shop ? (
+            <>
+              {nextCode ? (
+                <p className="text-muted-foreground" data-testid="quick-party-code">
+                  {t("core.people.next_code")} <bdi dir="ltr">{nextCode}</bdi>
+                </p>
+              ) : null}
+              <Button
+                type="button"
+                variant="ghost"
+                className="h-11 self-start"
+                aria-expanded={more}
+                onClick={() => setMore(!more)}
+                data-testid="quick-party-more"
+              >
+                {t("core.people.more")}
+              </Button>
+              {more ? (
+                <>
+                  <TextField
+                    label={t("core.contact.address")}
+                    value={address}
+                    onChange={setAddress}
+                    testId="quick-party-address"
+                  />
+                  <TextField
+                    label={t("core.contact.tax_id")}
+                    value={taxId}
+                    onChange={setTaxId}
+                    testId="quick-party-tax"
+                  />
+                </>
+              ) : null}
+            </>
+          ) : null}
         </FormDialog>
       ) : null}
     </>
