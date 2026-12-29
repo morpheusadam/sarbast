@@ -197,7 +197,7 @@ export function ShopImportScreen() {
               {rows.slice(0, 100).map((r, i) => (
                 <li key={i} className="flex flex-wrap items-center gap-x-3 py-1 text-small">
                   <span className="min-w-0 flex-1 truncate">{"name" in r ? r.name : `${r.goods} × ${r.qty}`}</span>
-                  <span className="tabular-nums">{r.price}</span>
+                  <span className="tabular-nums">{r.price ? fmt.number(r.price) : ""}</span>
                   {r.error ? <span className="text-destructive">{t(`core.shop_import.error.${r.error}`)}</span> : null}
                 </li>
               ))}

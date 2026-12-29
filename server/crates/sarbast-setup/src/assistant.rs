@@ -681,7 +681,7 @@ pub async fn ask(ctx: &Ctx, input: &Value) -> Result<Value> {
                      and e.archived_at is null and l.archived_at is null",
                     states = sql::COUNTED_STATES
                 ),
-                &[id.clone()],
+                std::slice::from_ref(&id),
             )
             .await?;
             let key = match net {

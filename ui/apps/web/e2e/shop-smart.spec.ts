@@ -47,6 +47,7 @@ test("goods come in from a pasted sheet with prices and stock", async ({ page })
   await page.getByTestId("shop-import-text").fill("چای کیسه‌ای\tT9\t\tبسته\t90000\t70000\t12");
   await page.getByTestId("shop-import-run").click();
   await expect(page.getByTestId("shop-import-text")).toHaveValue("");
-  await page.goto("/items");
+  // A reload would empty the mock, so move inside the app.
+  await page.locator('a[href="/items"]').first().click();
   await expect(page.getByText("چای کیسه‌ای").first()).toBeVisible();
 });

@@ -109,9 +109,9 @@ test("a shop records by sentence, bank message and counter, and asks in plain wo
   expect(odd).toBeTruthy();
   await page.goto("/inbox");
   await expect(page.getByText("دوبار وارد نشده", { exact: false }).first()).toBeVisible();
-  await cap("sb_setup.inbox.resolve", { id: odd?.id, action: "dismiss" });
+  await cap("sb_setup.inbox.resolve", { id: odd?.id, decision: "rejected" });
   const after = await cap<{ id: string; status?: string }[]>("sb_setup.inbox.list", {});
-  expect(after.find((i) => i.id === odd?.id && i.status !== "dismissed")).toBeFalsy();
+  expect(after.find((i) => i.id === odd?.id && i.status === "open")).toBeFalsy();
 });
 
 test("instalments, payment terminal and customer club work for a shop", async ({ page, request, baseURL }) => {
