@@ -15,6 +15,6 @@ test("returning one of two items refunds its share of the discounted price", asy
   await page.getByTestId("invoice-return").click();
   await page.getByTestId("return-qty-0").fill("1");
   await page.getByTestId("return-confirm").click();
-  await expect(page).toHaveURL(/return/);
+  await expect(page).toHaveURL(/sale_return/);
   await expect(page.locator("main")).toContainText("۱۰۸");
 });
