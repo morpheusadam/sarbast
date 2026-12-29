@@ -222,6 +222,8 @@ export interface UiModule {
   reports?: readonly ModuleReport[];
   settingsPages?: readonly ModuleSettingsPage[];
   commands?: readonly ModuleCommand[];
+  /** Listeners and pop-ups of the module, mounted once over the whole app. Renders nothing for other editions. */
+  overlay?: ComponentType;
   /** Extra panels on the contact (party) page, e.g. the gold balance. */
   partyPanels?: readonly ComponentType<{ partyId: string }>[];
   /** Extra balance rows in the account hint dialog (مشخصات حساب), e.g. the gold balance per karat. */

@@ -6,6 +6,7 @@ permit:
   - roles: ["*"]
     capabilities:
       - "sb_assist.draft.create"
+      - "sb_assist.purchase.read"
       - "sb_assist.draft.create_receipt_payment"
       - "sb_assist.draft.create_expense"
       - "sb_assist.draft.create_invoice"

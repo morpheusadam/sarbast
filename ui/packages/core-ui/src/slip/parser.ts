@@ -20,6 +20,8 @@ export interface SlipFields {
   bank?: SlipField<string>;
   payer?: SlipField<string>;
   payee?: SlipField<string>;
+  /** A bank message says which way the money went; a payment slip usually does not. */
+  direction?: SlipField<"in" | "out">;
 }
 
 export const confidenceLevel = (c: number): "high" | "mid" | "low" => (c >= 0.9 ? "high" : c >= 0.7 ? "mid" : "low");
@@ -48,12 +50,25 @@ function parseDate(text: string): SlipField<string> | undefined {
   return undefined;
 }
 
+/** The short date of an Iranian bank message, `05/10/07-12:30`. */
+function parseShortDate(text: string): SlipField<string> | undefined {
+  const m = /(?<![\d/])(0\d)\/(\d{1,2})\/(\d{1,2})(?![\d/])/.exec(text);
+  if (!m || !validJalali(1400 + +m[1]!, +m[2]!, +m[3]!)) return undefined;
+  return { value: `14${m[1]}/${p2(m[2]!)}/${p2(m[3]!)}`, confidence: 0.85 };
+}
+
+function parseDirection(text: string): SlipField<"in" | "out"> | undefined {
+  const into = /واریز|افزایش|deposit|credit/i.test(text) || /\d\s*\+|\+\s*\d/.test(text);
+  const out = /برداشت|کاهش|خرید|withdraw|debit/i.test(text) || /\d\s*-(?!\d)|(?<![\d/])-\s*\d/.test(text);
+  return into === out ? undefined : { value: into ? "in" : "out", confidence: 0.9 };
+}
+
 function parseTime(text: string): SlipField<string> | undefined {
   const m = /(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?(?![\d:])/.exec(text);
   return m ? { value: `${p2(m[1]!)}:${m[2]}`, confidence: 0.9 } : undefined;
 }
 
-const AMOUNT_KW = /مبلغ|amount|مقدار|total|جمع|وجه/i;
+const AMOUNT_KW = /مبلغ|amount|مقدار|total|جمع|وجه|واریز|برداشت|انتقال|خرید/i;
 const NOT_AMOUNT = /کارمزد|fee|موجودی|balance|مانده/i;
 const REF_LINE = /پیگیری|رهگیری|tracking|trace|مرجع|ارجاع|reference|\bref\b|rrn|شناسه|شماره\s*تراکنش|transaction/i;
 
@@ -62,7 +77,7 @@ function parseAmount(lines: string[], whole: string): SlipField<{ digits: string
   lines.forEach((line, i) => {
     if (REF_LINE.test(line) && !AMOUNT_KW.test(line)) return;
     const prev = lines[i - 1] ?? "";
-    const re = /(?<![\d/:.-])(\d{1,3}(?:[,.]\d{3})+|\d{3,13})(?![\d/:]|\.\d)/g;
+    const re = /(?<![\d/.-]|\d:)(\d{1,3}(?:[,.]\d{3})+|\d{3,13})(?![\d/:]|\.\d)/g;
     for (const m of line.matchAll(re)) {
       const digits = m[1]!.replace(/[,.]/g, "");
       if (digits.length > 13 || /^0/.test(digits)) continue;
@@ -168,8 +183,10 @@ export function parseSlip(raw: string): SlipFields {
   const out: SlipFields = {};
   const amount = parseAmount(lines, text);
   if (amount) out.amount = amount;
-  const date = parseDate(text);
+  const date = parseDate(text) ?? parseShortDate(text);
   if (date) out.date = date;
+  const direction = parseDirection(text);
+  if (direction) out.direction = direction;
   const time = parseTime(text);
   if (time) out.time = time;
   const ref = parseRef(lines);

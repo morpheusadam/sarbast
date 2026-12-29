@@ -243,6 +243,7 @@ export const adapters: AdapterMap = {
   "core.assistant.ask": cap("sb_setup.assistant.ask"),
   "core.ai.chat": cap("sb_assist.chat.send"),
   "core.ai.parse": cap("sb_assist.text.parse"),
+  "core.ai.purchase.read": cap("sb_assist.purchase.read"),
   "core.ai.draft.list": cap("sb_assist.draft.list"),
   "core.ai.draft.preview": cap("sb_assist.draft.preview"),
   "core.ai.draft.confirm": cap("sb_assist.draft.confirm"),

@@ -2158,6 +2158,14 @@ export interface AssistantAnswer {
   params: Record<string, string>;
   /** Optional deep link the answer refers to. */
   link: string | null;
+  /** The records behind the answer, when it is about several. */
+  rows?: {
+    label: string;
+    amount?: string | null;
+    qty?: string | null;
+    date?: string | null;
+    link?: string | null;
+  }[];
 }
 
 export interface ImportPreview {
@@ -2651,6 +2659,14 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   "core.assistant.ask": CapabilitySpec<{ question: string }, AssistantAnswer>;
   "core.ai.chat": CapabilitySpec<{ message: string; locale: string; history: AiChatTurn[] }, AiChatReply>;
   "core.ai.parse": CapabilitySpec<{ text: string; locale_hint?: string }, AiParse>;
+  "core.ai.purchase.read": CapabilitySpec<
+    { image: string },
+    {
+      supplier: string | null;
+      currency: "toman" | "rial" | null;
+      lines: { name: string; qty: string; price: string | null }[];
+    }
+  >;
   "core.ai.draft.list": CapabilitySpec<
     { state?: "open" | "confirmed" | "discarded" | "any" },
     { drafts: AiDraftRow[] }

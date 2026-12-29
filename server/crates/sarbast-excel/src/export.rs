@@ -368,7 +368,12 @@ pub async fn run(ctx: &Ctx, input: &Value) -> Result<Value> {
     let mut skipped: Vec<Value> = Vec::new();
     let mut total_rows = 0usize;
 
+    // A shop gets no gold workbooks, empty or not.
+    let shop = sarbast_posting::modules::edition_profile(ctx).await? == "inventory";
     for entry in profile::PROFILE {
+        if shop && entry.app == "gold" {
+            continue;
+        }
         let key = format!("{}.{}", entry.app, entry.model);
         if !only.is_empty() && !only.contains(&key) {
             continue;

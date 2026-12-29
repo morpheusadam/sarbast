@@ -75,11 +75,15 @@ impl AnthropicProvider {
         for m in &req.messages {
             match m.role {
                 Role::System => system.push(m.content.clone()),
-                Role::User => Self::push(
-                    &mut messages,
-                    "user",
-                    vec![json!({"type": "text", "text": m.content})],
-                ),
+                Role::User => {
+                    let mut blocks = Vec::new();
+                    if let Some(i) = &m.image {
+                        blocks.push(json!({"type": "image", "source": {
+                            "type": "base64", "media_type": i.mime, "data": i.base64}}));
+                    }
+                    blocks.push(json!({"type": "text", "text": m.content}));
+                    Self::push(&mut messages, "user", blocks);
+                }
                 Role::Assistant => {
                     let mut blocks = Vec::new();
                     if !m.content.trim().is_empty() {

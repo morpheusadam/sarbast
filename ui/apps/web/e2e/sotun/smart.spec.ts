@@ -1,0 +1,157 @@
+import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
+
+/** The quick ways in of a shop, on the real server: a sentence, a question, a bank message, the counter. */
+const HEADERS = { "x-sotun": "1", "content-type": "application/json" };
+
+async function openShop(page: Page, api: APIRequestContext, baseURL: string | undefined) {
+  const tag = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const signup = await api.post("/api/v1/auth/signup", {
+    headers: HEADERS,
+    data: { email: `smart-${tag}@example.test`, password: `Pw-${tag}-smart`, display_name: "Shop Owner" },
+  });
+  expect(signup.ok(), await signup.text()).toBe(true);
+  const slug = `smart-${tag}`;
+  expect((await api.post("/api/v1/tenants", { headers: HEADERS, data: { slug, name: slug } })).ok()).toBe(true);
+  const cap = async <T = { id: string }>(id: string, data: unknown): Promise<T> => {
+    const r = await api.post(`/api/v1/t/${slug}/cap/${id}`, { headers: HEADERS, data });
+    expect(r.ok(), `${id}: ${await r.text()}`).toBe(true);
+    return (await r.json()) as T;
+  };
+  await cap("sb_setup.setup.complete", {
+    company: { name: slug, city: "Tehran" },
+    profile: {
+      preset: "iran",
+      currency: "IRT",
+      calendar: "jalali",
+      weight_unit: "gram",
+      mithqal_grams: "4.608",
+      rounding_minor: "1",
+      tax_rate_pct: "0",
+    },
+    edition_profile: "inventory",
+  });
+  await page.context().addCookies((await api.storageState()).cookies);
+  await page.goto(baseURL ?? "/");
+  await page.evaluate((s) => {
+    localStorage.setItem("sarbast.sotun.workspace", s);
+    localStorage.setItem("sarbast.locale", "fa");
+  }, slug);
+  return cap;
+}
+
+test("a shop records by sentence, bank message and counter, and asks in plain words", async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(240_000);
+  const cap = await openShop(page, request, baseURL);
+  const pot = await cap("sb_stock.item.create", {
+    name: "قابلمه",
+    code: "P1",
+    category: "",
+    unit: "piece",
+    price_minor: "500000",
+    cost_minor: "400000",
+    reorder_level: "0",
+    barcode: "626000000001",
+    opening_qty: "20",
+  });
+  const ahmadi = await cap("sb_party.party.create", { name: "احمدی", kind: "customer" });
+
+  // one sentence fills the sale
+  await page.goto("/smart");
+  await page.getByTestId("smart-text").fill("۳ تا قابلمه به احمدی فروختم");
+  await page.getByTestId("smart-go").click();
+  await expect(page).toHaveURL(/\/sales\/new\?quick=/);
+  await expect(page.getByTestId("line-0-qty")).toHaveValue(/3|۳/);
+  await page.getByTestId("invoice-save").click();
+  await expect(page).not.toHaveURL(/quick=/);
+
+  // a bank message becomes a receipt after one tap
+  await page.goto("/smart");
+  await page.getByTestId("smart-text").fill("بانک ملت\nواریز:1,500,000\nمانده:9,000,000 ریال\n05/10/07-10:20");
+  await page.getByTestId("smart-go").click();
+  await expect(page.getByTestId("smart-money")).toBeVisible();
+
+  // an expense by sentence is recorded
+  await page.goto("/smart");
+  await page.getByTestId("smart-text").fill("۵۰۰ هزار تومن اجاره دادم");
+  await page.getByTestId("smart-go").click();
+  await page.getByTestId("smart-record").click();
+  await expect(page.getByTestId("smart-money")).toHaveCount(0);
+
+  // the counter sells with the keyboard only
+  await page.goto("/counter");
+  await page.getByTestId("counter-search").fill("626000000001");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("counter-qty-0")).toBeVisible();
+  await page.keyboard.press("F9");
+  await expect(page.getByTestId("counter-qty-0")).toHaveCount(0);
+
+  // the books answer in plain words
+  await page.goto("/smart");
+  await page.getByTestId("smart-text").fill("از قابلمه چند تا مونده؟");
+  await page.getByTestId("smart-go").click();
+  await expect(page.getByTestId("smart-answer")).toHaveAttribute("data-key", "item_stock");
+  await expect(page.getByTestId("smart-answer")).toContainText("۱۶");
+
+  // two identical sales in a day are worth a look, and can be dismissed
+  for (let i = 0; i < 2; i += 1)
+    await cap("sb_trade.invoice.save", {
+      kind: "sale",
+      party_id: ahmadi.id,
+      post: true,
+      lines: [{ item_id: pot.id, qty: "1", unit_price_minor: "500000" }],
+    });
+  const inbox = await cap<{ id: string }[]>("sb_setup.inbox.list", {});
+  const odd = inbox.find((i) => i.id.startsWith("odd:double_invoice"));
+  expect(odd).toBeTruthy();
+  await page.goto("/inbox");
+  await expect(page.getByText("دوبار وارد نشده", { exact: false }).first()).toBeVisible();
+  await cap("sb_setup.inbox.resolve", { id: odd?.id, decision: "rejected" });
+  const after = await cap<{ id: string; status?: string }[]>("sb_setup.inbox.list", {});
+  expect(after.find((i) => i.id === odd?.id && i.status === "open")).toBeFalsy();
+});
+
+test("instalments, payment terminal and customer club work for a shop", async ({ page, request, baseURL }) => {
+  test.setTimeout(240_000);
+  const cap = await openShop(page, request, baseURL);
+  const item = await cap("sb_stock.item.create", {
+    name: "فرش",
+    code: "F1",
+    category: "",
+    unit: "piece",
+    price_minor: "3000000",
+    cost_minor: "2000000",
+    reorder_level: "0",
+    barcode: "",
+    opening_qty: "5",
+  });
+  const party = await cap("sb_party.party.create", { name: "رضایی", kind: "customer" });
+  const sale = await cap("sb_trade.invoice.save", {
+    kind: "sale",
+    party_id: party.id,
+    post: true,
+    lines: [{ item_id: item.id, qty: "1", unit_price_minor: "3000000" }],
+  });
+  await cap("sb_money.instalment.create", { invoice_id: sale.id, count: 3 });
+  await page.goto("/instalments");
+  await expect(page.getByText("رضایی").first()).toBeVisible();
+
+  const tills = await cap<{ id: string; kind: string }[]>("sb_money.account.list", {});
+  const provider = await cap("sb_money.paylink.provider_save", {
+    code: "desk",
+    label: "کارت‌خوان فروشگاه",
+    kind: "pos",
+    adapter: "manual",
+    cash_account_id: tills.find((a) => a.kind === "cash")?.id,
+  });
+  await cap("sb_money.paylink.start", { provider_id: provider.id, party_id: party.id, amount_minor: "1000000" });
+  await page.goto("/pos");
+  await expect(page.getByText("کارت‌خوان فروشگاه").first()).toBeVisible();
+
+  await cap("sb_party.club.add_points", { id: party.id, points: 10 });
+  await page.goto("/club");
+  await expect(page.getByText("رضایی").first()).toBeVisible();
+});

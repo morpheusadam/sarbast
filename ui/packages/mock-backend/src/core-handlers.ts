@@ -33,6 +33,7 @@ import { shopStockHandlers, stockMovement } from "./shop-stock-mock";
 import { portalHandlers } from "./portal-mock";
 import { itemExtras, openItem, stockHandlers } from "./stock-mock";
 import { inUnits } from "./shop-mock";
+import { shopAnswer } from "./smart-mock";
 import { type Store, editionOf, nextNumber, today } from "./store";
 import { addDays, big, foldName, iqd, iso, monthStart } from "./util";
 
@@ -4063,7 +4064,11 @@ export function coreHandlers(store: Store): CoreHandlers {
           date: d.date,
         }),
     }),
+    // The mock has no model: the form opens beside the photo, as without a key.
+    "core.ai.purchase.read": () => fail("assistant.no_provider"),
     "core.assistant.ask": ({ question }): Out<"core.assistant.ask"> => {
+      const shop = editionOf(store) === "inventory" ? shopAnswer(store, question) : null;
+      if (shop) return shop;
       const q = question.toLowerCase();
       const t = today(store);
       const sales = postedSales(store, t, t);
@@ -4078,7 +4083,7 @@ export function coreHandlers(store: Store): CoreHandlers {
         const top = [...store.parties].sort((a, b) => (big(b.balance) > big(a.balance) ? 1 : -1))[0];
         return {
           key: "top_debtor",
-          params: { party: top?.name ?? "", amount: top?.balance.minor ?? "0" },
+          params: { name: top?.name ?? "", amount: top?.balance.minor ?? "0" },
           link: top ? `/contacts/${top.id}` : null,
         };
       }

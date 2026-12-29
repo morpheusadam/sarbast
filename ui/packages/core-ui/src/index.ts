@@ -45,6 +45,8 @@ import {
   UserPlus,
   Users,
   Wallet,
+  ShoppingBasket,
+  Wand2,
 } from "lucide-react";
 import { AccountsScreen } from "./screens/accounting";
 import { MessagesScreen } from "./screens/messages";
@@ -99,6 +101,10 @@ import { PrintScreen } from "./screens/print";
 import { ReportsHubScreen, ReportViewScreen } from "./screens/reports";
 import { SettingsScreen } from "./screens/settings";
 import { AssistantScreen } from "./assistant/ai-panel";
+import { CounterScreen } from "./smart/counter";
+import { ShopImportScreen } from "./smart/shop-import";
+import { SmartBoxScreen } from "./smart/smart-box";
+import { SmartLayer } from "./smart/smart-layer";
 import { DeveloperScreen } from "./screens/developer";
 import { AuditScreen, HelpScreen, ImportScreen } from "./screens/system";
 import { generalProfile } from "./profile/general";
@@ -173,10 +179,13 @@ const nav: NavItem[] = [
   ...navIn(system, [
     { id: "settings", path: "/settings", icon: Settings, order: 90 },
     { id: "audit", path: "/audit", icon: FileClock, order: 91, advancedOnly: true },
+    { id: "shop-import", path: "/shop-import", icon: Upload, order: 91, advancedOnly: true },
     { id: "import", path: "/import", icon: Upload, order: 92, advancedOnly: true },
     { id: "import-wizard", path: "/import-wizard", icon: Upload, order: 93, advancedOnly: true },
     { id: "developer", path: "/developer", icon: Code2, order: 92.5, advancedOnly: true },
     { id: "assistant", path: "/assistant", icon: Sparkles, order: 92.7 },
+    { id: "smart", path: "/smart", icon: Wand2, order: 1.5 },
+    { id: "counter", path: "/counter", icon: ShoppingBasket, order: 4.5 },
     { id: "help", path: "/help", icon: LifeBuoy, order: 93 },
   ]),
 ];
@@ -245,9 +254,12 @@ const routes: ModuleRoute[] = [
   { path: "/settings", component: SettingsScreen, titleKey: "core.nav.settings" },
   { path: "/settings/$section", component: SettingsScreen, titleKey: "core.nav.settings" },
   { path: "/audit", component: AuditScreen, titleKey: "core.nav.audit" },
+  { path: "/shop-import", component: ShopImportScreen, titleKey: "core.shop_import.title" },
   { path: "/import", component: ImportScreen, titleKey: "core.nav.import" },
   { path: "/developer", component: DeveloperScreen, titleKey: "core.nav.developer" },
   { path: "/assistant", component: AssistantScreen, titleKey: "core.nav.assistant" },
+  { path: "/smart", component: SmartBoxScreen, titleKey: "core.smart.title" },
+  { path: "/counter", component: CounterScreen, titleKey: "core.counter.title" },
   { path: "/help", component: HelpScreen, titleKey: "core.nav.help" },
   { path: "/setup", component: SetupScreen, titleKey: "core.setup.title", layout: "bare" },
   { path: "/lock", component: LockScreen, titleKey: "core.lock.title", layout: "bare" },
@@ -298,6 +310,8 @@ const reports: ModuleReport[] = [
 ];
 
 const commands: ModuleCommand[] = [
+  { id: "smart", labelKey: "core.smart.title", path: "/smart", icon: Wand2 },
+  { id: "counter", labelKey: "core.counter.title", path: "/counter", icon: ShoppingBasket },
   { id: "new-sale", labelKey: "core.action.new_sale", path: "/sales/new", icon: ShoppingCart, quick: true },
   { id: "new-purchase", labelKey: "core.action.new_purchase", path: "/purchases/new", icon: ShoppingBag, quick: true },
   {
@@ -358,6 +372,7 @@ const commands: ModuleCommand[] = [
 /** Edition 1, general accounting: always on. */
 export const coreModule: UiModule = {
   id: "core",
+  overlay: SmartLayer,
   useMetalPrice,
   labelKey: "core.module.name",
   descriptionKey: "core.module.description",

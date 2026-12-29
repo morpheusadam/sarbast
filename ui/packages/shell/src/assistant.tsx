@@ -10,10 +10,11 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@sarbast/ui-kit";
+import { useModules } from "@sarbast/sdk";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowRight, SendHorizontal, Sparkles } from "lucide-react";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useOverlay } from "./overlays";
 
 interface Turn {
@@ -39,6 +40,13 @@ export function AssistantSheet() {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const nextId = useRef(0);
+  // The shop edition asks in its smart box, which also records what is typed there.
+  const shop = useModules().profile?.id === "inventory";
+  useEffect(() => {
+    if (!shop || !open) return;
+    close();
+    void navigate({ to: "/smart" });
+  }, [shop, open, close, navigate]);
   const unit = hello.data?.sample_amount.unit ?? baseUnit();
 
   const ask = async (question: string) => {
@@ -62,8 +70,10 @@ export function AssistantSheet() {
     const key = `core.assistant.answer.${answer.key}`;
     const params: Record<string, string> = {};
     for (const [name, value] of Object.entries(answer.params)) {
-      params[name] =
-        name === "amount" ? fmt.money({ unit, minor: value }) : name === "count" ? fmt.number(value) : value;
+      const period = `core.smart.period.${value}`;
+      if (["amount", "income", "cost"].includes(name)) params[name] = fmt.money({ unit, minor: value });
+      else if (name === "count") params[name] = fmt.number(value);
+      else params[name] = name === "period" && isMessageKey(period) ? t(period) : value;
     }
     return isMessageKey(key) ? t(key, params) : t("core.assistant.answer.unknown");
   };
@@ -73,6 +83,7 @@ export function AssistantSheet() {
     void ask(text);
   };
 
+  if (shop) return null;
   return (
     <Sheet open={open} onOpenChange={(next) => (next ? undefined : close())}>
       <SheetContent

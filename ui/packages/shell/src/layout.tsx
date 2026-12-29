@@ -199,6 +199,7 @@ export function ShellLayout() {
   const base = (currencies.data ?? []).find((c) => c.base)?.code;
   if (base) setBaseUnit(base);
   useWorkspaceModules();
+  const modules = useModules();
   const t = useT();
   const formFactor = useFormFactor();
   const railExpanded = usePrefs((s) => s.railExpanded);
@@ -220,6 +221,7 @@ export function ShellLayout() {
     <>
       <CommandPalette />
       <AssistantSheet />
+      {modules.all.map((m) => (m.overlay ? <m.overlay key={m.id} /> : null))}
       <HelpSheet />
       <CalculatorSheet />
       <ReferencePane />
