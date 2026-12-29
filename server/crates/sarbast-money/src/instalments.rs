@@ -558,6 +558,45 @@ pub async fn cancel(ctx: &Ctx, input: &Value) -> Result<Value> {
     Ok(json!({ "ok": true }))
 }
 
+/// The plans of one invoice that were not cancelled.
+async fn standing_plans(ctx: &Ctx, invoice: Uuid) -> Result<Vec<Record>> {
+    let mut plans = st::list_all(
+        ctx,
+        APP,
+        "instalment_plan",
+        Some(json!({ "invoice": invoice.to_string() })),
+        &[],
+    )
+    .await?;
+    plans.retain(|p| st::str_of(p, "state") != Some("void"));
+    Ok(plans)
+}
+
+/// The invoice is voided: its plans end with it, so nothing on them is due or reminded any more.
+/// The rows stay, marked void.
+pub async fn end_plans(ctx: &Ctx, invoice: Uuid) -> Result<()> {
+    for p in standing_plans(ctx, invoice).await? {
+        let id = st::id_of(&p)?;
+        for l in lines_of(ctx, id).await? {
+            if st::str_of(&l, "state") == Some("open") {
+                set_state(ctx, &INSTALMENT, st::id_of(&l)?, json!({ "state": "void" })).await?;
+            }
+        }
+        set_state(ctx, &INSTALMENT_PLAN, id, json!({ "state": "void" })).await?;
+    }
+    Ok(())
+}
+
+/// The invoice is replaced by a corrected one: a plan already received in full goes with its
+/// receipts, so that voiding one of them later reopens a line of the invoice that exists.
+pub async fn move_plans(ctx: &Ctx, from: Uuid, to: Uuid, number: &str) -> Result<()> {
+    for p in standing_plans(ctx, from).await? {
+        let patch = json!({ "invoice": to.to_string(), "invoice_number": number });
+        set_state(ctx, &INSTALMENT_PLAN, st::id_of(&p)?, patch).await?;
+    }
+    Ok(())
+}
+
 /// `sb_money.instalment.list`: plans, newest first, with their lines as of `date`.
 pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
     let on = in_date(ctx, input, "date").await?;

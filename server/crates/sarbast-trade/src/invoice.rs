@@ -1936,7 +1936,9 @@ pub(crate) async fn void_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
             let mut inv = inv.clone();
             if input.get("with_payments").and_then(Value::as_bool) == Some(true) {
                 let paid = json!({ "invoice": id.to_string(), "state": "posted" });
-                let paid = records::list(ctx, &records::PAYMENT, Some(paid), &["date"]).await?;
+                let mut paid = records::list(ctx, &records::PAYMENT, Some(paid), &[]).await?;
+                // newest first: the receipt that completed an instalment goes before its parts
+                paid.sort_by_key(|p| std::cmp::Reverse(st::id_of(p).ok()));
                 if !paid.is_empty() {
                     sarbast_posting::shop_roles::require_money(ctx, "sb_money.payment.void")
                         .await?;
@@ -2007,6 +2009,10 @@ pub(crate) async fn void_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
             }
         }
         _ => return Err(bad("")),
+    }
+    // an edit refuses a running plan and takes a finished one along to the new version
+    if input.get("editing").and_then(Value::as_bool) != Some(true) {
+        sarbast_money::instalments::end_plans(ctx, id).await?;
     }
     records::modify(ctx, &INVOICE, id, |_| st::rec(json!({ "state": "void" }))).await?;
     if state != "draft"

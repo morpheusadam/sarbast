@@ -757,6 +757,8 @@ async fn a_dollar_quotation_is_sold_at_the_rate_of_the_sale_day() {
     let bought = s.get(&kept["id"]).await;
     assert_eq!(bought["total"]["minor"], "15950");
     assert_eq!(bought["extra"]["base_minor"], "1450");
-    assert_eq!(s.bal("inventory").await, stock + 15950);
+    // the average in whole money rounds up here: the shelf is worth 50 more than was paid, and
+    // the account follows the shelf
+    assert_eq!(s.bal("inventory").await, stock + 15950 + 50);
     s.books_balance().await;
 }

@@ -174,21 +174,27 @@ fn rounded(v: Decimal) -> i128 {
         .unwrap_or(0)
 }
 
+/// What the books hold beyond the shelf after a move took the stock from `(have, avg)` to
+/// `(left, new)` and the inventory account moved by `booked` (negative for goods going out). A
+/// whole-number average cannot carry it, so the caller books it between cost of goods and inventory.
+fn residue(have: Decimal, avg: i128, booked: i128, left: Decimal, new: i128) -> i128 {
+    value_of(have, avg) + booked - value_of(left, new)
+}
+
 /// The cost after `qty` units worth `unit_cost` each leave an item with `have` on hand at `avg`,
-/// and the value the books still hold that no cost per unit can express (then `avg` stays).
+/// and the value the books still hold that this cost cannot express.
 fn without(have: Decimal, avg: i128, qty: Decimal, unit_cost: i128) -> (i128, i128) {
     let left = have - qty;
     let pool = have * whole(avg) - qty * whole(unit_cost);
     let fits = !left.is_zero()
         && (pool.is_zero() && left > Decimal::ZERO
             || !pool.is_zero() && pool.is_sign_negative() == left.is_sign_negative());
-    match fits
+    let new = fits
         .then(|| div_round_decimal(pool, left, 0, Mode::HalfUp))
         .flatten()
-    {
-        Some(new) => (rounded(new), 0),
-        None => (avg, rounded(pool - left * whole(avg))),
-    }
+        .map_or(avg, rounded);
+    let out = -value_of(qty, unit_cost);
+    (new, residue(have, avg, out, left, new))
 }
 
 async fn set_cost(ctx: &Ctx, item: Uuid, cost: i128) -> Result<()> {
@@ -250,14 +256,14 @@ pub async fn receive(ctx: &Ctx, m: &Move<'_>) -> Result<Moved> {
     let r = write(ctx, m, "in", m.unit_cost_minor).await?;
     // nothing (or less than nothing) on the shelf: the new cost is the cost of what is there, and
     // units already sold short are now worth what they really cost
-    let (new, rest) = if before <= Decimal::ZERO {
-        let short = rounded(before * (whole(old) - whole(m.unit_cost_minor)));
-        (m.unit_cost_minor, short)
+    let new = if before <= Decimal::ZERO {
+        m.unit_cost_minor
     } else {
         let total = before * whole(old) + m.qty * whole(m.unit_cost_minor);
-        let new = div_round_decimal(total, before + m.qty, 0, Mode::HalfUp);
-        (new.map_or(old, rounded), 0)
+        div_round_decimal(total, before + m.qty, 0, Mode::HalfUp).map_or(old, rounded)
     };
+    let came = value_of(m.qty, m.unit_cost_minor);
+    let rest = residue(before, old, came, before + m.qty, new);
     set_cost(ctx, m.item, new).await?;
     true_up(ctx, m, rest).await?;
     Ok(moved(r))
@@ -320,7 +326,14 @@ pub async fn issue_again(
         return Err(short_stock(&item, have, m.qty));
     }
     if covered <= Decimal::ZERO {
-        return Ok(moved(write(ctx, m, "out", cost).await?));
+        let r = write(ctx, m, "out", cost).await?;
+        // a weighed quantity rounds its value, so what left and what stays may not add up
+        if !m.qty.is_integer() {
+            let all = on_hand(ctx, m.item).await? + m.qty;
+            let out = -value_of(m.qty, cost);
+            true_up(ctx, m, residue(all, cost, out, all - m.qty, cost)).await?;
+        }
+        return Ok(moved(r));
     }
     let all = on_hand(ctx, m.item).await?;
     // taking the covered units out gives the average as it was before they came back

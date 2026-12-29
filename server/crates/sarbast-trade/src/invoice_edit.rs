@@ -198,6 +198,9 @@ impl Edit {
             }))
         })
         .await?;
+        let new = records::get(ctx, &INVOICE, id).await?;
+        let number = st::str_of(&new, "number").unwrap_or("");
+        sarbast_money::instalments::move_plans(ctx, self.id, id, number).await?;
         let mut moved: i128 = 0;
         for p in &self.paid {
             moved += match st::minor_of(p, "settled_minor") {
