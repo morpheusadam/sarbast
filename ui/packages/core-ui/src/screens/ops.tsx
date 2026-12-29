@@ -50,7 +50,6 @@ import {
   LockOpen,
   MoreHorizontal,
   Unlink,
-  X,
 } from "lucide-react";
 import { useState } from "react";
 import {
@@ -112,16 +111,6 @@ function ChequeRegister() {
   const { view } = useSearch({ strict: false }) as { view?: string };
   const [averaging, setAveraging] = useState(view === "average");
   const goNew = useNavigate();
-  // a link from the home asks for one side's open cheques by when they fall due
-  const { dir, due } = useSearch({ strict: false }) as { dir?: string; due?: string };
-  const dueNow = (c: Cheque) =>
-    due === "overdue"
-      ? c.due_date < todayIso()
-      : due === "today"
-        ? c.due_date === todayIso()
-        : c.due_date > todayIso() && c.due_date <= soon;
-  const listed =
-    dir || due ? rows.filter((c) => open(c) && (!dir || c.direction === dir) && (!due || dueNow(c))) : rows;
 
   const columns: DataColumn<Cheque>[] = [
     {
@@ -299,25 +288,12 @@ function ChequeRegister() {
             value={fmt.number(String(rows.filter((c) => open(c) && c.due_date <= soon).length))}
           />
         </div>
-        {dir || due ? (
-          <Button
-            variant="secondary"
-            size="sm"
-            className="self-start"
-            data-testid="cheque-filter"
-            onClick={() => goNew({ to: "/cheques", search: {}, replace: true })}
-          >
-            {dir ? t(`core.cheque.dir.${dir}` as never) : null}
-            {due ? <span>{t(`core.shophome.due_${due}` as never)}</span> : null}
-            <X aria-hidden />
-          </Button>
-        ) : null}
         <DataTable
           viewKey="ops"
           testId="cheque-table"
           caption={t("core.cheque.title")}
           columns={columns}
-          rows={listed}
+          rows={rows}
           rowId={(r) => r.id}
           searchText={(r) => `${r.number} ${r.party_name} ${r.bank}`}
           filters={[
