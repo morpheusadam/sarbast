@@ -32,5 +32,6 @@ test("a journal entry is kept as a draft, then deleted", async ({ page }) => {
   const drafts = page.getByTestId("journal-drafts");
   await expect(drafts).toContainText("اصلاح آخر ماه");
   await drafts.getByTestId("journal-draft-delete").click();
+  await page.getByTestId("ask-delete").locator('button[type="submit"]').click();
   await expect(drafts).toHaveCount(0);
 });

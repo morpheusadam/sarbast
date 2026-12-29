@@ -199,7 +199,7 @@ export function moneyHandlers(store: Store, core: Core, fail: Fail) {
         rows: found.slice(from, from + (q.limit ?? 50)),
         count: found.length,
         total: sum(found),
-        categories: [...new Set(period.map((e) => e.category_id))].map((id) => {
+        categories: [...new Set(period.map((e) => e.category_id))].filter(Boolean).map((id) => {
           const list = period.filter((e) => e.category_id === id);
           return { id, name: list[0]?.account_name ?? "", count: list.length, total: sum(list) };
         }),
