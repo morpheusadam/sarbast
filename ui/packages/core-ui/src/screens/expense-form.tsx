@@ -161,7 +161,11 @@ export function ExpenseForm({
       <FormDialog
         open
         onOpenChange={(o) => !o && onClose()}
-        title={seed?.correct ? t("core.money.correct_title", { number: seed.row.number }) : t(cost ? "core.expense.shop.new" : "core.expense.shop.new_income")}
+        title={
+          seed?.correct
+            ? t("core.money.correct_title", { number: seed.row.number })
+            : t(cost ? "core.expense.shop.new" : "core.expense.shop.new_income")
+        }
         submitLabel={t("core.common.save")}
         pending={save.isPending || addAccount.isPending || (!!category && !chosen)}
         onSubmit={submit}
@@ -189,7 +193,7 @@ export function ExpenseForm({
                 variant={on ? "secondary" : "outline"}
                 aria-pressed={on}
                 // before the list is here a chip would open a second "rent" instead of picking it
-disabled={!accounts.data || addAccount.isPending}
+                disabled={!accounts.data || addAccount.isPending}
                 onClick={() => make(name)}
                 data-testid={`expense-common-${k}`}
               >
@@ -211,7 +215,12 @@ disabled={!accounts.data || addAccount.isPending}
               autoFocus
               testId="expense-category-name"
             />
-            <Button type="button" variant="outline" disabled={!accounts.data || !adding.trim()} onClick={() => make(adding)}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!accounts.data || !adding.trim()}
+              onClick={() => make(adding)}
+            >
               {t("core.expense.shop.add_category")}
             </Button>
           </div>
@@ -245,7 +254,14 @@ disabled={!accounts.data || addAccount.isPending}
         />
         {foreign ? (
           <>
-            <FxRateBlock unit={unit} date={isoDate(date)} amount={amount} value={fx} onChange={setFx} defaultLive={saved?.rate ? false : undefined} />
+            <FxRateBlock
+              unit={unit}
+              date={isoDate(date)}
+              amount={amount}
+              value={fx}
+              onChange={setFx}
+              defaultLive={saved?.rate ? false : undefined}
+            />
             {rateProblem ? (
               <p role="alert" className="text-small text-destructive">
                 {t("core.error.money.rate_missing")}
@@ -287,12 +303,12 @@ disabled={!accounts.data || addAccount.isPending}
           <DateBox value={date} onChange={setDate} />
         </label>
         <TextField label={t("core.expense.shop.note")} value={note} onChange={setNote} testId="expense-note" />
-{cost ? (
-        <label className="flex min-h-touch items-center gap-2 text-small">
-          <Checkbox checked={repeat} onCheckedChange={(on) => setRepeat(on === true)} data-testid="expense-repeat" />
-          {t("core.expense.shop.repeat")}
-        </label>
-) : null}
+        {cost ? (
+          <label className="flex min-h-touch items-center gap-2 text-small">
+            <Checkbox checked={repeat} onCheckedChange={(on) => setRepeat(on === true)} data-testid="expense-repeat" />
+            {t("core.expense.shop.repeat")}
+          </label>
+        ) : null}
         <p className="text-caption text-muted-foreground">{t("core.expense.shop.photo_after")}</p>
         {error ? (
           <p role="alert" className="text-small text-destructive">
