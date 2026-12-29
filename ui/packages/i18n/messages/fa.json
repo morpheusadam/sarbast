@@ -5859,7 +5859,7 @@
   "core.sms.auto.insert": "افزودن به متن",
   "core.sms.auto.preview": "چیزی که مشتری می‌بیند",
   "core.sms.auto.pattern": "کد الگو (اختیاری)",
-  "core.sms.auto.pattern_hint": "اگر پنل فقط الگوی تأییدشده می‌فرستد، کدی که داده را بنویسید.",
+  "core.sms.auto.pattern_hint": "کد الگویی که پنل تأیید کرده را بنویسید. آن‌وقت مشتری متن همان الگو را می‌گیرد، نه متن بالا. برای فرستادن متن بالا خالی بگذارید.",
   "core.sms.word.name": "نام",
   "core.sms.word.shop": "فروشگاه",
   "core.sms.word.amount": "مبلغ",
@@ -5906,5 +5906,9 @@
   "core.sms.delete.title": "حذف شود؟",
   "core.sms.delete.hint": "«{name}» حذف می‌شود.",
   "core.sms.delete.yes": "حذف",
-  "core.sms.instalment_queued": "{sent} یادآوری در صفحهٔ پیامک‌ها گذاشته شد. قبلاً بوده: {already}. بدون شماره: {no_phone}."
+  "core.sms.instalment_queued": "{sent} یادآوری در صفحهٔ پیامک‌ها گذاشته شد. قبلاً بوده: {already}. بدون شماره: {no_phone}.",
+  "core.sms.auto.pattern_vars": "در الگوی پنل، برای مقدارها این نام‌ها را بگذارید:",
+  "core.sms.auto.pattern_order": "در الگوی پنل، مقدارها به همان ترتیبی پر می‌شوند که کلمه‌هایشان در متن بالا آمده است.",
+  "core.sms.shop.no_texts": "پیامک نفرست",
+  "core.error.party.sms_opted_out": "این شخص خواسته پیامکی برایش فرستاده نشود."
 }

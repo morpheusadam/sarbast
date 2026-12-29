@@ -448,6 +448,18 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
+            CapabilityDescriptor::query(
+                "sb_party.sms.opt_state",
+                "Messages to a contact stopped",
+                strict(&["party_id"]),
+            )
+            .describe("Whether this contact gets no messages."),
+            handler(
+                |ctx: Ctx, input: Value| async move { sms_events::opt_state(&ctx, input).await },
+            ),
+        );
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_party.sms.opt_out",
                 "Stop messages to a contact",

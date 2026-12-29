@@ -39,7 +39,7 @@ export function SmsSection() {
         <p className="text-small text-muted-foreground">{t("core.sms.auto.hint")}</p>
         <ul>
           {events.data?.map((e) => (
-            <EventRow key={e.key} event={e} />
+            <EventRow key={e.key} event={e} provider={config.data?.provider} />
           ))}
         </ul>
       </Panel>
@@ -187,7 +187,36 @@ function PanelAccount({ saved }: { saved: SmsConfig }) {
   );
 }
 
-function EventRow({ event }: { event: SmsEvent }) {
+/** What each panel calls the values, so the pattern written there matches what is sent. */
+const SLOTS: Partial<Record<SmsProviderCode, Record<(typeof WORDS)[number], string>>> = {
+  kavenegar: { name: "token10", shop: "token20", amount: "token", number: "token2", date: "token3" },
+  ippanel: { name: "name", shop: "shop", amount: "amount", number: "number", date: "date" },
+  smsir: { name: "NAME", shop: "SHOP", amount: "AMOUNT", number: "NUMBER", date: "DATE" },
+};
+
+function PatternValues({ provider }: { provider?: SmsProviderCode }) {
+  const t = useT();
+  const slots = provider ? SLOTS[provider] : undefined;
+  if (!slots) return <p className="text-small text-muted-foreground">{t("core.sms.auto.pattern_order")}</p>;
+  return (
+    <div className="flex flex-col gap-1 text-small text-muted-foreground" data-testid="sms-pattern-values">
+      <span>{t("core.sms.auto.pattern_vars")}</span>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1">
+        {WORDS.map((w) => (
+          <li key={w}>
+            <bdi dir="ltr" className="font-medium text-foreground">
+              {slots[w]}
+            </bdi>
+            {" = "}
+            {t(`core.sms.word.${w}`)}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function EventRow({ event, provider }: { event: SmsEvent; provider?: SmsProviderCode }) {
   const t = useT();
   const toast = useToast();
   const fail = useFail();
@@ -250,6 +279,7 @@ function EventRow({ event }: { event: SmsEvent }) {
             onChange={setPattern}
             dir="ltr"
           />
+          <PatternValues provider={provider} />
           <Button className="self-start" disabled={save.isPending} onClick={() => store(event.on)}>
             {t("core.common.save")}
           </Button>

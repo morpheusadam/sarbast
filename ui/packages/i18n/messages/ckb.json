@@ -5859,7 +5859,7 @@
   "core.sms.auto.insert": "زیادکردن بۆ دەق",
   "core.sms.auto.preview": "ئەوەی کڕیار دەیبینێت",
   "core.sms.auto.pattern": "کۆدی پاتێرن (ئارەزوومەندانە)",
-  "core.sms.auto.pattern_hint": "ئەگەر پانێڵەکەت تەنها پاتێرنی پەسەندکراو دەنێرێت، کۆدەکەی بنووسە.",
+  "core.sms.auto.pattern_hint": "کۆدی ئەو قاڵبە بنووسە کە پانێڵەکە پەسەندی کردووە. ئەوکات کڕیار دەقی قاڵبەکە وەردەگرێت، نەک دەقی سەرەوە. بۆ ناردنی دەقی سەرەوە بەتاڵی بهێڵە.",
   "core.sms.word.name": "ناو",
   "core.sms.word.shop": "دوکان",
   "core.sms.word.amount": "بڕ",
@@ -5906,5 +5906,9 @@
   "core.sms.delete.title": "بسڕدرێتەوە؟",
   "core.sms.delete.hint": "«{name}» دەسڕدرێتەوە.",
   "core.sms.delete.yes": "سڕینەوە",
-  "core.sms.instalment_queued": "{sent} بیرخستنەوە خرایە پەڕەی نامەکان. پێشتر هەبوو: {already}. بێ ژمارە: {no_phone}."
+  "core.sms.instalment_queued": "{sent} بیرخستنەوە خرایە پەڕەی نامەکان. پێشتر هەبوو: {already}. بێ ژمارە: {no_phone}.",
+  "core.sms.auto.pattern_vars": "لە قاڵبی پانێڵەکەدا بۆ بەهاکان ئەم ناوانە دابنێ:",
+  "core.sms.auto.pattern_order": "لە قاڵبی پانێڵەکەدا بەهاکان بەو ڕیزبەندییە پڕدەکرێنەوە کە وشەکانیان لە دەقی سەرەوەدا هاتوون.",
+  "core.sms.shop.no_texts": "پەیامی کورت مەنێرە",
+  "core.error.party.sms_opted_out": "ئەم کەسە داوای کردووە هیچ پەیامی بۆ نەنێردرێت."
 }

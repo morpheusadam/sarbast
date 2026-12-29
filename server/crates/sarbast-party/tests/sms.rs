@@ -97,6 +97,26 @@ async fn due_debts_are_written_once_and_sent_only_through_a_panel() {
     )
     .await;
     // two days past due, long past due (never flooded), and paid
+    // what they owe is in the books: money handed to them
+    let till = make(
+        &h,
+        "money",
+        "cash_account",
+        json!({"code": "C1", "name": "Till", "kind": "cash",
+               "unit": books.iqd.to_string(), "account": books.account("cash").to_string()}),
+    )
+    .await;
+    for party in [&good, &refused, &landline, &quiet] {
+        exec(
+            &h,
+            &a,
+            "sb_money.payment.save",
+            json!({"kind": "payment", "party_id": party, "account_id": till,
+                   "date": time::OffsetDateTime::now_utc().date().to_string(),
+                   "amount_minor": "5000"}),
+        )
+        .await;
+    }
     let day = |shift: i64| {
         let d = time::OffsetDateTime::now_utc().date() + time::Duration::days(shift);
         d.to_string()

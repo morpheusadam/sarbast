@@ -5859,7 +5859,7 @@
   "core.sms.auto.insert": "أضف إلى النص",
   "core.sms.auto.preview": "ما يصل الزبون",
   "core.sms.auto.pattern": "رمز النموذج (اختياري)",
-  "core.sms.auto.pattern_hint": "إن كانت لوحتك ترسل النماذج المعتمدة فقط، فاكتب رمزها.",
+  "core.sms.auto.pattern_hint": "اكتب رمز القالب الذي وافقت عليه لوحة الرسائل. عندها يستلم الزبون نص القالب لا النص أعلاه. اتركه فارغا لإرسال النص أعلاه.",
   "core.sms.word.name": "الاسم",
   "core.sms.word.shop": "المتجر",
   "core.sms.word.amount": "المبلغ",
@@ -5906,5 +5906,9 @@
   "core.sms.delete.title": "حذف؟",
   "core.sms.delete.hint": "سيُحذف «{name}».",
   "core.sms.delete.yes": "حذف",
-  "core.sms.instalment_queued": "وُضعت التذكيرات في صفحة الرسائل: {sent}. موجودة سابقًا: {already}. بلا رقم: {no_phone}."
+  "core.sms.instalment_queued": "وُضعت التذكيرات في صفحة الرسائل: {sent}. موجودة سابقًا: {already}. بلا رقم: {no_phone}.",
+  "core.sms.auto.pattern_vars": "استخدم هذه الأسماء للقيم في القالب لدى لوحة الرسائل:",
+  "core.sms.auto.pattern_order": "في قالب لوحة الرسائل تملأ القيم بحسب ترتيب ظهور كلماتها في النص أعلاه.",
+  "core.sms.shop.no_texts": "لا ترسل رسائل نصية",
+  "core.error.party.sms_opted_out": "طلب هذا الشخص عدم إرسال رسائل إليه."
 }

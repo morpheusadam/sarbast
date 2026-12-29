@@ -64,6 +64,7 @@ import { MessageDialog } from "./messages";
 import { AccountHintDialog } from "./party-hint";
 import { PhonebookDialog } from "./phonebook";
 import { CallLog, ClubPoints, profileForm, profileInput, ProfileFields, useProfileFacts } from "./party-profile";
+import { SmsOptOut } from "./sms-optout";
 import { foreignRows, statementUnits } from "./foreign-rows";
 import { StatementTab } from "./statement";
 
@@ -1496,6 +1497,7 @@ export function ContactScreen() {
                   <Panel>
                     <PartyPhoto key={p.id} party={p} />
                     <PartyCard key={`card-${p.id}`} party={p} />
+                    <SmsOptOut key={`sms-${p.id}`} partyId={p.id} />
                     <Facts
                       items={[
                         { label: t("core.contact.code"), value: <bdi dir="ltr">{p.code}</bdi> },

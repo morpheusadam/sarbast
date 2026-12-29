@@ -5859,7 +5859,7 @@
   "core.sms.auto.insert": "Add to the text",
   "core.sms.auto.preview": "What the customer gets",
   "core.sms.auto.pattern": "Pattern code (optional)",
-  "core.sms.auto.pattern_hint": "If your panel only sends approved patterns, write the code it gave you.",
+  "core.sms.auto.pattern_hint": "Write the code of the pattern your panel approved. The customer then receives the pattern's text, not the text above. Leave empty to send the text above.",
   "core.sms.word.name": "name",
   "core.sms.word.shop": "shop",
   "core.sms.word.amount": "amount",
@@ -5906,5 +5906,9 @@
   "core.sms.delete.title": "Delete?",
   "core.sms.delete.hint": "“{name}” will be deleted.",
   "core.sms.delete.yes": "Delete",
-  "core.sms.instalment_queued": "Reminders put in Text messages: {sent}. Already there: {already}. No phone: {no_phone}."
+  "core.sms.instalment_queued": "Reminders put in Text messages: {sent}. Already there: {already}. No phone: {no_phone}.",
+  "core.sms.auto.pattern_vars": "In the pattern at your panel, use these names for the values:",
+  "core.sms.auto.pattern_order": "In the pattern at your panel, the values are filled in the order their words appear in the text above.",
+  "core.sms.shop.no_texts": "Do not send text messages",
+  "core.error.party.sms_opted_out": "This person asked for no messages."
 }

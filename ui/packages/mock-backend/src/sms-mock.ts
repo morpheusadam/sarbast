@@ -148,6 +148,7 @@ export function smsHandlers(store: Store, base: Base, fail: Fail) {
     },
     "core.sms.send": ({ id }: In<"core.sms.send">) => {
       if (!config.ready) fail("sms.not_configured", "provider");
+      if (optedOut.has(find(id).party_id)) fail("party.sms_opted_out", "status");
       const status = find(id).international ? "sent" : "failed";
       changed.set(id, status);
       return { status } as const;
@@ -157,6 +158,7 @@ export function smsHandlers(store: Store, base: Base, fail: Fail) {
       if (!international(phone.replaceAll(" ", ""))) fail("sms.bad_phone", "phone");
       return { status: "sent", error: "", answer: "mock" } as const;
     },
+    "core.sms.opt_state": ({ party_id }: In<"core.sms.opt_state">) => ({ off: optedOut.has(party_id) }),
     "core.sms.opt_out": ({ party_id, off }: In<"core.sms.opt_out">) => {
       if (off) optedOut.add(party_id);
       else optedOut.delete(party_id);
