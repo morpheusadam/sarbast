@@ -730,6 +730,7 @@ function GroupsDialog({ parties, onClose }: { parties: readonly Party[]; onClose
 
 /** The list pane: search, kind and balance filters, one compact row per party. */
 function PartyList({ activeId }: { activeId?: string }) {
+  const full = useSeesCost();
   const t = useT();
   const money = useMoney();
   const navigate = useNavigate();

@@ -6,7 +6,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { baseEquivalent, loadRecent, recentFirst, rememberCurrency } from "./fx-math";
 import { liveRateFiatCodes, useLiveRates } from "./home/live-rates";
 import { useCoreMutation, useCoreQuery, useMoney } from "./lib";
-import { useShop } from "./shop";
 import { toMinor } from "./ui";
 
 /** The rate facts of one foreign document row, frozen on the document when it is saved. */
@@ -224,6 +223,7 @@ export function FxRateBlock({
   // Ticked by default: fetch once per currency while no rate is set yet.
   useEffect(() => {
     // fetchLive sets state only after the awaited request, never synchronously.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (defaultLive && value.rate.trim() === "") void fetchLive();
     return () => {
       // the counter itself is wanted here, not a DOM node
@@ -233,6 +233,7 @@ export function FxRateBlock({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unit]);
   const age = ticked && value.at !== "" ? rateAge(value.at) : null;
+  // eslint-disable-next-line react-hooks/purity
   const staleLive = ticked && value.at !== "" && isStaleMarketRate(value.at, Date.now(), prefs.maxAgeMs);
   const table = quote.data?.rate ?? "";
   const shown = value.rate || table;
