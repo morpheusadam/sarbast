@@ -15,7 +15,6 @@ export const inventoryProfile: EditionProfile = {
   menu: [
     section("overview", "shell.nav.group.overview", [
       route("home", "/"),
-      route("dashboard", "/dashboard"),
       route("inbox", "/inbox"),
       route("smart", "/smart"),
     ]),

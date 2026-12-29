@@ -16,6 +16,7 @@ pub mod exif;
 pub mod inbox;
 mod oddities;
 pub mod settings;
+pub mod shop_dash;
 pub mod system;
 pub mod util;
 
@@ -234,6 +235,19 @@ impl sotun_kernel::Plugin for Plugin {
                 "Today's sales, cash on hand, receivables, recent documents and open tasks.",
             ),
             handler(|ctx: Ctx, _input: Value| async move { desk::home(&ctx).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query(
+                "sb_setup.dashboard.shop",
+                "Shop dashboard",
+                object(&[], &["from", "to", "prev_from", "prev_to", "calendar"]),
+            )
+            .describe(
+                "The shop's home: sales, receipts, cash, profit, today's work and charts for one \
+                 period, limited to what the caller's roles allow.",
+            ),
+            handler(|ctx: Ctx, input: Value| async move { shop_dash::shop(&ctx, &input).await }),
         );
         sarbast_posting::strict::capability(
             r,

@@ -89,6 +89,7 @@ export const adapters: AdapterMap = {
   "core.setup.complete": cap("sb_setup.setup.complete"),
   "core.home.desk": cap("sb_setup.home.desk"),
   "core.dashboard.get": cap("sb_setup.dashboard.get"),
+  "core.dashboard.shop": cap("sb_setup.dashboard.shop"),
   "core.list.list": async (_input: never, api: Api) => {
     const { items } = await api.crud("setup", "list_item").list({ limit: 500, sort: "name" });
     return items.map(listItem);

@@ -6,6 +6,7 @@
  */
 import type { PortalCapabilities } from "./portal";
 import type { CapabilitySpec, DecStr, IntStr, IsoDate, Money } from "./index";
+import type { ShopDashboard, ShopDashboardInput } from "./shop-dashboard";
 import type { ShopStockTable } from "./shop-stock";
 
 export type DocStatus = "draft" | "posted" | "void";
@@ -2319,6 +2320,7 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   >;
   "core.home.desk": CapabilitySpec<Empty, HomeDesk>;
   "core.dashboard.get": CapabilitySpec<Empty, Dashboard>;
+  "core.dashboard.shop": CapabilitySpec<ShopDashboardInput, ShopDashboard>;
   /** `all` also returns hidden parties. */
   /** `all` adds hidden parties; `staff` adds employees to `kind: "all"`. */
   "core.party.list": CapabilitySpec<

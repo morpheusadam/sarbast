@@ -24,6 +24,8 @@ import { GoldChartWidget } from "../home/gold-chart";
 import { resetHomeLayout } from "../home/layout";
 import { MetalsWidget } from "../home/metals";
 import { periodStart, useCoreQuery, useErrorText, useMoney } from "../lib";
+import { useShop } from "../shop";
+import { ShopHome } from "../shop-home/home";
 import { Panel } from "../ui";
 import { CashFlowBars } from "./dashboard";
 import { SampleBanner } from "./sample-banner";
@@ -237,7 +239,12 @@ function MobileWidget() {
     </Panel>
   );
 }
+/** The Sales & Inventory edition has a home of its own; the others keep theirs. */
 export function HomeScreen() {
+  return useShop() ? <ShopHome shortcuts={<Tiles />} /> : <GoldHome />;
+}
+
+function GoldHome() {
   const t = useT();
   const fmt = useFormat();
   const money = useMoney();
