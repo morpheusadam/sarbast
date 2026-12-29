@@ -32,7 +32,7 @@ import { aiHandlers } from "./ai-mock";
 import { artHandlers } from "./art-mock";
 import { excelImportHandlers } from "./excel-import-mock";
 import { shopStockHandlers, stockMovement } from "./shop-stock-mock";
-import { portalHandlers } from "./portal-mock";
+import { portalHandlers, SLIP } from "./portal-mock";
 import { itemExtras, openItem, stockHandlers } from "./stock-mock";
 import { inUnits } from "./shop-mock";
 import { shopAnswer } from "./smart-mock";
@@ -1534,6 +1534,7 @@ function attachmentMock(
       can_hide_closed: true,
     }),
     "core.attachment.get": ({ link_id }) => {
+      if (link_id === SLIP.id) return SLIP.file;
       const l = links.find((x) => x.id === link_id);
       const b = l ? blobs.get(l.sha256) : undefined;
       if (!l || !b) fail("attachment.not_found", "link_id");

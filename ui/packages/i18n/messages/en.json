@@ -6353,6 +6353,7 @@
   "core.error.portal.already_decided": "This was already answered.",
   "core.error.portal.account_currency": "Choose an account in the currency of the payment.",
   "core.error.portal.bad_address": "Write a full address that starts with https:// or http://.",
+  "core.portal.apply_to": "Record it against",
   "core.common.remove": "Remove",
   "core.common.add": "Add",
   "core.adjust.unit_cost": "Cost of each",

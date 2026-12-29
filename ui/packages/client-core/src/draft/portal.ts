@@ -27,6 +27,8 @@ export interface PortalClaim {
   created_at: string;
   /** Another payment already carries this tracking number. */
   duplicate: boolean;
+  /** The customer's photo of the slip, when one was sent. */
+  slip_id: string | null;
 }
 
 export interface PortalRegistration {

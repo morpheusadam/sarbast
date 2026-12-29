@@ -459,6 +459,26 @@ async fn a_reported_payment_waits_and_becomes_one_receipt() {
         )
         .await;
     assert_eq!(files["links"].as_array().map(Vec::len), Some(1), "{files}");
+    // the one who accepts payments may look at the slip
+    let cashier = s.h.as_role("money.manager").await;
+    let seen =
+        s.h.call(&cashier, "sb_portal.claim.list", json!({}))
+            .await
+            .expect("claims");
+    let slip =
+        s.h.call(
+            &cashier,
+            "sb_setup.attachment.get",
+            json!({"link_id": seen["items"][0]["slip_id"]}),
+        )
+        .await
+        .expect("slip");
+    assert!(
+        slip["data_url"]
+            .as_str()
+            .is_some_and(|u| u.starts_with("data:image/png")),
+        "{slip}"
+    );
 
     let input = json!({"id": claim["id"], "account_id": s.till});
     let (a, b) = tokio::join!(
@@ -481,6 +501,59 @@ async fn a_reported_payment_waits_and_becomes_one_receipt() {
         body.contains("You owe <bdi>6,000 dinar</bdi>") && body.contains("Accepted"),
         "{body}"
     );
+}
+
+#[tokio::test]
+async fn a_claim_on_an_invoice_paid_at_the_counter_goes_on_account() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h, "inventory").await;
+    let theirs = s.link(&s.other).await;
+    let link = s.link(&s.customer).await;
+    let fields = |target: &'static str, nonce: &'static str| {
+        [
+            ("target", target.to_string()),
+            ("method", "transfer".into()),
+            ("reference", "SHARED-7".into()),
+            ("amount", "4000".into()),
+            ("nonce", nonce.into()),
+        ]
+    };
+    let send = async |path: &str, f: [(&str, String); 5]| {
+        let f: Vec<(&str, &str)> = f.iter().map(|(k, v)| (*k, v.as_str())).collect();
+        s.claim(path, &f).await
+    };
+    // another customer's tracking number is none of this customer's business
+    let mut first = fields("", "a");
+    first[0].1 = s.other_invoice.clone();
+    assert_eq!(send(&theirs, first).await.0, StatusCode::SEE_OTHER);
+    let mut mine = fields("", "b");
+    mine[0].1 = s.invoice.clone();
+    let (status, body) = send(&link, mine).await;
+    assert_eq!(status, StatusCode::SEE_OTHER, "{body}");
+
+    let list = s.call("sb_portal.claim.list", json!({})).await;
+    let claim = list["items"][0].clone();
+    assert_eq!(claim["duplicate"], false, "{claim}");
+    assert_eq!(claim["slip_id"], Value::Null, "{claim}");
+    s.call(
+        "sb_money.payment.save",
+        json!({"kind": "receipt", "party_id": s.customer, "account_id": s.till, "amount_minor": "10000",
+            "date": "2026-03-02", "method": "cash", "invoice_id": s.invoice}),
+    )
+    .await;
+    let paid = s.payments().await;
+    let input = json!({"id": claim["id"], "account_id": s.till});
+    assert_eq!(
+        s.refused("sb_portal.claim.approve", input).await,
+        "over_allocation"
+    );
+    assert_eq!(s.payments().await, paid);
+    s.call(
+        "sb_portal.claim.approve",
+        json!({"id": claim["id"], "account_id": s.till, "on_account": true}),
+    )
+    .await;
+    assert_eq!(s.payments().await, paid + 1);
 }
 
 #[tokio::test]

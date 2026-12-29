@@ -6353,6 +6353,7 @@
   "core.error.portal.already_decided": "این مورد قبلاً پاسخ داده شده است.",
   "core.error.portal.account_currency": "حسابی با ارز همین پرداخت انتخاب کنید.",
   "core.error.portal.bad_address": "نشانی کامل بنویسید که با https:// یا http:// شروع شود.",
+  "core.portal.apply_to": "ثبت بابت",
   "core.common.remove": "برداشتن",
   "core.common.add": "افزودن",
   "core.adjust.unit_cost": "قیمت خرید هر واحد",

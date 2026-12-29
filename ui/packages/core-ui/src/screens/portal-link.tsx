@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText, useMoney, useStamp } from "../lib";
 import { useShop } from "../shop";
 import { FormDialog, SelectField } from "../ui";
+import { whatsApp } from "./whatsapp";
 
 /** A QR code of `text`, drawn in the browser. */
 function QrImage({ text, label }: { text: string; label: string }) {
@@ -38,17 +39,11 @@ function QrImage({ text, label }: { text: string; label: string }) {
   );
 }
 
-/** wa.me wants a country code: a local number lets the sender pick the chat instead. */
-function whatsApp(text: string, phone = ""): string {
-  const digits = phone.replace(/[^\d+]/g, "");
-  const full = /^(\+|00)/.test(digits) ? digits.replace(/^(\+|00)/, "") : "";
-  return `https://wa.me/${full}?text=${encodeURIComponent(text)}`;
-}
-
 /** A ready-made message with its copy and WhatsApp buttons and the QR code of the address in it. */
 export function ShareText({ text, url, phone }: { text: string; url?: string; phone?: string }) {
   const t = useT();
   const toast = useToast();
+  const preset = useCoreQuery("core.settings.get", {}).data?.profile.preset;
   const copy = (value: string) =>
     void navigator.clipboard
       ?.writeText(value)
@@ -74,7 +69,7 @@ export function ShareText({ text, url, phone }: { text: string; url?: string; ph
         </Button>
         <Button
           variant="outline"
-          render={<a href={whatsApp(text, phone)} target="_blank" rel="noreferrer noopener" />}
+          render={<a href={whatsApp(text, phone, preset)} target="_blank" rel="noreferrer noopener" />}
           data-testid="portal-whatsapp"
         >
           <MessageCircle aria-hidden />
