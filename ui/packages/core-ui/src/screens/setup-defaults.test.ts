@@ -15,10 +15,11 @@ describe("setup defaults", () => {
     expect(effectiveProfile(profileForLocale("ckb"), "inventory").currency).toBe("IQD");
   });
 
-  it("turns VAT off for the gold edition only", () => {
+  it("starts a gold shop and a sales & inventory shop without VAT", () => {
     const p = profileForLocale("fa");
     expect(p.tax_rate_pct).not.toBe("0");
     expect(effectiveProfile(p, "gold").tax_rate_pct).toBe("0");
+    expect(effectiveProfile(p, "inventory").tax_rate_pct).toBe("0");
     expect(effectiveProfile(p, "general").tax_rate_pct).toBe(p.tax_rate_pct);
   });
 });

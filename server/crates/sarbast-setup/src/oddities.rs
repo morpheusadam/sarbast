@@ -43,6 +43,9 @@ pub async fn find(ctx: &Ctx) -> Result<Vec<Value>> {
 
     let mut found = Vec::new();
     let mut tx = sql::read_tx(ctx).await?;
+    sqlx::query("set local enable_nestloop = off")
+        .execute(tx.conn())
+        .await?;
 
     // The same person, amount and day, entered more than once. The walk-in customer is everybody
     // at the counter, so two equal sales there are normal.

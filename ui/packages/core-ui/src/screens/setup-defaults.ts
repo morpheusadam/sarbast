@@ -12,13 +12,17 @@ export function profileForLocale(locale: Locale): CountryProfile {
   return { preset, ...PRESETS[preset] };
 }
 
-/** D8: VAT is off for the gold edition, whatever the country preset says. Sales & inventory counts in Toman. */
+/**
+ * D8: VAT is off for the gold edition, whatever the country preset says. A Sales & Inventory shop
+ * starts without it too (the shelf price is what is paid) and counts in Toman in Iran.
+ */
 export function effectiveProfile(profile: CountryProfile, edition: EditionProfileId | string): CountryProfile {
-  if (edition === "gold") return { ...profile, tax_rate_pct: "0" as DecStr };
+  if (edition !== "gold" && edition !== "inventory") return profile;
+  const untaxed = { ...profile, tax_rate_pct: "0" as DecStr };
   // shops in Iran count in Toman; the preset's rial rounding is ten times that
   if (edition === "inventory" && profile.currency === "IRR")
-    return { ...profile, currency: "IRT", rounding_minor: (BigInt(profile.rounding_minor) / 10n).toString() as IntStr };
-  return profile;
+    return { ...untaxed, currency: "IRT", rounding_minor: (BigInt(profile.rounding_minor) / 10n).toString() as IntStr };
+  return untaxed;
 }
 
 const GOLD_NAME_KEYS = [

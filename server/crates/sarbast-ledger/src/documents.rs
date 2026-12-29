@@ -78,6 +78,11 @@ pub async fn list(ctx: &Ctx, number: &str) -> Result<Value> {
 pub async fn newest(ctx: &Ctx, number: &str, limit: i64) -> Result<Value> {
     let base = util::base_unit(ctx).await?;
     let mut tx = sql::read_tx(ctx).await?;
+    // tenant rows look like one row to the planner: a nested loop would add up the whole
+    // table again for every row of a large shop
+    sqlx::query("set local enable_nestloop = off")
+        .execute(tx.conn())
+        .await?;
     let inv = sql::table(ctx, "trade", "invoice")?;
     let pay = sql::table(ctx, "money", "payment")?;
     let party = sql::table(ctx, "party", "party")?;

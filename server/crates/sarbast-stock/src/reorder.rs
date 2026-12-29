@@ -74,6 +74,11 @@ pub async fn suggest(ctx: &Ctx, _input: Value) -> Result<Value> {
          order by b.supplier nulls last, n.name, n.id limit 500"
     );
     let mut tx = sql::read_tx(ctx).await?;
+    // tenant rows look like one row to the planner: a nested loop would add up the whole
+    // table again for every row of a large shop
+    sqlx::query("set local enable_nestloop = off")
+        .execute(tx.conn())
+        .await?;
     let rows = sqlx::query(sqlx::AssertSqlSafe(q))
         .bind(&today)
         .bind(lead)
