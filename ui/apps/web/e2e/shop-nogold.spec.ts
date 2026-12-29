@@ -152,10 +152,10 @@ for (const locale of ["fa", "en"] as const) {
     await page.keyboard.press("F1");
     await page.waitForTimeout(500);
     await read("help sheet");
-    await page.getByRole("dialog").getByRole("button").last().click();
+    await page.getByTestId("about-open").click({ timeout: 10_000 });
     await page.waitForTimeout(500);
     await read("about");
-    await page.getByTestId("whats-new-open").click();
+    await page.getByTestId("whats-new-open").click({ timeout: 10_000 });
     await page.waitForTimeout(500);
     await read("release notes");
     await page.keyboard.press("Escape");

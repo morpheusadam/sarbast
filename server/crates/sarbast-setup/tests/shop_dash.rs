@@ -131,7 +131,10 @@ async fn figures_compare_like_with_like() {
         .call(&h.admin, "sb_money.account.list", json!({}))
         .await
         .expect("accounts");
-    for (kind, party, amount) in [("receipt", shop.customer, "3000"), ("payment", shop.supplier, "1000")] {
+    for (kind, party, amount) in [
+        ("receipt", shop.customer, "3000"),
+        ("payment", shop.supplier, "1000"),
+    ] {
         h.call(
             &h.admin,
             "sb_money.payment.save",
