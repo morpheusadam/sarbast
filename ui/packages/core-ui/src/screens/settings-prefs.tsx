@@ -124,6 +124,7 @@ function SheetInputGroup() {
     <PrefGroup title={t("core.prefs.sheet.title")} hint={t("core.prefs.sheet.hint")}>
       <PrefCheck
         name={SHEET_PREF.enabled}
+        fallback
         label={t("core.prefs.sheet.enabled")}
         hint={t("core.prefs.sheet.enabled_hint")}
       />
