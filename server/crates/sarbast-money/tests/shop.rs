@@ -339,6 +339,9 @@ async fn lists_name_more_parties_than_one_filter_takes() {
         )
         .await;
     assert!(taken.is_err(), "a name in use is refused whatever its case");
+    // records stored without the folded search columns are still found
+    let hit = exec(&h, "sb_party.party.search", json!({"q": "PERSON 500"})).await;
+    assert_eq!(hit["items"][0]["name"], "Person 500");
     // the catalogue comes in the order of its codes
     let all = exec(&h, "sb_party.party.list", json!({ "kind": "all" })).await;
     let codes: Vec<&str> = all

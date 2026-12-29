@@ -74,6 +74,35 @@ async fn snapshot(ctx: &Ctx) -> (String, HashMap<String, HashSet<String>>) {
     (schema, out)
 }
 
+/// The same tables, each after the ones its foreign keys point at.
+async fn parents_first(
+    ctx: &Ctx,
+    schema: &str,
+    mut tables: Vec<(String, Vec<String>)>,
+) -> Vec<(String, Vec<String>)> {
+    let keys = texts(
+        ctx,
+        format!(
+            "select c.relname || ' ' || p.relname from pg_constraint k \
+             join pg_class c on c.oid = k.conrelid join pg_class p on p.oid = k.confrelid \
+             where k.contype = 'f' and c.oid <> p.oid \
+             and k.connamespace = '\"{schema}\"'::regnamespace"
+        ),
+    )
+    .await;
+    let mut out = Vec::new();
+    while !tables.is_empty() {
+        let next = tables.iter().position(|(table, _)| {
+            !keys.iter().any(|key| {
+                key.split_once(' ')
+                    .is_some_and(|(c, p)| c == table && tables.iter().any(|(t, _)| t == p))
+            })
+        });
+        out.push(tables.remove(next.expect("foreign keys in a circle")));
+    }
+    out
+}
+
 /// The SQL for the id that copy `n` of the row `id` carries.
 fn twin(id: &str, n: &str) -> String {
     format!("md5('{id}' || ({n})::text)::uuid::text")
@@ -115,6 +144,9 @@ async fn copy(
             }
             "name" if table == "party_party" || table == "stock_item" => {
                 over.push("'name', t.name || ' ' || g".to_string());
+            }
+            "name_norm" | "search_norm" if table == "party_party" => {
+                over.push(format!("'{c}', lower(t.name) || ' ' || g"));
             }
             // a year of trade, the newest rows last
             "date" => over.push("'date', date '2026-01-01' + (g % 360)".to_string()),
@@ -229,15 +261,17 @@ async fn every_screen_of_a_large_shop_answers() {
     .await;
     // the masters and the opening stock stay single; the sale below is what gets copied
     let (schema, stocked) = snapshot(&ctx).await;
-    call(
-        &h,
-        "sb_trade.invoice.save",
+    // two sales to copy: most are paid in full, one in twenty still owes 2000
+    let sell = |paid: &str| {
         json!({"kind": "sale", "party_id": customer, "date": "2026-01-02", "post": true,
                "lines": lines("1", "1000"),
-               "payments": [{"account_id": till, "amount_minor": "3000", "method": "cash"}]}),
-    )
-    .await;
+               "payments": [{"account_id": till, "amount_minor": paid, "method": "cash"}]})
+    };
+    call(&h, "sb_trade.invoice.save", sell("5000")).await;
+    let (_, settled) = snapshot(&ctx).await;
+    call(&h, "sb_trade.invoice.save", sell("3000")).await;
     let (_, sold) = snapshot(&ctx).await;
+    let open = (invoices / 20).max(1);
 
     let started = Instant::now();
     let fresh = |now: &HashMap<String, HashSet<String>>,
@@ -254,8 +288,7 @@ async fn every_screen_of_a_large_shop_answers() {
             })
             .filter(|(_, new)| !new.is_empty())
             .collect();
-        // a payment names its invoice, so the money tables are copied after the trade ones
-        out.sort_by_key(|(t, _)| (t.starts_with("money_"), t.clone()));
+        out.sort();
         out
     };
     // masters: copy k of the five items and of the customer
@@ -269,24 +302,27 @@ async fn every_screen_of_a_large_shop_answers() {
         copy(&ctx, &schema, &table, &ids, &swap, (1, n)).await;
     }
     // documents: copy g of the sale belongs to one of those customers and items
-    let sale = fresh(&sold, &stocked);
-    let mut swap: Vec<(String, String)> = sale
-        .iter()
-        .flat_map(|(_, ids)| ids.iter().map(|i| (i.clone(), twin(i, "g"))))
-        .collect();
-    swap.push((
-        customer.clone(),
-        twin(&customer, &format!("g % {parties} + 1")),
-    ));
-    for i in &items {
-        swap.push((i.clone(), twin(i, &format!("g % {item_copies} + 1"))));
-    }
-    for (table, ids) in &sale {
-        // one row per contact whatever the number of sales: how often it was chosen
-        if table == "party_party_use" {
-            continue;
+    let templates = [
+        (fresh(&settled, &stocked), invoices - open),
+        (fresh(&sold, &settled), open),
+    ];
+    for (mut sale, copies) in templates {
+        // "last used" is one row per party, not one per document
+        sale.retain(|(table, _)| !table.ends_with("_use"));
+        let mut swap: Vec<(String, String)> = sale
+            .iter()
+            .flat_map(|(_, ids)| ids.iter().map(|i| (i.clone(), twin(i, "g"))))
+            .collect();
+        swap.push((
+            customer.clone(),
+            twin(&customer, &format!("g % {parties} + 1")),
+        ));
+        for i in &items {
+            swap.push((i.clone(), twin(i, &format!("g % {item_copies} + 1"))));
         }
-        copy(&ctx, &schema, table, ids, &swap, (1, invoices)).await;
+        for (table, ids) in &parents_first(&ctx, &schema, sale).await {
+            copy(&ctx, &schema, table, ids, &swap, (1, copies)).await;
+        }
     }
     if let Ok(url) = std::env::var("SARBAST_TEST_OWNER_DATABASE_URL") {
         let owner = PgPool::connect(&url).await.expect("owner");
@@ -365,14 +401,14 @@ async fn every_screen_of_a_large_shop_answers() {
     }
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 
-    // the copies are real books: every customer owes the same 2000 per sale
+    // the copies are real books: what is owed is 2000 for every open sale
     let sales = call(
         &h,
         "sb_trade.invoice.page",
         json!({"kind": "sale", "limit": 1}),
     )
     .await;
-    assert_eq!(sales["count"], json!(invoices + 1), "{sales}");
+    assert_eq!(sales["count"], json!(invoices + 2), "{sales}");
     let lopsided = texts(
         &ctx,
         format!(
@@ -392,5 +428,5 @@ async fn every_screen_of_a_large_shop_answers() {
         ),
     )
     .await;
-    assert_eq!(owed, vec![(2000 * u64::from(invoices + 1)).to_string()]);
+    assert_eq!(owed, vec![(2000 * u64::from(open + 1)).to_string()]);
 }
