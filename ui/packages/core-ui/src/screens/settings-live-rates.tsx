@@ -32,7 +32,7 @@ export function LiveRatesPanel() {
   const searchId = useId();
   const nameOf = (e: Pick<CatalogEntry, "nameKey">) => dt(e.nameKey);
   const shop = useShop();
-  const offered = (kind: LiveRateItem["kind"]) => !shop || kind !== "metal";
+  const offered = (kind: LiveRateItem["kind"]) => !shop || kind === "fiat";
   const results = searchCatalog(query, (e) => nameOf(e)).filter(
     (e) => offered(e.kind) && !hasLiveRate(items, e.kind, e.code),
   );
@@ -99,22 +99,25 @@ export function LiveRatesPanel() {
                 </NativeSelect>
               </div>
             ) : null}
-            <Input
-              aria-label={t("core.settings.live_rates.decimals")}
-              data-testid={`live-rate-decimals-${i.kind}-${i.code}`}
-              type="number"
-              min={0}
-              max={8}
-              dir="ltr"
-              className="h-8 w-16 text-end"
-              value={i.decimals ?? catalogEntry(i.kind, i.code)?.decimals ?? 2}
-              onChange={(e) => {
-                const n = Number(e.target.value);
-                setItems(
-                  setLiveRateDecimals(items, i.kind, i.code, Number.isInteger(n) && n >= 0 && n <= 8 ? n : undefined),
-                );
-              }}
-            />
+            {/* the decimals only shape the prices on the home page, which a shop does not show */}
+            {shop ? null : (
+              <Input
+                aria-label={t("core.settings.live_rates.decimals")}
+                data-testid={`live-rate-decimals-${i.kind}-${i.code}`}
+                type="number"
+                min={0}
+                max={8}
+                dir="ltr"
+                className="h-8 w-16 text-end"
+                value={i.decimals ?? catalogEntry(i.kind, i.code)?.decimals ?? 2}
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  setItems(
+                    setLiveRateDecimals(items, i.kind, i.code, Number.isInteger(n) && n >= 0 && n <= 8 ? n : undefined),
+                  );
+                }}
+              />
+            )}
             <Button
               type="button"
               variant="ghost"

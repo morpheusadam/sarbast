@@ -9,6 +9,9 @@ const setRate = vi.fn(async () => ({ ok: true }));
 const refetch = vi.fn(async () => undefined);
 let quote: Record<string, unknown> = {};
 let fetchRate: () => Promise<unknown> = async () => undefined;
+let shop = false;
+
+vi.mock("./shop", async (orig) => ({ ...(await orig<Record<string, unknown>>()), useShop: () => shop }));
 
 vi.mock("./lib", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
@@ -23,6 +26,7 @@ vi.mock("./lib", async (orig) => ({
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  shop = false;
   fetchRate = async () => undefined;
 });
 
@@ -174,5 +178,24 @@ describe("a market rate that arrives late", () => {
     fireEvent.click(screen.getByTestId("fx-live"));
     fireEvent.change(screen.getByTestId("fx-rate"), { target: { value: "1500" } });
     expect(value("base")).toBe("filled");
+  });
+});
+
+describe("the rate a foreign row starts on", () => {
+  const rowFor = (unit: string) => (
+    <FxRateBlock unit={unit} date={"2026-12-24" as IsoDate} amount="100" value={NO_FX} onChange={() => undefined} />
+  );
+  it.each([
+    ["a gold company still asks the live feed", false, 2],
+    ["a shop keeps the typed or table rate and asks no live feed", true, 0],
+  ])("%s", (_name, isShop, calls) => {
+    shop = isShop;
+    quote = { rate: "1450", rate_date: "2026-12-24", stale: false };
+    const fetch = vi.fn(() => new Promise<never>(() => undefined));
+    fetchRate = fetch;
+    const view = render(rowFor("USD"));
+    view.rerender(rowFor("EUR"));
+    expect(fetch).toHaveBeenCalledTimes(calls);
+    expect(screen.getByTestId<HTMLInputElement>("fx-live").checked).toBe(!isShop);
   });
 });

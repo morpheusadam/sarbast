@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { baseEquivalent, loadRecent, recentFirst, rememberCurrency } from "./fx-math";
 import { liveRateFiatCodes, useLiveRates } from "./home/live-rates";
 import { useCoreMutation, useCoreQuery, useMoney } from "./lib";
+import { useShop } from "./shop";
 import { toMinor } from "./ui";
 
 /** The rate facts of one foreign document row, frozen on the document when it is saved. */
@@ -112,7 +113,9 @@ export function rateAge(at: string, now: number = Date.now()): { unit: "min" | "
 /** The two rate preferences of Settings (rate_stale_days, default rate mode). */
 export function useRatePrefs(): { maxAgeMs: number; defaultLive: boolean } {
   const [days] = useDevicePref<number>(FX_PREF_STALE_DAYS, 1);
-  const [mode] = useDevicePref<string>(FX_PREF_DEFAULT_MODE, "live");
+  // A shop keeps the rate its owner typed: nothing is asked from the internet unless they tick "market rate".
+  const shop = useShop();
+  const [mode] = useDevicePref<string>(FX_PREF_DEFAULT_MODE, shop ? "manual" : "live");
   return { maxAgeMs: staleMsFromDays(Number(days)), defaultLive: mode !== "manual" };
 }
 
@@ -156,7 +159,7 @@ export function useTypedBase(fx: FxState, setFx: (next: FxState) => void, kept: 
 
 /**
  * Rate line of a foreign-currency document row (generic R2/R3 block): the "market rate" tick is ON by default
- * and fetches today's rate from the feed chosen in Settings (live-rate list); while ticked the rate field is
+ * (OFF in a shop, or as Settings say) and fetches today's rate from the feed chosen in Settings (live-rate list); while ticked the rate field is
  * read-only and shows source, time and a stale warning. Unticking (or a failed fetch) leaves the field for a
  * manual rate, pre-filled from the rate table of the document date. A typed rate always wins.
  * Set `defaultLive={false}` to start unticked.
