@@ -32,7 +32,8 @@ pub async fn list(ctx: &Ctx, _input: Value) -> Result<Value> {
         let value = value_of(qty.abs(), costs.get(&item).copied().unwrap_or(0));
         t.1 += if qty < Decimal::ZERO { -value } else { value };
     }
-    if sarbast_posting::shop_roles::restricted(ctx) {
+    let open = !sarbast_posting::shop_roles::restricted(ctx);
+    if !sarbast_posting::shop_roles::sees_cost(ctx, open).await? {
         // the value of the goods on the shelves is their cost
         totals.values_mut().for_each(|t| t.1 = 0);
     }

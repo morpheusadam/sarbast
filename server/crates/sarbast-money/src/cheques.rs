@@ -149,6 +149,10 @@ pub async fn list(ctx: &Ctx) -> Result<Value> {
 pub async fn set_status(ctx: &Ctx, input: &Value) -> Result<Value> {
     let id = need_uuid(input, "id")?;
     let to = in_str(input, "status").unwrap_or("");
+    // both take back the money the cheque recorded
+    if to == "bounced" || to == "returned" {
+        sarbast_posting::limits::check_reversal(ctx).await?;
+    }
     let r = records::get(ctx, &CHEQUE, id).await?;
     let from = st::str_of(&r, "status").unwrap_or("");
     if !allowed(from, to) {

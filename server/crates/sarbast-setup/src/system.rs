@@ -24,6 +24,13 @@ pub async fn hello(ctx: &Ctx) -> Result<Value> {
     let drafts = util::draft_count(ctx).await?;
     let unit = util::base_unit(ctx).await?;
     let edition = sarbast_posting::modules::edition_profile(ctx).await?;
+    let runs = ["owner", "admin", "trade.manager", "stock.manager"];
+    let runs = ctx
+        .principal
+        .roles
+        .iter()
+        .any(|r| runs.contains(&r.as_str()));
+    let sees_cost = sarbast_posting::shop_roles::sees_cost(ctx, runs).await?;
     Ok(json!({
         "company_name": name,
         "setup_done": company.as_ref().is_some_and(|c| st::bool_of(c, "setup_done")),
@@ -33,10 +40,8 @@ pub async fn hello(ctx: &Ctx) -> Result<Value> {
         "server_version": VERSION,
         "gold_enabled": edition == "gold",
         "edition_profile": edition,
-        // warnings about buy prices quote the figure only to those who run the shop or its stock
-        "sees_cost": ctx.principal.roles.iter().any(|r| {
-            matches!(r.as_str(), "owner" | "admin" | "trade.manager" | "stock.manager")
-        }),
+        // warnings about buy prices quote the figure only to those who may see it
+        "sees_cost": sees_cost,
     }))
 }
 

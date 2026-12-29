@@ -3,6 +3,7 @@ import { useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
   Amount,
   Button,
+  downloadCsv,
   PrintPortal,
   Table,
   TableBody,
@@ -23,8 +24,6 @@ import { TextField } from "../ui";
 import { StatementShare } from "./statement-share";
 
 const PAGE_STYLE = "@page { size: A4; margin: 12mm; }";
-/** Byte order mark, so spreadsheets read the CSV as UTF-8. */
-const BOM = String.fromCharCode(0xfeff);
 
 type PeriodChoice = "all" | "month" | "year" | "custom";
 
@@ -106,7 +105,6 @@ export function StatementTab({
   };
 
   const exportCsv = () => {
-    const quote = (v: string) => `"${v.replaceAll('"', '""')}"`;
     const rows = [
       [
         t("core.invoice.date"),
@@ -127,13 +125,7 @@ export function StatementTab({
       ]),
       ["", "", t("core.report.col.total"), view.debit.minor, view.credit.minor, ""],
     ];
-    const csv = rows.map((r) => r.map(quote).join(",")).join("\n");
-    const url = URL.createObjectURL(new Blob([BOM, csv], { type: "text/csv;charset=utf-8" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `statement-${statement.party.code}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadCsv(`statement-${statement.party.code}`, rows);
   };
 
   return (
@@ -192,7 +184,7 @@ export function StatementTab({
             <Printer aria-hidden />
             {t("core.contact.statement_print")}
           </Button>
-          <Button size="sm" variant="outline" onClick={exportCsv}>
+          <Button size="sm" variant="outline" onClick={exportCsv} data-testid="statement-csv">
             <Download aria-hidden />
             {t("core.report.export_csv")}
           </Button>

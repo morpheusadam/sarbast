@@ -105,6 +105,15 @@ pub async fn check_void(ctx: &Ctx) -> Result<()> {
     Ok(())
 }
 
+/// [`check_void`] for the reversals other than an invoice's (a receipt, a transfer, a cheque, an
+/// entry), which honour the limit in Sales & Inventory only.
+pub async fn check_reversal(ctx: &Ctx) -> Result<()> {
+    if crate::shop_roles::shop_edition(ctx).await? {
+        check_void(ctx).await?;
+    }
+    Ok(())
+}
+
 /// Refuse a typed weight when the caller must take every weight from the scale (TP-260).
 pub async fn check_scale(ctx: &Ctx, from_scale: bool) -> Result<()> {
     if from_scale {

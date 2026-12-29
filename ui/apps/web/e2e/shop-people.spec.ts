@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { openApp } from "./helpers";
 
@@ -26,6 +27,12 @@ test("a new person shows the coming code, and their page counts invoices and sha
   await expect(page.getByTestId("person-card")).toBeVisible();
   await expect(page.getByTestId("statement-closing")).toBeVisible();
   await expect(page.getByTestId("share-whatsapp")).toHaveAttribute("href", /^https:\/\/wa\.me\//);
+  // the file is written by the shared CSV writer, which never lets a cell run as a formula
+  const file = page.waitForEvent("download");
+  await page.getByTestId("statement-csv").click();
+  const csv = readFileSync(await (await file).path(), "utf8");
+  expect(csv.startsWith('\uFEFF"')).toBe(true);
+  expect(csv).toContain('"\r\n"');
   await page.getByRole("tab", { name: "اسناد" }).click();
   await expect(page.getByTestId("documents-kind")).toBeVisible();
 });

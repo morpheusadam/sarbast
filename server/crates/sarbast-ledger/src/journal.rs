@@ -235,6 +235,7 @@ pub async fn get_entry(ctx: &Ctx, input: &Value) -> Result<Value> {
 
 /// `sb_ledger.journal.reverse {entry_id, date, memo?}`: post the mirror entry of a posted entry.
 pub async fn reverse_journal(ctx: &Ctx, input: &Value) -> Result<Value> {
+    sarbast_posting::limits::check_reversal(ctx).await?;
     // one transaction: the number, the entry and its lines commit together or not at all
     sotun_engine::unit(ctx, reverse_journal_in_unit(ctx, input)).await
 }
