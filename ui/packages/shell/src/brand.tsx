@@ -1,7 +1,25 @@
+import { capQuery, useCoreClient } from "@sarbast/client-core";
+import { useModules } from "@sarbast/sdk";
 import { cn } from "@sarbast/ui-kit";
+import { useQuery } from "@tanstack/react-query";
 
-/** The Sarbast mark: a stacked ledger / ingot shape. Decorative; the name is always next to it. */
+/**
+ * The Sarbast mark: a stacked ledger / ingot shape. A Sales & Inventory shop that uploaded its
+ * logo sees that instead. Decorative; the name is always next to it.
+ */
 export function BrandMark({ className }: { className?: string }) {
+  const shop = useModules().profile?.id === "inventory";
+  const logo = useQuery({ ...capQuery(useCoreClient(), "core.art.get", {}), enabled: shop }).data?.logo;
+  if (shop && logo) {
+    return (
+      <img
+        src={logo}
+        alt=""
+        data-testid="brand-logo"
+        className={cn("size-8 shrink-0 rounded-lg bg-white object-contain p-0.5", className)}
+      />
+    );
+  }
   return (
     <span
       aria-hidden

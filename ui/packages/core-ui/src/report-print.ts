@@ -57,3 +57,14 @@ export function usePrintSettings(id: string): PrintSettings {
     () => DEFAULT_PRINT,
   );
 }
+
+/**
+ * Opens the print window for what is on the page, with the document called `name`: "Save as PDF"
+ * there gives the file `<name>.pdf`, in the browser and in the Windows program alike.
+ */
+export function savePaperAsPdf(name: string): void {
+  const title = document.title;
+  window.addEventListener("afterprint", () => (document.title = title), { once: true });
+  document.title = name;
+  window.print();
+}

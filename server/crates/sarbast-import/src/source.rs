@@ -86,6 +86,7 @@ tables! {
     "companies" companies Company {
         id: i64, name: String, currency: String, phone: Option<String>, address: Option<String>,
         tax_id: Option<String>, registration_number: Option<String>, invoice_footer: Option<String>,
+        email: Option<String>, website: Option<String>, brand_color: Option<String>,
         usd_to_irr: Decimal, created_at: String,
     }
     "users" users User { id: i64, name: String }
@@ -162,6 +163,9 @@ pub struct Source {
     pub rial: bool,
     /// The totals Zhmeryar wrote at the end of an export (`customers`, `stock`, `accounts`).
     pub totals: Option<Value>,
+    /// The shop's pictures of an export: (`logo`, `signature` or `stamp`) and a data URL.
+    /// A database backup holds only file paths, so it brings none.
+    pub images: Vec<(String, String)>,
 }
 
 /// Read an export (`.jsonl`, `.jsonl.gz`) or a database backup (`.sql`, `.sql.gz`).
@@ -297,6 +301,15 @@ fn read_export(r: impl BufRead) -> Result<Source> {
             continue;
         }
         let row = &v["r"];
+        if t == "file" {
+            let text = |k: &str| row[k].as_str().unwrap_or("");
+            src.images.push((
+                text("use").to_string(),
+                format!("data:{};base64,{}", text("mime"), text("base64")),
+            ));
+            *counts.entry(t).or_default() += 1;
+            continue;
+        }
         let get = |name: &str| match &row[name.trim_start_matches("r#")] {
             Value::Null => None,
             Value::String(s) => Some(s.clone()),

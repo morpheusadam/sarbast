@@ -180,3 +180,26 @@ async fn what_cannot_come_over_says_why_and_writes_nothing() {
         .unwrap();
     assert!(parties.is_empty());
 }
+
+#[tokio::test]
+async fn an_export_brings_the_company_details_and_pictures() {
+    let Some(h) = harness!() else { return };
+    let a = shop_owner(&h, "impco", "IRT").await;
+    let seen = read(&h, &a, EXPORT).await.expect("read");
+    let done = book(&h, &a, &seen["token"], "1").await;
+    assert_eq!(done["state"], "done", "{done:#}");
+    let s = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .unwrap();
+    assert_eq!(s["company"]["registration_number"], "R-7001");
+    assert_eq!(s["company"]["email"], "shop@example.test");
+    assert_eq!(s["company"]["website"], "https://shop.example.test");
+    assert_eq!(s["company"]["brand_color"], "#0a7f5a");
+    assert_eq!(s["print"]["footer_note"], "متشکریم 🌷");
+    let art = h.call(&a, "sb_setup.art.get", json!({})).await.unwrap();
+    for kind in ["logo", "signature", "stamp"] {
+        let url = art[kind].as_str().unwrap();
+        assert!(url.starts_with("data:image/png;base64,"), "{kind}: {url}");
+    }
+}

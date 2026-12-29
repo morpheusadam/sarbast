@@ -2746,6 +2746,7 @@ dependencies = [
  "sarbast-money",
  "sarbast-party",
  "sarbast-posting",
+ "sarbast-setup",
  "sarbast-stock",
  "sarbast-testkit",
  "sarbast-trade",

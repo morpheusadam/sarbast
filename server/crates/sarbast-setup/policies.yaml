@@ -10,6 +10,7 @@ permit:
       - "sb_setup.system.hello"
       - "sb_setup.system.update"
       - "sb_setup.home.desk"
+      - "sb_setup.art.get" # the logo in the side menu and on every printed paper
   # Attachments: everyone reads; anyone who fills a document adds; managers and accountants hide.
   - roles: ["*"]
     capabilities:

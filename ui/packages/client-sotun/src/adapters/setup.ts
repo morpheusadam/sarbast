@@ -164,6 +164,8 @@ export const adapters: AdapterMap = {
     return { ok: true };
   },
   "core.settings.get": cap("sb_setup.settings.get"),
+  "core.art.get": cap("sb_setup.art.get"),
+  "core.art.save": cap("sb_setup.art.save"),
   "core.settings.save": cap("sb_setup.settings.save"),
   "core.device.revoke": cap("sb_setup.device.revoke"),
   "core.backup.run": cap("sb_setup.backup.run"),
