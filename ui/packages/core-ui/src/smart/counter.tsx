@@ -322,7 +322,7 @@ export function CounterScreen() {
                   aria-label={t("core.counter.quick_goods")}
                 >
                   {shelf.map((i) => (
-                    <li key={i.id}>
+                    <li key={i.id} className={favourites.length ? undefined : "max-md:nth-[n+7]:hidden"}>
                       <button
                         type="button"
                         className="flex min-h-16 w-full flex-col justify-between gap-1 rounded-lg border p-2 text-start hover:bg-muted"
