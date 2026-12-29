@@ -128,7 +128,7 @@ async fn figures_compare_like_with_like() {
     assert_eq!(minor(&out["flow"][5]["in"]), 0);
 
     let books = &shop.books;
-    let till = make(
+    let cashbox = make(
         &h.ctx(&h.admin),
         "money",
         "cash_account",
@@ -143,7 +143,7 @@ async fn figures_compare_like_with_like() {
         h.call(
             &h.admin,
             "sb_money.payment.save",
-            json!({"kind": kind, "party_id": party, "account_id": till,
+            json!({"kind": kind, "party_id": party, "account_id": cashbox,
                    "date": day(now), "amount_minor": amount}),
         )
         .await
@@ -176,7 +176,7 @@ async fn figures_compare_like_with_like() {
     h.call(
         &h.admin,
         "sb_money.transfer.save",
-        json!({"from_account_id": cashbox["id"], "to_account_id": till["id"], "date": day(now),
+        json!({"from_account_id": cashbox, "to_account_id": till["id"], "date": day(now),
                "amount_minor": "1300", "to_amount_minor": "100", "rate": "1300"}),
     )
     .await
