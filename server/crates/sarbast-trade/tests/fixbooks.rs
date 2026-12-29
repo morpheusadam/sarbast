@@ -267,24 +267,15 @@ impl Shop {
     async fn stock_value(&self) -> i128 {
         let mut sum = 0;
         for i in &self.items {
-            let value = self.on_hand(i).await * Decimal::from(self.cost(i).await as i64);
-            sum += value.round().to_i128().expect("value");
+            sum += sarbast_stock::moves::value_of(self.on_hand(i).await, self.cost(i).await);
         }
         sum
     }
 
     async fn inventory_matches_the_shelves(&self) {
-        // the whole-number average may be off by half a minor unit for each unit held
-        let mut held = Decimal::ZERO;
-        for i in &self.items {
-            held += self.on_hand(i).await.abs();
-        }
+        // what a whole-number average cannot carry is booked at once, so nothing is left over
         let gap = self.base(keys::INVENTORY).await - self.stock_value().await;
-        let slack = held.to_i128().expect("units") / 2 + 1;
-        assert!(
-            gap.abs() <= slack,
-            "inventory is {gap} away from the shelves"
-        );
+        assert_eq!(gap, 0, "inventory is {gap} away from the shelves");
     }
 }
 
@@ -959,6 +950,40 @@ async fn only_the_shop_books_what_a_voided_purchase_leaves_on_the_cost_account()
         .await;
         assert_eq!(s.cost_entries().await > before, booked, "{profile}");
     }
+}
+
+#[tokio::test]
+async fn an_average_that_does_not_divide_leaves_nothing_behind_on_an_empty_shelf() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    for _ in 0..3 {
+        s.buy("2", "100").await;
+        s.buy("1", "101").await;
+        s.inventory_matches_the_shelves().await;
+        s.sell("3", "300").await;
+        s.inventory_matches_the_shelves().await;
+    }
+    assert_eq!(s.base(keys::INVENTORY).await, 0);
+    assert_eq!(s.base(keys::COGS).await, 903, "all that was paid is cost");
+
+    // weighed goods: each sale rounds its own value
+    s.buy("1", "101").await;
+    s.sell("0.5", "300").await;
+    s.inventory_matches_the_shelves().await;
+    s.sell("0.5", "300").await;
+    s.inventory_matches_the_shelves().await;
+    assert_eq!(s.base(keys::INVENTORY).await, 0);
+
+    // taking a receipt back averages again, which rounds too
+    s.buy("2", "100").await;
+    let dear = s.buy("1", "200").await;
+    s.buy("4", "101").await;
+    s.must(
+        "sb_trade.invoice.void",
+        json!({"id": dear["id"], "reason": "test"}),
+    )
+    .await;
+    s.inventory_matches_the_shelves().await;
 }
 
 impl Shop {
