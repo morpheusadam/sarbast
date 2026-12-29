@@ -7,11 +7,11 @@ use base64::Engine as _;
 use sarbast_testkit::harness;
 use serde_json::{Value, json};
 
-const INVOICES: usize = 50_000;
-const PRODUCTS: usize = 20_000;
-const CUSTOMERS: usize = 2_000;
+const INVOICES: usize = 8_000;
+const PRODUCTS: usize = 3_000;
+const CUSTOMERS: usize = 300;
 /// The run is given up here; how far it got is the answer then.
-const DEADLINE: Duration = Duration::from_secs(40 * 60);
+const DEADLINE: Duration = Duration::from_secs(12 * 60);
 
 fn shop() -> Vec<u8> {
     let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
@@ -132,6 +132,9 @@ async fn how_long_a_large_shop_takes() {
         .await
         .expect("commit");
     let mut next = Duration::ZERO;
+    let url = std::env::var("SARBAST_TEST_DATABASE_URL").expect("url");
+    let pool = sqlx::PgPool::connect(&url).await.expect("pool");
+    let mut seen_queries: std::collections::HashMap<String, u32> = Default::default();
     loop {
         let s = h
             .call(
@@ -164,7 +167,31 @@ async fn how_long_a_large_shop_takes() {
             );
             break;
         }
-        tokio::time::sleep(Duration::from_secs(1)).await;
+        let late = s["done"].as_u64() > Some(s["total"].as_u64().unwrap_or(0) * 7 / 10);
+        for _ in 0..20 {
+            let q: Vec<(String, String)> = sqlx::query_as(
+                "select coalesce(state, ''), coalesce(query, '') from pg_stat_activity \
+                 where datname = current_database() and pid <> pg_backend_pid() \
+                 and state <> 'idle'",
+            )
+            .fetch_all(&pool)
+            .await
+            .expect("activity");
+            if late {
+                for (state, q) in q {
+                    let q = q.split_whitespace().collect::<Vec<_>>().join(" ");
+                    let q: String = q.chars().take(600).collect();
+                    *seen_queries.entry(format!("{state}: {q}")).or_default() += 1;
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    }
+    let mut top: Vec<_> = seen_queries.into_iter().collect();
+    top.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
+    let all: u32 = top.iter().map(|(_, n)| n).sum();
+    for (q, n) in top.iter().take(14) {
+        writeln!(std::io::stderr(), "PROFILE {n}/{all} {q}").ok();
     }
     panic!("{log}");
 }
