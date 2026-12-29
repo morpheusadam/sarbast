@@ -742,7 +742,7 @@ async fn statuses(ctx: &Ctx, ask: &Ask) -> Result<Value> {
                     count(*) filter (where state::text = 'posted' and coalesce(paid_minor, 0) > 0 \
                                      and paid_minor < total_minor) as partial, \
                     count(*) filter (where state::text = 'posted' and coalesce(paid_minor, 0) = 0 \
-                                     and total_minor > 0) as unpaid, \
+                                     and total_minor > 0) as unpaid \
              from {inv} where kind::text = 'sale' and archived_at is null \
                and \"date\" >= $1::date and \"date\" <= $2::date"
         ),
