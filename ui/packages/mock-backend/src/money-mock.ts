@@ -30,6 +30,7 @@ type Details = Pick<ShopExpenseRow, "receipt_no" | "item_id" | "repeat" | "categ
 export function moneyHandlers(store: Store, core: Core, fail: Fail) {
   const details = new Map<string, Details>();
   const cheques = new Map<string, string>();
+  const fees = new Map<string, string>();
   const counts = new Map<string, { date: ReturnType<typeof today>; counted: bigint; difference: bigint }>();
   const money = (minor: bigint) => iqd(minor);
   const worth = (p: { base_minor?: string | null; amount: { minor: string } }) =>
@@ -41,10 +42,25 @@ export function moneyHandlers(store: Store, core: Core, fail: Fail) {
     store.payments.map((p) => {
       const invoice = invoiceOf(p.id);
       const cheque = store.cheques.find((c) => c.id === cheques.get(p.id));
+      const fee = fees.get(p.id);
       return {
         ...p,
+        ...(fee ? { fee_minor: fee } : {}),
         ...(invoice ? { invoice_number: invoice.number, invoice_id: invoice.id, invoice_kind: invoice.kind } : {}),
         ...(cheque ? { cheque_status: cheque.status, cheque_due: cheque.due_date } : {}),
+        ...(invoice && p.status === "posted"
+          ? {
+              settles: [
+                {
+                  id: invoice.id,
+                  number: invoice.number,
+                  date: invoice.date,
+                  // open now, plus what this document had paid on it
+                  open: money(big(invoice.total) - big(invoice.paid) + worth(p)),
+                },
+              ],
+            }
+          : {}),
       };
     });
 
@@ -95,6 +111,7 @@ export function moneyHandlers(store: Store, core: Core, fail: Fail) {
         item_name: store.items.find((i) => i.id === more?.item_id)?.name ?? "",
         repeat: more?.repeat ?? false,
         category_id: more?.category_id ?? "",
+        rate: null,
         cash_id: more?.cash_id ?? null,
       };
     });
@@ -151,7 +168,9 @@ export function moneyHandlers(store: Store, core: Core, fail: Fail) {
     },
     "core.transfer.save": (input) => {
       if (input.replaces) voidTransfer(input.replaces);
-      return core["core.transfer.save"](input);
+      const done = core["core.transfer.save"](input);
+      if (input.fee_minor) fees.set(done.id, input.fee_minor);
+      return done;
     },
     "core.transfer.void": ({ id }) => {
       voidTransfer(id);

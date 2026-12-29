@@ -5805,7 +5805,6 @@
   "core.zhmeryar.unknown_payer": "Unknown payer (Zhmeryar)",
   "kit.currency.irt": "Toman",
   "core.money.open_invoices": "Open invoices",
-  "core.money.corrected_invoices": "{n} invoice of the corrected entry stays chosen",
   "core.money.oldest_first": "The money settles the ticked invoices, the oldest first.",
   "core.money.on_account": "No invoice ticked: the money stays on the contact's account.",
   "core.money.choose_all": "Choose all",
@@ -5884,5 +5883,9 @@
   "core.cash.last": "Last count {date}: {counted}, difference {difference}",
   "core.error.money.invoice_units": "Choose invoices owed in one currency.",
   "core.error.money.correct_instalment": "An instalment receipt is voided and received again.",
-  "core.error.money.cheque_moved": "The cheque has already moved on; change its state instead."
+  "core.error.money.cheque_moved": "The cheque has already moved on; change its state instead.",
+  "core.money.void_batch_body": "This was one sum of {amount} settling several invoices. All of it will be reversed.",
+  "core.expense.shop.new_income": "New income",
+  "core.expense.shop.received_into": "Received into",
+  "core.expense.shop.none_income": "No other income in this month."
 }

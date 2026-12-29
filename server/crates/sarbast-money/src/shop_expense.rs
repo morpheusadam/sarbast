@@ -26,8 +26,26 @@ pub(crate) async fn replace(ctx: &Ctx, old: Uuid) -> Result<()> {
             &[("from", "other".into()), ("to", "reversed".into())],
         ));
     }
-    let day = today(ctx).await?;
+    let day = sarbast_posting::reversal_day(ctx, st::str_of(&e, "date").unwrap_or("")).await?;
     reverse(ctx, old, &day, Some("corrected")).await?;
+    Ok(())
+}
+
+/// The photo and other files of a corrected cost go with the one that replaces it.
+pub(crate) async fn move_files(ctx: &Ctx, old: Uuid, new: Uuid) -> Result<()> {
+    let links = json!({ "owner_kind": "journal", "owner_id": old.to_string() });
+    for l in st::list_all(ctx, "setup", "attachment_link", Some(links), &[]).await? {
+        st::update(
+            ctx,
+            "setup",
+            "attachment_link",
+            st::id_of(&l)?,
+            st::version_of(&l),
+            &st::rec(json!({ "owner_id": new.to_string() })),
+            &[],
+        )
+        .await?;
+    }
     Ok(())
 }
 
@@ -63,10 +81,11 @@ struct Found {
     receipt_no: String,
     item: Option<Uuid>,
     repeat: bool,
+    rate: String,
 }
 
 const COLUMNS: &str = "id, n, d::text as day, income, reason, cat, note, unit, amt::text as amt, \
-                       base::text as base, ledger, party, receipt_no, item, repeat";
+                       base::text as base, ledger, party, receipt_no, item, repeat, rate";
 
 fn found(r: &sqlx::postgres::PgRow) -> Found {
     Found {
@@ -85,6 +104,7 @@ fn found(r: &sqlx::postgres::PgRow) -> Found {
         receipt_no: r.get("receipt_no"),
         item: r.get("item"),
         repeat: r.get("repeat"),
+        rate: r.get("rate"),
     }
 }
 
@@ -154,6 +174,7 @@ async fn shown(ctx: &Ctx, rows: &[Found], base: &str) -> Result<Vec<Value>> {
             "item_id": r.item,
             "item_name": r.item.and_then(|i| items.get(&i)).cloned().unwrap_or_default(),
             "repeat": r.repeat,
+            "rate": Some(&r.rate).filter(|x| !x.is_empty()),
         }));
     }
     Ok(out)
@@ -186,7 +207,7 @@ pub async fn page(ctx: &Ctx, input: &Value) -> Result<Value> {
                   o.base_debit_minor + o.base_credit_minor as base, \
                   k.account as ledger, k.party as party, \
                   coalesce(i.receipt_no, '') as receipt_no, i.item as item, \
-                  coalesce(i.repeat, false) as repeat \
+                  coalesce(i.repeat, false) as repeat, coalesce(e.rate, '') as rate \
            from {entries} e \
            join lateral (select * from {lines} l where l.entry = e.id order by l.seq limit 1 \
                          offset (e.source_kind = 'money.income')::int) o on true \

@@ -286,15 +286,8 @@ pub async fn settle_target(
         return Ok(Some((id, code, value)));
     }
     let base_id = base.ok_or_else(|| bad("the company has no base unit"))?;
-    let q = json!({
-        "date": date,
-        "rate": input.get("settle_rate"),
-        "rate_source": input.get("settle_rate_source"),
-        "rate_at": input.get("settle_rate_at"),
-        "accept_stale": input.get("accept_stale"),
-    });
     let one = 10i128.pow(us);
-    let f = crate::rates::resolve(ctx, &q, id, &code, base, one).await?;
+    let f = crate::rates::resolve(ctx, &settle_query(input, date), id, &code, base, one).await?;
     let bs = crate::rates::scale_of(ctx, base_id).await?;
     let s = f
         .rate
@@ -308,6 +301,39 @@ pub async fn settle_target(
             )
         })?;
     Ok(Some((id, code, s)))
+}
+
+/// The rate inputs of the settled unit, as [`crate::rates::resolve`] reads them.
+fn settle_query(input: &Value, date: &str) -> Value {
+    json!({
+        "date": date,
+        "rate": input.get("settle_rate"),
+        "rate_source": input.get("settle_rate_source"),
+        "rate_at": input.get("settle_rate_at"),
+        "accept_stale": input.get("accept_stale"),
+    })
+}
+
+/// The rate of a settled foreign unit: the typed one, else the company table. None for the base
+/// unit, or when a told amount needed no rate and there is none.
+pub async fn settle_rate(
+    ctx: &Ctx,
+    input: &Value,
+    date: &str,
+    id: Uuid,
+    code: &str,
+    base: Option<Uuid>,
+) -> Result<Option<String>> {
+    if Some(id) == base {
+        return Ok(None);
+    }
+    let one = 10i128.pow(crate::rates::scale_of(ctx, id).await?);
+    let q = settle_query(input, date);
+    match crate::rates::resolve(ctx, &q, id, code, base, one).await {
+        Ok(f) => Ok(f.rate.map(sarbast_posting::fx::rate_text)),
+        Err(e) if crate::common::is_code(&e, Code::RateMissing) => Ok(None),
+        Err(e) => Err(e),
+    }
 }
 
 /// A payment or receipt in one unit that settles a party's balance in another (D7).

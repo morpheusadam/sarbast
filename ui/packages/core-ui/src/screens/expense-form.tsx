@@ -1,4 +1,4 @@
-import { type IntStr, isoDate, type ShopExpenseRow } from "@sarbast/client-core";
+import { type ExpenseKind, type IntStr, isoDate, type ShopExpenseRow } from "@sarbast/client-core";
 import { baseUnit, type MessageKey, minorToDecimal, useT } from "@sarbast/i18n";
 import { Button, Checkbox, lastOr, writeLast } from "@sarbast/ui-kit";
 import { useState } from "react";
@@ -25,10 +25,13 @@ export interface ExpenseSeed {
 
 export function ExpenseForm({
   seed,
+  kind,
   onClose,
   onSaved,
 }: {
   seed: ExpenseSeed | null;
+  /** Of a new entry; a seed keeps its own. */
+  kind: ExpenseKind;
   onClose: () => void;
   onSaved: (id: string) => void;
 }) {
@@ -40,6 +43,8 @@ export function ExpenseForm({
   const boxes = useCoreQuery("core.money.accounts", {});
   const items = useCoreQuery("core.item.list", {});
   const row = seed?.row;
+  const entry = row?.kind ?? kind;
+  const cost = entry === "expense";
   const [category, setCategory] = useState(row?.category_id ?? "");
   const [adding, setAdding] = useState<string | null>(null);
   const [reason, setReason] = useState(row && row.reason !== row.account_name ? row.reason : "");
@@ -50,11 +55,13 @@ export function ExpenseForm({
   const [date, setDate] = useState<string>(seed?.correct && row ? row.date : workingDate());
   const [note, setNote] = useState(row?.note ?? "");
   const [repeat, setRepeat] = useState(row?.repeat ?? false);
-  const [fx, setFx] = useState<FxState>(NO_FX);
+  // a correction keeps the saved rate; a new month's cost takes today's
+  const saved = seed?.correct ? seed.row : null;
+  const [fx, setFx] = useState<FxState>(saved?.rate ? { rate: saved.rate, source: "manual", at: "" } : NO_FX);
   const [tried, setTried] = useState(false);
 
   const categories = (accounts.data ?? []).filter(
-    (a) => a.type === "expense" && !a.is_group && a.active !== false && !a.system,
+    (a) => a.type === entry && !a.is_group && a.active !== false && !a.system,
   );
   const open = (boxes.data ?? []).filter((a) => a.active !== false);
   const account =
@@ -87,7 +94,7 @@ export function ExpenseForm({
       {
         code: freeCode((accounts.data ?? []).map((a) => a.code)),
         name: clean,
-        type: "expense",
+        type: entry,
         parent_id: null,
         is_group: false,
         active: true,
@@ -108,10 +115,17 @@ export function ExpenseForm({
     setTried(true);
     const minor = toMinor(amount, unit);
     if (!chosen || !account || minor === null || amountError(amount, unit) || (foreign && !fx.rate)) return;
-    const worth = foreign ? baseEquivalent(BigInt(minor), unit, fx.rate, baseUnit()) : null;
+    // the saved base value, not the rounded rate, while nothing that makes it has changed
+    const unchanged =
+      saved && saved.amount.unit === unit && saved.amount.minor === minor && fx.rate === (saved.rate ?? "");
+    const worth = !foreign
+      ? null
+      : unchanged
+        ? saved.base.minor
+        : baseEquivalent(BigInt(minor), unit, fx.rate, baseUnit());
     save.mutate(
       {
-        kind: "expense",
+        kind: entry,
         reason: reason.trim() || chosen.name,
         ledger_account_id: chosen.id,
         account_id: account.id,
@@ -138,9 +152,13 @@ export function ExpenseForm({
     <FormDialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title={seed?.correct ? t("core.money.correct_title", { number: seed.row.number }) : t("core.expense.shop.new")}
+      title={
+        seed?.correct
+          ? t("core.money.correct_title", { number: seed.row.number })
+          : t(cost ? "core.expense.shop.new" : "core.expense.shop.new_income")
+      }
       submitLabel={t("core.common.save")}
-      pending={save.isPending}
+      pending={save.isPending || addAccount.isPending}
       onSubmit={submit}
       testId="shop-expense-form"
     >
@@ -155,7 +173,7 @@ export function ExpenseForm({
         testId="expense-category"
       />
       <div className="flex flex-wrap gap-2" data-testid="expense-common">
-        {COMMON.map((k) => {
+        {(cost ? COMMON : []).map((k) => {
           const name = t(`core.expense.shop.common.${k}`);
           const on = chosen?.name === name;
           return (
@@ -165,7 +183,8 @@ export function ExpenseForm({
               size="sm"
               variant={on ? "secondary" : "outline"}
               aria-pressed={on}
-              disabled={addAccount.isPending}
+              // before the list is here a chip would open a second "rent" instead of picking it
+              disabled={!accounts.data || addAccount.isPending}
               onClick={() => make(name)}
               data-testid={`expense-common-${k}`}
             >
@@ -187,7 +206,12 @@ export function ExpenseForm({
             autoFocus
             testId="expense-category-name"
           />
-          <Button type="button" variant="outline" disabled={!adding.trim()} onClick={() => make(adding)}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!accounts.data || !adding.trim()}
+            onClick={() => make(adding)}
+          >
             {t("core.expense.shop.add_category")}
           </Button>
         </div>
@@ -203,7 +227,7 @@ export function ExpenseForm({
         testId="expense-amount"
       />
       <SelectField
-        label={t("core.expense.shop.paid_from")}
+        label={t(cost ? "core.expense.shop.paid_from" : "core.expense.shop.received_into")}
         value={account?.id ?? ""}
         onChange={setFrom}
         options={open.map((a) => ({ value: a.id, label: a.name }))}
@@ -211,7 +235,14 @@ export function ExpenseForm({
       />
       {foreign ? (
         <>
-          <FxRateBlock unit={unit} date={isoDate(date)} amount={amount} value={fx} onChange={setFx} />
+          <FxRateBlock
+            unit={unit}
+            date={isoDate(date)}
+            amount={amount}
+            value={fx}
+            onChange={setFx}
+            defaultLive={saved?.rate ? false : undefined}
+          />
           {rateProblem ? (
             <p role="alert" className="text-small text-destructive">
               {t("core.error.money.rate_missing")}
@@ -223,7 +254,7 @@ export function ExpenseForm({
         label={t("core.expense.shop.for_what")}
         value={reason}
         onChange={setReason}
-        example={t("core.expense.shop.for_what_example")}
+        example={cost ? t("core.expense.shop.for_what_example") : undefined}
         testId="expense-reason"
       />
       <SelectField
@@ -249,10 +280,12 @@ export function ExpenseForm({
         <DateBox value={date} onChange={setDate} />
       </label>
       <TextField label={t("core.expense.shop.note")} value={note} onChange={setNote} testId="expense-note" />
-      <label className="flex min-h-touch items-center gap-2 text-small">
-        <Checkbox checked={repeat} onCheckedChange={(on) => setRepeat(on === true)} data-testid="expense-repeat" />
-        {t("core.expense.shop.repeat")}
-      </label>
+      {cost ? (
+        <label className="flex min-h-touch items-center gap-2 text-small">
+          <Checkbox checked={repeat} onCheckedChange={(on) => setRepeat(on === true)} data-testid="expense-repeat" />
+          {t("core.expense.shop.repeat")}
+        </label>
+      ) : null}
       <p className="text-caption text-muted-foreground">{t("core.expense.shop.photo_after")}</p>
       {error ? (
         <p role="alert" className="text-small text-destructive">

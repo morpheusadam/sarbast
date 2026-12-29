@@ -136,8 +136,13 @@ async fn cancel(ctx: &Ctx, id: Uuid) -> Result<()> {
             }
         }
     }
-    let day = today(ctx).await?;
     for p in parts {
+        // a part a cancelled invoice already took back stays as it is
+        if p != id && !payments::is_live(ctx, p).await? {
+            continue;
+        }
+        let r = records::get(ctx, &PAYMENT, p).await?;
+        let day = sarbast_posting::reversal_day(ctx, st::str_of(&r, "date").unwrap_or("")).await?;
         payments::void_payment(ctx, p, &day, Some("corrected")).await?;
     }
     Ok(())

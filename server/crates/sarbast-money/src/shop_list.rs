@@ -6,12 +6,13 @@ use std::collections::{HashMap, HashSet};
 use sarbast_posting::{Code, sql, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
+use sotun_store::Record;
 use sotun_types::Result;
 use sqlx::Row;
 use uuid::Uuid;
 
 use crate::common::*;
-use crate::payments::{account_names, payment_row, transfer_row};
+use crate::payments::{account_names, owed_fields, owed_unit, payment_row, transfer_row};
 
 /// Letters people type in more than one way, and the one they are compared as.
 const FROM: &str = "يىئكةۀأإآؤ۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩";
@@ -198,7 +199,7 @@ pub async fn page(ctx: &Ctx, input: &Value) -> Result<Value> {
         }
     }
 
-    // an amount split over several invoices is corrected as a whole: tell its total and invoices
+    // an amount split over several invoices is corrected as a whole: tell its total
     let batches: Vec<String> = records
         .values()
         .filter_map(|r| st::str_of(r, "batch").filter(|b| !b.is_empty()))
@@ -206,18 +207,35 @@ pub async fn page(ctx: &Ctx, input: &Value) -> Result<Value> {
         .collect::<HashSet<_>>()
         .into_iter()
         .collect();
-    let mut split: HashMap<String, (i128, Vec<Uuid>)> = HashMap::new();
+    let live = |r: &Record| matches!(st::str_of(r, "state"), Some("posted" | "pending"));
+    let mut split: HashMap<String, Vec<Record>> = HashMap::new();
     if !batches.is_empty() {
         let filter = json!({ "batch": { "in": batches } });
         for r in st::list_all(ctx, APP, "payment", Some(filter), &[]).await? {
-            let e = split
-                .entry(st::str_of(&r, "batch").unwrap_or("").to_string())
-                .or_default();
-            e.0 += st::minor_of(&r, "amount_minor");
-            e.1.extend(st::uuid_of(&r, "invoice"));
+            if live(&r) {
+                let batch = st::str_of(&r, "batch").unwrap_or("").to_string();
+                split.entry(batch).or_default().push(r);
+            }
+        }
+    }
+    // the invoices a document settles, so that its correction can list them again
+    let wanted: Vec<String> = records
+        .values()
+        .chain(split.values().flatten())
+        .filter_map(|r| st::uuid_of(r, "invoice"))
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .map(|i| i.to_string())
+        .collect();
+    let mut billed = HashMap::new();
+    if !wanted.is_empty() {
+        let filter = json!({ "id": { "in": wanted } });
+        for i in st::list_all(ctx, "trade", "invoice", Some(filter), &[]).await? {
+            billed.insert(st::id_of(&i)?, i);
         }
     }
 
+    let base_id = base_unit(ctx).await?;
     let mut units = Units::default();
     let mut rows = Vec::with_capacity(found.len());
     for (id, moved, invoice_no, invoice_kind) in &found {
@@ -227,11 +245,35 @@ pub async fn page(ctx: &Ctx, input: &Value) -> Result<Value> {
         } else {
             payment_row(ctx, r, &names, &accs, &mut units).await?.2
         };
-        let part_of = st::str_of(r, "batch").and_then(|b| split.get(b));
-        if let Some((total, invoices)) = part_of {
-            let unit = row["amount"]["unit"].as_str().unwrap_or("").to_string();
-            row["batch_amount"] = money(&unit, *total);
-            row["batch_invoice_ids"] = json!(invoices);
+        if !*moved && live(r) {
+            let parts = st::str_of(r, "batch").and_then(|b| split.get(b));
+            if let Some(parts) = parts {
+                let unit = row["amount"]["unit"].as_str().unwrap_or("").to_string();
+                let total = parts.iter().map(|p| st::minor_of(p, "amount_minor")).sum();
+                row["batch_amount"] = money(&unit, total);
+            }
+            let mut settles = Vec::new();
+            for p in parts.map_or(std::slice::from_ref(r), Vec::as_slice) {
+                let Some(inv) = st::uuid_of(p, "invoice").and_then(|i| billed.get(&i)) else {
+                    continue;
+                };
+                let Some(owed) = owed_unit(inv, base_id) else {
+                    continue;
+                };
+                // what is open on it once this document is taken back
+                let (total, paid) = owed_fields(inv);
+                let settled = Some(st::minor_of(p, "settled_minor"))
+                    .filter(|s| *s > 0)
+                    .unwrap_or_else(|| st::minor_of(p, "amount_minor"));
+                let open = st::minor_of(inv, total) - st::minor_of(inv, paid) + settled;
+                settles.push(json!({
+                    "id": st::id_of(inv)?,
+                    "number": st::str_of(inv, "number").unwrap_or(""),
+                    "date": st::str_of(inv, "date").unwrap_or(""),
+                    "open": money(&units.code(ctx, owed).await?, open),
+                }));
+            }
+            row["settles"] = json!(settles);
         }
         if !invoice_no.is_empty() {
             row["invoice_number"] = json!(invoice_no);
@@ -241,10 +283,12 @@ pub async fn page(ctx: &Ctx, input: &Value) -> Result<Value> {
             row["cheque_status"] = json!(st::str_of(c, "status").unwrap_or(""));
             row["cheque_due"] = json!(st::str_of(c, "due_date").unwrap_or(""));
             row["cheque_bank"] = json!(st::str_of(c, "bank").unwrap_or(""));
+            row["cheque_written"] = json!(st::str_of(c, "written_date").unwrap_or(""));
+            row["cheque_note"] = json!(st::str_of(c, "note").unwrap_or(""));
         }
         rows.push(row);
     }
-    let base = match base_unit(ctx).await? {
+    let base = match base_id {
         Some(u) => units.code(ctx, u).await?,
         None => String::new(),
     };
