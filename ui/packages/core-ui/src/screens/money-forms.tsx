@@ -116,8 +116,11 @@ export function TransferDialog({
   const fmt = useFormat();
   const ids = accounts.map((a) => a.id);
   const typed = (m?: Money) => (m ? minorToDecimal(m.minor, m.unit) : "");
-  const [from, setFrom] = useState(replaces?.account_id ?? lastOr("transfer.from", ids, accounts[0]?.id ?? ""));
-  const [to, setTo] = useState(replaces?.to_account_id ?? lastOr("transfer.to", ids, accounts[1]?.id ?? ""));
+  const [fromPick, setFrom] = useState(replaces?.account_id);
+  const [toPick, setTo] = useState(replaces?.to_account_id);
+  // worked out on every render: the form can open before the accounts have arrived
+  const from = fromPick ?? lastOr("transfer.from", ids, accounts[0]?.id ?? "");
+  const to = toPick ?? lastOr("transfer.to", ids, accounts[1]?.id ?? "");
   const [received, setReceived] = useState(typed(replaces?.received));
   const [receivedProblem, setReceivedProblem] = useState<MessageKey | null>(null);
   const [amount, setAmount] = useState(typed(replaces?.amount));
