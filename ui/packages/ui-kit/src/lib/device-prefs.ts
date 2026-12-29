@@ -12,18 +12,20 @@ const listeners = new Set<() => void>();
 /** Reads a preference; a stored value of another type (or a broken one) falls back to the default. */
 export function getDevicePref<T extends Pref>(name: string, fallback: T): T {
   if (cache.has(name)) return cache.get(name) as T;
-  let value: T = fallback;
   try {
     const raw = localStorage.getItem(PREFIX + name);
     if (raw !== null) {
       const parsed: unknown = JSON.parse(raw);
-      if (typeof parsed === typeof fallback) value = parsed as T;
+      if (typeof parsed === typeof fallback) {
+        cache.set(name, parsed as T);
+        return parsed as T;
+      }
     }
   } catch {
-    value = fallback;
+    // a broken value or no storage: the default
   }
-  cache.set(name, value);
-  return value;
+  // never cached: two readers may have different defaults (the edition decides some of them)
+  return fallback;
 }
 
 export function setDevicePref<T extends Pref>(name: string, value: T): void {

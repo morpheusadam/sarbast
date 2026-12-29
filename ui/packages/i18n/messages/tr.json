@@ -6782,8 +6782,8 @@
   "core.error.import.too_big": "Bu dosya açıldığında bir dükkânın verisinden çok daha büyük, bu yüzden okunmadı. Zhmeryar’da yeni bir dışa aktarım alın.",
   "core.shop.setup_section": "Raporlar",
   "core.shop.country_hint": "Hazır ayar ülkenizin para birimini, takvimini ve yuvarlamasını doldurur. Her değeri değiştirebilirsiniz.",
-  "core.shop.live_rates_hint": "Ana sayfada ve kur seçiminde hangi dövizlerin ve kriptoların görüneceğini seçin. Sıralamak için satırları sürükleyin veya okları kullanın.",
-  "core.shop.live_rates_search": "dolar, euro, bitcoin",
+  "core.shop.live_rates_hint": "Para birimi listelerinde hangi dövizlerin görüneceğini ve her birinin piyasa kurunun nereden geleceğini seçin. Sıralamak için satırları sürükleyin veya okları kullanın.",
+  "core.shop.live_rates_search": "dolar, euro",
   "core.shop.tagline": "Satış ve stok muhasebesi",
   "core.shop.example.company": "Aram Mağazası",
   "core.shop.example.address": "Çarşı Caddesi 60",
@@ -6792,5 +6792,6 @@
   "core.shop.example.club_levels": "Sadık=500;Özel=2000",
   "core.shop.club_levels": "Seviyeler (ad=puan;ad=puan)",
   "core.shop.example.trade": "Bakkal",
-  "core.shop.report.currency_split": "Bitiş tarihi itibarıyla her para birimi için ayrı kasa ve banka bakiyeleri."
+  "core.shop.report.currency_split": "Bitiş tarihi itibarıyla her para birimi için ayrı kasa ve banka bakiyeleri.",
+  "core.shop.market_intro": "Belgelerinizde dövizli bir tutarın kurunun nasıl başlayacağını ve istediğinizde piyasa kurunun hangi kaynaktan geleceğini seçin."
 }

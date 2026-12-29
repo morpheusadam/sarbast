@@ -6782,8 +6782,8 @@
   "core.error.import.too_big": "Une fois décompressé, ce fichier est bien trop gros pour une boutique ; il n’a pas été lu. Refaites un export dans Zhmeryar.",
   "core.shop.setup_section": "Rapports",
   "core.shop.country_hint": "Le préréglage remplit la devise, le calendrier et l'arrondi de votre pays. Chaque valeur reste modifiable.",
-  "core.shop.live_rates_hint": "Choisissez les devises et cryptos affichées sur l'accueil et dans le choix des taux. Glissez les lignes ou utilisez les flèches.",
-  "core.shop.live_rates_search": "USD, euro, bitcoin",
+  "core.shop.live_rates_hint": "Choisissez les devises proposées dans les listes et la source du cours de chacune. Faites glisser les lignes ou utilisez les flèches pour les réordonner.",
+  "core.shop.live_rates_search": "dollar, euro",
   "core.shop.tagline": "Comptabilité des ventes et du stock",
   "core.shop.example.company": "Boutique Aram",
   "core.shop.example.address": "60, rue du Marché",
@@ -6792,5 +6792,6 @@
   "core.shop.example.club_levels": "Fidèle=500;Privilège=2000",
   "core.shop.club_levels": "Niveaux (nom=points;nom=points)",
   "core.shop.example.trade": "Épicerie",
-  "core.shop.report.currency_split": "Soldes de caisse et de banque séparés par devise, à la date de fin."
+  "core.shop.report.currency_split": "Soldes de caisse et de banque séparés par devise, à la date de fin.",
+  "core.shop.market_intro": "Choisissez le taux proposé au départ pour un montant en devise sur vos documents, et la source du cours du marché quand vous le demandez."
 }

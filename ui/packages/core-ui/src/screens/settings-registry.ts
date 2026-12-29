@@ -137,7 +137,7 @@ export interface SearchRow {
 
 /**
  * What the shop edition neither shows nor finds, by stored key or label key: everything of the gold
- * trade, and the tax method (a shop sets its tax under "sales").
+ * trade, the live-price providers of the home page, and the tax method (a shop sets its tax under "sales").
  */
 export const SHOP_HIDDEN: ReadonlySet<string> = new Set([
   PREF.vatMethod,
@@ -151,6 +151,11 @@ export const SHOP_HIDDEN: ReadonlySet<string> = new Set([
   "core.settings.country.weight_unit",
   "core.settings.country.mithqal_grams",
   "core.settings.market.metals",
+  "core.settings.market.fx",
+  "core.settings.market.crypto",
+  "core.settings.market.provider",
+  "core.settings.market.key",
+  "core.settings.market.refresh",
 ]);
 
 /** The visible core rows, in registry order. */

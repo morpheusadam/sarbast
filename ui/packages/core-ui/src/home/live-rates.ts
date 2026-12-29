@@ -212,10 +212,10 @@ export function useLiveRates(): [LiveRateItem[], (items: readonly LiveRateItem[]
   const [pending, setPending] = useState<{ text: string; base: string } | null>(null);
   const raw = pending && pending.base === companyRaw ? pending.text : companyRaw !== "" ? companyRaw : deviceRaw;
   const profile = settings?.profile;
-  // a shop quotes no metals
+  // a shop only needs rates for the currencies of its documents
   const shop = useShop();
   const items = useMemo(
-    () => parseLiveRates(raw, profile).filter((i) => !shop || i.kind !== "metal"),
+    () => parseLiveRates(raw, profile).filter((i) => !shop || i.kind === "fiat"),
     [raw, profile, shop],
   );
   return [
