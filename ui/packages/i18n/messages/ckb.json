@@ -6789,5 +6789,6 @@
   "core.people.inactive": "ناچالاک",
   "core.expense.shop.method": "ڕێگای پارەدان",
   "core.expense.shop.new_item": "کاڵای نوێ",
-  "core.expense.shop.export": "فایلی ئێکسڵ"
+  "core.expense.shop.export": "فایلی ئێکسڵ",
+  "core.item.buy_price_locked": "نرخی کڕینی کاڵای ژمێردراو بە تۆمارکردنی کڕین یان ژماردنی کۆگا دەگۆڕێت."
 }

@@ -557,8 +557,10 @@ async fn cost_in_base(ctx: &Ctx, it: &mut NewItem, input: &Value) -> Result<()> 
 
 /// `sb_stock.item.update` `ItemInput & { id, active? }` -> `Item`.
 ///
-/// The cost is kept by posting, so an edit never sets it. The unit is locked once the item has a
-/// stock move: the booked quantities are in that unit.
+/// The cost of a counted item is kept by posting, so an edit never sets it. A service or an item
+/// that is not counted has no books behind its cost: `buy_price_minor` (base currency) sets the
+/// default for its next sale. The unit is locked once the item has a stock move: the booked
+/// quantities are in that unit.
 pub async fn update(ctx: &Ctx, input: Value) -> Result<Value> {
     sotun_engine::unit(ctx, Box::pin(update_in_unit(ctx, input))).await
 }
@@ -625,6 +627,26 @@ async fn update_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
         Err(e) => return Err(e),
     };
     crate::prices::record(ctx, Some(&current), &r, "").await?;
+    let r = match text(&input, "buy_price_minor") {
+        Some(buy) if !tracked(&r) && crate::query::sees_cost(ctx) => {
+            let buy = buy
+                .parse::<i128>()
+                .ok()
+                .filter(|v| *v >= 0)
+                .ok_or_else(|| field_err("buy_price_minor", "validation", "not an amount"))?;
+            st::update(
+                ctx,
+                "stock",
+                "item",
+                id,
+                st::version_of(&r),
+                &st::rec(json!({ "cost_minor": buy.to_string(), "cost_unit": "" })),
+                &["cost_minor"],
+            )
+            .await?
+        }
+        _ => r,
+    };
     let unit = base_unit_code(ctx).await?;
     let stock = on_hand(ctx, id).await?;
     Ok(hide_cost(ctx, to_ui(&r, &unit, stock)))

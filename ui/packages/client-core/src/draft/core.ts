@@ -2690,7 +2690,7 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   "core.backup.mirror": CapabilitySpec<{ folder?: string }, { available: boolean; folder: string; error: string }>;
   "core.item.list": CapabilitySpec<Empty, Item[]>;
   "core.item.create": CapabilitySpec<ItemInput, Item>;
-  "core.item.update": CapabilitySpec<ItemInput & { id: string; active?: boolean }, Item>;
+  "core.item.update": CapabilitySpec<ItemInput & { id: string; active?: boolean; buy_price_minor?: IntStr }, Item>;
   "core.stock.moves": CapabilitySpec<StockMoveQuery, StockMove[]>;
   "core.stock.levels": CapabilitySpec<Empty, StockLevel[]>;
   "core.warehouse.list": CapabilitySpec<Empty, Warehouse[]>;

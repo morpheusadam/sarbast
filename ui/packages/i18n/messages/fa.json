@@ -6789,5 +6789,6 @@
   "core.people.inactive": "غیرفعال",
   "core.expense.shop.method": "روش پرداخت",
   "core.expense.shop.new_item": "کالای تازه",
-  "core.expense.shop.export": "فایل اکسل"
+  "core.expense.shop.export": "فایل اکسل",
+  "core.item.buy_price_locked": "قیمت خرید کالای شمارشی با ثبت خرید یا انبارگردانی عوض می‌شود."
 }

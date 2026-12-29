@@ -2645,6 +2645,8 @@ export function coreHandlers(store: Store): CoreHandlers {
         active: input.active ?? item.active,
         ...itemExtras(input, item),
       });
+      if (input.buy_price_minor && (item.service || item.tracked === false))
+        item.cost = { unit: "IQD", minor: input.buy_price_minor };
       logAudit(store, "update", item.code, changesOf(before, { ...item }));
       return item;
     },

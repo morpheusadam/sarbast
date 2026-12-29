@@ -6789,5 +6789,6 @@
   "core.people.inactive": "Inactive",
   "core.expense.shop.method": "How it was paid",
   "core.expense.shop.new_item": "New product",
-  "core.expense.shop.export": "Excel file"
+  "core.expense.shop.export": "Excel file",
+  "core.item.buy_price_locked": "The buy price of a counted item changes when you record a purchase or a count."
 }

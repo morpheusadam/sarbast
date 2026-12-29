@@ -6789,5 +6789,6 @@
   "core.people.inactive": "غير نشط",
   "core.expense.shop.method": "طريقة الدفع",
   "core.expense.shop.new_item": "منتج جديد",
-  "core.expense.shop.export": "ملف Excel"
+  "core.expense.shop.export": "ملف Excel",
+  "core.item.buy_price_locked": "يتغير سعر شراء الصنف المعدود عند تسجيل شراء أو جرد."
 }

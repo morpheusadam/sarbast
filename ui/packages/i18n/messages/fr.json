@@ -6789,5 +6789,6 @@
   "core.people.inactive": "Inactif",
   "core.expense.shop.method": "Mode de paiement",
   "core.expense.shop.new_item": "Nouveau produit",
-  "core.expense.shop.export": "Fichier Excel"
+  "core.expense.shop.export": "Fichier Excel",
+  "core.item.buy_price_locked": "Le prix d’achat d’un article compté change avec un achat ou un inventaire."
 }

@@ -6789,5 +6789,6 @@
   "core.people.inactive": "Pasif",
   "core.expense.shop.method": "Ödeme şekli",
   "core.expense.shop.new_item": "Yeni ürün",
-  "core.expense.shop.export": "Excel dosyası"
+  "core.expense.shop.export": "Excel dosyası",
+  "core.item.buy_price_locked": "Sayılan ürünün alış fiyatı bir alış veya sayım kaydedince değişir."
 }
