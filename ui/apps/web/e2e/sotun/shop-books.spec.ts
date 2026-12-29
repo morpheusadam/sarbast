@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
+import { newClient } from "./seed";
 
 const today = new Date().toISOString().slice(0, 10);
 
 /** The shop's books on the real server: a saved draft is posted from the screen and reaches the account book. */
 test("a journal draft is posted and shows in the account book and reports", async ({ page, request, baseURL }) => {
   const tag = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-  const headers = { "x-sotun": "1" };
+  const headers = newClient();
   const slug = `books-${tag}`;
   const signup = await request.post("/api/v1/auth/signup", {
     headers,

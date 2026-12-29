@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { newClient } from "./seed";
 
 const DATA = "../../../server/crates/sarbast-import/tests/data";
 
@@ -6,7 +7,7 @@ const DATA = "../../../server/crates/sarbast-import/tests/data";
 test("the shop's people, one person's page, the report and the follow-ups", async ({ page, request, baseURL }) => {
   test.setTimeout(240_000);
   const tag = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-  const headers = { "x-sotun": "1" };
+  const headers = newClient();
   const signup = await request.post("/api/v1/auth/signup", {
     headers,
     data: { email: `pp-${tag}@example.test`, password: `Pw-${tag}-pp`, display_name: "Shop Owner" },

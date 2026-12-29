@@ -1,11 +1,13 @@
 import { expect, test } from "@playwright/test";
+import { pick } from "../helpers";
+import { newClient } from "./seed";
 
 /** A shop's money on the real server: a receipt and its correction, an expense, and the counted drawer. */
 test("a shop takes money, corrects it, pays the rent and closes the drawer", async ({ page, request, baseURL }) => {
   test.setTimeout(180_000);
   const tag = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   const slug = `money-${tag}`;
-  const headers = { "x-sotun": "1" };
+  const headers = newClient();
   const post = async (url: string, data: unknown) => {
     const res = await request.post(url, { headers, data });
     expect(res.ok(), `${url} ${await res.text()}`).toBe(true);
@@ -19,7 +21,7 @@ test("a shop takes money, corrects it, pays the rent and closes the drawer", asy
     profile: { preset: "krg", currency: "IQD", second_currency: "USD", calendar: "gregorian", rounding_minor: "250" },
     edition_profile: "inventory",
   });
-  await cap("sb_party.party.create", { name: "Shop Buyer", kind: "customer" });
+  await cap("sb_party.party.create", { name: "Shop Buyer", is_customer: true, is_supplier: false });
   await page.context().addCookies((await request.storageState()).cookies);
   await page.goto(baseURL ?? "/");
   await page.evaluate((s) => {
