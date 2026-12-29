@@ -2157,6 +2157,7 @@
   "core.invoice.return": "مرجوعی",
   "core.invoice.return_title": "مرجوعی از {number}",
   "core.invoice.return_qty": "مقدار مرجوعی",
+  "core.invoice.return_cash_back": "پول از همان صندوق یا حسابی که گرفته بود پس داده می‌شود.",
   "core.invoice.return_left": "(باقی‌مانده: {qty})",
   "core.invoice.return_confirm": "ثبت مرجوعی",
   "core.invoice.returned_toast": "مرجوعی {number} ثبت شد.",

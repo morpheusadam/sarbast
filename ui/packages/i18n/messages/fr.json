@@ -2157,6 +2157,7 @@
   "core.invoice.return": "Retour",
   "core.invoice.return_title": "Retour de {number}",
   "core.invoice.return_qty": "Quantité retournée",
+  "core.invoice.return_cash_back": "L’argent est rendu depuis la caisse ou le compte qui l’avait reçu.",
   "core.invoice.return_left": "(reste : {qty})",
   "core.invoice.return_confirm": "Enregistrer le retour",
   "core.invoice.returned_toast": "Retour {number} enregistré.",

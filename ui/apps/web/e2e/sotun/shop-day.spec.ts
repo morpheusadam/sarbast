@@ -86,9 +86,21 @@ async function addLine(n: number, name: string, qty: number, price?: number) {
   if (price !== undefined) await page.getByTestId(`line-${n}-price`).fill(String(price));
 }
 
-async function choose(party: string) {
-  await page.getByTestId("invoice-party").fill(party);
+async function choose(party: string, field = page.getByTestId("invoice-party")) {
+  await field.fill(party);
   await page.locator('[role="option"]').filter({ hasText: party }).first().click();
+}
+
+/**
+ * The dev server may reload a page, or leave it on the splash, while it first builds a screen: open it
+ * until the screen itself is there.
+ */
+async function visit(path: string) {
+  await expect(async () => {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    await expect(page.locator("main").or(page.getByTestId("setup-company")).first()).toBeVisible({ timeout: 15_000 });
+  }).toPass({ timeout: 120_000 });
 }
 
 async function record(path: string) {
@@ -126,15 +138,11 @@ test("first day: the shop, its money, its goods and its people", async () => {
     "/sales/new",
     "/expenses",
     "/stock/count",
-  ]) {
-    await expect(async () => {
-      await page.goto(path);
-      await page.waitForLoadState("networkidle");
-    }).toPass({ timeout: 120_000 });
-  }
+  ])
+    await visit(path);
 
   // money at the start: 5,000,000 in the drawer, 10,000,000 in the bank
-  await page.goto("/opening");
+  await visit("/opening");
   const drawer = page.getByTestId("shop-opening-box").first();
   await drawer.getByTestId("shop-opening-amount").fill("5000000");
   await drawer.getByTestId("shop-opening-save").click();
@@ -161,7 +169,7 @@ test("buying on credit, with the carriage", async () => {
   test.setTimeout(180_000);
   // 20 tea at 110,000 = 2,200,000 + carriage 200,000 = 2,400,000 owed to the supplier.
   // Average tea cost: (2,000,000 + 2,400,000) / 40 = 110,000.
-  await page.goto("/purchases/new");
+  await visit("/purchases/new");
   await addLine(0, "چای", 20, 110_000);
   await choose("پخش البرز");
   await page.getByTestId("invoice-extra-add").click();
@@ -174,14 +182,14 @@ test("buying on credit, with the carriage", async () => {
 test("selling: cash, on credit with a discount and a card, by cheque, and in dollars", async () => {
   test.setTimeout(240_000);
   // a) cash to a passer-by: 2 tea × 150,000 = 300,000; cost 2 × 110,000 = 220,000
-  await page.goto("/sales/new");
+  await visit("/sales/new");
   await addLine(0, "چای", 2);
   await record("sales");
   cashSale = page.url();
 
   // b) to Maryam: 5 tea = 750,000 + 10 sugar = 800,000, minus 50,000 = 1,500,000.
   // 500,000 by card into the bank, 1,000,000 owed; cost 550,000 + 500,000 = 1,050,000
-  await page.goto("/sales/new");
+  await visit("/sales/new");
   await addLine(0, "چای", 5);
   await addLine(1, "قند", 10);
   await choose("مریم رضایی");
@@ -193,17 +201,16 @@ test("selling: cash, on credit with a discount and a card, by cheque, and in dol
   creditSale = page.url();
 
   // c) to Hasan by cheque: 4 tea = 600,000; cost 440,000
-  await page.goto("/sales/new");
+  await visit("/sales/new");
   await addLine(0, "چای", 4);
   await choose("حسن کریمی");
   await page.getByTestId("tender-0-cheque").click();
-  const cheque = page.getByTestId("tender-0");
-  await cheque.getByLabel("شمارهٔ چک").fill("100200");
+  await page.getByTestId("tender-0-reference").fill("100200");
   await record("sales");
   chequeSale = page.url();
 
   // d) to Hasan in dollars, on credit: 10 sugar × $1 = $10 at 100,000 = 1,000,000; cost 500,000
-  await page.goto("/sales/new");
+  await visit("/sales/new");
   await choose("حسن کریمی");
   await page.getByTestId("currency-chip").first().selectOption("USD");
   await page.getByTestId("fx-rate").first().fill("100000");
@@ -216,20 +223,20 @@ test("money in and out: a receipt, a payment, the rent, cash to the bank", async
   test.setTimeout(240_000);
   const dialog = page.getByTestId("payment-dialog");
   // Maryam pays 400,000 in cash: she still owes 600,000
-  await page.goto("/money");
+  await visit("/money");
   await page.getByTestId("money-receive").click();
-  await pick(dialog.getByTestId("payment-party"), "مریم رضایی");
+  await choose("مریم رضایی", dialog.getByTestId("payment-party"));
   await dialog.getByTestId("payment-amount").fill("400000");
   await page.keyboard.press("Control+s");
   await saved(dialog);
   // the supplier gets 1,000,000: 1,400,000 still owed
   await page.getByTestId("money-pay").click();
-  await pick(dialog.getByTestId("payment-party"), "پخش البرز");
+  await choose("پخش البرز", dialog.getByTestId("payment-party"));
   await dialog.getByTestId("payment-amount").fill("1000000");
   await page.keyboard.press("Control+s");
   await saved(dialog);
   // rent 300,000 from the drawer
-  await page.goto("/expenses");
+  await visit("/expenses");
   await page.getByTestId("shop-expense-new").click();
   const expense = page.getByTestId("shop-expense-form");
   await expense.getByTestId("expense-common-rent").click();
@@ -237,7 +244,7 @@ test("money in and out: a receipt, a payment, the rent, cash to the bank", async
   await expense.locator('button[type="submit"]').click();
   await expect(page.getByTestId("expense-detail")).toContainText(fa(300_000));
   // 1,000,000 from the drawer to the bank
-  await page.goto("/money");
+  await visit("/money");
   await page.getByTestId("money-transfer").click();
   const transfer = page.getByTestId("transfer-form");
   await transfer.getByTestId("transfer-amount").fill("1000000");
@@ -269,7 +276,7 @@ test("a return, a corrected invoice, and the cheque passes", async () => {
 test("counting the shelves with one tea missing, and closing the day", async () => {
   test.setTimeout(240_000);
   // tea on the shelf by the books: 20 + 20 - 2 - 5 - 4 + 1 = 30; sugar: 40 - 12 - 10 = 18
-  await page.goto("/stock/count");
+  await visit("/stock/count");
   await page.getByLabel(/چای/).fill("29");
   await page.getByLabel(/قند/).fill("18");
   await page.getByRole("button", { name: "ثبت کم‌وزیادها" }).click();
@@ -278,7 +285,7 @@ test("counting the shelves with one tea missing, and closing the day", async () 
   await expect(page.getByTestId("stockcount-history")).toBeVisible();
 
   // the drawer: 5,000,000 + 300,000 + 400,000 - 1,000,000 - 300,000 - 1,000,000 - 150,000 = 3,250,000
-  await page.goto("/cash-count");
+  await visit("/cash-count");
   const box = page.getByTestId("cash-box").first();
   await box.getByTestId("cashcount-total").fill("3250000");
   await expect(box.getByTestId("cashcount-diff")).toContainText("درست");
@@ -294,27 +301,47 @@ test("the home page, the reports and the books say the same figures", async () =
   // goods: tea 29 × 110,000 = 3,190,000 + sugar 18 × 50,000 = 900,000 = 4,090,000
   // customers owe: Maryam 1,660,000 - 500,000 - 400,000 = 760,000, Hasan $10
   // owed to the supplier: 2,400,000 - 1,000,000 = 1,400,000
-  await page.goto("/");
+  await visit("/");
   await expect(page.getByTestId("tile-sales")).toContainText(fa(3_410_000));
   await expect(page.getByTestId("tile-cash")).toContainText(fa(15_350_000));
   await expect(page.getByTestId("tile-profit")).toContainText(fa(1_210_000));
-  await expect(page.getByTestId("today-debts")).toContainText(fa(760_000));
+  // the home page lists only debts that are past due; what was lent today is not late yet
+  await expect(page.getByTestId("today-debts")).toHaveCount(0);
 
-  await page.goto("/reports/sales_daily");
+  await visit("/reports/sales_daily");
   await expect(page.getByTestId("report-table")).toContainText(fa(3_410_000));
-  await page.goto("/reports/profit_loss");
+  await visit("/reports/profit_loss");
   // after the rent and the missing tea: 1,210,000 - 300,000 - 110,000 = 800,000
   await expect(page.getByTestId("report-table")).toContainText(fa(800_000));
-  await page.goto("/reports/stock_valuation");
+  await visit("/reports/stock_valuation");
   await expect(page.getByTestId("report-table")).toContainText(fa(4_090_000));
-  await page.goto("/reports/bank_accounts");
+  await visit("/reports/bank_accounts");
   await expect(page.getByTestId("report-table")).toContainText(fa(12_100_000));
-  await page.goto("/contacts/debts");
+  await visit("/contacts/debts");
   await expect(page.locator("main")).toContainText(fa(760_000));
   await expect(page.locator("main")).toContainText(fa(1_400_000));
 
-  await page.goto("/contacts");
+  await visit("/contacts");
   await page.getByRole("link", { name: "مریم رضایی" }).first().click();
   await expect(page.getByTestId("statement-closing")).toContainText(fa(760_000));
   await expect(page.getByTestId("statement-share")).toBeVisible();
+
+  // the books balance in each currency by itself: every entry of the day, added up per unit, is zero
+  const read = async <T>(id: string, data: object) => {
+    const r = await page.request.post(`/api/v1/t/${slug}/cap/${id}`, { headers: { "x-sotun": "1" }, data });
+    expect(r.ok(), await r.text()).toBe(true);
+    return (await r.json()) as T;
+  };
+  type Money = { minor: string; unit: string };
+  const net = new Map<string, bigint>();
+  for (const doc of await read<{ entry_id: string | null }[]>("sb_ledger.document.list", {})) {
+    if (!doc.entry_id) continue;
+    const entry = await read<{ lines: { debit: Money; credit: Money }[] }>("sb_ledger.journal.get", {
+      entry_id: doc.entry_id,
+    });
+    for (const l of entry.lines)
+      net.set(l.debit.unit, (net.get(l.debit.unit) ?? 0n) + BigInt(l.debit.minor) - BigInt(l.credit.minor));
+  }
+  expect([...net.keys()].sort()).toContain("USD");
+  expect([...net].filter(([, sum]) => sum !== 0n)).toEqual([]);
 });

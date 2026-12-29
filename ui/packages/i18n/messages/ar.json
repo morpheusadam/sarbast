@@ -2157,6 +2157,7 @@
   "core.invoice.return": "إرجاع",
   "core.invoice.return_title": "إرجاع من {number}",
   "core.invoice.return_qty": "كمية الإرجاع",
+  "core.invoice.return_cash_back": "يُعاد المبلغ من الصندوق أو الحساب الذي استلمه.",
   "core.invoice.return_left": "(المتبقي: {qty})",
   "core.invoice.return_confirm": "حفظ المرتجع",
   "core.invoice.returned_toast": "تم حفظ المرتجع {number}.",

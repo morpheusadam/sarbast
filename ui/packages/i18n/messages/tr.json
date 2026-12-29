@@ -2157,6 +2157,7 @@
   "core.invoice.return": "İade et",
   "core.invoice.return_title": "{number} için iade",
   "core.invoice.return_qty": "İade miktarı",
+  "core.invoice.return_cash_back": "Para, onu alan kasadan veya hesaptan geri verilir.",
   "core.invoice.return_left": "(kalan: {qty})",
   "core.invoice.return_confirm": "İadeyi kaydet",
   "core.invoice.returned_toast": "{number} iadesi kaydedildi.",
