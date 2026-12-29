@@ -225,6 +225,37 @@ async fn follow_ups_show_overdue_debts_with_the_persons_habit_and_promises() {
     assert_eq!(f["promised_due"], json!(1), "{f}");
     let log = call!(h, a, "sb_party.party.calls", {"id": dina});
     assert_eq!(log[0]["promised_on"], json!("2026-05-20"), "{log}");
+
+    // hiding a debtor does not make the debt disappear
+    let shown = call!(h, a, "sb_party.party.page", {});
+    let row = st::get(&ctx, "party", "party", dina).await.expect("dina");
+    st::update(
+        &ctx,
+        "party",
+        "party",
+        dina,
+        st::version_of(&row),
+        &st::rec(json!({ "active": false })),
+        &[],
+    )
+    .await
+    .expect("hide");
+    let hidden = call!(h, a, "sb_party.party.page", {});
+    assert_eq!(hidden["owes_us"], shown["owes_us"], "{hidden}");
+    assert_eq!(hidden["counts"], shown["counts"], "{hidden}");
+    let due =
+        call!(h, a, "sb_party.party.followups", {"as_of": "2026-05-20", "promised_only": true});
+    assert_eq!(due["promised_due"], json!(1), "{due}");
+
+    // a new debt, not yet due; paying the old one after the promise closes the promise
+    sale(&ctx, dina, "s10", "2026-05-12", 1000).await;
+    receipt(&ctx, dina, "r10", "2026-05-15", 500).await;
+    let f = call!(h, a, "sb_party.party.followups", {"as_of": "2026-05-20"});
+    assert_eq!(f["total"], json!(0), "{f}");
+    assert_eq!(f["promised_due"], json!(0), "{f}");
+    let due =
+        call!(h, a, "sb_party.party.followups", {"as_of": "2026-05-20", "promised_only": true});
+    assert_eq!(due["promised_due"], json!(0), "{due}");
 }
 
 #[tokio::test]

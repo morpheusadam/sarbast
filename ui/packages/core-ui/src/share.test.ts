@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { shareLinks } from "./share";
+import type { Money } from "@sarbast/client-core";
+import { shareBalances, shareLinks } from "./share";
 import { picturesToPdf } from "./statement-pdf";
 
 describe("sharing", () => {
@@ -12,6 +13,21 @@ describe("sharing", () => {
   it("does not guess the country of a local number", () => {
     expect(shareLinks("09350000001", "x").whatsapp).toBe("https://wa.me/?text=x");
     expect(shareLinks("0098 9350000001", "x").whatsapp).toBe("https://wa.me/989350000001?text=x");
+  });
+
+  it("tells every open currency, not only the one on screen", () => {
+    const iqd = { unit: "IQD", minor: "0" } as Money;
+    const usd = { unit: "USD", minor: "400" } as Money;
+    const toman = { unit: "IRT", minor: "-90" } as Money;
+    const today = "2026-05-20";
+    expect(shareBalances([usd, toman], iqd, 3, "", today)).toEqual({ date: today, cells: [usd, toman] });
+    // a past period of an account with several currencies still states what is open today
+    expect(shareBalances([usd], iqd, 2, "2026-03-01", today)).toEqual({ date: today, cells: [usd] });
+  });
+
+  it("dates a one-currency balance of a past period with that day", () => {
+    const then = { unit: "IQD", minor: "1500" } as Money;
+    expect(shareBalances([], then, 1, "2026-03-01", "2026-05-20")).toEqual({ date: "2026-03-01", cells: [then] });
   });
 
   it("writes a PDF whose table of objects points at the objects", () => {

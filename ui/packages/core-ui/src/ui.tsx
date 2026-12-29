@@ -304,6 +304,7 @@ export function TextField({
   warnDate,
   disabled,
   example,
+  noExample,
 }: {
   label: string;
   value: string;
@@ -357,6 +358,7 @@ export function TextField({
           aria-describedby={error ? `${id}-error` : shownHint ? `${id}-hint` : undefined}
           data-testid={testId}
           onChange={onChange}
+          {...(noExample ? { example: "" } : {})}
         />
       ) : numeric ? (
         <NumberInput

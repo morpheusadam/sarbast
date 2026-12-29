@@ -600,7 +600,7 @@ const PEOPLE: &[(&str, &str, &[&str], Run)] = &[
     (
         "sb_party.party.followups",
         "Debts to chase",
-        &["as_of", "sort", "limit", "offset"],
+        &["as_of", "sort", "limit", "offset", "promised_only"],
         run!(people::followups),
     ),
 ];
