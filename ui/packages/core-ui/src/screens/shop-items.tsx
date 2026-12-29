@@ -62,6 +62,8 @@ export function ShopItemsScreen() {
   });
   const rows = list.data?.rows ?? [];
   const reach = useStaffReach();
+  const canBarcode = !reach || reach.commands.has("barcode-manager");
+  const canAdd = !reach || reach.commands.has("new-item");
   const close = () => {
     setCreating(false);
     if (address.new) navigate({ to: "/items", search: {}, replace: true });
@@ -100,13 +102,13 @@ export function ShopItemsScreen() {
               </Button>
             </>
           )}
-          {!reach || reach.commands.has("barcode-manager") ? (
+          {canBarcode ? (
             <Button variant="outline" onClick={labels} data-testid="item-labels">
               <Printer aria-hidden />
               {t("core.label.title")}
             </Button>
           ) : null}
-          {!reach || reach.commands.has("new-item") ? (
+          {canAdd ? (
             <Button onClick={() => setCreating(true)} data-testid="item-new">
               <PackagePlus aria-hidden />
               {t("core.item.new")}
@@ -181,7 +183,7 @@ export function ShopItemsScreen() {
           <Button size="sm" variant="outline" onClick={labels}>
             {t("core.label.print_these")}
           </Button>
-          {!reach || reach.commands.has("barcode-manager") ? (
+          {canBarcode ? (
             <Button
               size="sm"
               variant="outline"
