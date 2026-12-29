@@ -203,7 +203,7 @@ function Entry({ row }: { row: DocumentRow }) {
           {fmt.date(row.date)} · {money.full(row.amount)}
         </span>
       </span>
-      {row.reversed_by ? (
+      {row.status === "void" || row.reversed_by ? (
         <span className="text-small text-muted-foreground">{t("core.shop.entries.undone")}</span>
       ) : row.reversible ? (
         <Button
