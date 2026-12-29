@@ -106,10 +106,7 @@ impl<'a> Shop<'a> {
             expenses: mine!(expenses),
             journals: mine!(journals),
             lines: HashMap::new(),
-            staff: (t.users.iter())
-                .filter(|u| t.companies.iter().all(|c| c.user_id != Some(u.id)))
-                .map(|u| u.name.clone())
-                .collect(),
+            staff: Vec::new(),
             open_claims: t
                 .claims
                 .iter()
@@ -121,6 +118,13 @@ impl<'a> Shop<'a> {
                 *s.levels.entry((l.product_id, l.warehouse_id)).or_default() += l.quantity;
             }
         }
+        // as the export does: a whole-program backup also holds other people's accounts, and only
+        // who moved this company's stock is known to have worked here
+        let workers: HashSet<i64> = s.movements.iter().filter_map(|m| m.user_id).collect();
+        s.staff = (t.users.iter())
+            .filter(|u| company.user_id != Some(u.id) && workers.contains(&u.id))
+            .map(|u| u.name.clone())
+            .collect();
         for i in &t.items {
             s.items.entry(i.invoice_id).or_default().push(i);
         }

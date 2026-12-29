@@ -151,7 +151,7 @@ tables! {
         id: i64, company_id: i64, movement_number: String, movement_date: String, r#type: String,
         product_id: i64, warehouse_id: i64, quantity: Decimal, unit_cost: Option<Decimal>,
         notes: Option<String>, invoice_id: Option<i64>, invoice_item_id: Option<i64>,
-        currency: Option<String>, exchange_rate: Option<Decimal>,
+        currency: Option<String>, exchange_rate: Option<Decimal>, user_id: Option<i64>,
     }
     "invoices" invoices Invoice {
         id: i64, company_id: i64, customer_id: Option<i64>, invoice_number: String,
@@ -197,6 +197,8 @@ pub struct Source {
     pub rial: bool,
     /// The totals Zhmeryar wrote at the end of an export (`customers`, `stock`, `accounts`).
     pub totals: Option<Value>,
+    /// Size of the file unpacked: what these rows cost while they wait in memory.
+    pub unpacked: u64,
 }
 
 /// Read an export (`.jsonl`, `.jsonl.gz`) or a database backup (`.sql`, `.sql.gz`).
@@ -220,8 +222,9 @@ pub fn read(bytes: &[u8]) -> Result<Source> {
         left: limit,
         over: &over,
     };
-    let r = BufReader::with_capacity(1 << 16, capped);
-    let src = parse(r).map_err(|e| if over.get() { too_big() } else { e })?;
+    let mut r = BufReader::with_capacity(1 << 16, capped);
+    let mut src = parse(&mut r).map_err(|e| if over.get() { too_big() } else { e })?;
+    src.unpacked = limit - r.get_ref().left;
     if src.tables.companies.is_empty() {
         return Err(refuse(
             "import.no_shop",

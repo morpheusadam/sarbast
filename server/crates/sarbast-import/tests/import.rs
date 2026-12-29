@@ -213,6 +213,29 @@ async fn money_on_a_cancelled_invoice_is_shown_before_anything_is_saved() {
     let file = small_export(&[
         ("users", json!({ "id": 1, "name": "Owner" })),
         ("users", json!({ "id": 2, "name": "Helper" })),
+        // an account of the same installation that never worked in this shop
+        ("users", json!({ "id": 3, "name": "Stranger" })),
+        (
+            "warehouses",
+            json!({ "id": 1, "company_id": 7, "code": "W1", "name": "Back room",
+                    "is_default": true, "is_active": true }),
+        ),
+        (
+            "products",
+            json!({ "id": 1, "company_id": 7, "sku": "A1", "name": "Tea", "unit": "pcs",
+                    "cost_price": "0", "sale_price": "0", "tax_rate": "0", "track_stock": true,
+                    "reorder_level": "0", "is_active": true }),
+        ),
+        (
+            "stock_levels",
+            json!({ "company_id": 7, "product_id": 1, "warehouse_id": 1, "quantity": "1" }),
+        ),
+        (
+            "stock_movements",
+            json!({ "id": 1, "company_id": 7, "movement_number": "M-1",
+                    "movement_date": "2026-05-01", "type": "in", "product_id": 1,
+                    "warehouse_id": 1, "quantity": "1", "user_id": 2 }),
+        ),
         (
             "accounts",
             json!({ "id": 1, "company_id": 7, "code": "1", "name": "Cash", "type": "asset",
