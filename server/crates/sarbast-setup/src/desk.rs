@@ -118,7 +118,10 @@ pub async fn home(ctx: &Ctx) -> Result<Value> {
         count = sales_count(ctx, d).await?;
     }
     // cash and receivables come out of the same balances: one pass over the books
-    let (see_cash, see_people) = (sees("sb_money.account.list"), sees("sb_party.party.statement"));
+    let (see_cash, see_people) = (
+        sees("sb_money.account.list"),
+        sees("sb_party.party.statement"),
+    );
     let balances = if see_cash || see_people {
         sums(ctx, None, Some(&util::fmt_date(d))).await?
     } else {

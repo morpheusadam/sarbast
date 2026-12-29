@@ -36,7 +36,6 @@ time = { workspace = true }
 rust_decimal = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
-sqlx = { workspace = true }
 
 [dev-dependencies]
 sarbast-testkit = { workspace = true }
