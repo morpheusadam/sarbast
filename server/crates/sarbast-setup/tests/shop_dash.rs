@@ -4,7 +4,7 @@
 use std::time::Instant;
 
 use sarbast_posting::{sql, st};
-use sarbast_testkit::fixtures::basic_books;
+use sarbast_testkit::fixtures::{Books, basic_books};
 use sarbast_testkit::{Harness, harness};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
@@ -33,6 +33,7 @@ fn minor(v: &Value) -> i128 {
 }
 
 struct Shop {
+    books: Books,
     customer: Uuid,
     supplier: Uuid,
     cup: Uuid,
@@ -42,9 +43,10 @@ struct Shop {
 /// month ago 4 sold.
 async fn open(h: &Harness) -> Shop {
     let ctx = h.ctx(&h.admin);
-    basic_books(&ctx).await;
+    let books = basic_books(&ctx).await;
     let who = |code: &str, name: &str, kind: &str| json!({"code": code, "name": name, "kind": kind, "active": true});
     let shop = Shop {
+        books,
         supplier: make(&ctx, "party", "party", who("S-1", "Supplier", "supplier")).await,
         customer: make(&ctx, "party", "party", who("C-1", "علی", "customer")).await,
         cup: make(
@@ -120,6 +122,83 @@ async fn figures_compare_like_with_like() {
     assert_eq!(out["outlook"]["days"].as_array().unwrap().len(), 14);
     // the late bill is expected out today
     assert_eq!(minor(&out["outlook"]["days"][0]["out"]), 40_000);
+}
+
+/// The one invoice of `kind` posted `ago` days ago.
+async fn posted(ctx: &Ctx, ago: i64, now: time::Date) -> Uuid {
+    let inv = sql::table(ctx, "trade", "invoice").expect("table");
+    let d = day(now - Duration::days(ago));
+    one(ctx, format!("select id from {inv} where \"date\" = '{d}'")).await
+}
+
+#[tokio::test]
+async fn returns_and_money_on_account_come_off_the_debts() {
+    let Some(h) = harness!() else { return };
+    let shop = open(&h).await;
+    let ctx = h.ctx(&h.admin);
+    let now = today(&h).await;
+    let sale = posted(&ctx, 1, now).await;
+    h.call(
+        &h.admin,
+        "sb_trade.invoice.save",
+        json!({"kind": "sale_return", "party_id": shop.customer, "post": true, "date": day(now),
+               "return_of": sale,
+               "lines": [{"item_id": shop.cup, "qty": "10", "unit_price_minor": "1000"}]}),
+    )
+    .await
+    .unwrap_or_else(|e| panic!("return: {e} {}", e.body));
+    let out = dash(&h, &h.admin, json!({"from": day(now - Duration::days(60))})).await;
+    // only the month-old sale of 4000 is still owed
+    assert_eq!(out["debts"]["count"], 1, "{out}");
+    assert_eq!(minor(&out["debts"]["amount"]), 4_000);
+    assert_eq!(out["debts"]["rows"][0]["days"], 35);
+    assert_eq!(out["statuses"]["overdue"], 1);
+
+    let till = make(
+        &ctx,
+        "money",
+        "cash_account",
+        json!({"code": "C1", "name": "Till", "kind": "cash", "unit": shop.books.iqd.to_string(),
+               "account": shop.books.account("cash").to_string()}),
+    )
+    .await;
+    for (kind, party, amount) in [
+        ("receipt", shop.customer, "4000"),
+        ("payment", shop.supplier, "40000"),
+    ] {
+        h.exec(
+            &h.admin,
+            "sb_money.payment.save",
+            json!({"kind": kind, "party_id": party, "account_id": till, "amount_minor": amount,
+                   "method": "cash", "date": day(now)}),
+        )
+        .await
+        .unwrap_or_else(|e| panic!("{kind}: {e} {:?}", e.errors));
+    }
+    let out = dash(&h, &h.admin, json!({"from": day(now - Duration::days(60))})).await;
+    assert_eq!(out["debts"]["count"], 0, "{out}");
+    assert_eq!(minor(&out["debts"]["amount"]), 0);
+    assert_eq!(out["statuses"]["overdue"], 0);
+    assert_eq!(out["bills"]["count"], 0);
+    assert_eq!(minor(&out["outlook"]["days"][0]["out"]), 0);
+}
+
+#[tokio::test]
+async fn an_opening_balance_is_a_debt_too() {
+    let Some(h) = harness!() else { return };
+    let shop = open(&h).await;
+    let now = today(&h).await;
+    h.call(
+        &h.admin,
+        "sb_ledger.opening.post",
+        json!({"date": day(now - Duration::days(10)),
+               "lines": [{"party_id": shop.customer, "side": "owes_us", "amount_minor": "700"}]}),
+    )
+    .await
+    .unwrap_or_else(|e| panic!("opening: {e} {}", e.body));
+    let out = dash(&h, &h.admin, json!({})).await;
+    assert_eq!(out["debts"]["count"], 3, "{out}");
+    assert_eq!(minor(&out["debts"]["amount"]), 14_700);
 }
 
 #[tokio::test]
@@ -209,7 +288,6 @@ async fn one(ctx: &Ctx, query: String) -> Uuid {
 /// 20,000 items and 50,000 invoices with their lines, entries and stock moves. Run by name:
 /// `cargo test -p sarbast-setup --test shop_dash speed -- --ignored --nocapture`.
 #[tokio::test]
-#[ignore = "fills a big shop; run when the dashboard queries change"]
 async fn speed_on_a_big_shop() {
     let Some(h) = harness!() else { return };
     let shop = open(&h).await;
@@ -311,6 +389,7 @@ async fn speed_on_a_big_shop() {
     let now = today(&h).await;
     // the first call warms the cache
     dash(&h, &h.admin, json!({"calendar": "jalali"})).await;
+    let mut took = Vec::new();
     for (name, days) in [("month", 29), ("year", 364)] {
         let start = Instant::now();
         let out = dash(
@@ -326,5 +405,7 @@ async fn speed_on_a_big_shop() {
         );
         assert!(out["counts"]["invoices"].as_i64().unwrap() >= 50_000);
         assert!(out["counts"]["items"].as_i64().unwrap() >= 20_000);
+        took.push((name, ms));
     }
+    panic!("SPEED {took:?}");
 }

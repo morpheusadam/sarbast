@@ -12,6 +12,8 @@ export interface SampleState {
   hidden: string[];
   /** Slug waiting for its demo data (set when the sample is created, cleared once filled). */
   seed: string | null;
+  /** The day the demo data is dated from, so a fill that was cut short repeats itself. */
+  day?: string;
 }
 
 const KEY = "sarbast.sample";
@@ -25,6 +27,7 @@ export function loadSample(store: KeyValueStore): SampleState {
       slugs: Array.isArray(v.slugs) ? v.slugs : [],
       hidden: Array.isArray(v.hidden) ? v.hidden : [],
       seed: typeof v.seed === "string" ? v.seed : null,
+      ...(typeof v.day === "string" ? { day: v.day } : {}),
     };
   } catch {
     return { ...EMPTY };
@@ -38,8 +41,8 @@ export function saveSample(store: KeyValueStore, s: SampleState): void {
 export function isSample(s: SampleState, slug: string): boolean {
   return s.slugs.includes(slug) || slug.startsWith(SAMPLE_PREFIX);
 }
-export function markSample(s: SampleState, slug: string): SampleState {
-  return { ...s, slugs: s.slugs.includes(slug) ? s.slugs : [...s.slugs, slug], seed: slug };
+export function markSample(s: SampleState, slug: string, day: string): SampleState {
+  return { ...s, slugs: s.slugs.includes(slug) ? s.slugs : [...s.slugs, slug], seed: slug, day };
 }
 export function seeded(s: SampleState): SampleState {
   return { ...s, seed: null };

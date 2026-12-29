@@ -43,6 +43,8 @@ const viewQuery: Record<View, Partial<InvoicePageQuery>> = {
   draft: { status: "draft" },
   void: { status: "void" },
 };
+/** Payment states a link may ask for on top of the views. */
+const PAY = ["paid", "partial", "unpaid"] as const;
 const PERIODS = ["any", "today", "7", "30", "365"] as const;
 type Period = (typeof PERIODS)[number];
 
@@ -57,7 +59,8 @@ export function ShopInvoiceList({ kind }: { kind: Kind }) {
   const money = useMoney();
   const navigate = useNavigate();
   const errorText = useErrorText();
-  const asked = useSearch({ strict: false }) as { from?: string; to?: string; view?: string };
+  const asked = useSearch({ strict: false }) as { from?: string; to?: string; view?: string; pay?: string };
+  const pay = PAY.find((p) => p === asked.pay);
   const [view, setView] = useState<View>(() => VIEWS.find((v) => v === asked.view) ?? "all");
   const [period, setPeriod] = useState<Period>("any");
   const [returns, setReturns] = useState(false);
@@ -78,6 +81,7 @@ export function ShopInvoiceList({ kind }: { kind: Kind }) {
   const list = useCoreQuery("core.invoice.page", {
     kind: listKind,
     ...viewQuery[view],
+    ...(pay && view === "all" ? { pay } : {}),
     ...(search ? { search } : {}),
     ...(from ? { from: from as InvoicePageQuery["from"] } : {}),
     ...(period === "any" && asked.to ? { to: asked.to as InvoicePageQuery["to"] } : {}),
@@ -87,7 +91,7 @@ export function ShopInvoiceList({ kind }: { kind: Kind }) {
   const data = list.data;
   const rows = data?.rows ?? [];
   const pages = Math.max(1, Math.ceil((data?.count ?? 0) / PAGE));
-  const narrowed = view !== "all" || !!search || !!from || returns;
+  const narrowed = view !== "all" || !!pay || !!search || !!from || returns;
   const pick = (change: () => void) => {
     change();
     setPage(0);
@@ -193,14 +197,21 @@ export function ShopInvoiceList({ kind }: { kind: Kind }) {
           ))}
         </ToggleGroup>
       </div>
-      {asked.from && period === "any" ? (
+      {(asked.from && period === "any") || pay ? (
         <Button
           variant="secondary"
           size="sm"
           className="self-start"
           onClick={() => navigate({ to: base[kind], search: {}, replace: true })}
         >
-          {t("core.common.since", { date: fmt.date(asked.from) })}
+          {pay ? t(`core.pay_status.${pay}`) : null}
+          {asked.from ? (
+            <span>
+              {asked.to
+                ? `${fmt.date(asked.from)} – ${fmt.date(asked.to)}`
+                : t("core.common.since", { date: fmt.date(asked.from) })}
+            </span>
+          ) : null}
           <X aria-hidden />
         </Button>
       ) : null}

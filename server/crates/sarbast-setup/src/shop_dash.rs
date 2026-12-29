@@ -14,7 +14,7 @@ use sqlx::postgres::PgRow;
 use time::{Date, Duration};
 
 use sarbast_posting::jalali::{add_jalali_months, jalali_month_start};
-use sarbast_posting::{Code, sql};
+use sarbast_posting::{Code, keys, sql};
 
 use crate::util::{self, num};
 
@@ -447,72 +447,147 @@ async fn cheques(ctx: &Ctx, b: &Book) -> Result<Value> {
     Ok(json!({ "received": side("received"), "issued": side("issued") }))
 }
 
-/// Unpaid posted invoices of one side per party, oldest first: overdue debts of customers
-/// (`sale`), or bills to suppliers falling due within a week (`purchase`). A debt kept in another
-/// currency stays in it.
-async fn unpaid(ctx: &Ctx, b: &Book, kind: &str, until: Date) -> Result<Value> {
-    let inv = sql::table(ctx, "trade", "invoice")?;
-    let pt = sql::table(ctx, "party", "party")?;
+/// A part of what is still owed: the debts of one party and unit falling due on one day.
+struct Debt {
+    party: String,
+    name: String,
+    unit: String,
+    due: Date,
+    /// From invoices dated inside the asked period.
+    inside: bool,
+    n: i128,
+    count: i64,
+}
+
+/// What is still owed on one side (`sale`: by customers, `purchase`: to suppliers). The ledger
+/// balance of each party and unit is the truth, so returns and money paid on account come off.
+/// A return comes off its own invoice; what is left of the balance is laid on the open invoices and on the debts that have no invoice (opening balances,
+/// journals), newest due day first: credits settle the oldest debts.
+async fn owed(ctx: &Ctx, b: &Book, kind: &str, ask: &Ask) -> Result<Vec<Debt>> {
+    let jl = sql::table(ctx, "ledger", "journal_line")?;
+    let je = sql::table(ctx, "ledger", "journal_entry")?;
+    let acc = sql::table(ctx, "ledger", "account")?;
     let u = sql::table(ctx, "ledger", "unit")?;
+    let inv = sql::table(ctx, "trade", "invoice")?;
+    let pay = sql::table(ctx, "money", "payment")?;
+    let pt = sql::table(ctx, "party", "party")?;
+    let (key, sign) = if kind == "sale" {
+        (keys::AR, "1")
+    } else {
+        (keys::AP, "-1")
+    };
     let rows = fetch(
         ctx,
         format!(
-            "with due as ( \
-               select i.party, coalesce(ou.code, iu.code, '') as unit, \
-                      coalesce(i.due_date, i.\"date\") as due, \
-                      case when i.owed_unit is null then i.total_minor - coalesce(i.paid_minor, 0) \
-                           else coalesce(i.doc_total_minor, 0) - coalesce(i.paid_doc_minor, 0) end as open \
+            "with line as ( \
+               select l.party, u.code::text as unit, e.id as entry, e.reverses, \
+                      coalesce(l.value_date, e.\"date\") as day, \
+                      split_part(coalesce(e.source_id, ''), ':', 1) as src, \
+                      (l.debit_minor - l.credit_minor) * {sign} as n \
+               from {jl} l join {je} e on e.id = l.entry join {acc} a on a.id = l.account \
+               join {u} u on u.id = l.unit \
+               where l.party is not null and l.archived_at is null and e.archived_at is null \
+                 and e.state in {states} and a.system_key = $2), \
+             bal as ( \
+               select party, unit, sum(n) as bal from line group by party, unit having sum(n) > 0), \
+             back as ( \
+               select return_of as id, sum(total_minor - coalesce(paid_minor, 0)) as base, \
+                      sum(coalesce(doc_total_minor, 0) - coalesce(paid_doc_minor, 0)) as doc \
+               from {inv} where kind::text = $1 || '_return' and state::text = 'posted' \
+                 and archived_at is null and return_of is not null group by return_of), \
+             item as ( \
+               select i.party, coalesce(ou.code, iu.code, $3)::text as unit, \
+                      coalesce(i.due_date, i.\"date\") as due, i.\"date\" as billed, i.id as id, \
+                      case when i.owed_unit is null \
+                           then i.total_minor - coalesce(i.paid_minor, 0) - coalesce(r.base, 0) \
+                           else coalesce(i.doc_total_minor, 0) - coalesce(i.paid_doc_minor, 0) \
+                                - coalesce(r.doc, 0) end as open \
                from {inv} i left join {u} ou on ou.id = i.owed_unit left join {u} iu on iu.id = i.unit \
+               left join back r on r.id = i.id \
                where i.kind::text = $1 and i.state::text = 'posted' and i.archived_at is null \
                  and i.total_minor > coalesce(i.paid_minor, 0) \
-                 and coalesce(i.due_date, i.\"date\") <= $2::date), \
-             per as ( \
-               select party, unit, sum(open)::text as n, ($3::date - min(due))::bigint as days, \
-                      count(*) as c from due where open > 0 group by party, unit) \
-             select per.party::text as id, p.name, per.unit, per.n, per.days, per.c, \
-                    count(*) over () as parties from per left join {pt} p on p.id = per.party \
-             order by per.days desc, p.name"
+               union all \
+               select x.party, x.unit, x.day, null, x.entry, x.n from line x \
+               where x.n > 0 and x.reverses is null \
+                 and not exists (select 1 from {je} m where m.reverses = x.entry and m.archived_at is null) \
+                 and not exists (select 1 from {inv} i where i.id::text = x.src) \
+                 and not exists (select 1 from {pay} p where p.id::text = x.src and p.invoice is not null)), \
+             aged as ( \
+               select t.*, sum(open) over (partition by party, unit order by due desc, id desc) \
+                           - open as newer \
+               from item t where open > 0) \
+             select a.party::text as id, p.name, a.unit, a.due::text as due, \
+                    coalesce(a.billed between $4::date and $5::date, false) as inside, \
+                    sum(least(a.open, b.bal - a.newer))::text as n, count(*) as c \
+             from aged a join bal b on b.party = a.party and b.unit = a.unit \
+             left join {pt} p on p.id = a.party \
+             where b.bal > a.newer group by 1, 2, 3, 4, 5",
+            states = sql::COUNTED_STATES
         ),
         &[
             kind.to_string(),
-            util::fmt_date(until),
-            util::fmt_date(b.today),
+            key.to_string(),
+            b.unit.clone(),
+            util::fmt_date(ask.from),
+            util::fmt_date(ask.to),
         ],
     )
     .await?;
-    let base = |unit: &str| unit.is_empty() || unit == b.unit;
+    Ok(rows
+        .iter()
+        .filter_map(|r| {
+            Some(Debt {
+                party: text(r, "id"),
+                name: text(r, "name"),
+                unit: text(r, "unit"),
+                due: util::parse_date(&text(r, "due"))?,
+                inside: r.get("inside"),
+                n: num(r, "n"),
+                count: count(r, "c"),
+            })
+        })
+        .collect())
+}
+
+/// The debts due by `until` per party: overdue debts of customers, or bills to suppliers falling
+/// due within a week. A debt kept in another currency stays in it.
+fn unpaid(b: &Book, debts: &[Debt], until: Date) -> Value {
+    let mut per: BTreeMap<(&str, &str), (&str, i128, Date)> = BTreeMap::new();
     let (mut total, mut invoices) = (0i128, 0i64);
     let mut other: BTreeMap<String, i128> = BTreeMap::new();
-    for r in &rows {
-        invoices += count(r, "c");
-        let unit = text(r, "unit");
-        if base(&unit) {
-            total += num(r, "n");
+    for d in debts.iter().filter(|d| d.due <= until) {
+        invoices += d.count;
+        if d.unit == b.unit {
+            total += d.n;
         } else {
-            *other.entry(unit).or_default() += num(r, "n");
+            *other.entry(d.unit.clone()).or_default() += d.n;
         }
+        let p = per
+            .entry((&d.party, &d.unit))
+            .or_insert((&d.name, 0, d.due));
+        p.1 += d.n;
+        p.2 = p.2.min(d.due);
     }
     // the largest first among those shown, base currency before the others
-    let mut top: Vec<&PgRow> = rows.iter().collect();
-    top.sort_by_key(|r| (!base(&text(r, "unit")), -num(r, "n")));
-    Ok(json!({
+    let mut top: Vec<_> = per.into_iter().collect();
+    top.sort_by(|((_, au), a), ((_, bu), c)| {
+        (*au != b.unit, -a.1, a.0).cmp(&(*bu != b.unit, -c.1, c.0))
+    });
+    json!({
         "count": invoices,
         "amount": b.money(total),
         "foreign": foreign(&other),
         "rows": top
             .iter()
             .take(TOP)
-            .map(|r| {
-                let unit = text(r, "unit");
-                json!({
-                    "party_id": text(r, "id"),
-                    "name": text(r, "name"),
-                    "amount": util::money(if base(&unit) { &b.unit } else { &unit }, num(r, "n")),
-                    "days": count(r, "days"),
-                })
-            })
+            .map(|((party, unit), (name, n, due))| json!({
+                "party_id": party,
+                "name": name,
+                "amount": util::money(unit, *n),
+                "days": (b.today - *due).whole_days(),
+            }))
             .collect::<Vec<_>>(),
-    }))
+    })
 }
 
 /// Stock read once: the value per warehouse and the items at or under their reorder level.
@@ -656,7 +731,7 @@ async fn best(ctx: &Ctx, b: &Book, ask: &Ask) -> Result<Value> {
 }
 
 /// Sale invoices of the period by where they stand.
-async fn statuses(ctx: &Ctx, b: &Book, ask: &Ask) -> Result<Value> {
+async fn statuses(ctx: &Ctx, ask: &Ask) -> Result<Value> {
     let inv = sql::table(ctx, "trade", "invoice")?;
     let rows = fetch(
         ctx,
@@ -667,22 +742,16 @@ async fn statuses(ctx: &Ctx, b: &Book, ask: &Ask) -> Result<Value> {
                     count(*) filter (where state::text = 'posted' and coalesce(paid_minor, 0) > 0 \
                                      and paid_minor < total_minor) as partial, \
                     count(*) filter (where state::text = 'posted' and coalesce(paid_minor, 0) = 0 \
-                                     and total_minor > 0) as unpaid, \
-                    count(*) filter (where state::text = 'posted' and coalesce(paid_minor, 0) < total_minor \
-                                     and coalesce(due_date, \"date\") < $3::date) as overdue \
+                                     and total_minor > 0) as unpaid \
              from {inv} where kind::text = 'sale' and archived_at is null \
                and \"date\" >= $1::date and \"date\" <= $2::date"
         ),
-        &[
-            util::fmt_date(ask.from),
-            util::fmt_date(ask.to),
-            util::fmt_date(b.today),
-        ],
+        &[util::fmt_date(ask.from), util::fmt_date(ask.to)],
     )
     .await?;
     let mut out = Map::new();
     if let Some(r) = rows.first() {
-        for k in ["draft", "unpaid", "partial", "paid", "overdue", "void"] {
+        for k in ["draft", "unpaid", "partial", "paid", "void"] {
             out.insert(k.into(), count(r, k).into());
         }
     }
@@ -730,9 +799,8 @@ async fn counts(ctx: &Ctx, can: &Can) -> Result<Value> {
 }
 
 /// Money expected in and out from dated cheques and supplier bills. An estimate.
-async fn outlook(ctx: &Ctx, b: &Book, start: i128) -> Result<Value> {
+async fn outlook(ctx: &Ctx, b: &Book, bills: &[Debt], start: i128) -> Result<Value> {
     let ch = sql::table(ctx, "money", "cheque")?;
-    let inv = sql::table(ctx, "trade", "invoice")?;
     let u = sql::table(ctx, "ledger", "unit")?;
     let last = b.today + Duration::days(OUTLOOK_DAYS - 1);
     // a bill already late is expected today; a late cheque is not counted on
@@ -745,15 +813,7 @@ async fn outlook(ctx: &Ctx, b: &Book, start: i128) -> Result<Value> {
                and (u.code is null or u.code = $3) \
                and ((c.direction::text = 'received' and c.status::text in ('on_hand', 'deposited')) \
                  or (c.direction::text = 'issued' and c.status::text = 'issued')) \
-             group by 1, 2 \
-             union all \
-             select greatest(coalesce(i.due_date, i.\"date\"), $1::date)::text, 'issued', \
-                    sum(i.total_minor - coalesce(i.paid_minor, 0))::text \
-             from {inv} i left join {u} u on u.id = i.unit \
-             where i.kind::text = 'purchase' and i.state::text = 'posted' and i.archived_at is null \
-               and i.total_minor > coalesce(i.paid_minor, 0) and i.owed_unit is null \
-               and (u.code is null or u.code = $3) and coalesce(i.due_date, i.\"date\") <= $2::date \
-             group by 1"
+             group by 1, 2"
         ),
         &[
             util::fmt_date(b.today),
@@ -767,6 +827,11 @@ async fn outlook(ctx: &Ctx, b: &Book, start: i128) -> Result<Value> {
         *flow
             .entry((text(r, "d"), text(r, "dir") == "received"))
             .or_default() += num(r, "n");
+    }
+    for d in bills.iter().filter(|d| d.unit == b.unit && d.due <= last) {
+        *flow
+            .entry((util::fmt_date(d.due.max(b.today)), false))
+            .or_default() += d.n;
     }
     let mut balance = start;
     let days: Vec<Value> = (0..OUTLOOK_DAYS)
@@ -878,7 +943,7 @@ pub async fn shop(ctx: &Ctx, input: &Value) -> Result<Value> {
             return Result::<_>::Ok(None);
         }
         let days = sales_days(ctx, &b, since, until, &ask).await?;
-        let debts = unpaid(ctx, &b, "sale", today - Duration::days(1)).await?;
+        let debts = owed(ctx, &b, "sale", &ask).await?;
         Ok(Some((days, debts)))
     };
     let ranking = async {
@@ -886,7 +951,7 @@ pub async fn shop(ctx: &Ctx, input: &Value) -> Result<Value> {
             return Result::<_>::Ok(None);
         }
         let top = best(ctx, &b, &ask).await?;
-        let states = statuses(ctx, &b, &ask).await?;
+        let states = statuses(ctx, &ask).await?;
         Ok(Some((top, states)))
     };
     let books = async {
@@ -904,11 +969,12 @@ pub async fn shop(ctx: &Ctx, input: &Value) -> Result<Value> {
             let (cash, now) = cash(ctx, &b, &ask).await?;
             part.insert("cash".into(), cash);
             part.insert("cheques".into(), cheques(ctx, &b).await?);
+            let bills = owed(ctx, &b, "purchase", &ask).await?;
             part.insert(
                 "bills".into(),
-                unpaid(ctx, &b, "purchase", today + Duration::days(7)).await?,
+                unpaid(&b, &bills, today + Duration::days(7)),
             );
-            part.insert("outlook".into(), outlook(ctx, &b, now).await?);
+            part.insert("outlook".into(), outlook(ctx, &b, &bills, now).await?);
             part.insert("usd_rate".into(), usd_rate(ctx, &b).await?);
         }
         Result::<_>::Ok(part)
@@ -933,11 +999,6 @@ pub async fn shop(ctx: &Ctx, input: &Value) -> Result<Value> {
     out.insert("counts".into(), tallies);
     out.extend(funds);
     out.extend(goods);
-    if let Some((top, states)) = ranking {
-        out.insert("best".into(), top);
-        out.insert("statuses".into(), states);
-    }
-
     let mut sales = None;
     if let Some(((days, invoices, other), debts)) = selling {
         out.insert(
@@ -951,7 +1012,20 @@ pub async fn shop(ctx: &Ctx, input: &Value) -> Result<Value> {
                 "spark": b.spark(&days),
             }),
         );
-        out.insert("debts".into(), debts);
+        out.insert(
+            "debts".into(),
+            unpaid(&b, &debts, today - Duration::days(1)),
+        );
+        if let Some((top, mut states)) = ranking {
+            states["overdue"] = debts
+                .iter()
+                .filter(|d| d.inside && d.due < today)
+                .map(|d| d.count)
+                .sum::<i64>()
+                .into();
+            out.insert("best".into(), top);
+            out.insert("statuses".into(), states);
+        }
         sales = Some(days);
     }
 

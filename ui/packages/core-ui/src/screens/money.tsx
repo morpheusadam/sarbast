@@ -32,7 +32,10 @@ export function MoneyScreen() {
   const errorText = useErrorText();
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as Partial<
-    Record<"new" | "party" | "invoice" | "amount" | "slip_amount" | "slip_date" | "slip_ref", string>
+    Record<
+      "new" | "party" | "invoice" | "amount" | "slip_amount" | "slip_date" | "slip_ref" | "from" | "to" | "kind",
+      string
+    >
   >;
   const accounts = useCoreQuery("core.money.accounts", { all: true });
   const [editing, setEditing] = useState<{ account: MoneyAccount | null } | null>(null);
@@ -328,7 +331,14 @@ export function MoneyScreen() {
         </section>
       ) : null}
       {shop ? (
-        <ShopMoneyList account={account} onPrint={setPrinting} onVoid={setVoiding} onCorrect={correct} />
+        <ShopMoneyList
+          key={`${search.from}|${search.to}|${search.kind}`}
+          asked={search}
+          account={account}
+          onPrint={setPrinting}
+          onVoid={setVoiding}
+          onCorrect={correct}
+        />
       ) : (
         <QueryState
           pending={list.isPending}

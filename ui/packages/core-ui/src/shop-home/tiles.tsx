@@ -114,7 +114,7 @@ export function HeadTiles({
           testId="tile-received"
           label={t("core.shophome.received")}
           value={received.amount}
-          go={{ to: "/money" }}
+          go={{ to: "/money", search: { from: range.from, to: range.to, kind: "receipt" } }}
           shown={shown}
           rate={rate}
           spark={received.spark}

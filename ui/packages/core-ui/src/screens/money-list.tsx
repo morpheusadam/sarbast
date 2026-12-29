@@ -30,11 +30,14 @@ const SUMS = ["received", "paid"] as const;
 
 /** The shop's money in and out: found, paged and summed by the server. */
 export function ShopMoneyList({
+  asked,
   account,
   onPrint,
   onVoid,
   onCorrect,
 }: {
+  /** What a link from the home asks for: one kind of movement in one period. */
+  asked: { from?: string; to?: string; kind?: string };
   account: string;
   onPrint: (doc: PaymentDoc) => void;
   onVoid: (doc: PaymentDoc) => void;
@@ -44,9 +47,9 @@ export function ShopMoneyList({
   const fmt = useFormat();
   const money = useMoney();
   const errorText = useErrorText();
-  const [period, setPeriod] = useState<Period>("any");
-  const [range, setRange] = useState({ from: "", to: "" });
-  const [kind, setKind] = useState("");
+  const [period, setPeriod] = useState<Period>(asked.from || asked.to ? "custom" : "any");
+  const [range, setRange] = useState({ from: asked.from ?? "", to: asked.to ?? "" });
+  const [kind, setKind] = useState(asked.kind ?? "");
   const [method, setMethod] = useState("");
   const [text, setText] = useState("");
   const [search, setSearch] = useState("");
