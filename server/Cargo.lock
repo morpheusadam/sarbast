@@ -2891,6 +2891,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "sarbast-portal"
+version = "0.2.0"
+dependencies = [
+ "axum",
+ "base64 0.22.1",
+ "sarbast-money",
+ "sarbast-party",
+ "sarbast-posting",
+ "sarbast-setup",
+ "sarbast-testkit",
+ "serde_json",
+ "sha2",
+ "sotun-auth",
+ "sotun-engine",
+ "sotun-kernel",
+ "sotun-server",
+ "sotun-store",
+ "sotun-types",
+ "sqlx",
+ "time",
+ "tokio",
+ "tower",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "sarbast-posting"
 version = "0.2.0"
 dependencies = [
@@ -2933,6 +2960,7 @@ dependencies = [
  "sarbast-money",
  "sarbast-nlu",
  "sarbast-party",
+ "sarbast-portal",
  "sarbast-setup",
  "sarbast-stock",
  "sarbast-trade",

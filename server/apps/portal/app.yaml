@@ -1,0 +1,4 @@
+app: portal
+version: 0.1.0
+title: { en: Customer page, fa: صفحه مشتری }
+depends_on: [party, trade, money, ledger]

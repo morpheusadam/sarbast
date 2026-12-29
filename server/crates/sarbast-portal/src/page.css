@@ -1,0 +1,26 @@
+:root{color-scheme:light dark;--bg:#f6f5f2;--card:#fff;--ink:#1c2333;--dim:#5d6577;--line:#e3e1da;--brand:#1d2a44;--on:#fff;--bad:#a4262c;--good:#1d6b42}
+@media (prefers-color-scheme:dark){:root{--bg:#11141b;--card:#1a1f29;--ink:#eceef3;--dim:#a3abbb;--line:#2d3442;--brand:#aab8dd;--on:#11141b;--bad:#ff9a9e;--good:#7fd6a5}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 system-ui,-apple-system,"Segoe UI",Vazirmatn,Tahoma,sans-serif;overflow-wrap:anywhere}
+main{max-width:34rem;margin:0 auto;padding:1rem}
+h1{font-size:1.25rem;margin:.5rem 0}
+h2{font-size:1.05rem;margin:1.5rem 0 .5rem}
+a{color:var(--brand)}
+.dim{color:var(--dim);font-size:.875rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:.75rem;padding:.75rem 1rem;margin:.5rem 0}
+.row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem 1rem}
+.big{font-size:1.35rem;font-weight:700}
+.bad{color:var(--bad)}.good{color:var(--good)}
+.note{border:1px solid currentColor;border-radius:.75rem;padding:.75rem 1rem;margin:.75rem 0}
+.btn,button{display:inline-flex;align-items:center;justify-content:center;min-height:2.75rem;padding:.5rem 1.25rem;border:0;border-radius:.75rem;background:var(--brand);color:var(--on);font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
+.wide{width:100%}
+.act{display:inline-flex;align-items:center;min-height:2.75rem}
+label{display:block;margin:.75rem 0 0;font-size:.9rem}
+input,select,textarea{width:100%;min-height:2.75rem;margin-top:.25rem;padding:.5rem .75rem;border:1px solid var(--line);border-radius:.6rem;background:var(--card);color:var(--ink);font:inherit}
+.check{display:flex;gap:.5rem;align-items:center}.check input{width:1.25rem;min-height:1.25rem;margin:0}
+summary{min-height:2.75rem;display:flex;align-items:center;cursor:pointer;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{text-align:start;padding:.35rem .25rem;border-bottom:1px solid var(--line);vertical-align:top}
+nav{display:flex;flex-wrap:wrap;gap:0 .75rem;justify-content:center;margin:2rem 0 .5rem;font-size:.875rem}
+nav a{display:inline-flex;align-items:center;min-height:2.75rem}
+@media print{nav,button,.btn{display:none}body{background:#fff;color:#000}.card{border-color:#999}}
