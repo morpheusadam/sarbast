@@ -312,6 +312,7 @@ async fn one(ctx: &Ctx, query: String) -> Uuid {
 /// 20,000 items and 50,000 invoices with their lines, entries and stock moves. Run by name:
 /// `cargo test -p sarbast-setup --test shop_dash speed -- --ignored --nocapture`.
 #[tokio::test]
+#[ignore = "fills a big shop; run when the dashboard queries change"]
 async fn speed_on_a_big_shop() {
     let Some(h) = harness!() else { return };
     let shop = open(&h).await;
@@ -413,7 +414,6 @@ async fn speed_on_a_big_shop() {
     let now = today(&h).await;
     // the first call warms the cache
     dash(&h, &h.admin, json!({"calendar": "jalali"})).await;
-    let mut took = Vec::new();
     for (name, days) in [("month", 29), ("year", 364)] {
         let start = Instant::now();
         let out = dash(
@@ -429,7 +429,5 @@ async fn speed_on_a_big_shop() {
         );
         assert!(out["counts"]["invoices"].as_i64().unwrap() >= 50_000);
         assert!(out["counts"]["items"].as_i64().unwrap() >= 20_000);
-        took.push((name, ms));
     }
-    panic!("SPEED {took:?}");
 }

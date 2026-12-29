@@ -1031,9 +1031,14 @@ pub async fn shop(ctx: &Ctx, input: &Value) -> Result<Value> {
         if !can.sales {
             return Result::<_>::Ok(None);
         }
-        let days = sales_days(ctx, &b, since, until, &ask).await?;
-        let debts = owed(ctx, &b, "sale", &ask).await?;
-        Ok(Some((days, debts)))
+        Ok(Some(sales_days(ctx, &b, since, until, &ask).await?))
+    };
+    // the heaviest read of a big shop, so it has a lane of its own
+    let owing = async {
+        if !can.sales {
+            return Result::<_>::Ok(Vec::new());
+        }
+        owed(ctx, &b, "sale", &ask).await
     };
     let ranking = async {
         if !can.sales {
@@ -1085,8 +1090,8 @@ pub async fn shop(ctx: &Ctx, input: &Value) -> Result<Value> {
         }
         Result::<_>::Ok(part)
     };
-    let (tallies, selling, ranking, books, funds, goods) =
-        tokio::try_join!(tallies, selling, ranking, books, funds, goods)?;
+    let (tallies, selling, owing, ranking, books, funds, goods) =
+        tokio::try_join!(tallies, selling, owing, ranking, books, funds, goods)?;
 
     let mut out = Map::new();
     out.insert("today".into(), util::fmt_date(today).into());
@@ -1099,7 +1104,7 @@ pub async fn shop(ctx: &Ctx, input: &Value) -> Result<Value> {
     out.extend(funds);
     out.extend(goods);
     let mut sales = None;
-    if let Some(((days, invoices, other), debts)) = selling {
+    if let Some((days, invoices, other)) = selling {
         out.insert(
             "sales".into(),
             json!({
@@ -1113,10 +1118,10 @@ pub async fn shop(ctx: &Ctx, input: &Value) -> Result<Value> {
         );
         out.insert(
             "debts".into(),
-            unpaid(&b, &debts, today - Duration::days(1)),
+            unpaid(&b, &owing, today - Duration::days(1)),
         );
         if let Some((top, mut states)) = ranking {
-            states["overdue"] = debts
+            states["overdue"] = owing
                 .iter()
                 .filter(|d| d.inside && d.due < today)
                 .map(|d| d.count)
