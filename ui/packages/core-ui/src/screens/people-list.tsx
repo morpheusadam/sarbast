@@ -170,7 +170,7 @@ export function PeopleList() {
     limit: PAGE,
     offset: page * PAGE,
   });
-  const follow = useCoreQuery("core.party.followups", { limit: 1 });
+  const follow = useCoreQuery("core.party.followups", { limit: 1, promised_only: true });
   const data = list.data;
   const due = follow.data?.promised_due ?? 0;
   const href = (p: Party) => `/contacts/${p.id}`;

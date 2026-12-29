@@ -5880,5 +5880,10 @@
   "core.people.total_owed_us": "لنا",
   "core.people.total_we_owe": "علينا",
   "core.people.we_owe": "دائن",
-  "core.people.opening": "الرصيد المرحّل"
+  "core.people.opening": "الرصيد المرحّل",
+  "core.people.share_text.several": "{name}، حسابك بتاريخ {date}:",
+  "core.people.share_line.owes_us": "عليك {amount}",
+  "core.people.share_line.we_owe": "لك عندنا {amount}",
+  "core.people.remind": "تذكير",
+  "core.people.promise_add": "وعد بالدفع"
 }

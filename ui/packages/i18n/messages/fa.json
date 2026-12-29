@@ -5880,5 +5880,10 @@
   "core.people.total_owed_us": "طلب ما",
   "core.people.total_we_owe": "بدهی ما",
   "core.people.we_owe": "بستانکار",
-  "core.people.opening": "مانده از قبل"
+  "core.people.opening": "مانده از قبل",
+  "core.people.share_text.several": "{name} عزیز، حساب شما تا {date}:",
+  "core.people.share_line.owes_us": "{amount} بدهکارید",
+  "core.people.share_line.we_owe": "{amount} طلبکارید",
+  "core.people.remind": "یادآوری",
+  "core.people.promise_add": "قول پرداخت"
 }

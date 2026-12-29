@@ -5880,5 +5880,10 @@
   "core.people.total_owed_us": "Owed to us",
   "core.people.total_we_owe": "We owe",
   "core.people.we_owe": "we owe",
-  "core.people.opening": "Balance brought forward"
+  "core.people.opening": "Balance brought forward",
+  "core.people.share_text.several": "{name}, your account on {date}:",
+  "core.people.share_line.owes_us": "You owe {amount}",
+  "core.people.share_line.we_owe": "We owe you {amount}",
+  "core.people.remind": "Remind",
+  "core.people.promise_add": "Promise to pay"
 }

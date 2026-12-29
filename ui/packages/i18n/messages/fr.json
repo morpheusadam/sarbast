@@ -5880,5 +5880,10 @@
   "core.people.total_owed_us": "On nous doit",
   "core.people.total_we_owe": "Nous devons",
   "core.people.we_owe": "nous lui devons",
-  "core.people.opening": "Solde reporté"
+  "core.people.opening": "Solde reporté",
+  "core.people.share_text.several": "{name}, votre compte au {date} :",
+  "core.people.share_line.owes_us": "Vous devez {amount}",
+  "core.people.share_line.we_owe": "Nous vous devons {amount}",
+  "core.people.remind": "Relancer",
+  "core.people.promise_add": "Promesse de paiement"
 }

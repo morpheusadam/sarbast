@@ -83,7 +83,7 @@ export function PersonDocuments({ partyId }: { partyId: string }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
         <SelectField
           label={t("core.money.kind")}
           value={kind}
@@ -104,8 +104,8 @@ export function PersonDocuments({ partyId }: { partyId: string }) {
           ]}
           testId="documents-state"
         />
-        <TextField type="date" label={t("core.report.from")} value={from} onChange={change(setFrom)} />
-        <TextField type="date" label={t("core.report.to")} value={to} onChange={change(setTo)} />
+        <TextField type="date" noExample label={t("core.report.from")} value={from} onChange={change(setFrom)} />
+        <TextField type="date" noExample label={t("core.report.to")} value={to} onChange={change(setTo)} />
       </div>
       <QueryState
         pending={list.isPending}

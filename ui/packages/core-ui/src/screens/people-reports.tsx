@@ -3,6 +3,10 @@ import { useFormat, useT } from "@sarbast/i18n";
 import {
   Amount,
   Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   PrintPortal,
   QueryState,
   StatusChip,
@@ -18,11 +22,11 @@ import {
   useToast,
 } from "@sarbast/ui-kit";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, MessageSquare, Phone, Printer } from "lucide-react";
+import { ArrowRight, CalendarClock, MessageSquare, Phone, Printer, Server } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText, useMoney, workingDate } from "../lib";
 import { useCompanyPrintGate } from "../print-lock";
-import { ShareLinks } from "../share-menu";
+import { ShareItems } from "../share-menu";
 import { Screen, TextField } from "../ui";
 import { MessageDialog } from "./messages";
 import { Pager } from "./people-list";
@@ -175,6 +179,7 @@ function FollowRow({ row }: { row: FollowUp }) {
   const add = useCoreMutation("core.party.add_call");
   const [promise, setPromise] = useState("");
   const [writing, setWriting] = useState(false);
+  const [promising, setPromising] = useState(false);
   const company = useCoreQuery("core.settings.get", {}).data?.company;
   const balance = money.full(row.balance);
   const text = t("core.people.remind_text", { name: row.name, balance, company: company?.name ?? "" });
@@ -192,6 +197,7 @@ function FollowRow({ row }: { row: FollowUp }) {
       {
         onSuccess: () => {
           setPromise("");
+          setPromising(false);
           toast.add({ title: t("core.people.promise_saved"), type: "success" });
         },
         onError: (e) => toast.add({ title: errorText(e), type: "error" }),
@@ -242,15 +248,32 @@ function FollowRow({ row }: { row: FollowUp }) {
             }
           />
         ) : null}
-        <Button variant="outline" className="h-11" onClick={() => setWriting(true)}>
-          <MessageSquare aria-hidden />
-          {t("core.people.message")}
-        </Button>
-        <ShareLinks phone={row.phone} text={text} />
-        <TextField type="date" label={t("core.people.promise")} value={promise} onChange={setPromise} />
-        <Button className="h-11" disabled={!promise || add.isPending} onClick={save}>
-          {t("core.people.promise_save")}
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button variant="outline" className="h-11" data-testid="remind" />}>
+            <MessageSquare aria-hidden />
+            {t("core.people.remind")}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent>
+            <ShareItems phone={row.phone} text={text} />
+            <DropdownMenuItem className="min-h-11" onClick={() => setWriting(true)}>
+              <Server aria-hidden />
+              {t("core.people.message")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {promising ? (
+          <>
+            <TextField type="date" noExample label={t("core.people.promise")} value={promise} onChange={setPromise} />
+            <Button className="h-11" disabled={!promise || add.isPending} onClick={save}>
+              {t("core.people.promise_save")}
+            </Button>
+          </>
+        ) : (
+          <Button variant="outline" className="h-11" onClick={() => setPromising(true)} data-testid="promise-add">
+            <CalendarClock aria-hidden />
+            {t("core.people.promise_add")}
+          </Button>
+        )}
       </div>
       {writing ? <MessageTo id={row.party_id} balance={balance} onClose={() => setWriting(false)} /> : null}
     </li>

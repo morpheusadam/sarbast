@@ -5880,5 +5880,10 @@
   "core.people.total_owed_us": "Alacağımız",
   "core.people.total_we_owe": "Borcumuz",
   "core.people.we_owe": "alacaklı",
-  "core.people.opening": "Devreden bakiye"
+  "core.people.opening": "Devreden bakiye",
+  "core.people.share_text.several": "{name}, {date} tarihi itibarıyla hesabınız:",
+  "core.people.share_line.owes_us": "{amount} borcunuz var",
+  "core.people.share_line.we_owe": "Size {amount} borçluyuz",
+  "core.people.remind": "Hatırlat",
+  "core.people.promise_add": "Ödeme sözü"
 }

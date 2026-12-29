@@ -2176,7 +2176,7 @@ export interface CoreCapabilityTable {
   "core.party.documents": CapabilitySpec<PartyDocumentsInput, { total: number; rows: PartyDocument[] }>;
   "core.party.debts": CapabilitySpec<{ as_of?: IsoDate }, { as_of: IsoDate; units: DebtUnit[] }>;
   "core.party.followups": CapabilitySpec<
-    { as_of?: IsoDate; sort?: "amount" | "days"; limit?: number; offset?: number },
+    { as_of?: IsoDate; sort?: "amount" | "days"; limit?: number; offset?: number; promised_only?: boolean },
     FollowUps
   >;
   /** Balances in currencies other than the base unit, one row per party that has any. */

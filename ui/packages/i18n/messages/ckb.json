@@ -5880,5 +5880,10 @@
   "core.people.total_owed_us": "قەرزی ئێمە لای خەڵک",
   "core.people.total_we_owe": "قەرزی ئێمە",
   "core.people.we_owe": "خاوەن قەرز",
-  "core.people.opening": "ماوەی پێشوو"
+  "core.people.opening": "ماوەی پێشوو",
+  "core.people.share_text.several": "{name}ی بەڕێز، حیسابەکەت تا {date}:",
+  "core.people.share_line.owes_us": "{amount} قەرزداریت",
+  "core.people.share_line.we_owe": "{amount} لای ئێمەت هەیە",
+  "core.people.remind": "بیرخستنەوە",
+  "core.people.promise_add": "بەڵێنی پارەدان"
 }
