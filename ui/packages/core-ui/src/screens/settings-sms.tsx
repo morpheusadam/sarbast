@@ -319,20 +319,22 @@ function PatternValues({
   };
   return (
     <div className="flex flex-col gap-2" data-testid="sms-pattern-values">
-      <div className="flex flex-col gap-1 text-small text-muted-foreground">
-        <span>{t("core.sms.auto.pattern_vars")}</span>
-        <ul className="flex flex-wrap gap-x-4 gap-y-1">
-          {words.map((w) => (
-            <li key={w}>
-              <bdi dir="ltr" className="font-medium text-foreground">
-                {standard[w]}
-              </bdi>
-              {" = "}
-              {t(`core.sms.word.${w}`)}
-            </li>
-          ))}
-        </ul>
-      </div>
+      {vars.length ? null : (
+        <div className="flex flex-col gap-1 text-small text-muted-foreground">
+          <span>{t("core.sms.auto.pattern_vars")}</span>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1">
+            {words.map((w) => (
+              <li key={w}>
+                <bdi dir="ltr" className="font-medium text-foreground">
+                  {standard[w]}
+                </bdi>
+                {" = "}
+                {t(`core.sms.word.${w}`)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {written ? (
         <fieldset className="flex flex-col gap-2">
           <legend className="text-small font-medium">{t("core.sms.auto.slot_title")}</legend>
@@ -356,6 +358,11 @@ function PatternValues({
           ) : (
             <SlotNames words={words} standard={standard} slots={slots} onChange={onChange} />
           )}
+          {vars.some((v) => !slots[v]) ? (
+            <p className="text-small text-destructive" role="alert" data-testid="sms-slot-missing">
+              {t("core.sms.auto.slot_all")}
+            </p>
+          ) : null}
         </fieldset>
       ) : null}
     </div>
@@ -432,12 +439,19 @@ function EventRow({
     const same = vars.flatMap((v) => words.filter((w) => w === v).map((w) => [v, w] as const));
     setSlots(Object.fromEntries(same));
   };
+  // every name of an approved pattern needs a value, or the panel sends blanks or refuses
+  const unmapped = chosen?.vars.some((v) => !slots[v]) ?? false;
   const preview = useCoreQuery("core.sms.preview", { key: event.key, body }, open);
   // the ready text is kept as "empty", so it follows the shop's language
   const written = (text: string) => (text.trim() === event.default_body ? "" : text.trim());
-  const store = (on: boolean, then?: () => void) =>
+  const store = (on: boolean, then?: () => void) => {
+    if (on && unmapped) return setOpen(true);
+    // switching off never keeps a half-filled pattern
+    const draft = unmapped
+      ? { body: event.body, pattern: event.pattern, slots: event.slots }
+      : { body: written(body), pattern: pattern.trim(), slots };
     save.mutate(
-      { key: event.key, on, body: written(body), pattern: pattern.trim(), slots },
+      { key: event.key, on, ...draft },
       {
         onSuccess: () => {
           toast.add({ title: t("core.sms.auto.saved"), type: "success" });
@@ -446,6 +460,7 @@ function EventRow({
         onError: fail,
       },
     );
+  };
   return (
     <li
       className="flex flex-col gap-2 border-b border-border py-2 last:border-0"
@@ -524,7 +539,7 @@ function EventRow({
             slots={slots}
             onChange={setSlots}
           />
-          <Button className="self-start" disabled={save.isPending} onClick={() => store(event.on)}>
+          <Button className="self-start" disabled={save.isPending || unmapped} onClick={() => store(event.on)}>
             {t("core.common.save")}
           </Button>
           {ready ? (
@@ -540,7 +555,7 @@ function EventRow({
               />
               <Button
                 variant="outline"
-                disabled={save.isPending || test.isPending || !phone.trim()}
+                disabled={save.isPending || test.isPending || unmapped || !phone.trim()}
                 onClick={() => store(event.on, () => test.mutate({ phone, key: event.key }, { onError: fail }))}
                 data-testid="sms-event-test"
               >

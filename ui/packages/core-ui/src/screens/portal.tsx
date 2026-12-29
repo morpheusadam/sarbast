@@ -208,6 +208,11 @@ function SignUpRow({ row }: { row: PortalRegistration }) {
       </div>
       <p className="text-caption text-muted-foreground">{[row.email, row.address].filter(Boolean).join(" · ")}</p>
       {row.reason ? <p className="text-body">{row.reason}</p> : null}
+      {row.known ? (
+        <p className="text-small text-destructive" data-testid="portal-signup-known">
+          {t("core.portal.signup_known", { name: row.known })}
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <StatusChip tone={tone[row.status]}>{t(`core.portal.status.${row.status}`)}</StatusChip>
         {row.status === "pending" ? (

@@ -516,7 +516,7 @@ async fn raise(
         &t.body
     };
     let (text, used) = render(body, &all);
-    write(
+    let written = write(
         ctx,
         &shop,
         Row {
@@ -529,7 +529,9 @@ async fn raise(
             auto: true,
         },
     )
-    .await
+    .await?;
+    // the row is kept either way; the answer is whether it can actually go
+    Ok(written && mobile(&shop.preset, phone).is_some() && sms_config::load(ctx)?.ready())
 }
 
 /// Whether the customer page asks for a code first: the shop has a working panel and has switched
@@ -538,7 +540,11 @@ pub async fn code_wanted(ctx: &Ctx) -> Result<bool> {
     Ok(shop(ctx).await? && template(ctx, "otp").await?.active && sms_config::load(ctx)?.ready())
 }
 
-/// Sends a sign-up code at once. It is not kept in the message log, where staff would read it.
+/// What stands for a code in the log.
+const HIDDEN: &str = "••••••";
+
+/// Sends a sign-up code at once. A code that went is not kept in the message log, where staff
+/// would read it; one that did not is noted there without the code, so the owner sees why.
 /// Returns whether the panel took it.
 pub async fn send_code(ctx: &Ctx, name: &str, phone: &str, code: &str) -> Result<bool> {
     let (shop, cfg) = ready(ctx).await?;
@@ -561,7 +567,31 @@ pub async fn send_code(ctx: &Ctx, name: &str, phone: &str, code: &str) -> Result
     // nobody is filed before they proved the number
     account.phonebook.clear();
     let message = outgoing(to, text, &t, &pack(&used, &all));
-    Ok(smsgw_live::send(&account, &message).await.is_ok())
+    let Err(failure) = smsgw_live::send(&account, &message).await else {
+        return Ok(true);
+    };
+    let (error, answer) = match failure {
+        Failure::Offline => ("offline", String::new()),
+        Failure::Unreachable => ("no_answer", String::new()),
+        // a panel may echo the text back
+        Failure::Rejected(answer) => ("rejected", answer.replace(code, HIDDEN)),
+    };
+    tracing::warn!(error, answer = %answer, "sign-up code not sent");
+    let [name, shop_name, _] = all;
+    let (hidden, _) = render(body, &[name, shop_name, ("code", HIDDEN.to_string())]);
+    let row = json!({
+        "phone": phone,
+        "body": hidden.chars().take(600).collect::<String>(),
+        "status": "failed",
+        "event": "otp",
+        "auto": true,
+        "error": error,
+        "answer": answer,
+    });
+    if let Err(e) = st::create(ctx, APP, "sms", &st::rec(row), &[]).await {
+        tracing::warn!(code = %e.code, "failed sign-up code not noted");
+    }
+    Ok(false)
 }
 
 /// The reminder button of Instalments: the text, values and reference the daily run writes for
@@ -1130,7 +1160,10 @@ pub async fn send(ctx: &Ctx, input: Value) -> Result<Value> {
     let (shop, cfg) = ready(ctx).await?;
     drop_stale(ctx).await?;
     let row = st::get(ctx, APP, "sms", id).await?;
-    if !matches!(st::str_of(&row, "status"), Some("queued" | "failed")) {
+    // a code's row has no code to send again
+    if st::str_of(&row, "event") == Some("otp")
+        || !matches!(st::str_of(&row, "status"), Some("queued" | "failed"))
+    {
         return Err(field_err(
             "status",
             "party.sms_not_queued",
@@ -1267,8 +1300,13 @@ pub async fn event_save(ctx: &Ctx, input: Value) -> Result<Value> {
     let on = input["on"].as_bool().unwrap_or(false);
     let t = template(ctx, &key).await?;
     let mut patch = json!({ "key": key, "body": body, "pattern": pattern, "active": on });
+    let mut slots = t.slots.clone();
     if input.get("slots").is_some() {
-        patch["slots"] = json!(slots_in(&input)?);
+        slots = slots_in(&input)?;
+        patch["slots"] = json!(slots);
+    }
+    if on && key == "otp" {
+        carries_code(ctx, &body, &slots).await?;
     }
     if on && !t.active {
         patch["since"] = json!(
@@ -1286,6 +1324,26 @@ pub async fn event_save(ctx: &Ctx, input: Value) -> Result<Value> {
         }
     }
     Ok(json!({ "ok": true }))
+}
+
+/// A sign-up code text that does not carry the code would lock every new customer out.
+async fn carries_code(ctx: &Ctx, body: &str, slots: &str) -> Result<()> {
+    let body = if body.is_empty() {
+        default_body("otp", lang(&Shop::load(ctx).await?.preset))
+    } else {
+        body
+    };
+    let in_text = !render(body, &[("code", String::new())]).1.is_empty();
+    let slots = slots_of(slots);
+    let in_pattern = slots.is_empty() || slots.iter().any(|(_, ours)| ours == "code");
+    if in_text && in_pattern {
+        return Ok(());
+    }
+    Err(field_err(
+        if in_text { "slots" } else { "body" },
+        "party.sms_no_code",
+        "the sign-up code message must carry the code",
+    ))
 }
 
 /// Every value of a message, taken from the newest sale or made up, for a preview or a test.

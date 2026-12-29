@@ -147,6 +147,11 @@ export function smsHandlers(store: Store, base: Base, fail: Fail) {
     "core.sms.events": () => events,
     "core.sms.event_save": (input: In<"core.sms.event_save">) => {
       const event = events.find((e) => e.key === input.key) ?? fail("validation", "key");
+      const text = input.body || DEFAULTS[input.key];
+      const coded =
+        /\{(code|کد|کۆد|الرمز)\}/.test(text) &&
+        (!Object.keys(input.slots ?? {}).length || Object.values(input.slots ?? {}).includes("code"));
+      if (input.key === "otp" && input.on && !coded) fail("party.sms_no_code", "body");
       Object.assign(event, input);
       return { ok: true };
     },

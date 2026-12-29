@@ -678,11 +678,6 @@ async fn a_new_customer_signs_up_waits_and_is_accepted() {
             .await
         }
     };
-    let (status, _, body) = post("Ali again", "+98 935 000 0001").await;
-    assert!(
-        status == StatusCode::UNPROCESSABLE_ENTITY && body.contains("already registered"),
-        "{body}"
-    );
     let (status, headers, body) = post("New Person", "۰۹۳۵۰۰۰۰۰۰۲").await;
     assert_eq!(status, StatusCode::SEE_OTHER, "{body}");
     let own = headers["location"]
@@ -693,12 +688,24 @@ async fn a_new_customer_signs_up_waits_and_is_accepted() {
         .unwrap()
         .to_string();
     assert!(s.page(&format!("{own}?l=en")).await.1.contains("waiting"));
+
+    // a number the shop knows is answered like any other; only the shop is told whose it is
+    let (status, headers, body) = post("Ali again", "+98 935 000 0001").await;
+    assert_eq!(status, StatusCode::SEE_OTHER, "{body}");
+    let theirs = headers["location"].to_str().unwrap().to_string();
+    let page = s.page(&theirs).await.1;
     assert!(
-        post("Twice", "09350000002")
-            .await
-            .2
-            .contains("already registered")
+        page.contains("waiting") && !page.contains("Ali &lt;b&gt;"),
+        "{page}"
     );
+    let list = s.call("sb_portal.registration.list", json!({})).await;
+    assert_eq!(list["items"][0]["known"], "Ali <b>", "{list}");
+    assert!(list["items"][1]["known"].is_null(), "{list}");
+    s.call(
+        "sb_portal.registration.reject",
+        json!({"id": list["items"][0]["id"]}),
+    )
+    .await;
 
     let list = s.call("sb_portal.registration.list", json!({})).await;
     assert_eq!(list["pending"], 1);
@@ -754,6 +761,12 @@ async fn a_new_customer_signs_up_waits_and_is_accepted() {
             .contains("not accepted")
     );
 
+    // with no code to type, one address gets five sign-ups a minute
+    for _ in 0..2 {
+        assert_eq!(post("x", "1").await.0, StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    assert_eq!(post("x", "1").await.0, StatusCode::TOO_MANY_REQUESTS);
+
     // a new sign-up link stops the old one
     s.call("sb_portal.setting.save", json!({"register": "new"}))
         .await;
@@ -805,6 +818,16 @@ async fn a_sign_up_proves_its_number_and_the_shop_answers_by_text() {
             json!({"key": key, "on": true, "body": "", "pattern": ""}),
         )
         .await;
+    }
+
+    for bad in [
+        json!({"key": "otp", "on": true, "body": "Welcome to {shop}", "pattern": ""}),
+        json!({"key": "otp", "on": true, "body": "", "pattern": "p1", "slots": {"who": "name"}}),
+    ] {
+        assert_eq!(
+            s.refused("sb_party.sms.event_save", bad).await,
+            "party.sms_no_code"
+        );
     }
 
     let post = async |mobile: &str, code: &str| {
@@ -876,6 +899,9 @@ async fn a_sign_up_proves_its_number_and_the_shop_answers_by_text() {
     assert_eq!(status, StatusCode::OK);
     let (status, _) = post("09350000003", &last_code()).await;
     assert_eq!(status, StatusCode::SEE_OTHER);
+    // with the panel switched off the row is still written, but no text is promised
+    let panel_on = |on: bool| json!({"enabled": on, "provider": "ippanel", "sender": "+983000505"});
+    s.call("sb_party.sms.config_save", panel_on(false)).await;
     let list = s.call("sb_portal.registration.list", json!({})).await;
     let out = s
         .call(
@@ -883,7 +909,7 @@ async fn a_sign_up_proves_its_number_and_the_shop_answers_by_text() {
             json!({"id": list["items"][0]["id"]}),
         )
         .await;
-    assert_eq!(out["message"], true, "{out}");
+    assert_eq!(out["message"], false, "{out}");
 
     let log = s.call("sb_party.sms.log", json!({})).await;
     let rows = log["rows"].as_array().expect("rows");
@@ -893,5 +919,24 @@ async fn a_sign_up_proves_its_number_and_the_shop_answers_by_text() {
     assert_eq!(rows[0]["phone"], "09350000003");
     assert_eq!(rows[1]["event"], "approved");
     assert_eq!(rows[1]["status"], "queued");
+
+    // a code the panel does not take is noted without the code, and cannot be sent again
+    s.call("sb_party.sms.config_save", panel_on(true)).await;
+    sarbast_party::smsgw_live::set_test_base(Some("http://127.0.0.1:9".into()));
+    let (_, body) = post("09350000004", "").await;
+    assert!(body.contains("could not be sent"), "{body}");
+    let log = s.call("sb_party.sms.log", json!({})).await;
+    let row = &log["rows"][0];
+    assert_eq!(row["event"], "otp", "{log}");
+    assert_eq!(row["status"], "failed");
+    assert!(
+        row["body"].as_str().expect("body").ends_with("••••••"),
+        "{log}"
+    );
+    assert_eq!(
+        s.refused("sb_party.sms.send", json!({"id": row["id"]}))
+            .await,
+        "party.sms_not_queued"
+    );
     sarbast_party::smsgw_live::set_test_base(None);
 }
