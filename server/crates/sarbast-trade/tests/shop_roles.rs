@@ -68,7 +68,18 @@ async fn a_seller_sells_and_sees_no_cost_and_no_purchase() {
     let bought = call(&h, &h.admin, "sb_trade.invoice.save", purchase.clone()).await;
 
     let seller = h.as_role("shop.seller").await;
-    let sale = json!({"kind": "sale", "date": "2026-03-01", "lines": [line]});
+    let customer = st::create(
+        &h.ctx(&h.admin),
+        "party",
+        "party",
+        &st::rec(json!({"code": "C-1", "name": "Customer", "kind": "customer", "active": true})),
+        &[],
+    )
+    .await
+    .expect("customer");
+    let customer = st::id_of(&customer).expect("id").to_string();
+    let sale = json!({"kind": "sale", "party_id": customer, "date": "2026-03-01",
+                      "lines": [line]});
     call(&h, &seller, "sb_trade.invoice.save", sale).await;
     refused(&h, &seller, "sb_trade.invoice.save", purchase).await;
     refused(
