@@ -18,12 +18,14 @@ use crate::accounts::{AccRow, operating_sums, sums};
 use crate::util;
 
 /// The reports of this crate, by key (`sb_ledger.report.<key>`).
-pub const KEYS: [&str; 5] = [
+pub const KEYS: [&str; 7] = [
     "trial_balance",
     "profit_loss",
     "balance_sheet",
     "cash_flow",
     "daybook",
+    "account_balances",
+    "expenses_by_category",
 ];
 
 /// Months shown by the cash flow report (ending with the month of `to`).
@@ -62,6 +64,9 @@ pub async fn run(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
                 closing,
             )
         }
+        "profit_loss" if crate::shop::on(ctx).await? => {
+            crate::shop::profit_loss(ctx, &unit, from, to).await?
+        }
         "profit_loss" => {
             let closing = inventory::holding(ctx, Some(&util::fmt_date(to)))
                 .await?
@@ -96,7 +101,15 @@ pub async fn run(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
             )
             .await?
         }
+        "daybook" if crate::shop::on(ctx).await? => {
+            crate::shop::daybook(ctx, &unit, from, to).await?
+        }
         "daybook" => daybook(ctx, &unit, from, to).await?,
+        "account_balances" => crate::shop::account_balances(ctx, &unit, to).await?,
+        "expenses_by_category" => {
+            let jalali = input.get("calendar").and_then(Value::as_str) == Some("jalali");
+            crate::shop::expenses(ctx, &unit, from, to, jalali).await?
+        }
         _ => return Err(Code::NotFound.with("no such report", &[("id", key.into())])),
     };
     let mut out = json!({
@@ -387,7 +400,7 @@ async fn cash_flow(ctx: &Ctx, unit: &str, to: Date, jalali: bool) -> Result<Valu
 }
 
 /// First day of the month `n` months from the one that holds `d`, in the Jalali or Gregorian calendar.
-fn month_floor(d: Date, n: i64, jalali: bool) -> Date {
+pub(crate) fn month_floor(d: Date, n: i64, jalali: bool) -> Date {
     if jalali {
         sarbast_posting::jalali::add_jalali_months(d, n)
     } else {

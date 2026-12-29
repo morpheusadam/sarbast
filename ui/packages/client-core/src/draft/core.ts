@@ -1008,7 +1008,17 @@ export interface JournalDetail {
   date: IsoDate;
   memo: string;
   state: string;
-  lines: { account: string; party: string; debit: Money; credit: Money; memo: string }[];
+  lines: {
+    account: string;
+    party: string;
+    debit: Money;
+    credit: Money;
+    memo: string;
+    /** Base units per one of the line's currency; empty on a base-currency line. */
+    rate?: string;
+    /** A line the books added so that every currency balances by itself. */
+    clearing?: boolean;
+  }[];
 }
 
 export interface DocumentRow {
@@ -1057,10 +1067,44 @@ export interface LedgerLine {
   balance: Money;
 }
 
+export interface JournalLineInput {
+  account_id: string;
+  party_id?: string;
+  debit_minor: IntStr;
+  credit_minor: IntStr;
+  /** A foreign currency: the amounts are in it, with its rate and their value in the base unit. */
+  unit?: string;
+  rate?: string;
+  base_minor?: IntStr;
+}
+
 export interface JournalInput {
   date: IsoDate;
   memo: string;
-  lines: { account_id: string; party_id?: string; debit_minor: IntStr; credit_minor: IntStr }[];
+  lines: JournalLineInput[];
+}
+
+/** A saved, not yet posted journal entry: any line may still be incomplete. */
+export interface JournalDraft {
+  id: string;
+  version: number;
+  date: IsoDate;
+  memo: string;
+  lines: Partial<JournalLineInput>[];
+  /** Who saved it. */
+  by: string;
+}
+
+export interface LedgerPage {
+  rows: (LedgerLine & { id: string; doc_id: string; party: string })[];
+  /** Rows of the period that match the search. */
+  total: number;
+  opening: Money;
+  closing: Money;
+  debit: Money;
+  credit: Money;
+  /** What the account holds in other currencies at the end of the period. */
+  holdings: Money[];
 }
 
 /** One line of the opening document: a cash box or bank, or a party's balance. */
@@ -1172,6 +1216,12 @@ export interface ReportResult {
   rows: Record<string, ReportCell>[];
   totals: Record<string, ReportCell> | null;
   chart: { kind: "bar" | "line" | "donut"; label_key: string; value_key: string } | null;
+  /** Profit and loss of the shop: the period the "previous" column covers. */
+  compared?: { from: IsoDate; to: IsoDate };
+  /** Sale lines of goods with no known cost: the profit shown is too high. */
+  cost_missing?: number;
+  /** Some amounts had no exchange rate and are left out of the second currency. */
+  rate_missing?: boolean;
 }
 
 export interface Company {
@@ -2250,6 +2300,17 @@ export interface CoreCapabilityTable {
   "core.currency.list": CapabilitySpec<Empty, Currency[]>;
   "core.currency.save": CapabilitySpec<CurrencyInput, { id: string }>;
   "core.ledger.get": CapabilitySpec<{ account_id: string }, LedgerLine[]>;
+  "core.journal.draft_list": CapabilitySpec<Empty, JournalDraft[]>;
+  "core.journal.draft_save": CapabilitySpec<
+    { id?: string; version?: number; date: IsoDate; memo: string; lines: Partial<JournalLineInput>[] },
+    { id: string; version: number }
+  >;
+  "core.journal.draft_post": CapabilitySpec<{ id: string }, Done>;
+  "core.journal.draft_delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "core.ledger.page": CapabilitySpec<
+    { account_id: string; from?: string; to?: string; search?: string; offset?: number; limit?: number },
+    LedgerPage
+  >;
   "core.journal.post": CapabilitySpec<JournalInput, Done>;
   "core.journal.approve": CapabilitySpec<
     { entry_ids?: string[]; all?: boolean },

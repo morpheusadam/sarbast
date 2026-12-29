@@ -133,16 +133,17 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
   const navigate = useNavigate();
   const errorText = useErrorText();
   const list = useCoreQuery("core.document.list", {});
-  const [serial, setSerial] = useState("");
-  // an old number is outside the newest rows the list carries, so the server looks it up
-  const found = useCoreQuery("core.document.list", serial ? { number: serial } : {});
   const search = useSearch({ strict: false }) as {
     status?: string;
     type?: string;
     from?: string;
     to?: string;
     find?: string;
+    number?: string;
   };
+  const [serial, setSerial] = useState(search.number ?? "");
+  // an old number is outside the newest rows the list carries, so the server looks it up
+  const found = useCoreQuery("core.document.list", serial ? { number: serial } : {});
   const { status } = search;
   const type = onlyType ?? search.type;
   const [from, setFrom] = useState(search.from ?? "");

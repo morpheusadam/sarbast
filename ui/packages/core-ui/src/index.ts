@@ -270,6 +270,18 @@ const reports: ModuleReport[] = [
   report("currency_split", "financial", Coins),
   report("value_dates", "financial", HandCoins),
   report("stock_valuation", "stock", PackageSearch),
+  report("account_balances", "accountant", Wallet),
+  report("expenses_by_category", "my_money", Coins),
+  report("purchases_by_supplier", "my_goods", Users),
+  report("purchases_by_item", "my_goods", PackageSearch),
+  report("sales_by_category", "my_sales", PieChart),
+  report("sales_by_seller", "my_sales", Users),
+  report("sales_by_hour", "my_sales", BarChart3),
+  report("sales_by_weekday", "my_sales", BarChart3),
+  report("unpaid_invoices", "my_people", HandCoins),
+  report("discounts_given", "my_sales", Percent),
+  report("returns", "my_sales", ScrollText),
+  report("sold_without_cost", "my_goods", PackageSearch),
 ];
 
 const commands: ModuleCommand[] = [

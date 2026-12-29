@@ -1,4 +1,13 @@
-import { type Account, toUserDecimal, decIsZero, decSub, decSum, intStr, isoDate } from "@sarbast/client-core";
+import {
+  type Account,
+  toUserDecimal,
+  decIsZero,
+  decSub,
+  decSum,
+  intStr,
+  isoDate,
+  type JournalDraft,
+} from "@sarbast/client-core";
 import { PartyField } from "../party-field";
 import { contextOfKind, defaultAccountFor } from "../party-account";
 import { baseUnit, dirOf, useLocale, useT } from "@sarbast/i18n";
@@ -36,6 +45,8 @@ import { Fragment, type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, 
 import { DrCrFooter } from "../drcr-footer";
 import { getDocDescription } from "../doc-descriptions";
 import { CurrencyChip, FxRateBlock, NO_FX, type FxState } from "../fx";
+import { useShop } from "../shop";
+import { JournalDrafts } from "./journal-drafts";
 import { iqdOf, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
 import { Panel, plainAmount, Screen, TextField, toMinor } from "../ui";
 import { takeJournalSeed } from "./journal-copy";
@@ -91,6 +102,9 @@ export function JournalScreen({ onDone }: { onDone?: () => void } = {}) {
   const post = useCoreMutation("core.journal.post");
   const undo = useCoreMutation("core.journal.reverse");
   const server = useFieldErrors(post.error);
+  const shop = useShop();
+  const save = useCoreMutation("core.journal.draft_save");
+  const postSaved = useCoreMutation("core.journal.draft_post");
   const leaves = (accounts.data ?? []).filter((a) => !a.is_group);
   const parties = useCoreQuery("core.party.list", { kind: "all" });
   const closeDraft = useDraftClose();
@@ -98,6 +112,8 @@ export function JournalScreen({ onDone }: { onDone?: () => void } = {}) {
   const [memo, setMemo] = useDraftState("memo", () => getDocDescription("journal"));
   const [lines, setLines] = useDraftState<JLine[]>("lines", [blank(1), blank(2)]);
   const [current, setCurrent] = useState(1);
+  // the saved draft the form holds, if any
+  const [draft, setDraft] = useDraftState<{ id: string; version: number } | null>("draft", null);
   // an entry copied from the document list fills the form once the accounts are known
   const seed = useRef(takeJournalSeed());
   useEffect(() => {
@@ -107,13 +123,19 @@ export function JournalScreen({ onDone }: { onDone?: () => void } = {}) {
     const text = (m: { unit: string; minor: string }) => (m.minor === "0" ? "" : plainAmount(m));
     setMemo(from.memo);
     setLines(
-      from.lines.map((l, i) => ({
-        key: i + 1,
-        account: leaves.find((a) => `${a.code} ${a.name}` === l.account)?.id ?? "",
-        party: (parties.data ?? []).find((p) => p.name === l.party)?.id,
-        debit: text(l.debit),
-        credit: text(l.credit),
-      })),
+      // the balancing lines of a foreign currency are written again when the copy is posted
+      from.lines
+        .filter((l) => !l.clearing)
+        .map((l, i) => ({
+          ...(shop && l.rate && (l.debit.unit !== baseUnit() || l.credit.unit !== baseUnit())
+            ? { unit: l.debit.unit, fx: { rate: l.rate, source: "manual", at: "" } }
+            : {}),
+          key: i + 1,
+          account: leaves.find((a) => `${a.code} ${a.name}` === l.account)?.id ?? "",
+          party: (parties.data ?? []).find((p) => p.name === l.party)?.id,
+          debit: text(l.debit),
+          credit: text(l.credit),
+        })),
     );
   });
   const [tried, setTried] = useState(false);
@@ -182,53 +204,112 @@ export function JournalScreen({ onDone }: { onDone?: () => void } = {}) {
     setReview(true);
   };
 
+  /** A line as the server takes it: a shop's foreign line keeps its currency, amount and rate. */
+  const wire = (l: JLine) => {
+    const head = { account_id: l.account, ...(l.party ? { party_id: l.party } : {}) };
+    if (!shop || !foreign(l))
+      return { ...head, debit_minor: cell(l, "debit") ?? intStr("0"), credit_minor: cell(l, "credit") ?? intStr("0") };
+    const unit = l.unit ?? "";
+    const own = (v: string) => (v.trim() && toMinor(v, unit)) || intStr("0");
+    return {
+      ...head,
+      unit,
+      ...(l.fx?.rate ? { rate: l.fx.rate } : {}),
+      ...(l.base ? { base_minor: intStr(l.base) } : {}),
+      debit_minor: own(l.debit),
+      credit_minor: own(l.credit),
+    };
+  };
+  const failed = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
+  const draftBody = () => ({
+    ...(draft ?? {}),
+    date: isoDate(date),
+    memo,
+    lines: lines.filter((l) => !isEmpty(l)).map(wire),
+  });
+  const clear = () => {
+    setDraft(null);
+    setMemo("");
+    setLines([blank(1), blank(2)]);
+  };
+  const openDraft = (d: JournalDraft) => {
+    setDraft({ id: d.id, version: d.version });
+    setDate(d.date);
+    setMemo(d.memo);
+    const text = (unit: string, minor?: string) => (!minor || minor === "0" ? "" : plainAmount({ unit, minor }));
+    const kept = d.lines.map((l, i) => ({
+      key: i + 1,
+      account: l.account_id ?? "",
+      party: l.party_id,
+      unit: l.unit,
+      fx: l.rate ? { rate: l.rate, source: "manual", at: "" } : undefined,
+      base: l.base_minor,
+      debit: text(l.unit ?? baseUnit(), l.debit_minor),
+      credit: text(l.unit ?? baseUnit(), l.credit_minor),
+    }));
+    setLines(kept.length > 1 ? kept : [...kept, blank(kept.length + 1)]);
+  };
+  const saveDraft = () =>
+    save.mutate(draftBody(), {
+      onSuccess: (done) => {
+        setDraft(done);
+        toast.add({ title: t("core.journal.draft_saved"), type: "success" });
+      },
+      onError: failed,
+    });
+
   const submit = () => {
     setReview(false);
-    post.mutate(
-      {
-        date: isoDate(date),
-        memo: [
-          memo,
-          ...used
-            .filter(foreign)
-            .map((l) => `${l.debit.trim() || l.credit.trim()} ${l.unit}${l.fx?.rate ? ` @ ${l.fx.rate}` : ""}`),
-        ]
-          .filter(Boolean)
-          .join(" | "),
-        lines: used.map((l) => ({
-          account_id: l.account,
-          ...(l.party ? { party_id: l.party } : {}),
-          debit_minor: cell(l, "debit") ?? intStr("0"),
-          credit_minor: cell(l, "credit") ?? intStr("0"),
-        })),
+    const entry = {
+      date: isoDate(date),
+      memo: [
+        memo,
+        ...used
+          .filter((l) => !shop && foreign(l))
+          .map((l) => `${l.debit.trim() || l.credit.trim()} ${l.unit}${l.fx?.rate ? ` @ ${l.fx.rate}` : ""}`),
+      ]
+        .filter(Boolean)
+        .join(" | "),
+      lines: used.map(wire),
+    };
+    const done_ = {
+      onSuccess: (done: { id: string; number: string }) => {
+        // undo = a reversing entry, never a delete; the toast stays long enough to click (7.2)
+        toast.add({
+          title: t("core.journal.posted_toast", { number: done.number }),
+          type: "success",
+          timeout: 10000,
+          actionProps: {
+            children: t("core.document.undo"),
+            onClick: () =>
+              undo.mutate(
+                { entry_id: done.id, date: isoDate(date), reason: t("core.document.undo_reason") },
+                {
+                  onSuccess: () =>
+                    toast.add({ title: t("core.document.undone_toast", { number: done.number }), type: "success" }),
+                  onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+                },
+              ),
+          },
+        });
+        closeDraft();
+        if (onDone) onDone();
+        else navigate({ to: "/documents" });
       },
-      {
-        onSuccess: (done) => {
-          // undo = a reversing entry, never a delete; the toast stays long enough to click (7.2)
-          toast.add({
-            title: t("core.journal.posted_toast", { number: done.number }),
-            type: "success",
-            timeout: 10000,
-            actionProps: {
-              children: t("core.document.undo"),
-              onClick: () =>
-                undo.mutate(
-                  { entry_id: done.id, date: isoDate(date), reason: t("core.document.undo_reason") },
-                  {
-                    onSuccess: () =>
-                      toast.add({ title: t("core.document.undone_toast", { number: done.number }), type: "success" }),
-                    onError: (e) => toast.add({ title: errorText(e), type: "error" }),
-                  },
-                ),
-            },
-          });
-          closeDraft();
-          if (onDone) onDone();
-          else navigate({ to: "/documents" });
-        },
-        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+      onError: failed,
+    };
+    if (!draft) {
+      post.mutate(entry, done_);
+      return;
+    }
+    // a saved draft is saved once more and posted from there, so it cannot be posted twice
+    save.mutate(draftBody(), {
+      onSuccess: (kept) => {
+        setDraft(kept);
+        postSaved.mutate({ id: kept.id }, done_);
       },
-    );
+      onError: failed,
+    });
   };
 
   const onWindowKey = (event: KeyboardEvent) => {
@@ -325,6 +406,16 @@ export function JournalScreen({ onDone }: { onDone?: () => void } = {}) {
               setLines(voucherLines(v).map((l, i) => ({ ...blank(i + 1), ...l })));
             }}
           />
+          {shop ? (
+            <Button
+              variant="outline"
+              onClick={saveDraft}
+              disabled={save.isPending || (!memo.trim() && lines.every(isEmpty))}
+              data-testid="journal-save-draft"
+            >
+              {t("core.journal.draft_save")}
+            </Button>
+          ) : null}
           <Button
             onClick={askPost}
             disabled={post.isPending || !balanced}
@@ -336,6 +427,9 @@ export function JournalScreen({ onDone }: { onDone?: () => void } = {}) {
         </>
       }
     >
+      {shop ? (
+        <JournalDrafts current={draft?.id} onOpen={openDraft} onGone={(id) => id === draft?.id && clear()} />
+      ) : null}
       <Panel>
         <div className="grid gap-4 md:grid-cols-3">
           <TextField
@@ -409,24 +503,26 @@ export function JournalScreen({ onDone }: { onDone?: () => void } = {}) {
                       />
                     </TableCell>
                     <TableCell data-cell={`${l.key}:party`} className="py-1">
-                      <PartyField
-                        testId={`journal-party-${n}`}
-                        label={t("core.money.party")}
-                        placeholder={t("core.common.none")}
-                        filter={{ all: true }}
-                        value={l.party ?? ""}
-                        onSelect={(id, hit) =>
-                          setLine(l.key, {
-                            party: id,
-                            // FLOW-4.2: a person on a line without an account defaults it by context (sale = receivable, purchase = payable).
-                            ...(!l.account && id
-                              ? { account: defaultAccountFor(contextOfKind(hit?.kind), leaves) ?? "" }
-                              : {}),
-                          })
-                        }
-                        onNext={() => focusCell(l.key, "debit")}
-                      />
-                      <QuickParty onCreated={(id) => setLine(l.key, { party: id })} />
+                      <div className={shop ? "flex min-w-48 flex-col items-start gap-1" : "contents"}>
+                        <PartyField
+                          testId={`journal-party-${n}`}
+                          label={t("core.money.party")}
+                          placeholder={t("core.common.none")}
+                          filter={{ all: true }}
+                          value={l.party ?? ""}
+                          onSelect={(id, hit) =>
+                            setLine(l.key, {
+                              party: id,
+                              // FLOW-4.2: a person on a line without an account defaults it by context (sale = receivable, purchase = payable).
+                              ...(!l.account && id
+                                ? { account: defaultAccountFor(contextOfKind(hit?.kind), leaves) ?? "" }
+                                : {}),
+                            })
+                          }
+                          onNext={() => focusCell(l.key, "debit")}
+                        />
+                        <QuickParty onCreated={(id) => setLine(l.key, { party: id })} />
+                      </div>
                     </TableCell>
                     {SIDES.map((side) => (
                       <TableCell key={side} data-cell={`${l.key}:${side}`} className="py-1">

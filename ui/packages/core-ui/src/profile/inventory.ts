@@ -1,5 +1,6 @@
 import type { EditionProfile } from "@sarbast/sdk";
 import { ArrowLeftRight, Warehouse } from "lucide-react";
+import { SHOP_REPORT_GROUPS } from "../shop-reports";
 import { cmd, reportGroup, route, section } from "./nodes";
 
 /**
@@ -59,19 +60,7 @@ export const inventoryProfile: EditionProfile = {
     ]),
     section("reports", "core.menu.reports", [
       route("reports", "/reports", "core.menu.all_reports"),
-      reportGroup("sales", ["sales_daily", "sales_by_item", "sales_by_customer", "item_performance", "party_list"]),
-      reportGroup("stock", ["stock_valuation", "price_archive"]),
-      reportGroup("financial", [
-        "profit_loss",
-        "balance_sheet",
-        "trial_balance",
-        "daybook",
-        "vat",
-        "cash_flow",
-        "aged_receivables",
-        "bank_accounts",
-        "cheque_status",
-      ]),
+      ...Object.entries(SHOP_REPORT_GROUPS).map(([group, ids]) => reportGroup(group, [...ids])),
     ]),
     section("system", "shell.nav.group.system", [
       route("settings", "/settings"),

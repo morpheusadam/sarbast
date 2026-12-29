@@ -1,0 +1,8 @@
+title: { en: Journal draft, fa: پیش‌نویس سند }
+audit_values: true
+display: memo
+sort: [-date]
+fields:
+  date: { type: date, required: true, index: true, label: { en: Date, fa: تاریخ } }
+  memo: { type: string, max: 500, label: { en: Memo, fa: شرح } }
+  lines: { type: json, label: { en: Lines, fa: ردیف‌ها } }

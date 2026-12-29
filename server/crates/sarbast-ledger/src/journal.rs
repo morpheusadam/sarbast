@@ -20,7 +20,7 @@ pub async fn post_journal(ctx: &Ctx, input: &Value) -> Result<Value> {
     sotun_engine::unit(ctx, post_journal_in_unit(ctx, input)).await
 }
 
-async fn post_journal_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
+pub(crate) async fn post_journal_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
     let date = input
         .get("date")
         .and_then(Value::as_str)
@@ -46,6 +46,9 @@ async fn post_journal_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
     let unit = util::base_unit(ctx).await?;
     let mut lines = Vec::with_capacity(raw.len());
     let mut diff = 0i128;
+    // open foreign amounts per currency: (net amount, net base value), debit positive
+    let mut open: std::collections::BTreeMap<String, (i128, i128)> = Default::default();
+    let mut books = None;
     for (i, l) in raw.iter().enumerate() {
         let account = util::uuid_field(l, "account_id").map_err(|_| {
             Code::Validation.with(
@@ -55,10 +58,9 @@ async fn post_journal_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
         })?;
         let dr = util::parse_minor(l.get("debit_minor"), &format!("lines/{i}/debit_minor"))?;
         let cr = util::parse_minor(l.get("credit_minor"), &format!("lines/{i}/credit_minor"))?;
-        diff += dr - cr;
-        let draft = match (dr, cr) {
-            (d, 0) if d > 0 => LineDraft::dr(AccountRef::Id(account), &unit, d),
-            (0, c) if c > 0 => LineDraft::cr(AccountRef::Id(account), &unit, c),
+        let (debit, amount) = match (dr, cr) {
+            (d, 0) if d > 0 => (true, d),
+            (0, c) if c > 0 => (false, c),
             _ => {
                 return Err(Code::Validation.with(
                     format!("line {} must have exactly one positive side", i + 1),
@@ -66,14 +68,42 @@ async fn post_journal_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
                 ));
             }
         };
-        // a contact on the line moves their balance (parties are a sub-ledger, exam 133)
-        let draft = match util::uuid_field(l, "party_id") {
-            Ok(p) => {
-                st::get(ctx, "party", "party", p).await?;
-                draft.party(p)
+        let code = l
+            .get("unit")
+            .and_then(Value::as_str)
+            .filter(|c| !c.is_empty() && *c != unit);
+        let (code, base, rate) = match code {
+            None => (unit.as_str(), amount, None),
+            Some(code) => {
+                if books.is_none() {
+                    books = Some(Scales::read(ctx).await?);
+                }
+                let (base, rate) = books
+                    .as_ref()
+                    .ok_or_else(sotun_types::Error::internal)?
+                    .to_base(l, i, code, &unit, amount)?;
+                let sum = open.entry(code.to_string()).or_default();
+                let sign = if debit { 1 } else { -1 };
+                sum.0 += sign * amount;
+                sum.1 += sign * base;
+                (code, base, Some(rate))
             }
-            Err(_) => draft,
         };
+        diff += if debit { base } else { -base };
+        let mut draft = if debit {
+            LineDraft::dr(AccountRef::Id(account), code, amount)
+        } else {
+            LineDraft::cr(AccountRef::Id(account), code, amount)
+        }
+        .with_base(base);
+        if let Some(rate) = rate {
+            draft = draft.rate(&rate);
+        }
+        // a contact on the line moves their balance (parties are a sub-ledger, exam 133)
+        if let Ok(p) = util::uuid_field(l, "party_id") {
+            st::get(ctx, "party", "party", p).await?;
+            draft = draft.party(p);
+        }
         lines.push(if memo.is_empty() {
             draft
         } else {
@@ -88,6 +118,8 @@ async fn post_journal_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
             &[("unit", unit.clone()), ("diff", diff.to_string())],
         ));
     }
+    lines.extend(clearing_lines(&unit, &open, &memo)?);
+
     if let Some(p) = sarbast_posting::st::find_one(
         ctx,
         "ledger",
@@ -164,7 +196,8 @@ pub async fn get_entry(ctx: &Ctx, input: &Value) -> Result<Value> {
     .ok_or_else(|| Code::NotFound.with("no such entry", &[]))?;
     let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
         "select a.code as code, a.name as name, coalesce(pp.name, '') as party, u.code as unit, \
-                l.debit_minor::text as dr, l.credit_minor::text as cr, coalesce(l.memo, '') as memo \
+                l.debit_minor::text as dr, l.credit_minor::text as cr, coalesce(l.memo, '') as memo, \
+                coalesce(l.rate, '') as rate, coalesce(a.system_key, '') as key \
          from {l} l join {a} a on a.id = l.account join {u} u on u.id = l.unit \
          left join {p} pp on pp.id = l.party \
          where l.entry = $1 and l.archived_at is null order by l.seq"
@@ -185,6 +218,8 @@ pub async fn get_entry(ctx: &Ctx, input: &Value) -> Result<Value> {
                 "debit": amount("dr"),
                 "credit": amount("cr"),
                 "memo": r.get::<String, _>("memo"),
+                "rate": r.get::<String, _>("rate"),
+                "clearing": r.get::<String, _>("key") == sarbast_posting::keys::FX_CLEARING,
             })
         })
         .collect();
@@ -320,4 +355,99 @@ async fn release_document(ctx: &Ctx, entry_id: uuid::Uuid) -> Result<()> {
         .await?;
     }
     Ok(())
+}
+
+/// Every currency balances by itself in the books. What a manual entry leaves open in a foreign
+/// currency goes through the exchange clearing account, against the same value in the base unit.
+fn clearing_lines(
+    base_code: &str,
+    open: &std::collections::BTreeMap<String, (i128, i128)>,
+    memo: &str,
+) -> Result<Vec<LineDraft>> {
+    let cl = || AccountRef::key(sarbast_posting::keys::FX_CLEARING);
+    let mut out = Vec::new();
+    for (code, &(amount, base)) in open {
+        if amount == 0 && base == 0 {
+            continue;
+        }
+        // one currency bought and sold in the same entry at rates that do not meet
+        if amount == 0 || base == 0 || (amount > 0) != (base > 0) {
+            return Err(Code::Validation.with(
+                format!("the {code} lines of this entry use rates that do not agree"),
+                &[("field", "lines".into())],
+            ));
+        }
+        let (a, b) = (amount.abs(), base.abs());
+        let pair = if amount > 0 {
+            [
+                LineDraft::cr(cl(), code, a).with_base(b),
+                LineDraft::dr(cl(), base_code, b),
+            ]
+        } else {
+            [
+                LineDraft::dr(cl(), code, a).with_base(b),
+                LineDraft::cr(cl(), base_code, b),
+            ]
+        };
+        out.extend(pair.map(|l| if memo.is_empty() { l } else { l.memo(memo) }));
+    }
+    Ok(out)
+}
+
+/// The minor-unit scale of every currency.
+struct Scales(std::collections::HashMap<String, u32>);
+
+impl Scales {
+    async fn read(ctx: &Ctx) -> Result<Self> {
+        Ok(Self(
+            st::list_all(ctx, "ledger", "unit", None, &["code"])
+                .await?
+                .iter()
+                .filter_map(|u| {
+                    Some((
+                        st::str_of(u, "code")?.to_string(),
+                        u32::try_from(st::minor_of(u, "scale")).unwrap_or(0),
+                    ))
+                })
+                .collect(),
+        ))
+    }
+
+    /// The base value and the rate of a foreign line. The rate is what the user saw; a
+    /// `base_minor` sent with it must agree with it to within rounding.
+    fn to_base(
+        &self,
+        line: &Value,
+        i: usize,
+        code: &str,
+        base_code: &str,
+        amount: i128,
+    ) -> Result<(i128, String)> {
+        let bad = |field: &str, msg: String| {
+            Code::Validation.with(msg, &[("field", format!("lines/{i}/{field}"))])
+        };
+        let scale = |c: &str| {
+            self.0
+                .get(c)
+                .copied()
+                .ok_or_else(|| bad("unit", format!("unknown currency {c}")))
+        };
+        let text = line.get("rate").and_then(Value::as_str).unwrap_or("");
+        let rate = text
+            .parse::<rust_decimal::Decimal>()
+            .ok()
+            .filter(|r| *r > rust_decimal::Decimal::ZERO)
+            .ok_or_else(|| bad("rate", format!("line {} needs a rate", i + 1)))?;
+        let worked = sarbast_posting::fx::convert(amount, scale(code)?, rate, scale(base_code)?)
+            .ok_or_else(|| bad("rate", "the amount is too large".into()))?;
+        let base = match util::parse_minor(line.get("base_minor"), "base_minor")? {
+            0 => worked,
+            seen if (seen - worked).abs() <= 1 + worked / 10_000 => seen,
+            _ => return Err(bad("rate", "the amount does not match the rate".into())),
+        };
+        if base <= 0 {
+            return Err(bad("rate", "the value of this line is zero".into()));
+        }
+        Ok((base, sarbast_posting::fx::rate_text(rate)))
+    }
 }
