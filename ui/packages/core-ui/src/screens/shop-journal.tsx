@@ -72,11 +72,11 @@ export function ShopJournal({ itemId, testId }: { itemId?: string; testId: strin
         />
         <label className="flex flex-col gap-1.5 text-small font-medium">
           {t("core.stock.from")}
-          <DateBox value={f.from} onChange={(from) => set({ from })} />
+          <DateBox value={f.from} onChange={(from) => set({ from })} example={t("core.stock.from_start")} />
         </label>
         <label className="flex flex-col gap-1.5 text-small font-medium">
           {t("core.stock.to")}
-          <DateBox value={f.to} onChange={(to) => set({ to })} />
+          <DateBox value={f.to} onChange={(to) => set({ to })} example={t("core.stock.to_today")} />
         </label>
       </div>
       <QueryState

@@ -5939,5 +5939,13 @@
   "core.report.col.qty_in": "ورود",
   "core.report.col.qty_out": "خروج",
   "core.error.item.used": "این کالا خرید، فروش یا شمارش شده و حذف نمی‌شود؛ پنهانش کنید.",
-  "core.error.warehouse.used": "این انبار استفاده شده و حذف نمی‌شود؛ غیرفعالش کنید."
+  "core.error.warehouse.used": "این انبار استفاده شده و حذف نمی‌شود؛ غیرفعالش کنید.",
+  "core.label.too_many": "در هر بار حداکثر {count} برچسب؛ تعداد را کم کنید.",
+  "core.stockcount.scanned": "{name}: {qty} شمرده شد",
+  "core.stock.from_start": "از ابتدا",
+  "core.stock.to_today": "تا امروز",
+  "core.order.last_buy": "آخرین خرید:",
+  "core.order.qty": "تعداد سفارش",
+  "core.warehouse.delete_title": "{name} حذف شود؟",
+  "core.warehouse.delete_hint": "انباری که استفاده نشده برای همیشه حذف می‌شود."
 }

@@ -5939,5 +5939,13 @@
   "core.report.col.qty_in": "In",
   "core.report.col.qty_out": "Out",
   "core.error.item.used": "This item has been bought, sold or counted, so it cannot be deleted. Hide it instead.",
-  "core.error.warehouse.used": "This warehouse has been used, so it cannot be deleted. Turn it off instead."
+  "core.error.warehouse.used": "This warehouse has been used, so it cannot be deleted. Turn it off instead.",
+  "core.label.too_many": "At most {count} labels in one run. Lower the numbers.",
+  "core.stockcount.scanned": "{name}: {qty} counted",
+  "core.stock.from_start": "From the start",
+  "core.stock.to_today": "Up to today",
+  "core.order.last_buy": "Last bought at",
+  "core.order.qty": "Order",
+  "core.warehouse.delete_title": "Delete {name}?",
+  "core.warehouse.delete_hint": "An unused warehouse is deleted for good."
 }

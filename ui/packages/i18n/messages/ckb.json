@@ -5939,5 +5939,13 @@
   "core.report.col.qty_in": "هاتوو",
   "core.report.col.qty_out": "دەرچوو",
   "core.error.item.used": "ئەم کاڵایە کڕدراوە یان فرۆشراوە یان ژمێردراوە و ناسڕدرێتەوە؛ بیشارەوە.",
-  "core.error.warehouse.used": "ئەم کۆگایە بەکارهاتووە و ناسڕدرێتەوە؛ ناچالاکی بکە."
+  "core.error.warehouse.used": "ئەم کۆگایە بەکارهاتووە و ناسڕدرێتەوە؛ ناچالاکی بکە.",
+  "core.label.too_many": "لە هەر جارێکدا زۆرترین {count} لەیبڵ؛ ژمارەکە کەم بکەرەوە.",
+  "core.stockcount.scanned": "{name}: {qty} ژمێردرا",
+  "core.stock.from_start": "لە سەرەتاوە",
+  "core.stock.to_today": "تا ئەمڕۆ",
+  "core.order.last_buy": "دوایین کڕین:",
+  "core.order.qty": "ژمارەی داواکاری",
+  "core.warehouse.delete_title": "{name} بسڕدرێتەوە؟",
+  "core.warehouse.delete_hint": "کۆگایەک کە بەکارنەهاتووە بۆ هەمیشە دەسڕدرێتەوە."
 }

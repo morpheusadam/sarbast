@@ -5939,5 +5939,13 @@
   "core.report.col.qty_in": "Giriş",
   "core.report.col.qty_out": "Çıkış",
   "core.error.item.used": "Bu ürün kullanılmış, silinemez. Gizleyin.",
-  "core.error.warehouse.used": "Bu depo kullanılmış, silinemez. Kapatın."
+  "core.error.warehouse.used": "Bu depo kullanılmış, silinemez. Kapatın.",
+  "core.label.too_many": "Tek seferde en fazla {count} etiket. Sayıları azaltın.",
+  "core.stockcount.scanned": "{name}: {qty} sayıldı",
+  "core.stock.from_start": "Baştan",
+  "core.stock.to_today": "Bugüne kadar",
+  "core.order.last_buy": "Son alış:",
+  "core.order.qty": "Sipariş miktarı",
+  "core.warehouse.delete_title": "{name} silinsin mi?",
+  "core.warehouse.delete_hint": "Hiç kullanılmamış depo kalıcı olarak silinir."
 }

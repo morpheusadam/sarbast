@@ -5939,5 +5939,13 @@
   "core.report.col.qty_in": "وارد",
   "core.report.col.qty_out": "صادر",
   "core.error.item.used": "هذا الصنف استُعمل ولا يمكن حذفه؛ أخفِه.",
-  "core.error.warehouse.used": "استُعمل هذا المستودع ولا يمكن حذفه؛ عطّله."
+  "core.error.warehouse.used": "استُعمل هذا المستودع ولا يمكن حذفه؛ عطّله.",
+  "core.label.too_many": "{count} ملصقًا على الأكثر في المرة الواحدة. قلّل العدد.",
+  "core.stockcount.scanned": "{name}: تم عدّ {qty}",
+  "core.stock.from_start": "من البداية",
+  "core.stock.to_today": "حتى اليوم",
+  "core.order.last_buy": "آخر شراء:",
+  "core.order.qty": "كمية الطلب",
+  "core.warehouse.delete_title": "حذف {name}؟",
+  "core.warehouse.delete_hint": "يُحذف المستودع غير المستخدم نهائيًا."
 }

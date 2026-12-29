@@ -133,6 +133,7 @@ export function WarehousesScreen() {
   const remove = useCoreMutation("core.warehouse.delete");
   const shop = useShop();
   const [editing, setEditing] = useState<Warehouse | "new" | null>(null);
+  const [deleting, setDeleting] = useState<Warehouse | null>(null);
   const patch = (w: Warehouse, change: { is_default?: boolean; active?: boolean }) =>
     save.mutate(
       { id: w.id, name: w.name, ...change },
@@ -214,21 +215,7 @@ export function WarehousesScreen() {
                       {t(w.active ? "core.warehouse.turn_off" : "core.warehouse.turn_on")}
                     </Button>
                     {shop ? (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        data-testid="warehouse-delete"
-                        disabled={remove.isPending}
-                        onClick={() =>
-                          remove.mutate(
-                            { id: w.id },
-                            {
-                              onSuccess: () => toast.add({ title: t("core.warehouse.deleted"), type: "success" }),
-                              onError: (e) => toast.add({ title: errorText(e), type: "error" }),
-                            },
-                          )
-                        }
-                      >
+                      <Button variant="ghost" size="sm" data-testid="warehouse-delete" onClick={() => setDeleting(w)}>
                         <Trash2 aria-hidden />
                         {t("core.warehouse.delete")}
                       </Button>
@@ -242,6 +229,33 @@ export function WarehousesScreen() {
       </QueryState>
       {editing ? (
         <WarehouseDialog warehouse={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />
+      ) : null}
+      {deleting ? (
+        <FormDialog
+          open
+          onOpenChange={(o) => !o && setDeleting(null)}
+          title={t("core.warehouse.delete_title", { name: deleting.name })}
+          submitLabel={t("core.warehouse.delete")}
+          pending={remove.isPending}
+          testId="delete-dialog"
+          onSubmit={() =>
+            remove.mutate(
+              { id: deleting.id },
+              {
+                onSuccess: () => {
+                  toast.add({ title: t("core.warehouse.deleted"), type: "success" });
+                  setDeleting(null);
+                },
+                onError: (e) => {
+                  toast.add({ title: errorText(e), type: "error" });
+                  setDeleting(null);
+                },
+              },
+            )
+          }
+        >
+          <p>{t("core.warehouse.delete_hint")}</p>
+        </FormDialog>
       ) : null}
     </Screen>
   );

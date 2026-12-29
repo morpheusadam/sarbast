@@ -1,3 +1,4 @@
+import { atPriceList } from "../customer-price";
 import {
   decAdd,
   decCmp,
@@ -48,7 +49,7 @@ import {
   workingDate,
 } from "../lib";
 import { PartyField } from "../party-field";
-import { warehouseName } from "../shop";
+import { useShop, warehouseName } from "../shop";
 import {
   convertMinor,
   discountText,
@@ -150,6 +151,7 @@ function ShopInvoiceForm({ kind, source, copy }: { kind: Kind; source?: Invoice;
   const home = baseUnit();
 
   const items = useCoreQuery("core.item.list", {});
+  const shop = useShop();
   const parties = useCoreQuery("core.party.list", { kind: "all" });
   const accounts = useCoreQuery("core.money.accounts", {});
   const settings = useCoreQuery("core.settings.get", {}).data;
@@ -212,7 +214,11 @@ function ShopInvoiceForm({ kind, source, copy }: { kind: Kind; source?: Invoice;
     else wanted.current = name;
   };
 
-  const itemMap = useMemo(() => new Map((items.data ?? []).map((i) => [i.id, i])), [items.data]);
+  // a customer on the wholesale or colleague list is charged from it
+  const priceLists = useCoreQuery("core.price.levels", {}, sale && shop).data;
+  const list = sale ? priceLists?.find((l) => l.party_id === partyId)?.level : undefined;
+  const goods = useMemo(() => (items.data ?? []).map((i) => atPriceList(i, list)), [items.data, list]);
+  const itemMap = useMemo(() => new Map(goods.map((i) => [i.id, i])), [goods]);
   const party = (parties.data ?? []).find((p) => p.id === partyId && p.code !== WALK_IN);
   const named = !!partyId && (parties.isPending || !!party);
   const main = warehouses.find((w) => w.is_default)?.id ?? "";
@@ -354,7 +360,7 @@ function ShopInvoiceForm({ kind, source, copy }: { kind: Kind; source?: Invoice;
   };
 
   // goods sold by the pack are offered twice, so a carton code or a carton price needs no second step
-  const active = (items.data ?? []).filter((i) => i.active);
+  const active = goods.filter((i) => i.active);
   const priceCell = (i: Item, pack: boolean) => {
     const own = ownPrice(i, kind, pack, inDoc);
     return <bdi dir="ltr">{own === null ? "—" : money.amount(doc(own))}</bdi>;
