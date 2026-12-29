@@ -960,3 +960,117 @@ async fn only_the_shop_books_what_a_voided_purchase_leaves_on_the_cost_account()
         assert_eq!(s.cost_entries().await > before, booked, "{profile}");
     }
 }
+
+impl Shop {
+    /// A sale of three units at 300, to be paid in `count` monthly parts.
+    async fn on_instalments(&self, count: u32) -> (Value, Vec<Value>) {
+        let sold = self.sell("3", "300").await;
+        self.must(
+            "sb_money.instalment.create",
+            json!({"invoice_id": sold["id"], "count": count, "date": "2026-03-01"}),
+        )
+        .await;
+        let plans = self.must("sb_money.instalment.list", json!({})).await;
+        let lines = plans[0]["lines"].as_array().expect("lines");
+        (sold, lines.iter().map(|l| l["id"].clone()).collect())
+    }
+
+    async fn pay(&self, line: &Value, amount: Option<&str>) -> Value {
+        let mut v = json!({"id": line, "account_id": self.till, "date": "2026-03-02"});
+        if let Some(a) = amount {
+            v["amount_minor"] = json!(a);
+        }
+        self.must("sb_money.instalment.pay", v).await["id"].clone()
+    }
+
+    /// Every instalment that would be chased, long after all of them fell due.
+    async fn chased(&self) -> Vec<Value> {
+        let due = self
+            .must("sb_money.instalment.due", json!({"date": "2027-06-01"}))
+            .await;
+        due["overdue"].as_array().expect("overdue").clone()
+    }
+
+    async fn states(&self, model: &str) -> Vec<String> {
+        let ctx = self.h.ctx(&self.h.admin);
+        st::list_all(&ctx, "money", model, None, &[])
+            .await
+            .expect("rows")
+            .iter()
+            .map(|r| st::str_of(r, "state").unwrap_or("").to_string())
+            .collect()
+    }
+}
+
+#[tokio::test]
+async fn voiding_a_partly_paid_instalment_sale_ends_its_plan() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    s.buy("10", "100").await;
+    let (sold, lines) = s.on_instalments(3).await;
+    // one line received in two receipts, another only in part
+    s.pay(&lines[0], Some("100")).await;
+    s.pay(&lines[0], None).await;
+    s.pay(&lines[1], Some("50")).await;
+    assert_eq!(s.chased().await.len(), 2);
+
+    s.must(
+        "sb_trade.invoice.void",
+        json!({"id": sold["id"], "with_payments": true, "reason": "test"}),
+    )
+    .await;
+    assert_eq!(s.get(&sold["id"]).await["status"], "void");
+    assert_eq!(s.owes(&s.customer, s.books.iqd).await, (0, 0));
+    assert!(s.chased().await.is_empty());
+    let plans = s.must("sb_money.instalment.list", json!({})).await;
+    assert_eq!(plans, json!([]));
+    // the history stays
+    assert_eq!(s.states("instalment_plan").await, ["void"]);
+    assert_eq!(s.states("instalment").await, ["void", "void", "void"]);
+}
+
+#[tokio::test]
+async fn voiding_an_unpaid_instalment_sale_leaves_nothing_to_chase() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    s.buy("10", "100").await;
+    let (sold, _) = s.on_instalments(3).await;
+    assert_eq!(s.chased().await.len(), 3);
+    s.must(
+        "sb_trade.invoice.void",
+        json!({"id": sold["id"], "reason": "test"}),
+    )
+    .await;
+    assert!(s.chased().await.is_empty());
+    assert_eq!(s.states("instalment_plan").await, ["void"]);
+}
+
+#[tokio::test]
+async fn a_paid_off_plan_follows_the_corrected_invoice() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    s.buy("10", "100").await;
+    let (sold, lines) = s.on_instalments(1).await;
+    let receipt = s.pay(&lines[0], None).await;
+    let new = s
+        .save(
+            json!({"kind": "sale", "party_id": s.customer, "replaces": sold["id"],
+                   "number": "S-CORRECTED", "lines": [s.line("4", "300")]}),
+        )
+        .await;
+    s.must(
+        "sb_money.payment.void",
+        json!({"id": receipt, "reason": "test"}),
+    )
+    .await;
+    let chased = s.chased().await;
+    assert_eq!(chased.len(), 1);
+    assert_eq!(chased[0]["invoice_number"], new["number"]);
+    // and voiding the new version ends the plan too
+    s.must(
+        "sb_trade.invoice.void",
+        json!({"id": new["id"], "reason": "test"}),
+    )
+    .await;
+    assert!(s.chased().await.is_empty());
+}
