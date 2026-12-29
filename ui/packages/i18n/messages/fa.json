@@ -5866,5 +5866,6 @@
   "core.access.lock.prompt": "برای بازکردن، رمزتان را بنویسید",
   "core.access.lock.password": "رمز",
   "core.access.lock.wrong": "رمز درست نیست",
-  "core.access.lock.open": "بازکردن"
+  "core.access.lock.open": "بازکردن",
+  "core.access.staff.cost_by_manager": "قیمت خرید و موجودی اول را مدیر وارد می‌کند."
 }

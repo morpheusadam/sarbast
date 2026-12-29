@@ -1266,7 +1266,10 @@ async fn save_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
     let mut d = parse(ctx, &input).await?;
     check_sales_side(ctx, &d.kind)?;
     if let Some(old) = in_uuid(&input, "replaces") {
-        load(ctx, &json!({ "id": old.to_string() })).await?;
+        let (_, old) = load(ctx, &json!({ "id": old.to_string() })).await?;
+        if st::str_of(&old, "state") != Some("draft") {
+            check_may_undo(ctx)?;
+        }
     }
     let owed = input.get("owed_in_doc").and_then(Value::as_bool) == Some(true);
     d.doc = match doc_currency(ctx, &input, &d.date, d.total).await? {
@@ -1699,6 +1702,15 @@ pub(crate) fn check_sales_side(ctx: &Ctx, kind: &str) -> Result<()> {
     Ok(())
 }
 
+/// Replacing or taking back a posted invoice reverses it in the books: a void under another name,
+/// so not for a restricted shop role.
+fn check_may_undo(ctx: &Ctx) -> Result<()> {
+    if sarbast_posting::shop_roles::restricted(ctx) {
+        return Err(Code::Forbidden.with("your role cannot change a posted invoice", &[]));
+    }
+    Ok(())
+}
+
 /// The invoice of an `{id}` input; a missing one is `not_found` with `invoice.not_found` on `id`.
 async fn load(ctx: &Ctx, input: &Value) -> Result<(Uuid, Record)> {
     let missing = || field_err(Code::NotFound, "id", "invoice.not_found", "no such invoice");
@@ -1929,6 +1941,7 @@ async fn convert_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
     let due = date_part(&inv, "due_date");
     let rows = lines_of(ctx, id).await?;
     if state == "posted" {
+        check_may_undo(ctx)?;
         // The club discount was spread over the line discounts; the new draft starts from the
         // pre-club discounts (the void refunds the points, and they can be spent again on re-post).
         let takes = match party {

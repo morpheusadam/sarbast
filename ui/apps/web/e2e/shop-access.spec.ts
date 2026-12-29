@@ -46,3 +46,41 @@ test("a seller has only their own settings", async ({ page }) => {
   await page.goto("/settings/users");
   await expect(page.getByTestId("invite-form")).toHaveCount(0);
 });
+
+/** Open a screen as one of the restricted staff. */
+async function openAs(page: Page, role: string, path: string) {
+  await open(page, "/help");
+  await page.evaluate((r) => localStorage.setItem("sarbast.mock.role", r), role);
+  await page.goto(path);
+}
+
+test("staff see their own shortcuts on the home screen and none of the shop's money", async ({ page }) => {
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const role of ["shop.seller", "shop.keeper"]) {
+      await openAs(page, role, "/");
+      await expect(page.getByTestId("home-tiles")).toBeVisible();
+      await expect(page.getByTestId("phone-numbers")).toHaveCount(0);
+      await expect(page.locator('main a[href="/money"]:not([data-testid="home-tiles"] a)')).toHaveCount(0);
+    }
+  }
+});
+
+test("a seller is not offered what the server refuses", async ({ page }) => {
+  await openAs(page, "shop.seller", "/money");
+  await expect(page.getByTestId("money-receive")).toBeVisible();
+  await expect(page.getByRole("main")).not.toContainText("PY-");
+  for (const id of ["money-pay", "money-transfer", "money-account-add", "money-void"])
+    await expect(page.getByTestId(id)).toHaveCount(0);
+  await page.goto("/items");
+  await expect(page.getByTestId("item-new")).toHaveCount(0);
+  await page.goto("/contacts");
+  await expect(page.getByTestId("contact-new")).toBeVisible();
+  await expect(page.getByTestId("party-transfer-open")).toHaveCount(0);
+});
+
+test("a storekeeper adds goods without a price paid or opening stock", async ({ page }) => {
+  await openAs(page, "shop.keeper", "/items");
+  await page.getByTestId("item-new").click();
+  await expect(page.getByTestId("item-cost-note")).toBeVisible();
+});

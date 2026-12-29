@@ -6,9 +6,11 @@ import {
   decStr,
   setLocked,
 } from "@sarbast/client-core";
+import { useCoreClient } from "@sarbast/client-core";
 import { dirOf, type Locale, locales, setAppLocale, useFormat, useLocale, useT } from "@sarbast/i18n";
 import { useModules } from "@sarbast/sdk";
 import { Button, cn, DirectionalIcon, FormField, Input, PinPad, setUiMode, Stepper, useToast } from "@sarbast/ui-kit";
+import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowLeftRight, ArrowRight, Check, LockKeyhole } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -481,7 +483,16 @@ export function LockScreen() {
   const settings = useCoreQuery("core.settings.get", {});
   const users = (settings.data?.users ?? []).filter((u) => u.active);
   const me = useCoreQuery("core.session.me", {});
-  const signOut = useCoreMutation("core.session.logout");
+  const client = useCoreClient();
+  // not useCoreMutation: that refetches every query first, which the ended session only refuses, slowly
+  const signOut = useMutation({
+    mutationFn: () => client.call("core.session.logout", {}),
+    onSuccess: (r) => {
+      if (!r.ok) return;
+      setLocked(false);
+      window.location.assign("/");
+    },
+  });
   const byPassword = me.data?.lock === "password";
   const [password, setPassword] = useState("");
   useEffect(() => setLocked(true), []);
@@ -571,22 +582,7 @@ export function LockScreen() {
           <Button type="submit" className="min-h-11" data-testid="lock-submit" disabled={unlock.isPending}>
             {t("core.access.lock.open")}
           </Button>
-          <Button
-            type="button"
-            variant="link"
-            className="min-h-11"
-            onClick={() =>
-              signOut.mutate(
-                {},
-                {
-                  onSuccess: () => {
-                    setLocked(false);
-                    window.location.assign("/");
-                  },
-                },
-              )
-            }
-          >
+          <Button type="button" variant="link" className="min-h-11" onClick={() => signOut.mutate()}>
             {t("shell.user.sign_out")}
           </Button>
         </form>

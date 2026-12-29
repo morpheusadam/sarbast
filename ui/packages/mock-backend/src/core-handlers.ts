@@ -1,3 +1,4 @@
+import { demoReceiptsOnly } from "./access-mock";
 import type { AccessIds } from "./access-mock";
 import {
   type Company,
@@ -2967,7 +2968,7 @@ export function coreHandlers(store: Store): CoreHandlers {
       logAudit(store, "post", number);
       return { id: `pay-${number}`, number };
     },
-    "core.money.list": () => store.payments,
+    "core.money.list": () => (demoReceiptsOnly() ? store.payments.filter((p) => p.kind === "receipt") : store.payments),
     "core.exchange.position": () => exchangePosition(store),
     "core.fx.revalue_preview": (input) => revaluation(store, input),
     "core.fx.revalue": (input) => {

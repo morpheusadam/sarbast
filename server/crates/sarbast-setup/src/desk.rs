@@ -102,14 +102,27 @@ pub async fn home(ctx: &Ctx) -> Result<Value> {
     } else {
         (recent, tasks)
     };
+    // the shop's money is not for a restricted role; a storekeeper gets no sales figure either
+    let restricted = sarbast_posting::shop_roles::restricted(ctx);
+    let keeper = restricted && !ctx.principal.has_role(sarbast_posting::shop_roles::SELLER);
+    let (cash, receivables) = if restricted {
+        (0, 0)
+    } else {
+        (money_on_hand(ctx, d, false).await?, keyed(&balances, "ar"))
+    };
+    let (sales, sales_count) = if keeper {
+        (0, 0)
+    } else {
+        (revenue(ctx, d, d).await?, sales_count(ctx, d).await?)
+    };
     Ok(json!({
         "user_name": user_name,
         "business_date": util::fmt_date(d),
         "open_documents": util::draft_count(ctx).await?.to_string(),
-        "sales_today": util::money(&unit, revenue(ctx, d, d).await?),
-        "sales_today_count": sales_count(ctx, d).await?.to_string(),
-        "cash_on_hand": util::money(&unit, money_on_hand(ctx, d, false).await?),
-        "receivables_due": util::money(&unit, keyed(&balances, "ar")),
+        "sales_today": util::money(&unit, sales),
+        "sales_today_count": sales_count.to_string(),
+        "cash_on_hand": util::money(&unit, cash),
+        "receivables_due": util::money(&unit, receivables),
         "recent": recent,
         "tasks": tasks,
     }))

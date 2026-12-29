@@ -28,6 +28,7 @@ import { AttachmentsPanel } from "../attachments/attachments-panel";
 import { CurrencyPicker } from "../fx";
 import { useCoreMutation, useCoreQuery, useErrorText, useFieldErrors } from "../lib";
 import { ITEM_UNITS } from "../shop";
+import { useSeesCost } from "./staff";
 import { amountError, plainAmount, TextField, toMinor } from "../ui";
 import { WarehousePicker } from "./warehouses";
 
@@ -72,6 +73,7 @@ export function ShopItemPanel({
   const create = useCoreMutation("core.item.create");
   const update = useCoreMutation("core.item.update");
   const server = useFieldErrors(create.error ?? update.error);
+  const seesCost = useSeesCost();
   const itemList = useCoreQuery("core.item.list", {}).data ?? [];
   const accounts = useCoreQuery("core.money.accounts", {}).data ?? [];
   const categories = [...new Set(itemList.map((i) => i.category).filter(Boolean))];
@@ -246,7 +248,7 @@ export function ShopItemPanel({
                 />
               </div>
             </div>
-            {item ? null : (
+            {item || !seesCost ? null : (
               <div className="flex items-start gap-2">
                 <TextField
                   className="flex-1"
@@ -276,7 +278,12 @@ export function ShopItemPanel({
               error={server.unit}
               example={t("core.example.shop_unit")}
             />
-            {item || !counted ? null : (
+            {item || !counted || seesCost ? null : (
+              <p className="text-small text-muted-foreground md:col-span-2" data-testid="item-cost-note">
+                {t("core.access.staff.cost_by_manager")}
+              </p>
+            )}
+            {item || !counted || !seesCost ? null : (
               <>
                 <TextField
                   label={t("core.item.opening_qty")}

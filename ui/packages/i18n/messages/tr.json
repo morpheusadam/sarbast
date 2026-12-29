@@ -5866,5 +5866,6 @@
   "core.access.lock.prompt": "Açmak için parolanızı yazın",
   "core.access.lock.password": "Parola",
   "core.access.lock.wrong": "Parola yanlış",
-  "core.access.lock.open": "Aç"
+  "core.access.lock.open": "Aç",
+  "core.access.staff.cost_by_manager": "Alış fiyatını ve açılış stokunu bir yönetici girer."
 }

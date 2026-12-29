@@ -5866,5 +5866,6 @@
   "core.access.lock.prompt": "Type your password to open",
   "core.access.lock.password": "Password",
   "core.access.lock.wrong": "That password is not right",
-  "core.access.lock.open": "Open"
+  "core.access.lock.open": "Open",
+  "core.access.staff.cost_by_manager": "A manager enters the purchase price and opening stock."
 }
