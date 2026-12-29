@@ -1,5 +1,5 @@
 import type { EditionProfile } from "@sarbast/sdk";
-import { ArrowLeftRight, CalendarClock, HandCoins, Printer, Tags, Truck, Warehouse } from "lucide-react";
+import { ArrowLeftRight, BellRing, Printer, Scale, Tags, Truck, Warehouse } from "lucide-react";
 import { SHOP_REPORT_GROUPS } from "../shop-reports";
 import { cmd, reportGroup, route, section } from "./nodes";
 
@@ -43,8 +43,8 @@ export const inventoryProfile: EditionProfile = {
     ]),
     section("parties", "core.menu.parties", [
       route("contacts", "/contacts"),
-      { ...route("debts", "/contacts/debts", "core.people.debts.title"), icon: HandCoins },
-      { ...route("follow-ups", "/contacts/follow-ups", "core.people.follow.title"), icon: CalendarClock },
+      { ...route("debts", "/contacts/debts", "core.people.debts.title"), icon: Scale },
+      { ...route("follow-ups", "/contacts/follow-ups", "core.people.follow.title"), icon: BellRing },
       cmd("new-contact", "core.action.new_contact"),
       route("portal", "/portal"),
       cmd("club", "core.club.title"),
