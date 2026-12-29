@@ -25,7 +25,7 @@ function useToasts() {
   const toast = useToast();
   const errorText = useErrorText();
   return {
-    done: (key: "accepted" | "refused" | "saved") => () =>
+    done: (key: "accepted" | "refused" | "saved" | "accepted_message" | "refused_message") => () =>
       toast.add({ title: t(`core.portal.${key}`), type: "success" }),
     fail: (e: unknown) => toast.add({ title: errorText(e), type: "error" }),
   };
@@ -235,8 +235,8 @@ function SignUpRow({ row }: { row: PortalRegistration }) {
             approve.mutate(
               { id: row.id, name: name.trim() || row.name },
               {
-                onSuccess: () => {
-                  toasts.done("accepted")();
+                onSuccess: ({ message }) => {
+                  toasts.done(message ? "accepted_message" : "accepted")();
                   close();
                 },
                 onError: toasts.fail,
@@ -255,8 +255,8 @@ function SignUpRow({ row }: { row: PortalRegistration }) {
             reject.mutate(
               { id: row.id, reason },
               {
-                onSuccess: () => {
-                  toasts.done("refused")();
+                onSuccess: ({ message }) => {
+                  toasts.done(message ? "refused_message" : "refused")();
                   close();
                 },
                 onError: toasts.fail,

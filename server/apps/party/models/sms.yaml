@@ -1,7 +1,8 @@
 title: { en: Text message, fa: پیامک }
 display: phone
 fields:
-  party: { type: ref, to: party.party, required: true, on_delete: cascade, index: true, label: { en: Party } }
+  # empty only for a sign-up that was refused: it never became a contact
+  party: { type: ref, to: party.party, on_delete: cascade, index: true, label: { en: Party } }
   phone: { type: string, max: 40, required: true, label: { en: Phone } }
   body: { type: text, required: true, label: { en: Text } }
   status:

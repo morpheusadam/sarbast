@@ -12,6 +12,7 @@ use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use base64::Engine as _;
+use sarbast_party::sms_events;
 use sarbast_posting::st;
 use sha2::{Digest, Sha256};
 use sotun_auth::limit::ClientIp;
@@ -20,6 +21,7 @@ use sotun_server::AppState;
 use sotun_types::{Door, Principal, Result};
 use uuid::Uuid;
 
+use crate::otp::{self, Check, Issue};
 use crate::page::{self, Account, Open, Statement};
 use crate::public::{self, ClaimForm, ClaimOutcome, Link, Money, Shop, SignUpForm, Who};
 use crate::text::Lang;
@@ -416,7 +418,7 @@ async fn join(
     body: Bytes,
 ) -> Response {
     let l = Lang::from_query(q.as_deref());
-    if !allow(format!("join:{}", ip.as_deref().unwrap_or("?")), 5) {
+    if !allow(format!("join:{}", ip.as_deref().unwrap_or("?")), 20) {
         return busy(l);
     }
     let (ctx, shop) = match signup(&state, &address).await {
@@ -439,15 +441,65 @@ async fn join(
         email: text("email"),
         address: text("address"),
     };
+    let code = text("code");
+    let again = !text("resend").is_empty();
+    let base = format!("/c/join/{address}");
+    let refused = |why: &str| {
+        html(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            page::sign_up(l, &shop, &base, &form, Some(why)),
+        )
+    };
+    match sms_events::code_wanted(&ctx).await {
+        Ok(false) => {}
+        Ok(true) => {
+            let number = match public::check(&ctx, &form).await {
+                Ok(Ok(number)) => number,
+                Ok(Err(why)) => return refused(why),
+                Err(e) => return failed(l, &e),
+            };
+            let tenant = ctx.principal.tenant_id.unwrap_or_default();
+            let typed: String = public::ascii_digits(&code)
+                .chars()
+                .filter(char::is_ascii_digit)
+                .collect();
+            let ask = |status: StatusCode, note: Option<&str>| {
+                html(
+                    status,
+                    page::sign_code(l, &shop, &base, &form, &number, note),
+                )
+            };
+            if typed.is_empty() || again {
+                let viewer = ip.as_deref().unwrap_or("?");
+                return match otp::issue(tenant, &number, viewer) {
+                    Issue::Send(code) => {
+                        let name = form.name.trim();
+                        match sms_events::send_code(&ctx, name, &number, &code).await {
+                            Ok(true) => ask(StatusCode::OK, None),
+                            sent => {
+                                otp::forget(tenant, &number);
+                                match sent {
+                                    Err(e) => failed(l, &e),
+                                    Ok(_) => refused("err_code_send"),
+                                }
+                            }
+                        }
+                    }
+                    Issue::Wait => ask(StatusCode::OK, Some("err_code_wait")),
+                    Issue::Limit => refused("err_code_limit"),
+                };
+            }
+            match otp::check(tenant, &number, &typed) {
+                Check::Right => {}
+                Check::Wrong => return ask(StatusCode::UNPROCESSABLE_ENTITY, Some("err_code")),
+                Check::Gone => return ask(StatusCode::UNPROCESSABLE_ENTITY, Some("err_code_old")),
+            }
+        }
+        Err(e) => return failed(l, &e),
+    }
     match public::sign_up(&ctx, &form).await {
         Ok(Ok(path)) => Redirect::to(&format!("{path}?l={}", l.0)).into_response(),
-        Ok(Err(why)) => {
-            let base = format!("/c/join/{address}");
-            html(
-                StatusCode::UNPROCESSABLE_ENTITY,
-                page::sign_up(l, &shop, &base, &form, Some(why)),
-            )
-        }
+        Ok(Err(why)) => refused(why),
         Err(e) => failed(l, &e),
     }
 }

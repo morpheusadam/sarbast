@@ -2,6 +2,7 @@
 //! opens it without an account (`web`, `page`), reports payments and signs up; nothing the
 //! customer sends touches the books until the shop approves it.
 
+mod otp;
 mod page;
 mod public;
 mod staff;
