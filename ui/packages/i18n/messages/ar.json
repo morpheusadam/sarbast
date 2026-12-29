@@ -6138,6 +6138,7 @@
   "core.sms.delete.hint": "سيُحذف «{name}».",
   "core.sms.delete.yes": "حذف",
   "core.sms.instalment_queued": "وُضعت التذكيرات في صفحة الرسائل: {sent}. موجودة سابقًا: {already}. بلا رقم: {no_phone}.",
+  "core.sms.auto.pattern_vars": "استخدم هذه الأسماء للقيم في القالب لدى لوحة الرسائل:",
   "core.sms.auto.pattern_order": "في قالب لوحة الرسائل تملأ القيم بحسب ترتيب ظهور كلماتها في النص أعلاه.",
   "core.sms.shop.no_texts": "لا ترسل رسائل نصية",
   "core.error.party.sms_opted_out": "طلب هذا الشخص عدم إرسال رسائل إليه.",

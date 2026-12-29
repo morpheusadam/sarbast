@@ -728,10 +728,10 @@ fn due_query(ctx: &Ctx, event: &str) -> Result<String> {
         "due_soon" | "overdue" => {
             let plan = sql::table(ctx, "money", "instalment_plan")?;
             let window = if event == "due_soon" {
-                "i.due_date >= $1::date and i.due_date <= $2::date"
+                "d.due_date >= $1::date and d.due_date <= $2::date"
             } else {
                 // only debts that fell due lately: switching this on must not flood old ones
-                "i.due_date < $1::date and i.due_date >= $1::date - 30"
+                "d.due_date < $1::date and d.due_date >= $1::date - 30"
             };
             let open = open_sql(ctx)?;
             (

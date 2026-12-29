@@ -6138,6 +6138,7 @@
   "core.sms.delete.hint": "«{name}» حذف می‌شود.",
   "core.sms.delete.yes": "حذف",
   "core.sms.instalment_queued": "{sent} یادآوری در صفحهٔ پیامک‌ها گذاشته شد. قبلاً بوده: {already}. بدون شماره: {no_phone}.",
+  "core.sms.auto.pattern_vars": "در الگوی پنل، برای مقدارها این نام‌ها را بگذارید:",
   "core.sms.auto.pattern_order": "در الگوی پنل، مقدارها به همان ترتیبی پر می‌شوند که کلمه‌هایشان در متن بالا آمده است.",
   "core.sms.shop.no_texts": "پیامک نفرست",
   "core.error.party.sms_opted_out": "این شخص خواسته پیامکی برایش فرستاده نشود.",

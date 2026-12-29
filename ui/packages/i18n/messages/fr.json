@@ -6138,6 +6138,7 @@
   "core.sms.delete.hint": "« {name} » sera supprimé.",
   "core.sms.delete.yes": "Supprimer",
   "core.sms.instalment_queued": "Rappels placés dans les SMS : {sent}. Déjà là : {already}. Sans numéro : {no_phone}.",
+  "core.sms.auto.pattern_vars": "Dans le modèle chez votre fournisseur, utilisez ces noms pour les valeurs :",
   "core.sms.auto.pattern_order": "Dans le modèle chez votre fournisseur, les valeurs sont remplies dans l'ordre où leurs mots apparaissent dans le texte ci-dessus.",
   "core.sms.shop.no_texts": "Ne pas envoyer de SMS",
   "core.error.party.sms_opted_out": "Cette personne ne souhaite recevoir aucun message.",
