@@ -321,7 +321,7 @@ pub(crate) async fn claims(ctx: &Ctx, party: Uuid, limit: u32) -> Result<Vec<Rec
     st::list(ctx, APP, "claim", Some(of), &["-created_at"], limit).await
 }
 
-async fn pending_claims(ctx: &Ctx, party: Uuid) -> Result<Vec<Record>> {
+pub(crate) async fn pending_claims(ctx: &Ctx, party: Uuid) -> Result<Vec<Record>> {
     let of = json!({ "party": party.to_string(), "status": "pending" });
     st::list_all(ctx, APP, "claim", Some(of), &[]).await
 }

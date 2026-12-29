@@ -203,7 +203,7 @@ async fn render(
     let invoices = public::invoices(ctx, &money, id).await?;
     let payments = public::payments(ctx, &money, id).await?;
     let claims = public::claims(ctx, id, 10).await?;
-    let pending = public::claims(ctx, id, 50).await?;
+    let pending = public::pending_claims(ctx, id).await?;
     let mut statements = Vec::new();
     for (unit, _) in &balances {
         statements.push(Statement {

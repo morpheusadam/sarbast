@@ -444,7 +444,7 @@ fn statement_html(l: Lang, a: &Account<'_>) -> String {
              <p class=\"dim\">{}: {} · {}: {}</p></details>",
             l.t("statement"),
             l.with("st_in", "unit", &unit),
-            l.t("f_date"),
+            l.t("st_date"),
             l.t("f_amount"),
             l.t("st_balance"),
             l.t("st_purchases"),

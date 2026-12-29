@@ -43,6 +43,7 @@ statement | Full statement | صورت‌حساب کامل | کەشفی حیسا�
 st_in | in {unit} | به {unit} | بە {unit} | بعملة {unit} | en {unit} | {unit} olarak
 st_purchases | Added to your debt | به بدهی اضافه | زیادبوو بۆ قەرز | أضيف على حسابك | Ajouté à votre dette | Borca eklenen
 st_payments | Taken off your debt | از بدهی کم | کەمبوو لە قەرز | خُصم من حسابك | Déduit de votre dette | Borçtan düşen
+st_date | Date | تاریخ | بەروار | التاريخ | Date | Tarih
 st_balance | Balance | مانده | باڵانس | الرصيد | Solde | Bakiye
 d_sale | Sale | فروش | فرۆشتن | بيع | Vente | Satış
 d_purchase | Purchase | خرید | کڕین | شراء | Achat | Alış

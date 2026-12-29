@@ -95,11 +95,12 @@ async fn comes_over(file: &[u8], tag: &str, currency: &str, per_toman: i64) {
     assert!(r["stock"]["same"].as_u64().unwrap() >= some as u64);
     assert_eq!(r["stock"]["different"], 0);
     // what still waited for the owner keeps waiting on the customer page
-    let waiting = |model: &'static str| st::list_all(&ctx, "portal", model, None, &[]);
     let ctx = h.ctx(&a);
     let source = sarbast_import::source::read(file).unwrap();
     let open = |c: &&sarbast_import::source::Claim| c.company_id == 1 && c.status == "pending";
-    let claims = waiting("claim").await.unwrap();
+    let claims = st::list_all(&ctx, "portal", "claim", None, &[])
+        .await
+        .unwrap();
     assert_eq!(
         claims.len(),
         source.tables.claims.iter().filter(open).count()
@@ -111,7 +112,9 @@ async fn comes_over(file: &[u8], tag: &str, currency: &str, per_toman: i64) {
     );
     let unapproved = (source.tables.customers.iter())
         .filter(|c| c.company_id == 1 && c.approval_status.as_deref() == Some("pending"));
-    let signups = waiting("registration").await.unwrap();
+    let signups = st::list_all(&ctx, "portal", "registration", None, &[])
+        .await
+        .unwrap();
     assert_eq!(signups.len(), unapproved.count());
     // customers who never sold to the shop owe exactly what they owed there
     let parties = st::list_all(&ctx, "party", "party", None, &[])
