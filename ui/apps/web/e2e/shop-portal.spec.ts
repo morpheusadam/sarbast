@@ -7,8 +7,17 @@ test("what customers sent is answered from the customer page", async ({ page }) 
   await open(page, "/money");
   await page.getByTestId("portal-waiting").click();
 
+  await page.getByRole("button", { name: "عکس رسید" }).click();
+  await expect(page.getByTestId("portal-slip")).toBeVisible();
+
+  // its invoice was paid at the counter meanwhile: the money still goes on the customer's account
   await page.getByTestId("portal-claim-accept").click();
-  await page.getByTestId("portal-accept-dialog").getByRole("button", { name: "تأیید" }).click();
+  const dialog = page.getByTestId("portal-accept-dialog");
+  await dialog.getByRole("button", { name: "تأیید" }).click();
+  await expect(page.getByTestId("portal-claim")).toHaveCount(1);
+  await page.getByTestId("portal-apply-to").click();
+  await page.getByRole("option", { name: "علی‌الحساب" }).click();
+  await dialog.getByRole("button", { name: "تأیید" }).click();
   await expect(page.getByTestId("portal-claim")).toHaveCount(0);
 
   await page.getByTestId("portal-signup-reject").click();

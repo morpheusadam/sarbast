@@ -5883,5 +5883,6 @@
   "core.error.portal.not_a_customer": "تەنها کڕیاری چالاک دەتوانێت پەڕەی هەبێت.",
   "core.error.portal.already_decided": "ئەمە پێشتر وەڵامدراوەتەوە.",
   "core.error.portal.account_currency": "هەژمارێک بە دراوی ئەم پارەدانە هەڵبژێرە.",
-  "core.error.portal.bad_address": "ناونیشانی تەواو بنووسە کە بە https:// یان http:// دەست پێبکات."
+  "core.error.portal.bad_address": "ناونیشانی تەواو بنووسە کە بە https:// یان http:// دەست پێبکات.",
+  "core.portal.apply_to": "تۆمارکردن بۆ"
 }

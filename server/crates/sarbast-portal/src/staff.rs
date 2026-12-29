@@ -268,7 +268,7 @@ pub(crate) async fn unit_code(ctx: &Ctx, id: Option<Uuid>) -> Result<String> {
     }
 }
 
-/// Whether this tracking number was already reported or recorded.
+/// Whether this customer's tracking number was already reported or recorded.
 pub(crate) async fn reference_used(
     ctx: &Ctx,
     party: Uuid,
@@ -282,7 +282,7 @@ pub(crate) async fn reference_used(
         ctx,
         APP,
         "claim",
-        Some(json!({ "reference": reference })),
+        Some(json!({ "party": party.to_string(), "reference": reference })),
         &[],
         LIST,
     )
@@ -323,8 +323,17 @@ async fn claim_json(ctx: &Ctx, c: &Record) -> Result<Value> {
     };
     let unit = unit_code(ctx, st::uuid_of(c, "unit")).await?;
     let reference = st::str_of(c, "reference").unwrap_or("");
+    let slip = st::find_one(
+        ctx,
+        "setup",
+        "attachment_link",
+        json!({ "owner_kind": "portal_claim", "owner_id": id.to_string(), "hidden": false }),
+    )
+    .await?;
+    let slip_id = slip.as_ref().map(st::id_of).transpose()?;
     Ok(json!({
         "id": id,
+        "slip_id": slip_id,
         "party_id": party,
         "party_name": st::str_of(&name, "name"),
         "invoice_id": invoice,

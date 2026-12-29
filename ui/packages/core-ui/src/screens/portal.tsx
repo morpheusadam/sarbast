@@ -3,7 +3,6 @@ import { useFormat, useT } from "@sarbast/i18n";
 import { Button, QueryState, StatusChip, ToggleGroup, ToggleGroupItem, useToast } from "@sarbast/ui-kit";
 import { Check, Link2, Paperclip, X } from "lucide-react";
 import { useState } from "react";
-import { AttachmentsPanel } from "../attachments/attachments-panel";
 import { useCoreMutation, useCoreQuery, useErrorText, useMoney } from "../lib";
 import { useShop } from "../shop";
 import { FormDialog, Panel, Screen, SelectField, TextField } from "../ui";
@@ -59,6 +58,8 @@ function AcceptClaimDialog({ claim, onClose }: { claim: PortalClaim; onClose: ()
   const fitting = (accounts.data ?? []).filter((a) => a.balance.unit === claim.amount.unit);
   const [picked, setPicked] = useState("");
   const account = picked || fitting[0]?.id || "";
+  // the invoice may have been paid at the counter since the customer reported this
+  const [target, setTarget] = useState("invoice");
   return (
     <FormDialog
       open
@@ -70,7 +71,7 @@ function AcceptClaimDialog({ claim, onClose }: { claim: PortalClaim; onClose: ()
       onSubmit={() => {
         if (!account || approve.isPending) return;
         approve.mutate(
-          { id: claim.id, account_id: account },
+          { id: claim.id, account_id: account, on_account: target === "account" },
           {
             onSuccess: () => {
               toasts.done("accepted")();
@@ -82,6 +83,18 @@ function AcceptClaimDialog({ claim, onClose }: { claim: PortalClaim; onClose: ()
       }}
       testId="portal-accept-dialog"
     >
+      {claim.invoice_no ? (
+        <SelectField
+          label={t("core.portal.apply_to")}
+          value={target}
+          onChange={setTarget}
+          options={[
+            { value: "invoice", label: t("core.portal.for_invoice", { number: claim.invoice_no }) },
+            { value: "account", label: t("core.portal.on_account") },
+          ]}
+          testId="portal-apply-to"
+        />
+      ) : null}
       <SelectField
         label={t("core.portal.account")}
         value={account}
@@ -91,6 +104,22 @@ function AcceptClaimDialog({ claim, onClose }: { claim: PortalClaim; onClose: ()
       />
       {accounts.data && !fitting.length ? <p className="text-body">{t("core.portal.no_account")}</p> : null}
     </FormDialog>
+  );
+}
+
+/** The customer's evidence: to look at, not to change. */
+function Slip({ linkId }: { linkId: string }) {
+  const t = useT();
+  const file = useCoreQuery("core.attachment.get", { link_id: linkId });
+  return file.data ? (
+    <img
+      src={file.data.data_url}
+      alt={t("core.portal.slip")}
+      className="max-h-96 self-start rounded-md border object-contain"
+      data-testid="portal-slip"
+    />
+  ) : (
+    <Loading query={file} />
   );
 }
 
@@ -121,10 +150,12 @@ function ClaimRow({ claim }: { claim: PortalClaim }) {
       <div className="flex flex-wrap items-center gap-2">
         <StatusChip tone={tone[claim.status]}>{t(`core.portal.status.${claim.status}`)}</StatusChip>
         {claim.duplicate ? <StatusChip tone="warning">{t("core.portal.duplicate")}</StatusChip> : null}
-        <Button variant="ghost" className="min-h-11" onClick={() => setSlip((v) => !v)} aria-expanded={slip}>
-          <Paperclip aria-hidden />
-          {t("core.portal.slip")}
-        </Button>
+        {claim.slip_id ? (
+          <Button variant="ghost" className="min-h-11" onClick={() => setSlip((v) => !v)} aria-expanded={slip}>
+            <Paperclip aria-hidden />
+            {t("core.portal.slip")}
+          </Button>
+        ) : null}
         {claim.status === "pending" ? (
           <span className="ms-auto flex gap-2">
             <Button variant="outline" onClick={() => setDialog("reject")} data-testid="portal-claim-reject">
@@ -138,7 +169,7 @@ function ClaimRow({ claim }: { claim: PortalClaim }) {
           </span>
         ) : null}
       </div>
-      {slip ? <AttachmentsPanel ownerKind="portal_claim" ownerId={claim.id} /> : null}
+      {slip && claim.slip_id ? <Slip linkId={claim.slip_id} /> : null}
       {dialog === "accept" ? <AcceptClaimDialog claim={claim} onClose={() => setDialog(null)} /> : null}
       {dialog === "reject" ? (
         <RejectDialog

@@ -5883,5 +5883,6 @@
   "core.error.portal.not_a_customer": "Yalnızca etkin bir müşterinin sayfası olabilir.",
   "core.error.portal.already_decided": "Bu zaten yanıtlanmış.",
   "core.error.portal.account_currency": "Ödemenin para biriminde bir hesap seçin.",
-  "core.error.portal.bad_address": "https:// veya http:// ile başlayan tam bir adres yazın."
+  "core.error.portal.bad_address": "https:// veya http:// ile başlayan tam bir adres yazın.",
+  "core.portal.apply_to": "Şuna işle"
 }

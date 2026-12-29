@@ -5883,5 +5883,6 @@
   "core.error.portal.not_a_customer": "Only an active customer can have a page.",
   "core.error.portal.already_decided": "This was already answered.",
   "core.error.portal.account_currency": "Choose an account in the currency of the payment.",
-  "core.error.portal.bad_address": "Write a full address that starts with https:// or http://."
+  "core.error.portal.bad_address": "Write a full address that starts with https:// or http://.",
+  "core.portal.apply_to": "Record it against"
 }

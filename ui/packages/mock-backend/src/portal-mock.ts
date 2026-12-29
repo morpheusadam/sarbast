@@ -7,6 +7,19 @@ type In<K extends keyof CoreCapabilityTable> = CoreCapabilityTable[K]["input"];
 type Fail = (code: string, path?: string) => never;
 
 /** The customer page in the demo: one reported payment and one sign-up wait, links are kept in memory. */
+/** The slip photo of the demo's claim: one grey dot. */
+export const SLIP = {
+  id: "claim-slip",
+  file: {
+    data_url:
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+    name: "slip",
+    mime: "image/png",
+    size: 68,
+    sha256: "demo",
+  },
+};
+
 export function portalHandlers(store: Store, fail: Fail) {
   const stamp = () => new Date().toISOString();
   const links: (PortalLink & { party_id: string })[] = [];
@@ -36,8 +49,9 @@ export function portalHandlers(store: Store, fail: Fail) {
             id: "claim-1",
             party_id: who.id,
             party_name: who.name,
-            invoice_id: null,
-            invoice_no: null,
+            invoice_id: "claim-invoice",
+            invoice_no: "S-0001",
+            slip_id: SLIP.id,
             amount: iqd(25000),
             method: "transfer",
             date: today(store),
@@ -95,7 +109,9 @@ export function portalHandlers(store: Store, fail: Fail) {
       items: allClaims().filter((c) => c.status === status),
       pending: pending(allClaims()),
     }),
-    "core.portal.claim_approve": ({ id }: In<"core.portal.claim_approve">) => {
+    "core.portal.claim_approve": ({ id, on_account }: In<"core.portal.claim_approve">) => {
+      // the demo's invoice was paid at the counter after the customer reported it
+      if (waiting(allClaims(), id).invoice_id && !on_account) fail("over_allocation", "amount_minor");
       waiting(allClaims(), id).status = "approved";
       return { payment_id: `claim-payment-${id}`, number: "R-DEMO" };
     },

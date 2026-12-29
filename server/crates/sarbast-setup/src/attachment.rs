@@ -110,6 +110,7 @@ fn owner_read_caps(kind: &str) -> &'static [&'static str] {
         "invoice" => &["trade.invoice.list"],
         "payment" => &["money.payment.list"],
         "journal" => &["ledger.journal_entry.list"],
+        "portal_claim" => &["portal.claim.list", "money.payment.list"],
         _ => &[],
     }
 }

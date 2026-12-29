@@ -5883,5 +5883,6 @@
   "core.error.portal.not_a_customer": "الصفحة متاحة للعميل الفعّال فقط.",
   "core.error.portal.already_decided": "تمت معالجة هذا الطلب من قبل.",
   "core.error.portal.account_currency": "اختر حسابًا بعملة الدفعة نفسها.",
-  "core.error.portal.bad_address": "اكتب عنوانًا كاملًا يبدأ بـ https:// أو http://."
+  "core.error.portal.bad_address": "اكتب عنوانًا كاملًا يبدأ بـ https:// أو http://.",
+  "core.portal.apply_to": "تسجيلها على"
 }

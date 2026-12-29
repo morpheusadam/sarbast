@@ -26,7 +26,7 @@ import {
 } from "@sarbast/client-core";
 import { aiHandlers } from "./ai-mock";
 import { excelImportHandlers } from "./excel-import-mock";
-import { portalHandlers } from "./portal-mock";
+import { portalHandlers, SLIP } from "./portal-mock";
 import { itemExtras, openItem, stockHandlers } from "./stock-mock";
 import { inUnits } from "./shop-mock";
 import { type Store, editionOf, nextNumber, today } from "./store";
@@ -1474,6 +1474,7 @@ function attachmentMock(
       can_hide_closed: true,
     }),
     "core.attachment.get": ({ link_id }) => {
+      if (link_id === SLIP.id) return SLIP.file;
       const l = links.find((x) => x.id === link_id);
       const b = l ? blobs.get(l.sha256) : undefined;
       if (!l || !b) fail("attachment.not_found", "link_id");
