@@ -911,7 +911,8 @@ pub async fn ask(ctx: &Ctx, input: &Value) -> Result<Value> {
             let pt = sql::table(ctx, "party", "party")?;
             let filter = "i.state::text = 'open' and i.archived_at is null \
                           and i.due_date <= $1::date";
-            let left = "(i.principal_minor + i.interest_minor - coalesce(i.paid_part_minor, 0))";
+            let left = "(i.principal_minor + i.interest_minor - coalesce(i.paid_part_minor, 0) \
+                        - coalesce(i.returned_minor, 0))";
             let binds = [util::fmt_date(d + Duration::days(7))];
             let (sum, count) = totals(
                 ctx,

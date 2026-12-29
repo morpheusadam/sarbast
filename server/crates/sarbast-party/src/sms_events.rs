@@ -802,7 +802,8 @@ fn due_query(ctx: &Ctx, event: &str) -> Result<String> {
                      and pl.archived_at is null",
                     sql::table(ctx, "money", "instalment")?
                 ),
-                "d.principal_minor + coalesce(d.interest_minor, 0) - coalesce(d.paid_part_minor, 0)"
+                "d.principal_minor + coalesce(d.interest_minor, 0) - coalesce(d.paid_part_minor, 0) \
+                 - coalesce(d.returned_minor, 0)"
                     .to_string(),
                 "pl.unit".to_string(),
                 "pl.invoice_number::text",

@@ -15,6 +15,7 @@ use crate::shop_list::{date_of, folded, pattern, whole, window};
 
 /// Reverse the cost that a new one corrects.
 pub(crate) async fn replace(ctx: &Ctx, old: Uuid) -> Result<()> {
+    sarbast_posting::limits::check_reversal(ctx).await?;
     let e = st::get(ctx, "ledger", "journal_entry", old).await?;
     let ours = matches!(
         st::str_of(&e, "source_kind"),

@@ -1465,8 +1465,19 @@ async fn save_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
                 "this sale takes the party above its credit limit",
             ));
         }
+        follow_return(ctx, &d.kind, d.return_of).await?;
     }
     Ok(json!({ "id": id.to_string(), "number": number }))
+}
+
+/// After a sale return is posted or voided: the instalment plan of its sale follows.
+async fn follow_return(ctx: &Ctx, kind: &str, sale: Option<Uuid>) -> Result<()> {
+    if kind == "sale_return"
+        && let Some(sale) = sale
+    {
+        Box::pin(sarbast_money::instalments::rebalance(ctx, sale)).await?;
+    }
+    Ok(())
 }
 
 /// Write the head and the lines of a checked draft, in the state `draft`; returns its id.
@@ -2015,6 +2026,8 @@ pub(crate) async fn void_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
         sarbast_money::instalments::end_plans(ctx, id).await?;
     }
     records::modify(ctx, &INVOICE, id, |_| st::rec(json!({ "state": "void" }))).await?;
+    let kind = st::str_of(&inv, "kind").unwrap_or("");
+    follow_return(ctx, kind, st::uuid_of(&inv, "return_of")).await?;
     if state != "draft"
         && let Some(party) = st::uuid_of(&inv, "party")
     {

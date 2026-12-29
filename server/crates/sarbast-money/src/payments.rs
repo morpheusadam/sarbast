@@ -408,10 +408,16 @@ pub fn paid_after(inv: &Record, delta: i128) -> serde_json::Map<String, Value> {
 
 /// Add `delta` to what is paid of an invoice.
 async fn bump_paid(ctx: &Ctx, invoice: Uuid, delta: i128) -> Result<()> {
-    records::modify(ctx, &INVOICE, invoice, |cur| {
+    let inv = records::modify(ctx, &INVOICE, invoice, |cur| {
         st::rec(Value::Object(paid_after(cur, delta)))
     })
     .await?;
+    // money paid back for a return leaves less to take off the plan of its sale
+    if st::str_of(&inv, "kind") == Some("sale_return")
+        && let Some(sale) = st::uuid_of(&inv, "return_of")
+    {
+        Box::pin(crate::instalments::rebalance(ctx, sale)).await?;
+    }
     Ok(())
 }
 
@@ -974,6 +980,10 @@ async fn void_payment_in_unit(ctx: &Ctx, id: Uuid, date: &str, reason: Option<&s
             .or_else(|| Some(st::minor_of(&r, "settled_minor")).filter(|s| *s > 0))
             .unwrap_or_else(|| st::minor_of(&r, "amount_minor"));
         bump_paid(ctx, inv, -settled).await?;
+        // a reopened line may take what a return could not reach before
+        if principal.is_some() {
+            Box::pin(crate::instalments::rebalance(ctx, inv)).await?;
+        }
     }
     Ok(())
 }

@@ -289,7 +289,7 @@ async fn a_document_moves_money_only_for_who_may_move_it() {
 #[tokio::test]
 async fn a_user_who_may_not_void_takes_nothing_back() {
     let Some(h) = harness!() else { return };
-    let _s = shop(&h).await;
+    let s = shop(&h).await;
     let who = h
         .member(
             &h.admin,
@@ -321,6 +321,11 @@ async fn a_user_who_may_not_void_takes_nothing_back() {
         (
             "sb_money.payment.record",
             json!({ "kind": "receipt", "account_id": id, "amount_minor": "1", "replaces": id }),
+        ),
+        (
+            "sb_money.expense.save",
+            json!({ "kind": "expense", "reason": "rent", "account_id": s.bank,
+                    "amount_minor": "1", "date": "2026-03-01", "replaces": id }),
         ),
     ];
     // without the limit the role reaches the (missing) document
