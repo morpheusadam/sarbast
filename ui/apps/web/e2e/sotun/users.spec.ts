@@ -24,10 +24,10 @@ test("invite a user, set their access, they change their password", async ({ bro
   await invitee.getByRole("button", { name: "New here? Create an account" }).click();
   await invitee.getByLabel("Your name").fill("Invitee");
   await invitee.getByLabel("Email").fill(email);
-  await invitee.getByLabel("Password").fill(first);
-  await invitee.getByRole("button", { name: "Create account" }).click();
+  await invitee.getByLabel("Password", { exact: true }).fill(first);
+  await invitee.getByTestId("invite-open").click();
   await invitee.getByLabel("Invite code").fill(code);
-  await invitee.getByRole("button", { name: "Join company" }).click();
+  await invitee.getByRole("button", { name: "Create account" }).click();
   await expect(invitee.getByText(account().company).first()).toBeVisible();
 
   await invitee.goto("/settings/account");
