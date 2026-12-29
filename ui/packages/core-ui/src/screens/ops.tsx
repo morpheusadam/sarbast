@@ -70,6 +70,7 @@ import { CHEQUE_TONE } from "./cheque-tone";
 import { ShopCheques } from "./cheque-shop";
 import { CashDayScreen } from "./cash-day";
 import { useShop } from "../shop";
+import { useFiscalYears } from "../years";
 
 /** Next statuses a cheque may move to. */
 const CHEQUE_NEXT: Record<ChequeStatus, ChequeStatus[]> = {
@@ -652,6 +653,10 @@ export function CloseScreen() {
   const day = useCoreMutation("core.close.day");
   const period = useCoreMutation("core.close.period");
   const unlock = useCoreMutation("core.close.unlock");
+  const years = useFiscalYears();
+  // a locked month lets nothing in: its year's closing entry has to be written first
+  const awaitsClose = (month: string) =>
+    years?.years.some((y) => y.to.startsWith(month.slice(0, 7)) && (y.to >= years.today || y.closing_due)) ?? false;
   const d = state.data;
   const blocking = d ? d.checks.filter((c) => !c.ok).length : 0;
   const CHECK_LINK: Record<string, string> = {
@@ -789,7 +794,7 @@ export function CloseScreen() {
                         <Button
                           variant="outline"
                           size="sm"
-                          disabled={period.isPending}
+                          disabled={period.isPending || awaitsClose(p.month)}
                           onClick={() =>
                             period.mutate(
                               { month: p.month, status: "locked" },
@@ -809,6 +814,9 @@ export function CloseScreen() {
                         </Button>
                       ) : null}
                     </span>
+                    {p.status === "closed" && awaitsClose(p.month) ? (
+                      <p className="w-full text-small text-muted-foreground">{t("core.years.lock_after_close")}</p>
+                    ) : null}
                   </li>
                 ))}
               </ul>

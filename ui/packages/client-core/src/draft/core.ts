@@ -2195,7 +2195,11 @@ export interface StockCount {
 export interface FiscalYear {
   from: IsoDate;
   to: IsoDate;
+  /** Read-only: the day lock or closed months cover it. */
   closed: boolean;
+  /** Ended, and its profit has not been moved by a year close yet. */
+  closing_due: boolean;
+  /** Drafts that closing it would lock: dated up to its end and not locked yet. */
   drafts: number;
 }
 /** Newest first; never empty. */

@@ -460,17 +460,19 @@ fn verify_rlines(lines: &[RLine], base_unit: Option<Uuid>) -> Result<()> {
 
 /// The code of the closed period that holds `date`, if any.
 pub async fn closed_period_code(ctx: &Ctx, date: &str) -> Result<Option<String>> {
-    let closed = st::find_one(
-        ctx,
-        APP,
-        "period",
-        json!({
-            "state": "closed",
-            "start_date": { "lte": date },
-            "end_date": { "gte": date },
-        }),
-    )
-    .await?;
+    period_code(ctx, date, false).await
+}
+
+async fn period_code(ctx: &Ctx, date: &str, locked_only: bool) -> Result<Option<String>> {
+    let mut filter = json!({
+        "state": "closed",
+        "start_date": { "lte": date },
+        "end_date": { "gte": date },
+    });
+    if locked_only {
+        filter["locked"] = true.into();
+    }
+    let closed = st::find_one(ctx, APP, "period", filter).await?;
     Ok(closed.map(|p| st::str_of(&p, "code").unwrap_or("").to_string()))
 }
 
@@ -495,13 +497,13 @@ pub const CLOSING: &str = "closing";
 /// `period_closed` when nothing may be booked on `date` any more. For documents that move stock
 /// without a journal entry; [`post`] checks by itself.
 pub async fn check_open(ctx: &Ctx, date: &str) -> Result<()> {
-    check_period(ctx, date, "").await
+    check_period(ctx, date, "", false).await
 }
 
 /// The day to reverse a corrected document on: its own, so that the period it was booked in nets
 /// out; today when nothing may be posted into that day any more.
 pub async fn reversal_day(ctx: &Ctx, original: &str) -> Result<String> {
-    let allowed = match check_period(ctx, original, "reversal").await {
+    let allowed = match check_period(ctx, original, "reversal", false).await {
         Ok(()) => check_backdate(ctx, original, "reversal").await,
         closed => closed,
     };
@@ -518,7 +520,7 @@ pub async fn reversal_day(ctx: &Ctx, original: &str) -> Result<String> {
     }
 }
 
-async fn check_period(ctx: &Ctx, date: &str, purpose: &str) -> Result<()> {
+async fn check_period(ctx: &Ctx, date: &str, purpose: &str, year_end: bool) -> Result<()> {
     crate::sql::hold_books(ctx, false).await?;
     if purpose != CLOSING
         && let Some(lock) = locked_through(ctx).await?
@@ -533,7 +535,7 @@ async fn check_period(ctx: &Ctx, date: &str, purpose: &str) -> Result<()> {
             ],
         ));
     }
-    if let Some(code) = closed_period_code(ctx, date).await? {
+    if let Some(code) = period_code(ctx, date, year_end).await? {
         return Err(Code::PeriodClosed.with(
             format!("the period {code} is closed"),
             &[("date", date.to_string()), ("period", code)],
@@ -1025,7 +1027,7 @@ pub async fn approve(ctx: &Ctx, entry_id: Uuid) -> Result<PostedEntry> {
         return to_posted(ctx, &e, false).await;
     }
     let date = st::str_of(&e, "date").unwrap_or("").to_string();
-    check_period(ctx, &date, st::str_of(&e, "purpose").unwrap_or("")).await?;
+    check_period(ctx, &date, st::str_of(&e, "purpose").unwrap_or(""), false).await?;
     let kind = st::str_of(&e, "source_kind").unwrap_or("").to_string();
     let rows = load_lines(ctx, entry_id).await?;
     let stored = rows.iter().map(to_rline).collect::<Result<Vec<_>>>()?;
@@ -1047,20 +1049,31 @@ pub async fn approve(ctx: &Ctx, entry_id: Uuid) -> Result<PostedEntry> {
 /// Errors: `validation`, `entry_unbalanced`, `period_closed`, `account_not_postable`, `not_found`
 /// (unit or account), `stale_version` (lost a race that could not be resolved).
 pub async fn post(ctx: &Ctx, d: EntryDraft) -> Result<PostedEntry> {
-    post_in(ctx, d, None).await
+    post_in(ctx, d, None, false).await
 }
 
 /// [`post`], numbering the entry from `series` as the last step: inside a unit of work the series
 /// row is locked only for the final write and the commit. A replay takes no number.
 pub async fn post_numbered(ctx: &Ctx, d: EntryDraft, series: &str) -> Result<PostedEntry> {
-    post_in(ctx, d, Some(series)).await
+    post_in(ctx, d, Some(series), false).await
+}
+
+/// [`post_numbered`] for the closing entry of a fiscal year. It is written after the year's months
+/// were closed, so a closed month lets it through; a locked one still refuses.
+pub async fn post_year_end(ctx: &Ctx, d: EntryDraft, series: &str) -> Result<PostedEntry> {
+    post_in(ctx, d, Some(series), true).await
 }
 
 /// Source kinds whose entry is numbered by its own document (invoice, payment, reversal), so the
 /// forced journal numbering skips them.
 const OWN_NUMBER_SOURCES: [&str; 3] = ["invoice", "money.payment", "reversal"];
 
-async fn post_in(ctx: &Ctx, d: EntryDraft, series: Option<&str>) -> Result<PostedEntry> {
+async fn post_in(
+    ctx: &Ctx,
+    d: EntryDraft,
+    series: Option<&str>,
+    year_end: bool,
+) -> Result<PostedEntry> {
     // every other entry is a listed document: number it from the journal series, not editable
     let series = series.or_else(|| {
         let own = d.number.as_deref().is_some_and(|n| !n.trim().is_empty())
@@ -1081,7 +1094,7 @@ async fn post_in(ctx: &Ctx, d: EntryDraft, series: Option<&str>) -> Result<Poste
             return Ok(stored);
         }
     }
-    check_period(ctx, &date, &d.purpose).await?;
+    check_period(ctx, &date, &d.purpose, year_end).await?;
     check_backdate(ctx, &date, &d.source_kind).await?;
     let lines = resolve(ctx, &d).await?;
     let h = Header {
@@ -1256,7 +1269,7 @@ pub async fn reverse(
         mark_reversed(ctx, entry_id).await?;
         return to_posted(ctx, &m, false).await;
     }
-    check_period(ctx, &date, "reversal").await?;
+    check_period(ctx, &date, "reversal", false).await?;
     check_backdate(ctx, &date, "reversal").await?;
     let lines: Vec<RLine> = load_lines(ctx, entry_id)
         .await?

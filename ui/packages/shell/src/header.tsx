@@ -86,6 +86,7 @@ function ThemeToggle() {
       size="icon"
       onClick={() => setTheme(dark ? "light" : "dark")}
       aria-label={dark ? t("shell.topbar.theme_light") : t("shell.topbar.theme_dark")}
+      className="max-md:group-has-[[data-testid=year-switch]]/top:hidden"
       data-testid="theme-toggle"
     >
       {dark ? <Sun aria-hidden /> : <Moon aria-hidden />}
@@ -181,7 +182,9 @@ export function Header({ title, navMode, compact }: { title: string; navMode: Na
   const modules = useModules();
   return (
     <header
-      className="flex h-topbar shrink-0 items-center gap-1 border-b bg-background/95 px-2 md:gap-2 md:px-4"
+      // on a phone a module's year switch takes the room of the brand mark and the theme button (the
+      // theme is also in the display settings), so the page title stays readable
+      className="group/top flex h-topbar shrink-0 items-center gap-1 border-b bg-background/95 px-2 md:gap-2 md:px-4"
       data-geo="topbar"
     >
       {navMode === "drawer" ? <NavDrawer /> : null}
@@ -197,7 +200,12 @@ export function Header({ title, navMode, compact }: { title: string; navMode: Na
         </Button>
       ) : null}
       {navMode !== "rail" ? (
-        <Link to="/" className="flex items-center gap-2 rounded-lg" aria-label={t("shell.app.name")} data-geo="brand">
+        <Link
+          to="/"
+          className="flex items-center gap-2 rounded-lg max-md:group-has-[[data-testid=year-switch]]/top:hidden"
+          aria-label={t("shell.app.name")}
+          data-geo="brand"
+        >
           <CompanyMark className="size-7" />
         </Link>
       ) : null}
