@@ -52,3 +52,4 @@ export {
   voskInstalled,
   zipToTarGz,
 } from "./voice/vosk";
+export { type DemoRun, shopDemo } from "./shop-demo";

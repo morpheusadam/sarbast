@@ -3,16 +3,30 @@ import { useT } from "@sarbast/i18n";
 import { Button, FormField, Input, useToast } from "@sarbast/ui-kit";
 import { type FormEvent, useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
+import { useShop } from "../shop";
+import { Counts } from "../shop-home/panels";
 import { Panel } from "../ui";
 import { useCreateSample } from "./sample-banner";
 import { isSample, loadSample, visibleCompanies } from "./sample-company";
 
 /** Companies of this login: open another one, or start a new (for example test) company. */
+/** How many records the open company holds (the Sales & Inventory edition). */
+function CompanyCounts() {
+  const t = useT();
+  const dash = useCoreQuery("core.dashboard.shop", {});
+  return (
+    <Panel title={t("core.shophome.company_counts")}>
+      {dash.data ? <Counts counts={dash.data.counts} /> : <p>{t("core.common.loading")}</p>}
+    </Panel>
+  );
+}
+
 export function CompaniesSection() {
   const t = useT();
   const toast = useToast();
   const errorText = useErrorText();
   const [showArchived, setShowArchived] = useState(false);
+  const shop = useShop();
   const list = useCoreQuery("core.company.list", { include_archived: showArchived });
   const archive = useCoreMutation("core.company.archive");
   const create = useCoreMutation("core.company.create");
@@ -120,6 +134,7 @@ export function CompaniesSection() {
           {t("core.sample.create")}
         </Button>
       </Panel>
+      {shop ? <CompanyCounts /> : null}
       <Panel title={t("core.settings.companies.new")}>
         <form className="flex max-w-md flex-col gap-3" onSubmit={submit} data-testid="company-form">
           <FormField

@@ -12,11 +12,7 @@ export const inventoryProfile: EditionProfile = {
   labelKey: "core.edition.inventory",
   descriptionKey: "core.edition.inventory_hint",
   menu: [
-    section("overview", "shell.nav.group.overview", [
-      route("home", "/"),
-      route("dashboard", "/dashboard"),
-      route("inbox", "/inbox"),
-    ]),
+    section("overview", "shell.nav.group.overview", [route("home", "/"), route("inbox", "/inbox")]),
     section("sales", "core.menu.sales", [
       route("sales", "/sales"),
       cmd("new-sale", "core.action.new_sale"),

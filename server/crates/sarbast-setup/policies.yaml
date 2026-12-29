@@ -10,6 +10,8 @@ permit:
       - "sb_setup.system.hello"
       - "sb_setup.system.update"
       - "sb_setup.home.desk"
+      # each block of the shop dashboard is filtered by the caller's roles inside the command
+      - "sb_setup.dashboard.shop"
   # Attachments: everyone reads; anyone who fills a document adds; managers and accountants hide.
   - roles: ["*"]
     capabilities:
