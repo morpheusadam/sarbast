@@ -37,8 +37,9 @@ test("a journal entry is kept as a draft, then deleted", async ({ page }) => {
 });
 
 test("a foreign journal line posts with the table rate nobody touched", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("sarbast.pref.fx.defaultMode", JSON.stringify("manual")));
   await open(page, "/journal/new");
+  // after openApp, which clears storage: without this a live market rate would fill the field
+  await page.evaluate(() => localStorage.setItem("sarbast.pref.fx.defaultMode", JSON.stringify("manual")));
   const account = async (line: number, name: string) => {
     await page.getByTestId(`journal-account-${line}`).click();
     await page.keyboard.type(name);
@@ -54,6 +55,7 @@ test("a foreign journal line posts with the table rate nobody touched", async ({
   // the second line never touches the rate field: the table rate must go with it
   await account(1, "سرمایه");
   await page.getByTestId("journal-credit-1").fill("10");
+  await expect(page.getByTestId("fx-rate").nth(1)).toHaveAttribute("placeholder", "1450");
   await expect(page.getByTestId("fx-rate").nth(1)).toHaveValue("");
   await expect(page.getByTestId("fx-equivalent").nth(1)).toContainText("۱۴");
   await page.getByTestId("journal-post").click();
