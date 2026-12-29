@@ -236,7 +236,7 @@ async fn a_document_moves_money_only_for_who_may_move_it() {
         let input = invoice(&s, kind, Some("9000"));
         assert_eq!(status(&h, &cashier, save, input).await, 403, "{kind}");
     }
-    let void = json!({"id": sold["id"], "with_payments": true});
+    let void = json!({"id": sold["id"], "with_payments": true, "reason": "mistake"});
     let cap = "sb_trade.invoice.void";
     assert_eq!(status(&h, &cashier, cap, void.clone()).await, 403);
     // nothing of the refused requests stayed
@@ -259,10 +259,13 @@ async fn a_user_who_may_not_void_takes_nothing_back() {
         .await;
     let id = Uuid::now_v7().to_string();
     let cases = [
-        ("sb_money.payment.void", json!({ "id": id })),
-        ("sb_money.transfer.void", json!({ "id": id })),
-        ("sb_money.transfer_read.void", json!({ "id": id })),
-        ("sb_stock.transfer.void", json!({ "id": id })),
+        ("sb_money.payment.void", json!({ "id": id, "reason": "r" })),
+        ("sb_money.transfer.void", json!({ "id": id, "reason": "r" })),
+        (
+            "sb_money.transfer_read.void",
+            json!({ "id": id, "reason": "r" }),
+        ),
+        ("sb_stock.transfer.void", json!({ "id": id, "reason": "r" })),
         (
             "sb_ledger.journal.reverse",
             json!({ "entry_id": id, "date": "2026-03-01" }),
