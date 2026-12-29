@@ -29,14 +29,25 @@ impl Shop {
     async fn open(h: Harness, edition: &str) -> Shop {
         let ctx = h.ctx(&h.admin);
         let books = basic_books(&ctx).await;
-        make(
+        // the fixture's books already have their company
+        let company = st::list(&ctx, "setup", "company", None, &[], 1)
+            .await
+            .expect("company");
+        let row = &company[0];
+        let patch = st::rec(json!({"name": "Test Shop", "edition_profile": edition,
+            "phone": "07500000000", "setup_done": true}));
+        let version = st::int_of(row, "version").expect("version");
+        st::update(
             &ctx,
             "setup",
             "company",
-            json!({"name": "Test Shop", "base_unit": books.iqd.to_string(), "edition_profile": edition,
-                   "phone": "07500000000", "setup_done": true}),
+            st::id_of(row).expect("id"),
+            version,
+            &patch,
+            &[],
         )
-        .await;
+        .await
+        .expect("edition");
         let customer = make(
             &ctx,
             "party",
