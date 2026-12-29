@@ -94,7 +94,70 @@ fn split(total: i128, n: i128) -> Vec<i128> {
 
 /// The principal of a line not yet received (partial receipts take from it).
 fn left_of(line: &Record) -> i128 {
-    st::minor_of(line, "principal_minor") - st::minor_of(line, "paid_part_minor")
+    st::minor_of(line, "principal_minor")
+        - st::minor_of(line, "paid_part_minor")
+        - st::minor_of(line, "returned_minor")
+}
+
+/// What the posted returns of a sale took off the customer's debt: their total less what was
+/// paid back for them. Sales & Inventory only; elsewhere a plan does not follow returns.
+async fn returned(ctx: &Ctx, invoice: Uuid) -> Result<i128> {
+    if !sarbast_posting::shop_roles::shop_edition(ctx).await? {
+        return Ok(0);
+    }
+    let filter = json!({ "return_of": invoice.to_string(), "state": "posted" });
+    Ok(st::list_all(ctx, "trade", "invoice", Some(filter), &[])
+        .await?
+        .iter()
+        .map(|r| (st::minor_of(r, "total_minor") - st::minor_of(r, "paid_minor")).max(0))
+        .sum())
+}
+
+/// Make the plan of a sale follow its returns: what came back is taken off the unpaid lines,
+/// latest due date first. A line with nothing left is void, a plan with no open line is closed.
+/// Worked out from scratch each time, so a voided return or receipt puts the lines back.
+pub async fn rebalance(ctx: &Ctx, invoice: Uuid) -> Result<()> {
+    if !sarbast_posting::shop_roles::shop_edition(ctx).await? {
+        return Ok(());
+    }
+    // two returns of one sale must see each other
+    sarbast_posting::sql::hold(ctx, &format!("plan:{invoice}"), true).await?;
+    let mut plans = standing_plans(ctx, invoice).await?;
+    plans.sort_by_key(|p| st::id_of(p).ok());
+    let Some(plan) = plans.pop() else {
+        return Ok(());
+    };
+    let plan_id = st::id_of(&plan)?;
+    let mut lines = lines_of(ctx, plan_id).await?;
+    lines.sort_by_key(|l| {
+        let due = st::str_of(l, "due_date").unwrap_or("").to_string();
+        std::cmp::Reverse((due, st::minor_of(l, "seq")))
+    });
+    let paid = |l: &Record| st::str_of(l, "state") == Some("paid");
+    let used: i128 = lines
+        .iter()
+        .filter(|l| paid(l))
+        .map(|l| st::minor_of(l, "returned_minor"))
+        .sum();
+    let since = returned(ctx, invoice).await? - st::minor_of(&plan, "returned_before_minor");
+    let mut credit = (since - used).max(0);
+    let mut open = false;
+    for l in lines.iter().filter(|l| !paid(l)) {
+        let room = st::minor_of(l, "principal_minor") - st::minor_of(l, "paid_part_minor");
+        let take = credit.min(room);
+        credit -= take;
+        let state = if take == room { "void" } else { "open" };
+        open |= take < room;
+        if take != st::minor_of(l, "returned_minor") || st::str_of(l, "state") != Some(state) {
+            let patch = json!({ "returned_minor": st::minor_json(take), "state": state });
+            set_state(ctx, &INSTALMENT, st::id_of(l)?, patch).await?;
+        }
+    }
+    let state = if open { "active" } else { "closed" };
+    if st::str_of(&plan, "state") != Some(state) {
+        set_state(ctx, &INSTALMENT_PLAN, plan_id, json!({ "state": state })).await?;
+    }
+    Ok(())
 }
 
 /// The late fee (positive) or early bonus (negative) of a line received on `on`.
@@ -170,7 +233,8 @@ pub async fn create(ctx: &Ctx, input: &Value) -> Result<Value> {
             "instalments are kept in the base unit only",
         ));
     }
-    let open = st::minor_of(&inv, "total_minor") - st::minor_of(&inv, "paid_minor");
+    let back = returned(ctx, invoice_id).await?;
+    let open = st::minor_of(&inv, "total_minor") - st::minor_of(&inv, "paid_minor") - back;
     // a down payment is the first line, due on the plan date; the rest is split into `count`
     let down = in_count(input, "down_payment_minor", 0, i128::MAX)?;
     if down >= open {
@@ -211,6 +275,7 @@ pub async fn create(ctx: &Ctx, input: &Value) -> Result<Value> {
         "invoice": invoice_id.to_string(),
         "invoice_number": st::str_of(&inv, "number").unwrap_or(""),
         "date": date,
+        "returned_before_minor": st::minor_json(back),
         "late_bp": st::minor_json(in_count(input, "late_bp", 0, 10_000)?),
         "late_per_day_minor": st::minor_json(in_count(input, "late_per_day_minor", 0, i128::from(i64::MAX))?),
         "grace_days": st::minor_json(in_count(input, "grace_days", 0, 366)?),
@@ -444,7 +509,7 @@ pub async fn pay(ctx: &Ctx, input: &Value) -> Result<Value> {
     if lines_of(ctx, plan_id)
         .await?
         .iter()
-        .all(|l| st::str_of(l, "state") == Some("paid"))
+        .all(|l| st::str_of(l, "state") != Some("open"))
     {
         set_state(ctx, &INSTALMENT_PLAN, plan_id, json!({ "state": "closed" })).await?;
     }
@@ -622,6 +687,12 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
             let open = st::str_of(&l, "state") == Some("open");
             let principal = left_of(&l);
             let interest = st::minor_of(&l, "interest_minor");
+            // a line a return covered whole keeps its amount as history
+            let off = if st::str_of(&l, "state") == Some("void") {
+                0
+            } else {
+                st::minor_of(&l, "returned_minor")
+            };
             let due = st::str_of(&l, "due_date").unwrap_or("").to_string();
             let charge = if open {
                 interest + charge_for(p, &l, &on)?
@@ -633,7 +704,7 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
                 "id": st::id_of(&l)?,
                 "seq": st::minor_of(&l, "seq").to_string(),
                 "due_date": due,
-                "amount": money(&unit, st::minor_of(&l, "principal_minor") + interest),
+                "amount": money(&unit, st::minor_of(&l, "principal_minor") - off + interest),
                 "payable": money(&unit, principal + charge),
                 "overdue_days": if open { late.max(0) } else { 0 },
                 "status": st::str_of(&l, "state").unwrap_or("open"),

@@ -8,6 +8,7 @@ fields:
   party: { type: ref, to: party.party, on_delete: restrict, index: true, label: { en: Party } }
   unit: { type: ref, to: ledger.unit, on_delete: restrict, label: { en: Unit } }
   date: { type: date, required: true, index: true, label: { en: Date } }
+  returned_before_minor: { type: decimal, scale: 0, default: 0, readonly: true, label: { en: Returned before the plan } }
   late_bp: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Late fee basis points per day } }
   late_per_day_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Late fee per day } }
   grace_days: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Grace days } }

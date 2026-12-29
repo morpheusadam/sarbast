@@ -1099,3 +1099,119 @@ async fn a_paid_off_plan_follows_the_corrected_invoice() {
     .await;
     assert!(s.chased().await.is_empty());
 }
+
+impl Shop {
+    /// Take `qty` units of a sale back at its price of 300.
+    async fn take_back(&self, sold: &Value, qty: &str) -> Value {
+        self.save(json!({"kind": "sale_return", "party_id": self.customer,
+                         "return_of": sold["id"], "lines": [self.line(qty, "300")]}))
+            .await
+    }
+
+    async fn void_document(&self, cap: &str, id: &Value) {
+        self.must(cap, json!({"id": id, "reason": "test"})).await;
+    }
+
+    /// Each line of the only plan as `(status, payable)`, and the plan's status.
+    async fn schedule(&self) -> (String, Vec<(String, String)>) {
+        let plans = self
+            .must("sb_money.instalment.list", json!({"date": "2026-03-02"}))
+            .await;
+        let text = |v: &Value| v.as_str().expect("text").to_string();
+        let lines = plans[0]["lines"].as_array().expect("lines");
+        let lines = lines
+            .iter()
+            .map(|l| (text(&l["status"]), text(&l["payable"]["minor"])))
+            .collect();
+        (text(&plans[0]["status"]), lines)
+    }
+}
+
+fn rows(of: &[(&str, &str)]) -> Vec<(String, String)> {
+    of.iter()
+        .map(|(a, b)| (a.to_string(), b.to_string()))
+        .collect()
+}
+
+#[tokio::test]
+async fn a_return_comes_off_the_latest_instalments_and_voiding_it_puts_them_back() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    s.buy("10", "100").await;
+    let (sold, _) = s.on_instalments(3).await;
+    let whole = rows(&[("open", "300"), ("open", "300"), ("open", "300")]);
+
+    let one = s.take_back(&sold, "1").await;
+    let less = rows(&[("open", "300"), ("open", "300"), ("void", "0")]);
+    assert_eq!(s.schedule().await, ("active".into(), less));
+    assert_eq!(s.chased().await.len(), 2);
+
+    let rest = s.take_back(&sold, "2").await;
+    let none = rows(&[("void", "0"), ("void", "0"), ("void", "0")]);
+    assert_eq!(s.schedule().await, ("closed".into(), none));
+    assert!(s.chased().await.is_empty());
+
+    s.void_document("sb_trade.invoice.void", &rest["id"]).await;
+    s.void_document("sb_trade.invoice.void", &one["id"]).await;
+    assert_eq!(s.schedule().await, ("active".into(), whole));
+    assert_eq!(s.chased().await.len(), 3);
+}
+
+#[tokio::test]
+async fn a_return_leaves_received_instalments_alone() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    s.buy("10", "100").await;
+    let (sold, lines) = s.on_instalments(3).await;
+    s.pay(&lines[0], None).await;
+    let part = s.pay(&lines[1], Some("100")).await;
+
+    // 450 back: all of the third line, and 150 of the 200 left on the second
+    let back = s
+        .save(json!({"kind": "sale_return", "party_id": s.customer,
+                     "return_of": sold["id"], "lines": [s.line("1.5", "300")]}))
+        .await;
+    let now = rows(&[("paid", "0"), ("open", "50"), ("void", "0")]);
+    assert_eq!(s.schedule().await.1[1..], now[1..]);
+    assert_eq!(s.chased().await[0]["payable"]["minor"], "50");
+
+    // a voided receipt gives its principal back to the line, the return still counted
+    s.void_document("sb_money.payment.void", &part).await;
+    assert_eq!(
+        s.schedule().await.1[1..],
+        rows(&[("open", "150"), ("void", "0")])
+    );
+    s.pay(&lines[1], None).await;
+    assert_eq!(s.schedule().await.0, "closed");
+    assert!(s.chased().await.is_empty());
+
+    // voided after that: the third line comes back, the second stays received
+    s.void_document("sb_trade.invoice.void", &back["id"]).await;
+    let (status, lines) = s.schedule().await;
+    assert_eq!(status, "active");
+    assert_eq!(lines[2], ("open".to_string(), "300".to_string()));
+    assert_eq!(s.chased().await.len(), 1);
+}
+
+#[tokio::test]
+async fn money_paid_back_for_a_return_stays_on_the_plan() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    s.buy("10", "100").await;
+    let (sold, _) = s.on_instalments(3).await;
+    let back = s
+        .save(json!({"kind": "sale_return", "party_id": s.customer,
+                     "return_of": sold["id"], "lines": [s.line("2", "300")],
+                     "payments": [{"account_id": s.till, "amount_minor": "200"}]}))
+        .await;
+    // 600 came back, 200 of it in cash: 400 less to receive
+    let less = rows(&[("open", "300"), ("open", "200"), ("void", "0")]);
+    assert_eq!(s.schedule().await.1, less);
+    s.must(
+        "sb_trade.invoice.void",
+        json!({"id": back["id"], "reason": "test", "with_payments": true}),
+    )
+    .await;
+    let whole = rows(&[("open", "300"), ("open", "300"), ("open", "300")]);
+    assert_eq!(s.schedule().await.1, whole);
+}

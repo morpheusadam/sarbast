@@ -533,60 +533,62 @@ export function InstalmentsScreen() {
                       variant="ghost"
                       size="sm"
                       className={
-                        plan.status === "active" && plan.lines.every((l) => l.status === "open") ? "" : "ms-auto"
+                        plan.status === "active" && plan.lines.every((l) => l.status !== "paid") ? "" : "ms-auto"
                       }
                       onClick={() => setTermPlan(plan)}
                     >
                       {t("core.instalment.term_doc")}
                     </Button>
-                    {full && plan.status === "active" && plan.lines.every((l) => l.status === "open") ? (
+                    {full && plan.status === "active" && plan.lines.every((l) => l.status !== "paid") ? (
                       <Button variant="ghost" size="sm" className="ms-auto" onClick={() => setCancelling(plan)}>
                         {t("core.instalment.cancel_plan")}
                       </Button>
                     ) : null}
                   </div>
                   <ol className="mt-2 flex flex-col">
-                    {plan.lines.map((l) => (
-                      <li key={l.id} className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 border-t py-1">
-                        <span>{l.is_down ? t("core.instalment.down_payment") : fmt.number(l.seq)}</span>
-                        <span>{fmt.date(l.due_date)}</span>
-                        <span className="font-medium">{money.full(l.status === "paid" ? l.payable : l.amount)}</span>
-                        {l.cheque_number ? (
-                          <span className="text-muted-foreground">
-                            {t("core.instalment.cheque_no", { number: l.cheque_number })}
-                          </span>
-                        ) : null}
-                        {l.status === "open" && BigInt(l.received_part.minor) > 0n ? (
-                          <span className="text-success">
-                            {t("core.instalment.received_part", { amount: money.full(l.received_part) })}
-                          </span>
-                        ) : null}
-                        {l.status === "paid" && l.paid_date ? (
-                          <span className="text-success">
-                            {t("core.instalment.paid_on", { date: fmt.date(l.paid_date) })}
-                          </span>
-                        ) : null}
-                        {l.status === "open" && l.overdue_days > 0 ? (
-                          <span className="font-medium text-warning">
-                            {t("core.instalment.overdue", { count: l.overdue_days })} · {money.full(l.payable)}
-                          </span>
-                        ) : null}
-                        {l.status === "open" ? (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="ms-auto"
-                            aria-label={t("core.instalment.receive_line", {
-                              number: l.seq,
-                              invoice: plan.invoice_number,
-                            })}
-                            onClick={() => setPaying({ plan, line: l })}
-                          >
-                            {t("core.instalment.receive")}
-                          </Button>
-                        ) : null}
-                      </li>
-                    ))}
+                    {plan.lines
+                      .filter((l) => l.status !== "void")
+                      .map((l) => (
+                        <li key={l.id} className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 border-t py-1">
+                          <span>{l.is_down ? t("core.instalment.down_payment") : fmt.number(l.seq)}</span>
+                          <span>{fmt.date(l.due_date)}</span>
+                          <span className="font-medium">{money.full(l.status === "paid" ? l.payable : l.amount)}</span>
+                          {l.cheque_number ? (
+                            <span className="text-muted-foreground">
+                              {t("core.instalment.cheque_no", { number: l.cheque_number })}
+                            </span>
+                          ) : null}
+                          {l.status === "open" && BigInt(l.received_part.minor) > 0n ? (
+                            <span className="text-success">
+                              {t("core.instalment.received_part", { amount: money.full(l.received_part) })}
+                            </span>
+                          ) : null}
+                          {l.status === "paid" && l.paid_date ? (
+                            <span className="text-success">
+                              {t("core.instalment.paid_on", { date: fmt.date(l.paid_date) })}
+                            </span>
+                          ) : null}
+                          {l.status === "open" && l.overdue_days > 0 ? (
+                            <span className="font-medium text-warning">
+                              {t("core.instalment.overdue", { count: l.overdue_days })} · {money.full(l.payable)}
+                            </span>
+                          ) : null}
+                          {l.status === "open" ? (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="ms-auto"
+                              aria-label={t("core.instalment.receive_line", {
+                                number: l.seq,
+                                invoice: plan.invoice_number,
+                              })}
+                              onClick={() => setPaying({ plan, line: l })}
+                            >
+                              {t("core.instalment.receive")}
+                            </Button>
+                          ) : null}
+                        </li>
+                      ))}
                   </ol>
                 </li>
               ))}
