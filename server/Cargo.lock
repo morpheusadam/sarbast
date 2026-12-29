@@ -3007,6 +3007,7 @@ dependencies = [
  "axum",
  "futures-util",
  "rust_decimal",
+ "sarbast-money",
  "sarbast-party",
  "sarbast-posting",
  "sarbast-testkit",

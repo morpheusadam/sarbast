@@ -411,6 +411,17 @@ fn one_of(p: &Map<String, Value>, key: &str, allowed: &[&str], default: &str) ->
 
 /// Validate and store a country profile; returns the company fields it sets (base unit,
 /// country profile code, cash rounding step).
+/// A shop's base currency is fixed by its first journal entry: every base amount of the books is
+/// told in it and nothing is ever converted.
+async fn base_currency_locked(ctx: &Ctx) -> Result<bool> {
+    Ok(
+        sarbast_posting::modules::edition_profile(ctx).await? == "inventory"
+            && !st::list(ctx, "ledger", "journal_entry", None, &[], 1)
+                .await?
+                .is_empty(),
+    )
+}
+
 async fn apply_profile(ctx: &Ctx, p: &Map<String, Value>) -> Result<Map<String, Value>> {
     let preset = one_of(p, "preset", &PRESETS, "")?;
     let currency = text(p, "currency").to_uppercase();
@@ -466,6 +477,16 @@ async fn apply_profile(ctx: &Ctx, p: &Map<String, Value>) -> Result<Map<String, 
         }
     };
 
+    if base_currency_locked(ctx).await? && currency != util::base_unit(ctx).await? {
+        let why = "the base currency cannot change once something is in the books";
+        let mut e = Code::Validation.with(why, &[]);
+        e.errors = vec![sotun_types::FieldError::new(
+            "currency",
+            "profile.currency_locked",
+            why,
+        )];
+        return Err(e);
+    }
     let unit = ensure_currency(ctx, &currency).await?;
     if !second.is_empty() && second != currency {
         ensure_currency(ctx, &second).await?;
@@ -1073,6 +1094,7 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
         profile["preset"] = json!(preset_code);
     }
     profile["currency"] = json!(util::base_unit(ctx).await?);
+    profile["currency_locked"] = json!(base_currency_locked(ctx).await?);
     let rounding = company
         .as_ref()
         .map(|c| st::minor_of(c, "cash_rounding_step_minor"))
@@ -1162,6 +1184,12 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
         "company": company_json,
         "profile": profile,
         "print": print_settings(company.as_ref().and_then(|c| c.get("print_settings"))),
+        "sales": {
+            "tax_mode": company
+                .as_ref()
+                .and_then(|c| st::str_of(c, "tax_mode"))
+                .unwrap_or("line"),
+        },
         "columns": company
             .as_ref()
             .and_then(|c| c.get("column_sets"))
@@ -1593,6 +1621,11 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
             upsert_company(ctx, fields).await?;
         }
         "numbering" => save_numbering(ctx, value).await?,
+        "sales" => {
+            let v = util::object(&wrap, "value")?;
+            let tax_mode = one_of(v, "tax_mode", &["line", "invoice"], "line")?;
+            upsert_company(ctx, st::rec(json!({ "tax_mode": tax_mode }))).await?;
+        }
         "print" => {
             let settings = valid_print_settings(util::object(&wrap, "value")?)?;
             upsert_company(ctx, st::rec(json!({ "print_settings": settings }))).await?;

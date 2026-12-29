@@ -54,6 +54,9 @@ fields:
   doc_discount_minor: { type: decimal, scale: 0, label: { en: Discount in the document currency } }
   doc_tax_minor: { type: decimal, scale: 0, label: { en: Tax in the document currency } }
   paid_doc_minor: { type: decimal, scale: 0, default: 0, label: { en: Paid in the document currency } }
+  extra_minor: { type: decimal, scale: 0, min: 0, label: { en: Extra costs } }
+  extra_doc_minor: { type: decimal, scale: 0, min: 0, label: { en: Extra costs as typed } }
+  extra_account: { type: string, max: 40, label: { en: Extra costs paid from } }
   spread_minor: { type: decimal, scale: 0, default: 0, label: { en: Discount on the whole invoice } }
   # an edit saves a new version and voids the old one; both stay in the books
   replaces: { type: ref, to: trade.invoice, on_delete: restrict, index: true, label: { en: Replaces } }

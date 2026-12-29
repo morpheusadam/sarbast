@@ -125,6 +125,7 @@ import { type PickedBackup, RestoreDialog } from "./restore-dialog";
 import { WallpaperPanel } from "./settings-wallpaper";
 import { ZhmeryarImportCard } from "./zhmeryar-import";
 import { useShop } from "../shop";
+import { SalesSection } from "./settings-sales";
 import { DocDescriptions } from "./settings-doc-descriptions";
 
 type CoreSection =
@@ -532,8 +533,10 @@ function CountrySection({ settings }: { settings: Settings }) {
   const roundBad = !/^\d+$/.test(v.rounding_minor);
   const zone = v.time_zone ?? (v.preset === "custom" ? "UTC" : PRESETS[v.preset].time_zone) ?? "UTC";
   const zoneBad = !isTimeZone(zone);
+  // a shop's books are in one currency from the first entry on, so no preset changes it either
+  const locked = settings.profile.currency_locked === true;
   const preset = (p: string) => {
-    if (p === "krg" || p === "iran") setV({ preset: p, ...PRESETS[p] });
+    if (p === "krg" || p === "iran") setV({ preset: p, ...PRESETS[p], ...(locked ? { currency: v.currency } : {}) });
     else setV((s) => ({ ...s, preset: "custom" }));
   };
   const custom = (patch: Partial<CountryProfile>) => setV((s) => ({ ...s, ...patch, preset: "custom" }));
@@ -551,15 +554,26 @@ function CountrySection({ settings }: { settings: Settings }) {
           }))}
           testId="country-preset"
         />
-        <SelectField
-          label={t("core.settings.country.currency")}
-          value={v.currency}
-          onChange={(c) => custom({ currency: c })}
-          options={["IQD", "USD", "IRR", "IRT"].map((c) => ({
-            value: c,
-            label: t(`kit.currency.${c.toLowerCase() as "iqd" | "usd" | "irr" | "irt"}`),
-          }))}
-        />
+        {locked ? (
+          <TextField
+            label={t("core.settings.country.currency")}
+            hint={t("core.shop.currency_locked")}
+            value={t(`kit.currency.${v.currency.toLowerCase() as "iqd" | "usd" | "irr" | "irt"}`)}
+            onChange={() => {}}
+            disabled
+            testId="country-currency-locked"
+          />
+        ) : (
+          <SelectField
+            label={t("core.settings.country.currency")}
+            value={v.currency}
+            onChange={(c) => custom({ currency: c })}
+            options={["IQD", "USD", "IRR", "IRT"].map((c) => ({
+              value: c,
+              label: t(`kit.currency.${c.toLowerCase() as "iqd" | "usd" | "irr" | "irt"}`),
+            }))}
+          />
+        )}
         <SelectField
           label={t("core.settings.country.second_currency")}
           value={v.second_currency}
@@ -1913,6 +1927,7 @@ export function SettingsScreen() {
   const navigate = useNavigate();
   const errorText = useErrorText();
   const { enabled } = useModules();
+  const shop = useShop();
   const [uiMode] = useUiMode();
   const params = useParams({ strict: false }) as { section?: string };
   const settings = useCoreQuery("core.settings.get", {});
@@ -2036,7 +2051,10 @@ export function SettingsScreen() {
       ) : section === "company" ? (
         <CompanySection key={k(s.company)} settings={s} />
       ) : section === "country" ? (
-        <CountrySection key={k(s.profile)} settings={s} />
+        <>
+          <CountrySection key={k(s.profile)} settings={s} />
+          {shop ? <SalesSection settings={s} /> : null}
+        </>
       ) : section === "rates" ? (
         <RatesSection key={k(s.rates)} settings={s} />
       ) : section === "lists" ? (

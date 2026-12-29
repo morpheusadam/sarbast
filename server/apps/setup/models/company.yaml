@@ -49,6 +49,7 @@ fields:
   backup_auto: { type: bool, default: false, label: { en: Automatic backup } }
   backup_keep_days: { type: int, min: 1, max: 365, default: 30, label: { en: Backup keep days } }
   user_limits: { type: json, label: { en: Per-user limits } }
+  tax_mode: { type: enum, values: [line, invoice], label: { en: Tax is set } }
   print_settings: { type: json, label: { en: Print settings } }
   column_sets: { type: json, label: { en: Company column sets } }
   currency_rates: { type: json, label: { en: Currency rates } }

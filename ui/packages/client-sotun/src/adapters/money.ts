@@ -95,6 +95,7 @@ const save: Adapter<PaymentInput, Done> = (input, api) =>
     live_rate: input.live_rate,
     settle_unit: input.settle_unit,
     settle_rate: input.settle_rate,
+    settle_minor: input.settle_minor,
   });
 
 const chequeList: Adapter<Empty, Cheque[]> = (_input, api) => api.cap<Cheque[]>("sb_money.cheque.list", {});

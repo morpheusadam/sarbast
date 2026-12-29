@@ -1656,3 +1656,86 @@ async fn archived_flag_is_kept_in_the_company_settings() {
         .expect("get");
     assert_eq!(s["company"]["archived"], false);
 }
+
+#[tokio::test]
+async fn a_shop_cannot_change_its_base_currency_once_something_is_in_the_books() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setupcurrencylock").await;
+    h.call(
+        &a,
+        "sb_setup.setup.complete",
+        json!({ "company": { "name": "Shop" }, "profile": profile(), "edition_profile": "inventory" }),
+    )
+    .await
+    .expect("complete");
+    let mut usd = profile();
+    usd["currency"] = json!("USD");
+    let change = json!({ "section": "profile", "value": usd });
+    // nothing booked yet: the currency is still open
+    h.call(&a, "sb_setup.settings.save", change.clone())
+        .await
+        .expect("before the first entry");
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        json!({ "section": "profile", "value": profile() }),
+    )
+    .await
+    .expect("back");
+    h.call(
+        &a,
+        "sb_stock.item.create",
+        json!({ "name": "Cup", "code": "CUP", "unit": "piece", "cost_minor": "500",
+                "price_minor": "900", "opening_qty": "3" }),
+    )
+    .await
+    .expect("opening stock posts an entry");
+    let e = h
+        .call(&a, "sb_setup.settings.save", change)
+        .await
+        .expect_err("locked");
+    assert_eq!(e.body["errors"][0]["code"], "profile.currency_locked");
+    // the other profile fields still save, and the screen is told
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        json!({ "section": "profile", "value": profile() }),
+    )
+    .await
+    .expect("same currency");
+    let got = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("get");
+    assert_eq!(got["profile"]["currency_locked"], true);
+}
+
+#[tokio::test]
+async fn the_tax_of_an_invoice_can_be_one_rate_or_a_rate_per_line() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setuptaxmode").await;
+    h.call(
+        &a,
+        "sb_setup.setup.complete",
+        json!({ "company": { "name": "Shop" }, "profile": profile(), "edition_profile": "inventory" }),
+    )
+    .await
+    .expect("complete");
+    let got = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("get");
+    assert_eq!(got["sales"]["tax_mode"], "line");
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        json!({ "section": "sales", "value": { "tax_mode": "invoice" } }),
+    )
+    .await
+    .expect("save");
+    let got = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("get");
+    assert_eq!(got["sales"]["tax_mode"], "invoice");
+}

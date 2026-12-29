@@ -32,6 +32,10 @@ pub async fn hello(ctx: &Ctx) -> Result<Value> {
         "server_version": VERSION,
         "gold_enabled": edition == "gold",
         "edition_profile": edition,
+        // warnings about buy prices quote the figure only to those who run the shop or its stock
+        "sees_cost": ctx.principal.roles.iter().any(|r| {
+            matches!(r.as_str(), "owner" | "admin" | "trade.manager" | "stock.manager")
+        }),
     }))
 }
 

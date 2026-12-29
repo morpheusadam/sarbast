@@ -472,3 +472,202 @@ async fn the_list_is_searched_and_filtered_by_the_database() {
     assert_eq!(page["totals"]["total"]["minor"], "3000");
     assert_eq!(page["totals"]["open"]["minor"], "1500");
 }
+
+impl Shop {
+    async fn as_shop_edition(&self) {
+        let ctx = self.h.ctx(self.admin());
+        let co = st::list(&ctx, "setup", "company", None, &[], 1)
+            .await
+            .expect("company")
+            .remove(0);
+        let patch = st::rec(json!({ "edition_profile": "inventory" }));
+        st::update(
+            &ctx,
+            "setup",
+            "company",
+            st::id_of(&co).expect("id"),
+            st::version_of(&co),
+            &patch,
+            &[],
+        )
+        .await
+        .expect("edition");
+        self.h
+            .call(
+                self.admin(),
+                "sb_money.rate.set",
+                json!({"code": "USD", "rate": "1300", "date": "2026-03-01"}),
+            )
+            .await
+            .expect("rate");
+    }
+
+    async fn pay(&self, v: Value) {
+        self.h
+            .call(self.admin(), "sb_money.payment.save", v)
+            .await
+            .unwrap_or_else(|e| panic!("pay: {e} {}", e.body));
+    }
+}
+
+#[tokio::test]
+async fn a_shop_pays_a_dinar_invoice_with_dollars_and_back_without_naming_the_debt() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    s.as_shop_edition().await;
+    let sale = s
+        .save(json!({"kind": "sale", "party_id": s.customer, "post": true,
+                     "lines": [s.cups("10", "1000")]}))
+        .await;
+    // $7.70 at 1300 is 10,010 dinars: less than one cent over, so the invoice is paid off
+    s.pay(
+        json!({"kind": "receipt", "party_id": s.customer, "invoice_id": sale["id"],
+                 "date": "2026-03-02", "account_id": s.till_usd, "amount_minor": "770",
+                 "rate": "1300", "method": "cash"}),
+    )
+    .await;
+    assert_eq!(s.get(&sale["id"]).await["paid"]["minor"], "10000");
+    s.books_balance().await;
+    // and on the invoice screen, with the rate of the day
+    let paid = s
+        .save(json!({"kind": "sale", "party_id": s.customer, "post": true,
+            "lines": [s.cups("1", "1300")],
+            "payments": [{"account_id": s.till_usd, "amount_minor": "100", "method": "cash"}]}))
+        .await;
+    assert_eq!(paid["paid"]["minor"], "1300");
+    // a dollar invoice paid later with dinars
+    let usd = s
+        .save(json!({"kind": "sale", "party_id": s.customer, "post": true,
+            "doc_unit": "USD", "rate": "1300", "owed_in_doc": true,
+            "lines": [s.cups("2", "500")]}))
+        .await;
+    s.pay(
+        json!({"kind": "receipt", "party_id": s.customer, "invoice_id": usd["id"],
+                 "date": "2026-03-02", "account_id": s.till, "amount_minor": "14000",
+                 "settle_rate": "1400", "method": "cash"}),
+    )
+    .await;
+    assert_eq!(s.get(&usd["id"]).await["paid_doc"]["minor"], "1000");
+    s.books_balance().await;
+}
+
+#[tokio::test]
+async fn a_buy_price_in_dollars_is_kept_in_the_books_currency() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    s.as_shop_edition().await;
+    let before = s.bal("inventory").await;
+    let item =
+        s.h.call(
+            s.admin(),
+            "sb_stock.item.create",
+            json!({"name": "Lamp", "code": "LAMP", "unit": "piece", "price_minor": "9000",
+                   "cost_minor": "500", "cost_unit": "USD", "cost_rate": "1400",
+                   "opening_qty": "10"}),
+        )
+        .await
+        .expect("item");
+    assert_eq!(item["cost"], json!({"unit": "IQD", "minor": "7000"}));
+    assert_eq!(item["buy"]["price"], json!({"unit": "USD", "minor": "500"}));
+    assert_eq!(item["buy"]["rate"], "1400");
+    assert_eq!(s.bal("inventory").await, before + 70000);
+    // without a rate of its own, the company's rate of the day
+    let other =
+        s.h.call(
+            s.admin(),
+            "sb_stock.item.create",
+            json!({"name": "Fan", "code": "FAN", "unit": "piece", "price_minor": "9000",
+                   "cost_minor": "200", "cost_unit": "USD"}),
+        )
+        .await
+        .expect("item");
+    assert_eq!(other["cost"]["minor"], "2600");
+    s.books_balance().await;
+}
+
+#[tokio::test]
+async fn freight_and_duty_go_into_the_cost_of_the_goods() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    let (stock, cash) = (s.bal("inventory").await, s.bal("cash").await);
+    // 100 cups at 400 stand at 400; 100 more at 400 with 2,000 freight cost 420 each
+    let inv = s
+        .save(
+            json!({"kind": "purchase", "party_id": s.supplier, "post": true,
+            "extra_minor": "2000", "lines": [s.cups("100", "400")]}),
+        )
+        .await;
+    assert_eq!(inv["total"]["minor"], "42000");
+    assert_eq!(inv["extra"]["base_minor"], "2000");
+    assert_eq!(s.bal("inventory").await, stock + 42000);
+    // the same paid to a carrier from the till: the supplier is owed the goods only
+    let other = s
+        .save(
+            json!({"kind": "purchase", "party_id": s.supplier, "post": true,
+            "extra_minor": "1000", "extra_account_id": s.till,
+            "lines": [s.cups("100", "400")]}),
+        )
+        .await;
+    assert_eq!(other["total"]["minor"], "40000");
+    assert_eq!(s.bal("cash").await, cash - 1000);
+    assert_eq!(s.bal("inventory").await, stock + 83000);
+    s.books_balance().await;
+    s.h.call(
+        s.admin(),
+        "sb_trade.invoice.void",
+        json!({"id": other["id"], "reason": "wrong"}),
+    )
+    .await
+    .expect("void");
+    assert_eq!(s.bal("cash").await, cash);
+    assert_eq!(s.bal("inventory").await, stock + 42000);
+    // a draft keeps it, and a sale cannot carry it
+    let draft = s
+        .save(json!({"kind": "purchase", "party_id": s.supplier,
+            "extra_minor": "500", "extra_account_id": s.till, "lines": [s.cups("10", "400")]}))
+        .await;
+    s.h.call(
+        s.admin(),
+        "sb_trade.invoice.convert",
+        json!({"id": draft["id"]}),
+    )
+    .await
+    .expect("convert");
+    assert_eq!(s.bal("cash").await, cash - 500);
+    let (path, _) = s
+        .refused(json!({"kind": "sale", "party_id": s.customer, "post": true,
+            "extra_minor": "500", "lines": [s.cups("1", "900")]}))
+        .await;
+    assert_eq!(path, "extra_minor");
+}
+
+#[tokio::test]
+async fn a_quotation_without_a_name_becomes_a_sale_of_that_day() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    let quote = s
+        .save(json!({"kind": "sale", "walk_in": true, "lines": [s.cups("2", "900")]}))
+        .await;
+    assert_eq!(s.stock().await, 100, "a quotation touches nothing");
+    let e =
+        s.h.call(
+            s.admin(),
+            "sb_trade.invoice.convert",
+            json!({"id": quote["id"]}),
+        )
+        .await
+        .expect_err("unpaid and unnamed");
+    assert_eq!(e.body["errors"][0]["code"], "invoice.walk_in_debt");
+    s.h.call(
+        s.admin(),
+        "sb_trade.invoice.convert",
+        json!({"id": quote["id"], "party_id": s.customer, "date": "2026-03-09"}),
+    )
+    .await
+    .expect("named");
+    let sale = s.get(&quote["id"]).await;
+    assert_eq!(sale["party_id"], json!(s.customer));
+    assert_eq!(sale["date"], "2026-03-09");
+    assert_eq!(s.stock().await, 98);
+    s.books_balance().await;
+}

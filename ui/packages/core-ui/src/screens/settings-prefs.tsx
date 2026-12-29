@@ -48,7 +48,6 @@ export const PREF = {
   reportRange: "setup.reportRange",
   excelDecimal: "setup.excelDecimal",
   printLang: "setup.printLang",
-  vatMethod: "setup.vatMethod",
   fullYear: "setup.fullYear",
   hideTransferNote: "setup.hideTransferNote",
   editCodes: "setup.editCodes",
@@ -246,15 +245,6 @@ export function SetupPrefsSection() {
             { value: "month", label: t("core.prefs.setup.range_month") },
             { value: "year", label: t("core.prefs.setup.range_year") },
             { value: "all", label: t("core.prefs.setup.range_all") },
-          ]}
-        />
-        <PrefChoice
-          name={PREF.vatMethod}
-          label={t("core.prefs.setup.vat_method")}
-          fallback="line"
-          options={[
-            { value: "line", label: t("core.prefs.setup.vat_line") },
-            { value: "total", label: t("core.prefs.setup.vat_total") },
           ]}
         />
         <PrefNumber name={PREF.weightDigits} label={t("core.prefs.setup.weight_digits")} min={0} max={4} fallback={3} />

@@ -202,6 +202,8 @@ pub(crate) struct Draft {
     pub(crate) doc: Option<DocCur>,
     /// Comes from another program (see [`take_over`]): a free invoice is allowed.
     taken_over: bool,
+    /// Freight, duty and the like of a purchase: part of what the goods cost.
+    extra: Option<crate::extra::Extra>,
 }
 
 /// The currency a document is told in when it is not the base one: the rate is frozen on the
@@ -220,6 +222,22 @@ pub(crate) struct Owed {
     subtotal: i128,
     discount: i128,
     tax: i128,
+}
+
+impl Draft {
+    /// More owed in the document currency, on top of the lines: added to the document total and,
+    /// at the invoice's rate, to the base one. Returns the base amount.
+    pub(crate) async fn add_owed(&mut self, ctx: &Ctx, typed: i128) -> Result<i128> {
+        let c = self.doc.as_mut().ok_or_else(Error::internal)?;
+        let us = sarbast_money::rates::scale_of(ctx, c.unit).await?;
+        let base = base_unit(ctx).await?.ok_or_else(Error::internal)?;
+        let bs = sarbast_money::rates::scale_of(ctx, base).await?;
+        let rate: Decimal = c.rate.rate.parse().map_err(|_| Error::internal())?;
+        let v = sarbast_money::rates::convert(typed, us, rate, bs).ok_or_else(Error::internal)?;
+        c.total_minor += typed;
+        self.total += v;
+        Ok(v)
+    }
 }
 
 /// Turn a draft priced in its document currency into base amounts at the frozen rate, keeping
@@ -1027,6 +1045,7 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
         club_takes,
         taken_over: false,
         doc: None,
+        extra: None,
     })
 }
 
@@ -1265,10 +1284,23 @@ async fn save_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
     }
     let mut d = parse(ctx, &input).await?;
     let owed = input.get("owed_in_doc").and_then(Value::as_bool) == Some(true);
+    let extra = crate::extra::Extra::parse(ctx, &input, &d.kind).await?;
+    if let Some(e) = &extra {
+        e.check(d.lines.iter().any(|l| l.tracked))?;
+        if !owed && e.account.is_none() {
+            d.total += e.minor;
+        }
+    }
     d.doc = match doc_currency(ctx, &input, &d.date, d.total).await? {
         Some(c) if owed => Some(owe_in_doc(ctx, &mut d, c).await?),
         other => other,
     };
+    if let Some(mut e) = extra {
+        if owed && e.account.is_none() {
+            e.owe(ctx, &mut d).await?;
+        }
+        d.extra = Some(e);
+    }
     let edit = match in_uuid(&input, "replaces") {
         Some(old) => Some(crate::invoice_edit::start(ctx, old, &d).await?),
         None => None,
@@ -1390,6 +1422,9 @@ async fn store(ctx: &Ctx, d: &Draft, number: &str, replaces: Option<(Uuid, i64)>
     }
     if let Some(u) = base_unit(ctx).await? {
         head["unit"] = json!(u.to_string());
+    }
+    if let Some(e) = &d.extra {
+        e.store(&mut head);
     }
     if let Some(c) = &d.doc {
         head["doc_unit"] = json!(c.unit.to_string());
@@ -1560,13 +1595,22 @@ async fn post_invoice(ctx: &Ctx, id: Uuid, number: &str, d: &Draft) -> Result<()
         Some(original) if d.kind == "sale_return" => moves::moves_of(ctx, SOURCE, original).await?,
         _ => Vec::new(),
     };
+    let extra = d.extra.as_ref().map_or(0, |e| e.minor);
+    // freight and the like go into the stock cost, over the lines by value
+    let shares = spread_over(
+        extra,
+        &d.lines
+            .iter()
+            .map(|l| if l.tracked { l.total } else { 0 })
+            .collect::<Vec<_>>(),
+    );
     for (i, l) in d.lines.iter().enumerate().filter(|(_, l)| l.tracked) {
         let Some(item) = l.item else { continue };
         let source_id = format!("{id}:{}", i + 1);
         let unit_cost = match d.kind.as_str() {
             // a purchase is stocked at its net line price per unit
             "purchase" => sarbast_posting::num::div_round_decimal(
-                Decimal::from_i128_with_scale(l.total, 0),
+                Decimal::from_i128_with_scale(l.total + shares[i], 0),
                 l.qty,
                 0,
                 Mode::HalfUp,
@@ -1626,9 +1670,18 @@ async fn post_invoice(ctx: &Ctx, id: Uuid, number: &str, d: &Draft) -> Result<()
         "purchase" => {
             add(&mut v, &unit, keys::INVENTORY, value, None);
             add(&mut v, &unit, keys::PURCHASES, other_total, None);
-            add(&mut v, &unit, keys::ROUNDING, tracked_total - value, None);
+            add(
+                &mut v,
+                &unit,
+                keys::ROUNDING,
+                tracked_total + extra - value,
+                None,
+            );
             add(&mut v, &unit, keys::TAX_RECEIVABLE, d.tax, None);
             add_party(&mut v, &unit, keys::AP, d, -1);
+            if let Some(line) = d.extra.as_ref().and_then(|e| e.paid_from(&unit)) {
+                v.push(line);
+            }
         }
         "sale_return" => {
             add(&mut v, &unit, keys::SALES_RETURNS, d.total - d.tax, None);
@@ -1887,6 +1940,45 @@ pub async fn set_receiver(ctx: &Ctx, input: Value) -> Result<Value> {
     Ok(json!({ "id": id.to_string(), "number": number }))
 }
 
+/// What `convert` may still set on a draft: the contact of one saved without a name, and the day
+/// of the sale (a quotation becomes a sale of that day).
+async fn name_draft(ctx: &Ctx, input: &Value, id: Uuid, inv: Record) -> Result<Record> {
+    let mut patch = serde_json::Map::new();
+    if let Some(p) = in_str(input, "party_id") {
+        let party = Uuid::parse_str(p).ok();
+        let now = st::uuid_of(&inv, "party").unwrap_or_default();
+        if party != Some(now) {
+            let held = st::get(ctx, "party", "party", now).await?;
+            let new = match party {
+                Some(p) => st::get(ctx, "party", "party", p).await.ok(),
+                None => None,
+            };
+            if st::str_of(&held, "code") != Some(WALK_IN) || new.is_none() {
+                return Err(field_err(
+                    Code::Validation,
+                    "party_id",
+                    "validation",
+                    "only a draft without a name can be given a contact",
+                ));
+            }
+            patch.insert("party".into(), json!(p));
+        }
+    }
+    if let Some(day) = in_str(input, "date") {
+        let day = sarbast_posting::posting::check_date(day)
+            .map_err(|_| field_err(Code::Validation, "date", "validation", "bad date"))?;
+        if date_part(&inv, "due_date") < day && !date_part(&inv, "due_date").is_empty() {
+            patch.insert("due_date".into(), json!(day));
+        }
+        patch.insert("date".into(), json!(day));
+    }
+    if patch.is_empty() {
+        return Ok(inv);
+    }
+    records::modify(ctx, &INVOICE, id, |_| st::rec(Value::Object(patch.clone()))).await?;
+    st::get(ctx, APP, "invoice", id).await
+}
+
 /// `sb_trade.invoice.convert` (`core.invoice.convert`): `{id, over_limit_ok?}` -> `{id, number}`.
 ///
 /// A draft (proforma) is posted as it stands. A posted invoice goes back to a proforma: it is
@@ -1951,6 +2043,7 @@ async fn convert_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
         if !due.is_empty() {
             draft["due_date"] = json!(due);
         }
+        crate::extra::Extra::input(&inv, &mut draft);
         if let Some(n) = st::str_of(&inv, "notes") {
             draft["notes"] = json!(n);
         }
@@ -1965,6 +2058,7 @@ async fn convert_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
             &[("from", state.clone()), ("to", "posted".into())],
         ));
     }
+    let inv = name_draft(ctx, &input, id, inv).await?;
     let d = stored_draft(ctx, &inv, &rows).await?;
     if d.total <= 0 {
         return Err(field_err(
@@ -2138,6 +2232,7 @@ async fn stored_draft(ctx: &Ctx, inv: &Record, rows: &[Record]) -> Result<Draft>
         club_redeem: 0,
         club_takes: Vec::new(),
         doc,
+        extra: crate::extra::Extra::stored(ctx, inv).await?,
         taken_over: false,
     })
 }
@@ -2314,11 +2409,33 @@ pub async fn get(ctx: &Ctx, input: Value) -> Result<Value> {
             None => unit.clone(),
         });
     }
+    // the cheques among them, so their fate can be told from the invoice
+    let mut cheques = HashMap::new();
+    for p in &pays {
+        if st::str_of(p, "method") != Some("cheque") {
+            continue;
+        }
+        let Some(pid) = st::id_of(p).ok() else {
+            continue;
+        };
+        let of = json!({ "payment": pid.to_string() });
+        if let Some(c) = st::find_one(ctx, "money", "cheque", of).await? {
+            cheques.insert(
+                pid,
+                json!({ "id": st::id_of(&c)?, "status": st::str_of(&c, "status").unwrap_or("on_hand"),
+                        "direction": st::str_of(&c, "direction").unwrap_or("received") }),
+            );
+        }
+    }
     let payments: Vec<Value> = pays
         .iter()
         .zip(&codes)
         .map(|(p, code)| {
+            // money of another currency than the debt: what it paid off
+            let settled = st::minor_of(p, "settled_minor");
             json!({
+                "cheque": st::id_of(p).ok().and_then(|i| cheques.get(&i)),
+                "settled": (settled > 0).then(|| money(owed_code.as_deref().unwrap_or(&unit), settled)),
                 "id": p.get("id").cloned().unwrap_or(Value::Null),
                 "number": st::str_of(p, "number").unwrap_or(""),
                 "date": date_part(p, "date"),
@@ -2357,9 +2474,39 @@ pub async fn get(ctx: &Ctx, input: Value) -> Result<Value> {
     out["warehouse_id"] = json!(head_place.map(|w| w.to_string()));
     out["warehouse_name"] = json!(name_of(&places, head_place));
     out["spread_minor"] = json!(st::minor_of(&inv, "spread_minor").to_string());
+    out["extra"] = crate::extra::Extra::out(&inv);
     out["replaces"] = json!(st::uuid_of(&inv, "replaces").map(|w| w.to_string()));
     out["replaced_by"] = json!(st::uuid_of(&inv, "replaced_by").map(|w| w.to_string()));
     out["payments"] = Value::Array(payments);
+    let moved = moves::moves_of(ctx, SOURCE, id).await?;
+    let item_ids: Vec<Uuid> = moved
+        .iter()
+        .filter_map(|m| st::uuid_of(m, "item"))
+        .collect();
+    let items = by_id(ctx, "stock", "item", &item_ids).await?;
+    let wh_ids: Vec<Uuid> = moved
+        .iter()
+        .filter_map(|m| st::uuid_of(m, "warehouse"))
+        .collect();
+    let whs = by_id(ctx, "stock", "warehouse", &wh_ids).await?;
+    let text_of = |map: &HashMap<Uuid, Record>, id: Option<Uuid>| {
+        id.and_then(|i| map.get(&i))
+            .and_then(|r| st::str_of(r, "name"))
+            .unwrap_or("")
+            .to_string()
+    };
+    out["moves"] = moved
+        .iter()
+        .map(|m| {
+            json!({
+                "date": date_part(m, "date"),
+                "item_name": text_of(&items, st::uuid_of(m, "item")),
+                "warehouse_name": text_of(&whs, st::uuid_of(m, "warehouse")),
+                "direction": st::str_of(m, "direction").unwrap_or("out"),
+                "qty": dec_str(dec_of(m, "qty")),
+            })
+        })
+        .collect();
     out["return_of"] = match st::uuid_of(&inv, "return_of") {
         Some(o) => {
             let original = st::get(ctx, APP, "invoice", o).await?;
@@ -2513,6 +2660,7 @@ pub async fn take_over(ctx: &Ctx, r: Ready) -> Result<Uuid> {
         club_redeem: 0,
         club_takes: vec![],
         doc,
+        extra: None,
         taken_over: true,
     };
     let id = store(ctx, &d, &number, None).await?;

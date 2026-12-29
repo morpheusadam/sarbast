@@ -298,10 +298,7 @@ async fn money_on_a_cancelled_invoice_is_shown_before_anything_is_saved() {
     let company = st::list(&ctx, "setup", "company", None, &[], 1)
         .await
         .unwrap();
-    assert_eq!(
-        st::str_of(&company[0], "registration_number"),
-        Some("4411")
-    );
+    assert_eq!(st::str_of(&company[0], "registration_number"), Some("4411"));
     assert_eq!(
         company[0].get("print_settings").unwrap()["footer_note"],
         "Thank you"

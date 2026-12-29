@@ -66,6 +66,8 @@ import { QuickParty } from "./quick-party";
 import { ScanBox, type ScanFound } from "./scan-box";
 import { PREF } from "./settings-prefs";
 import { type LineErrors, ShopLineRow } from "./shop-line-row";
+import { priceWarnings } from "../shop-invoice-warnings";
+import { ShopExtra } from "./shop-invoice-extra";
 import { type SettleMode, ShopSettle, shopTender, type ShopTender, sumTenders, tenderInput } from "./shop-settle";
 import { useAltT, useTemplateLabels } from "./template-hotkey";
 
@@ -164,7 +166,7 @@ function ShopInvoiceForm({ kind, source, copy }: { kind: Kind; source?: Invoice;
   const closeDraft = useDraftClose();
   const [partyId, setPartyId] = useDraftState("party", source?.party_id ?? "");
   const [date, setDate] = useDraftState<string>("date", () => old?.date ?? workingDate());
-  const [due, setDue] = useDraftState<string>("due", () => old?.due_date ?? addDaysIso(workingDate(), 30));
+  const [due, setDue] = useDraftState<string>("due", old?.due_date ?? "");
   const [notes, setNotes] = useDraftState("notes", source?.notes ?? "");
   const [docNo, setDocNo] = useDraftState("docno", "");
   const [pending, setPending] = useDraftState("delivery_pending", old?.delivery_pending ?? false);
@@ -186,6 +188,14 @@ function ShopInvoiceForm({ kind, source, copy }: { kind: Kind; source?: Invoice;
     return last === "none" ? "none" : "full";
   });
   const [tenders, setTenders] = useDraftState<ShopTender[]>("tenders", () => [shopTender(1, null)]);
+  const extraWas = sale ? undefined : source?.extra;
+  const [extra, setExtra] = useDraftState("extra", () => {
+    if (!extraWas) return "";
+    const minor = extraWas.account_id ? extraWas.base_minor : (extraWas.doc_minor ?? extraWas.base_minor);
+    return toUserDecimal(typedAmount(minor, extraWas.account_id ? home : (source?.owed_unit ?? home)));
+  });
+  const [extraFrom, setExtraFrom] = useDraftState("extra_from", extraWas?.account_id ?? "");
+  const me = useCoreQuery("core.system.hello", {}).data;
   const [clubPts, setClubPts] = useState("");
   const [more, setMore] = useState(false);
   const [tried, setTried] = useState(false);
@@ -232,8 +242,11 @@ function ShopInvoiceForm({ kind, source, copy }: { kind: Kind; source?: Invoice;
   const doc = (minor: bigint) => ({ unit: docUnit, minor: intStr(String(minor)) });
 
   const companyTax = settings?.profile.tax_rate_pct ?? "0";
-  const taxOn = Number(companyTax) > 0 || tax !== null || lines.some((l) => l.tax || itemMap.get(l.item)?.tax_rate);
-  const taxText = tax ?? companyTax;
+  // the company setting: one rate for the whole invoice, or a rate on every line
+  const oneTax = settings?.sales?.tax_mode === "invoice";
+  const taxOn = oneTax || Number(companyTax) > 0 || lines.some((l) => l.tax || itemMap.get(l.item)?.tax_rate);
+  const sourceTax = source?.lines[0]?.input?.tax_rate;
+  const taxText = tax ?? sourceTax ?? companyTax;
   const priceOf = (l: ShopLine): bigint | null => {
     if (l.price !== null) {
       const typed = toMinor(l.price, docUnit);
@@ -256,7 +269,7 @@ function ShopInvoiceForm({ kind, source, copy }: { kind: Kind; source?: Invoice;
   const net = rows.reduce((a, r) => a + r.sum.net, 0n);
   const wholeOff = discountText(whole, docUnit, net);
   const rateText = (l: ShopLine) =>
-    parseUserDecimal(l.tax || (tax !== null ? tax : (itemMap.get(l.item)?.tax_rate ?? companyTax))) ?? "0";
+    parseUserDecimal(oneTax ? taxText : l.tax || (itemMap.get(l.item)?.tax_rate ?? companyTax)) ?? "0";
   const clubStatus = useCoreQuery("core.club.status", { id: partyId }, sale && !!clubRule?.enabled && !!party).data;
   const clubOn =
     !!clubStatus && !owed && !old && Number(clubRule?.redeem_per ?? 0) > 0 && Number(clubStatus.balance) > 0;
@@ -280,12 +293,17 @@ function ShopInvoiceForm({ kind, source, copy }: { kind: Kind; source?: Invoice;
       )
     : before;
   const paidBefore = old ? BigInt((owed ? old.paid_doc?.minor : old.paid.minor) ?? "0") : 0n;
-  const toPay = sums.total - paidBefore;
+  const extraMinor = sale || !extra.trim() ? 0n : BigInt(toMinor(extra, extraFrom ? home : docUnit) ?? "-1");
+  const onBill = extraFrom || extraMinor < 0n ? 0n : extraMinor;
+  const total = sums.total + onBill;
+  const toPay = total - paidBefore;
   const payMode: SettleMode = named ? mode : "full";
   const paying =
     payMode === "none" || toPay <= 0n ? [] : sumTenders(tenders, toPay, accounts.data ?? [], docUnit, rateOf);
   const covered = paying.reduce((a, s) => a + s.covers, 0n);
   const open = toPay - covered;
+  // every invoice has a day it is due: a month on while something stays owed, else its own day
+  const dueText = due || (open > 0n ? addDaysIso(date, 30) : date);
 
   const errorsOf = (n: number): LineErrors => {
     const r = rows[n];
@@ -322,7 +340,8 @@ function ShopInvoiceForm({ kind, source, copy }: { kind: Kind; source?: Invoice;
         r.sum.net >= 0n &&
         (!sale || !settings?.company.seller_required || r.l.seller),
     ) &&
-    !wholeBad;
+    !wholeBad &&
+    extraMinor >= 0n;
 
   const setLine = (key: number, patch: Partial<ShopLine>) =>
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
@@ -406,7 +425,7 @@ function ShopInvoiceForm({ kind, source, copy }: { kind: Kind; source?: Invoice;
       : item.on_hand;
   const warningsOf = (l: ShopLine, price: bigint | null): string[] => {
     const item = itemMap.get(l.item);
-    if (!item || !sale || item.tracked === false) return [];
+    if (!item) return [];
     const at = l.warehouse || place;
     const units = (x: ShopLine) => {
       const q = parseUserDecimal(x.qty) ?? "0";
@@ -418,12 +437,24 @@ function ShopInvoiceForm({ kind, source, copy }: { kind: Kind; source?: Invoice;
     const back = (old?.status === "posted" ? old.lines : [])
       .filter((x) => x.item_id === l.item && (x.warehouse_id || place) === at)
       .reduce((a, x) => a + Number(x.qty), 0);
-    const have = held(item, at);
+    const stocked = item.tracked !== false;
     const out: string[] = [];
-    if (need > Number(have) + back) out.push(t("core.invoice.warn_stock", { stock: fmt.number(have) }));
-    const cost = ownPrice(item, "purchase", l.pack, inDoc);
-    if (price !== null && cost !== null && price < cost)
-      out.push(t("core.invoice.warn_cost", { cost: money.amount(doc(cost)) }));
+    if (sale && stocked) {
+      const have = held(item, at);
+      if (need > Number(have) + back) out.push(t("core.invoice.warn_stock", { stock: fmt.number(have) }));
+    }
+    if (price === null) return out;
+    const cost = sale && stocked ? ownPrice(item, "purchase", l.pack, inDoc) : null;
+    // a price the form filled in by itself is the usual one by definition
+    const usual = l.price === null ? null : ownPrice(item, kind, l.pack && !!item.pack, inDoc);
+    for (const w of priceWarnings({ price, usual, cost }))
+      out.push(
+        w === "below_cost"
+          ? me?.sees_cost === false
+            ? t("core.shop.warn_cost_hidden")
+            : t("core.invoice.warn_cost", { cost: money.amount(doc(cost ?? 0n)) })
+          : t(`core.shop.warn_${w}`),
+      );
     return out;
   };
 
@@ -441,13 +472,15 @@ function ShopInvoiceForm({ kind, source, copy }: { kind: Kind; source?: Invoice;
       party_id: named ? partyId : "",
       ...(named ? {} : { walk_in: true }),
       date: isoDate(date),
-      due_date: isoDate(open > 0n && due ? due : date),
+      due_date: isoDate(dueText < date ? date : dueText),
       notes: notes.trim(),
       number: docNo.trim() || undefined,
       post,
       ...(pending ? { delivery_pending: true } : {}),
       ...(overLimitOk ? { over_limit_ok: true } : {}),
-      ...(tax !== null && Number(tax || "0") === 0 ? { tax_exempt: true } : {}),
+      ...(oneTax && Number(taxText || "0") === 0 ? { tax_exempt: true } : {}),
+      ...(onBill > 0n || (extraMinor > 0n && extraFrom) ? { extra_minor: intStr(String(extraMinor)) } : {}),
+      ...(extraMinor > 0n && extraFrom ? { extra_account_id: extraFrom } : {}),
       ...(clubOn && post && Number(clubPts) > 0 ? { club_redeem_points: clubPts } : {}),
       ...(warehouse ? { warehouse_id: warehouse } : {}),
       ...(wholeOff ? { discount_minor: intStr(String(wholeOff)) } : {}),
@@ -463,7 +496,7 @@ function ShopInvoiceForm({ kind, source, copy }: { kind: Kind; source?: Invoice;
       ...(old ? { replaces: old.id } : {}),
       ...(payments.length ? { payments } : {}),
       lines: rows.map(({ l, price, discount }) => {
-        const own = l.tax || (tax !== null && Number(tax || "0") > 0 ? tax : "");
+        const own = oneTax ? taxText || "0" : l.tax;
         return {
           item_id: l.item,
           ...(l.item ? {} : { description: l.words.trim() }),
@@ -481,7 +514,10 @@ function ShopInvoiceForm({ kind, source, copy }: { kind: Kind; source?: Invoice;
       onSuccess: (done) => {
         if (post && named && !old) writeLast(`shop.settle.${kind}`, mode);
         toast.add({
-          title: t(post ? "core.invoice.posted_toast" : "core.invoice.saved_toast", { number: done.number }),
+          title: t(
+            post ? "core.invoice.posted_toast" : sale && !old ? "core.shop.quote_saved" : "core.invoice.saved_toast",
+            { number: done.number },
+          ),
           type: "success",
         });
         closeDraft();
@@ -706,7 +742,7 @@ function ShopInvoiceForm({ kind, source, copy }: { kind: Kind; source?: Invoice;
                       warehouse={place}
                       sellers={sellers}
                       sellerRequired={sale && !!settings?.company.seller_required}
-                      taxOn={taxOn}
+                      taxOn={taxOn && !oneTax}
                       fieldId={fieldId}
                       onChange={(p) => setLine(r.l.key, p)}
                       onRemove={() => removeLine(r.l.key)}
@@ -777,6 +813,14 @@ function ShopInvoiceForm({ kind, source, copy }: { kind: Kind; source?: Invoice;
                   onChange={setDate}
                   required
                 />
+                <TextField
+                  label={t("core.shop.pay_until")}
+                  type="date"
+                  value={dueText}
+                  onChange={setDue}
+                  error={serverErrors.due_date ?? null}
+                  testId="invoice-due"
+                />
                 {warehouses.length > 1 ? (
                   <SelectField
                     label={t(sale ? "core.shop.from_warehouse" : "core.shop.to_warehouse")}
@@ -808,7 +852,7 @@ function ShopInvoiceForm({ kind, source, copy }: { kind: Kind; source?: Invoice;
                   error={wholeBad ? t("core.shop.discount_bad") : (serverErrors.discount_minor ?? null)}
                   testId="invoice-discount"
                 />
-                {taxOn ? (
+                {oneTax ? (
                   <TextField
                     label={t("core.shop.tax_percent")}
                     value={taxText}
@@ -823,6 +867,22 @@ function ShopInvoiceForm({ kind, source, copy }: { kind: Kind; source?: Invoice;
               </div>
               {wholeOff && whole.trim().match(/[%٪]$/) ? sumRow(t("core.shop.whole_discount"), wholeOff, true) : null}
               {sums.tax > 0n ? sumRow(t("core.invoice.tax"), sums.tax) : null}
+              {sale ? null : (
+                <ShopExtra
+                  value={extra}
+                  onValue={setExtra}
+                  from={extraFrom}
+                  onFrom={setExtraFrom}
+                  docUnit={docUnit}
+                  accounts={accounts.data ?? []}
+                  error={
+                    serverErrors.extra_minor ??
+                    serverErrors.extra_account_id ??
+                    (extraMinor < 0n ? t("core.validation.number") : null)
+                  }
+                />
+              )}
+              {onBill > 0n ? sumRow(t("core.shop.extra_amount"), onBill) : null}
               {clubOn ? (
                 <label className="flex items-center justify-between gap-2 text-small" data-testid="club-chip">
                   {t("core.shop.club_use", { n: fmt.number(clubStatus.balance) })}
@@ -839,15 +899,11 @@ function ShopInvoiceForm({ kind, source, copy }: { kind: Kind; source?: Invoice;
               ) : null}
               <div className="flex flex-wrap items-baseline justify-between gap-2 border-t pt-3">
                 <span className="font-semibold">{t("core.shop.to_pay")}</span>
-                <Amount
-                  value={money.amount(doc(sums.total))}
-                  unit={fmt.currency(docUnit)}
-                  className="text-h2 font-bold"
-                />
+                <Amount value={money.amount(doc(total))} unit={fmt.currency(docUnit)} className="text-h2 font-bold" />
               </div>
               {owed && rateOf(docUnit) ? (
                 <p className="text-end text-caption text-muted-foreground">
-                  ≈ {money.full(iqdOf(String(convertMinor(sums.total, docUnit, home, home, rateOf) ?? 0n)))}
+                  ≈ {money.full(iqdOf(String(convertMinor(total, docUnit, home, home, rateOf) ?? 0n)))}
                 </p>
               ) : null}
               {paidBefore > 0n ? sumRow(t("core.invoice.paid"), paidBefore, true) : null}
@@ -890,8 +946,6 @@ function ShopInvoiceForm({ kind, source, copy }: { kind: Kind; source?: Invoice;
                   open={open}
                   docUnit={docUnit}
                   date={date}
-                  due={due}
-                  onDue={setDue}
                   tried={tried}
                   errors={serverErrors}
                 />
@@ -949,7 +1003,7 @@ function ShopInvoiceForm({ kind, source, copy }: { kind: Kind; source?: Invoice;
                     disabled={save.isPending}
                     onClick={() => submit(false)}
                   >
-                    {t("core.shop.keep_draft")}
+                    {t(sale ? "core.shop.save_quote" : "core.shop.keep_draft")}
                   </Button>
                 )}
               </Panel>
@@ -964,7 +1018,7 @@ function ShopInvoiceForm({ kind, source, copy }: { kind: Kind; source?: Invoice;
           </Button>
           <span className="me-auto flex items-baseline gap-2 lg:hidden">
             <span className="text-caption text-muted-foreground">{t("core.shop.to_pay")}</span>
-            <Amount value={money.amount(doc(sums.total))} unit={fmt.currency(docUnit)} className="font-bold" />
+            <Amount value={money.amount(doc(total))} unit={fmt.currency(docUnit)} className="font-bold" />
           </span>
           <span className="me-auto max-lg:hidden" />
           {old?.status === "posted" ? null : (
@@ -975,7 +1029,7 @@ function ShopInvoiceForm({ kind, source, copy }: { kind: Kind; source?: Invoice;
               className="max-md:hidden"
               data-testid="invoice-save-draft"
             >
-              {t("core.shop.keep_draft")}
+              {t(sale ? "core.shop.save_quote" : "core.shop.keep_draft")}
               {hint(KEYS.save.label)}
             </Button>
           )}
