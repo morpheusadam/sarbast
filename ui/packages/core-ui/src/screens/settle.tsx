@@ -1,4 +1,12 @@
-import { isoDate, type MoneyAccount, type PayMethod, type Money, type PosAttempt } from "@sarbast/client-core";
+import {
+  type IntStr,
+  isoDate,
+  type MoneyAccount,
+  type PayMethod,
+  type Money,
+  type PosAttempt,
+  type ShopPaymentDoc,
+} from "@sarbast/client-core";
 import { PartyField } from "../party-field";
 import { minorToText } from "../voice/parse";
 import { baseUnit, currencyScale, dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
@@ -53,19 +61,7 @@ export interface Prefill {
   /** Fields read from a spoken sentence and checked by the user; they only fill the form, nothing is posted. */
   voice?: { date: string; unit: string; amountMinor: string; rate: string; description: string };
   /** Shop: the saved receipt or payment being corrected, with what it had. Nothing changes until saved. */
-  replaces?: {
-    id: string;
-    number: string;
-    date: string;
-    memo: string;
-    method: PayMethod;
-    account: string;
-    amount: Money;
-    reference: string;
-    due: string;
-    bank: string;
-    invoices: string[];
-  };
+  replaces?: ShopPaymentDoc;
 }
 
 interface Tender {
@@ -178,9 +174,19 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
   const record = useCoreMutation("core.money.record");
   const [party, setParty] = useState(prefill.party ?? "");
   const [date, setDate] = useState<string>(old?.date || prefill.slip?.date || prefill.voice?.date || workingDate());
-  const [chosen, setChosen] = useState<string[]>(old?.invoices ?? (prefill.invoice ? [prefill.invoice] : []));
+  const [chosen, setChosen] = useState<string[]>(
+    old?.settles?.map((i) => i.id) ?? (prefill.invoice ? [prefill.invoice] : []),
+  );
+  // another contact has other invoices
+  const pickParty = (id: string) => {
+    if (id !== party) setChosen([]);
+    setParty(id);
+  };
   // the rate of the currency the chosen invoices are owed in, when the money is another one
-  const [owedFx, setOwedFx] = useState<FxState>(NO_FX);
+  // a correction starts from the rates the document was saved with
+  const [owedFx, setOwedFx] = useState<FxState>(
+    old?.settle_rate ? { rate: old.settle_rate, source: "manual", at: "" } : NO_FX,
+  );
   const openInvoices = useCoreQuery(
     "core.invoice.page",
     { party_id: party, kind: receipt ? "sale" : "purchase", pay: "open", limit: 100 },
@@ -188,17 +194,20 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
   );
   // the document description starts as «received from / paid to <party>» until the user types their own
   const [memo, setMemo] = useState<string | null>(old?.memo || prefill.voice?.description || null);
-  const [destAccount, setDestAccount] = useState("");
-  const [destName, setDestName] = useState("");
+  const [destAccount, setDestAccount] = useState(old?.destination_account ?? "");
+  const [destName, setDestName] = useState(old?.destination_name ?? "");
   const [rows, setRows] = useState<Tender[]>(() => [
     old
       ? {
           ...tender(1, old.method),
-          account: old.account,
-          amount: toText(BigInt(old.amount.minor), old.amount.unit),
+          account: old.account_id,
+          amount: toText(BigInt((old.batch_amount ?? old.amount).minor), old.amount.unit),
           reference: old.reference,
-          due: old.due,
-          bank: old.bank,
+          due: old.cheque_due ?? "",
+          bank: old.cheque_bank ?? "",
+          written: old.cheque_written ?? "",
+          note: old.cheque_note ?? "",
+          fx: old.rate ? { rate: old.rate, source: old.rate_source ?? "manual", at: old.rate_at ?? "" } : NO_FX,
         }
       : prefill.slip
         ? { ...tender(1, "transfer"), amount: prefill.slip.amount, reference: prefill.slip.reference }
@@ -265,9 +274,12 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
   };
   const entered = rows.reduce((sum, r) => sum + baseOf(r), 0n);
   const units = accountUnits(accountsAll);
-  const invoices = [...(openInvoices.data?.rows ?? [])].sort(
-    (a, b) => a.date.localeCompare(b.date) || a.number.localeCompare(b.number),
-  );
+  // the corrected document's invoices are listed even when it paid them off
+  const kept = old && party === old.party_id ? (old.settles ?? []) : [];
+  const invoices = [
+    ...(openInvoices.data?.rows ?? []).filter((i) => !kept.some((k) => k.id === i.id)),
+    ...kept.map((k) => ({ ...k, total: k.open, paid: { ...k.open, minor: "0" as IntStr } })),
+  ].sort((a, b) => a.date.localeCompare(b.date) || a.number.localeCompare(b.number));
   const ticked = invoices.filter((i) => chosen.includes(i.id));
   const owedUnit = ticked[0] ? openOf(ticked[0]).unit : null;
   const owed = ticked.reduce((sum, i) => sum + BigInt(openOf(i).minor), 0n);
@@ -512,7 +524,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
               canSave={!!party}
               onApply={(x) => {
                 tpl.touch(x.id, isoDate(date));
-                setParty(x.payload.party);
+                pickParty(x.payload.party);
                 setMemo(x.payload.memo);
                 setRows(
                   x.payload.rows.map((r) => {
@@ -551,7 +563,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                 ref={partyInput}
                 label={t("core.money.party")}
                 value={party}
-                onSelect={setParty}
+                onSelect={pickParty}
                 onNext={() => {
                   const first = rows[0];
                   if (first) amounts.current.get(first.key)?.focus();
@@ -561,7 +573,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                 autoFocus={!prefill.party}
                 testId="payment-party"
               />
-              <QuickParty onCreated={setParty} />
+              <QuickParty onCreated={pickParty} />
               {picked ? (
                 <div
                   className="mt-1 flex flex-wrap items-center gap-2 text-caption"
@@ -646,6 +658,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
               amount={toText(owed, owedUnit)}
               value={owedFx}
               onChange={setOwedFx}
+              defaultLive={old?.settle_rate ? false : undefined}
             />
           ) : null}
 
@@ -749,6 +762,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                       amount={r.amount}
                       value={r.fx}
                       onChange={(fx) => update(r.key, { fx })}
+                      defaultLive={old?.rate ? false : undefined}
                     />
                   ) : null}
                   {r.method === "cheque" ? (

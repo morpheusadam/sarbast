@@ -14,6 +14,8 @@ export interface ItemQuery {
   page?: number;
   page_size?: number;
   party_id?: string;
+  /** Only these items, all of them at once. */
+  ids?: readonly string[];
 }
 
 export interface ItemTrade {

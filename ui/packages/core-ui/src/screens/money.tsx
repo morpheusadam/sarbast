@@ -23,6 +23,7 @@ import { ReasonDialog, Screen } from "../ui";
 import { BanksDialog, CashAccountDialog, RevalueDialog, TransferDialog } from "./money-forms";
 import { METHODS, type Prefill, SettlePanel } from "./settle";
 import { VoiceLauncher } from "../voice/voice-entry";
+import { useSeesCost } from "./staff";
 
 /** Cash and bank: balances, every receipt/payment/transfer, and new money in or out. */
 export function MoneyScreen() {
@@ -49,11 +50,14 @@ export function MoneyScreen() {
   const voidTransfer = useCoreMutation("core.transfer.void");
   const voidError = voidPayment.error ?? voidTransfer.error;
   const [correcting, setCorrecting] = useState<ShopPaymentDoc | null>(null);
+  const voided: ShopPaymentDoc | null = voiding;
   const list = useCoreQuery("core.money.list", {}, !shop);
   const exchange = useCoreQuery("core.exchange.position", {});
   const [picked, setDialog] = useState<Prefill | null>(null);
+  // a seller takes money in; paying, moving and correcting it is for whoever keeps the books
+  const full = useSeesCost();
   const fromSearch: Prefill | null =
-    search.new === "receipt" || search.new === "payment"
+    search.new === "receipt" || (full && search.new === "payment")
       ? {
           kind: search.new,
           party: search.party,
@@ -72,23 +76,7 @@ export function MoneyScreen() {
   /** Open the form again with what was saved; nothing changes until it is saved. */
   const correct = (r: ShopPaymentDoc) => {
     if (r.kind === "transfer") return setCorrecting(r);
-    setDialog({
-      kind: r.kind,
-      party: r.party_id ?? undefined,
-      replaces: {
-        id: r.id,
-        number: r.number,
-        date: r.date,
-        memo: r.memo ?? "",
-        method: r.method,
-        account: r.account_id,
-        amount: r.batch_amount ?? r.amount,
-        reference: r.reference,
-        due: r.cheque_due ?? "",
-        bank: r.cheque_bank ?? "",
-        invoices: r.batch_invoice_ids ?? (r.invoice_id ? [r.invoice_id] : []),
-      },
-    });
+    setDialog({ kind: r.kind, party: r.party_id ?? undefined, replaces: r });
   };
 
   const close = () => {
@@ -219,15 +207,17 @@ export function MoneyScreen() {
             <ArrowDownLeft aria-hidden />
             {t("core.action.receive")}
           </Button>
-          <Button variant="outline" onClick={() => setDialog({ kind: "payment" })} data-testid="money-pay">
-            <ArrowUpRight aria-hidden />
-            {t("core.action.pay")}
-          </Button>
+          {full ? (
+            <Button variant="outline" onClick={() => setDialog({ kind: "payment" })} data-testid="money-pay">
+              <ArrowUpRight aria-hidden />
+              {t("core.action.pay")}
+            </Button>
+          ) : null}
           <VoiceLauncher
-            kinds={["receipt", "payment"]}
+            kinds={full ? ["receipt", "payment"] : ["receipt"]}
             testId="money-voice"
             onApply={(v) => {
-              if (v.kind !== "receipt" && v.kind !== "payment") return;
+              if (v.kind !== "receipt" && !(full && v.kind === "payment")) return;
               setDialog({
                 kind: v.kind,
                 party: v.partyId || undefined,
@@ -241,18 +231,22 @@ export function MoneyScreen() {
               });
             }}
           />
-          <Button variant="outline" onClick={() => setTransfer(true)} data-testid="money-transfer">
-            <ArrowLeftRight aria-hidden />
-            {t("core.money.transfer")}
-          </Button>
-          <Button variant="ghost" onClick={() => setEditing({ account: null })} data-testid="money-account-add">
-            <Plus aria-hidden />
-            {t("core.money.account_new")}
-          </Button>
-          <Button variant="ghost" onClick={() => setBanks(true)} data-testid="money-banks">
-            <Landmark aria-hidden />
-            {t(shop ? "core.money.banks" : "gold.pmoney.bank.title")}
-          </Button>
+          {full ? (
+            <>
+              <Button variant="outline" onClick={() => setTransfer(true)} data-testid="money-transfer">
+                <ArrowLeftRight aria-hidden />
+                {t("core.money.transfer")}
+              </Button>
+              <Button variant="ghost" onClick={() => setEditing({ account: null })} data-testid="money-account-add">
+                <Plus aria-hidden />
+                {t("core.money.account_new")}
+              </Button>
+              <Button variant="ghost" onClick={() => setBanks(true)} data-testid="money-banks">
+                <Landmark aria-hidden />
+                {t(shop ? "core.money.banks" : "gold.pmoney.bank.title")}
+              </Button>
+            </>
+          ) : null}
         </>
       }
     >
@@ -282,11 +276,13 @@ export function MoneyScreen() {
                     <span className="text-small text-muted-foreground">{a.name}</span>
                     <Icon aria-hidden className="size-4 text-muted-foreground" />
                   </span>
-                  <Amount
-                    value={money.amount(a.balance)}
-                    unit={fmt.currency(a.balance.unit)}
-                    className="text-h3 font-bold"
-                  />
+                  {full ? (
+                    <Amount
+                      value={money.amount(a.balance)}
+                      unit={fmt.currency(a.balance.unit)}
+                      className="text-h3 font-bold"
+                    />
+                  ) : null}
                   {a.account_no || a.branch ? (
                     <span className="text-caption text-muted-foreground">
                       {a.branch ? <span>{a.branch}</span> : null}
@@ -295,15 +291,17 @@ export function MoneyScreen() {
                     </span>
                   ) : null}
                 </button>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="absolute end-1 bottom-1"
-                  aria-label={`${t("core.money.account_edit")}: ${a.name}`}
-                  onClick={() => setEditing({ account: a })}
-                >
-                  <Pencil aria-hidden />
-                </Button>
+                {full ? (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="absolute end-1 bottom-1"
+                    aria-label={`${t("core.money.account_edit")}: ${a.name}`}
+                    onClick={() => setEditing({ account: a })}
+                  >
+                    <Pencil aria-hidden />
+                  </Button>
+                ) : null}
               </div>
             );
           })}
@@ -379,7 +377,11 @@ export function MoneyScreen() {
       {voiding ? (
         <ReasonDialog
           title={t("core.document.void_title", { number: voiding.number })}
-          description={t("core.document.cancel_body")}
+          description={
+            voided?.batch_amount && voided.batch_amount.minor !== voided.amount.minor
+              ? t("core.money.void_batch_body", { amount: money.full(voided.batch_amount) })
+              : t("core.document.cancel_body")
+          }
           submitLabel={t("core.invoice.void")}
           pending={voidPayment.isPending || voidTransfer.isPending}
           error={voidError ? errorText(voidError) : null}

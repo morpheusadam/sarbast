@@ -66,9 +66,15 @@ pub async fn accounts(ctx: &Ctx, input: &Value) -> Result<Value> {
     let base = base_unit(ctx).await?;
     let mut units = Units::default();
     let mut out = Vec::with_capacity(rows.len());
+    // a restricted shop role picks an account to take money into; what it holds is not theirs
+    let restricted = sarbast_posting::shop_roles::restricted(ctx);
     for r in &rows {
         let a = cash_acc_of(ctx, r, base, &mut units).await?;
-        let balance = acc_balance(ctx, &a).await?;
+        let balance = if restricted {
+            0
+        } else {
+            acc_balance(ctx, &a).await?
+        };
         out.push(json!({
             "id": a.id,
             "code": st::str_of(r, "code").unwrap_or(""),
@@ -143,6 +149,7 @@ pub(crate) async fn payment_row(
         "destination_name": st::str_of(r, "destination_name").unwrap_or(""),
         "status": st::str_of(r, "state").unwrap_or("draft"),
         "invoice_id": st::uuid_of(r, "invoice"),
+        "settle_rate": st::str_of(r, "settle_rate").filter(|x| !x.is_empty()),
     });
     Ok((date, number, row))
 }
@@ -180,6 +187,11 @@ pub(crate) async fn transfer_row(
         "status": st::str_of(r, "state").unwrap_or("draft"),
         "invoice_id": null,
     });
+    let fee = st::minor_of(r, "fee_minor");
+    if fee > 0 {
+        row["fee_minor"] = json!(fee.to_string());
+        row["fee_account_id"] = json!(st::uuid_of(r, "fee_account"));
+    }
     if let Some(u) = st::uuid_of(r, "to_unit") {
         row["received"] = money(
             &units.code(ctx, u).await?,
@@ -201,7 +213,7 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
     if let Some(a) = account {
         f.insert("cash_account".into(), json!(a.to_string()));
     }
-    let pays = st::list_all(
+    let mut pays = st::list_all(
         ctx,
         APP,
         "payment",
@@ -209,7 +221,38 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
         &["-date", "-number"],
     )
     .await?;
-    let transfers = if party.is_some() {
+    // a restricted shop role sees money taken from customers, not what was paid for goods
+    let restricted = sarbast_posting::shop_roles::restricted(ctx);
+    if restricted {
+        let suppliers: HashSet<Uuid> = st::list_all(
+            ctx,
+            "party",
+            "party",
+            Some(json!({ "kind": "supplier" })),
+            &[],
+        )
+        .await?
+        .iter()
+        .filter_map(|r| st::id_of(r).ok())
+        .collect();
+        let returns: HashSet<Uuid> = st::list_all(
+            ctx,
+            "trade",
+            "invoice",
+            Some(json!({ "kind": "purchase_return" })),
+            &[],
+        )
+        .await?
+        .iter()
+        .filter_map(|r| st::id_of(r).ok())
+        .collect();
+        pays.retain(|r| {
+            st::str_of(r, "kind") == Some("receipt")
+                && st::uuid_of(r, "party").is_none_or(|p| !suppliers.contains(&p))
+                && st::uuid_of(r, "invoice").is_none_or(|i| !returns.contains(&i))
+        });
+    }
+    let transfers = if party.is_some() || restricted {
         Vec::new()
     } else {
         let tf = account.map(|a| {
@@ -560,6 +603,13 @@ async fn save_with_in_unit(
     {
         *s = crate::shop_record::snapped(ctx, id, *s, amount).await?;
     }
+    // the shop keeps the rate of the owed currency, so that a correction starts from it
+    let settle_rate = match (&cross_unit, shop) {
+        (Some((u, code, _)), true) => {
+            exchange::settle_rate(ctx, &sided, &date, *u, code, base).await?
+        }
+        _ => None,
+    };
     let invoice = match on_invoice {
         Some(id) => {
             let (unit, s) = match &cross_unit {
@@ -619,6 +669,9 @@ async fn save_with_in_unit(
         draft.insert("invoice".into(), json!(st::id_of(inv)?.to_string()));
         if let Some((_, _, s)) = &cross_unit {
             draft.insert("settled_minor".into(), st::minor_json(*s));
+        }
+        if let Some(r) = &settle_rate {
+            draft.insert("settle_rate".into(), json!(r));
         }
     }
     if let Some(key) = ctx.idempotency_key.as_deref() {
@@ -784,9 +837,18 @@ async fn save_with_in_unit(
 }
 
 /// `sb_money.payment.void`: reverse a posted receipt or payment and give the amount back to
-/// its invoice.
+/// its invoice. One sum split over several invoices is taken back as a whole.
 pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
     sarbast_posting::limits::check_reversal(ctx).await?;
+    void_some(ctx, input, true).await
+}
+
+/// Only this part of a split sum: a cancelled invoice takes back what was paid on it, no more.
+pub async fn void_part(ctx: &Ctx, input: &Value) -> Result<Value> {
+    void_some(ctx, input, false).await
+}
+
+async fn void_some(ctx: &Ctx, input: &Value, whole: bool) -> Result<Value> {
     let id = need_uuid(input, "id")?;
     let date = in_date(ctx, input, "date").await?;
     // a cheque keeps its own life: voiding only the money would leave it still due
@@ -809,7 +871,23 @@ pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
         .map(str::trim)
         .filter(|s| !s.is_empty());
     void_payment(ctx, id, &date, reason).await?;
+    if whole {
+        for p in parts.into_iter().filter(|p| *p != id) {
+            if is_live(ctx, p).await? {
+                void_payment(ctx, p, &date, reason).await?;
+            }
+        }
+    }
     Ok(json!({ "ok": true }))
+}
+
+/// Still in the books: not voided yet.
+pub(crate) async fn is_live(ctx: &Ctx, id: Uuid) -> Result<bool> {
+    let r = records::get(ctx, &PAYMENT, id).await?;
+    Ok(matches!(
+        st::str_of(&r, "state"),
+        Some("posted" | "pending")
+    ))
 }
 
 /// Void one posted payment (also used when a cheque bounces).
@@ -876,7 +954,8 @@ pub async fn transfer_save(ctx: &Ctx, input: &Value) -> Result<Value> {
     let date = in_date(ctx, input, "date").await?;
     // correcting a transfer: the old one is reversed in the same unit of work
     if let Some(old) = in_uuid(input, "replaces") {
-        let day = today(ctx).await?;
+        let r = records::get(ctx, &TRANSFER, old).await?;
+        let day = sarbast_posting::reversal_day(ctx, st::str_of(&r, "date").unwrap_or("")).await?;
         transfer_void(ctx, &json!({ "id": old.to_string(), "date": day })).await?;
     }
     let fl = from.ledger_or("from_account_id")?;
@@ -932,6 +1011,7 @@ pub async fn transfer_save(ctx: &Ctx, input: &Value) -> Result<Value> {
         ));
     }
     let mut transfer_rate = None;
+    let mut fee_to = None;
     let lines = match to_amount {
         None => {
             let fz = crate::rates::resolve(ctx, input, fu, &from.unit, base, amount).await?;
@@ -965,6 +1045,7 @@ pub async fn transfer_save(ctx: &Ctx, input: &Value) -> Result<Value> {
                     }
                     None => crate::expense::general_account(ctx, "expense").await?,
                 };
+                fee_to = Some(fee_acc);
                 lines.push(LineDraft::dr(AccountRef::Id(fee_acc), &from.unit, fee).with_base(fee));
                 lines.push(LineDraft::cr(AccountRef::Id(fl), &from.unit, fee).with_base(fee));
             }
@@ -996,6 +1077,10 @@ pub async fn transfer_save(ctx: &Ctx, input: &Value) -> Result<Value> {
             .await?
         }
     };
+    if let Some(a) = fee_to {
+        draft.insert("fee_minor".into(), st::minor_json(fee));
+        draft.insert("fee_account".into(), json!(a.to_string()));
+    }
     let rec = records::create(ctx, &TRANSFER, draft)
         .await
         .map_err(map_store)?;

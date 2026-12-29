@@ -1,5 +1,6 @@
+import { useShop } from "./shop";
 import type { IsoDate, MoneyAccount } from "@sarbast/client-core";
-import { baseUnit, useT } from "@sarbast/i18n";
+import { baseUnit, useFormat, useT } from "@sarbast/i18n";
 import { Input, NativeSelect, useDevicePref } from "@sarbast/ui-kit";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { baseEquivalent, loadRecent, recentFirst, rememberCurrency } from "./fx-math";
@@ -42,6 +43,9 @@ export function CurrencyChip({
   label: string;
   always?: boolean;
 }) {
+  // a shop reads «تومان», not «IRT»
+  const shop = useShop();
+  const fmt = useFormat();
   // `always`: foreign currencies are enabled, so the picker stays even when only the base unit is on offer.
   if (units.length < 2 && !always) return null;
   return (
@@ -58,7 +62,7 @@ export function CurrencyChip({
       >
         {units.map((u) => (
           <option key={u} value={u}>
-            {u}
+            {shop ? fmt.currency(u) : u}
           </option>
         ))}
       </NativeSelect>
@@ -134,8 +138,8 @@ export function isStaleMarketRate(
  * A base amount typed by hand is kept: the rate block fills that field only while the user has not typed in it,
  * or after the user sets a rate. `field` names the input, for forms where either side can be the base one.
  */
-export function useTypedBase(fx: FxState, setFx: (next: FxState) => void) {
-  const typed = useRef(new Set<string>());
+export function useTypedBase(fx: FxState, setFx: (next: FxState) => void, kept: string[] = []) {
+  const typed = useRef(new Set<string>(kept));
   return {
     typedBase: (text: string, field = "base") => {
       if (text.trim() === "") typed.current.delete(field);

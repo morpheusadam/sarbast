@@ -12,6 +12,11 @@ export const inventoryProfile: EditionProfile = {
   id: "inventory",
   labelKey: "core.edition.inventory",
   descriptionKey: "core.edition.inventory_hint",
+  messageOverrides: {
+    "core.nav.opening": "core.shop.opening.title",
+    "core.stockcount.post": "core.shop.count.post",
+    "core.stockcount.description": "core.shop.count.hint",
+  },
   menu: [
     section("overview", "shell.nav.group.overview", [
       route("home", "/"),

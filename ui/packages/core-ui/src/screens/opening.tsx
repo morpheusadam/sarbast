@@ -33,8 +33,10 @@ import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState }
 import { FxRateBlock } from "../fx";
 import { iqdOf, useCoreMutation, useCoreQuery, useErrorText, useMoney, useQuotedRates, workingDate } from "../lib";
 import { DrCrFooter } from "../drcr-footer";
+import { useShop } from "../shop";
 import { Panel, Screen, SelectField, TextField, toMinor } from "../ui";
 import { OpeningHub } from "./opening-hub";
+import { ShopOpening } from "./shop-opening";
 import { baseFromRate, type LineProblem, lineProblem } from "./opening-logic";
 import { QuickParty } from "./quick-party";
 
@@ -60,6 +62,11 @@ const foreign = (l: OLine) => !!l.unit && l.unit !== baseUnit();
 
 /** Cash, bank and party balances against capital: the opening document, a capital increase or a withdrawal. */
 export function OpeningScreen() {
+  // a shop is asked in plain words; the books' opening document stays for the other editions
+  return useShop() ? <ShopOpening /> : <BooksOpening />;
+}
+
+function BooksOpening() {
   const t = useT();
   const locale = useLocale();
   const money = useMoney();

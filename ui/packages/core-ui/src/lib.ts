@@ -28,17 +28,30 @@ import {
   useT,
 } from "@sarbast/i18n";
 import { addDaysIso as addDaysCalendar, getWorkingDate, localToday, type Tone } from "@sarbast/ui-kit";
-import { type QueryClient, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  type QueryClient,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 type CoreId = keyof CoreCapabilities & string;
 
 /** Read a core capability through TanStack Query (key = ["cap", id, input]). */
-export function useCoreQuery<K extends CoreId>(id: K, input: CoreCapabilities[K]["input"], enabled = true) {
+export function useCoreQuery<K extends CoreId>(
+  id: K,
+  input: CoreCapabilities[K]["input"],
+  enabled = true,
+  /** Show the last answer while a changed input loads. */
+  keep = false,
+) {
   const t = useT();
   const base = capQuery(useCoreClient(), id, input);
   // seeded system accounts are stored under an English name or the raw key: show them translated
   const select = id === "core.account.list" ? (data: unknown) => localizeAccounts(data as Account[], t) : undefined;
-  return useQuery({ ...base, enabled, select: select as never });
+  return useQuery({ ...base, enabled, select: select as never, placeholderData: keep ? keepPreviousData : undefined });
 }
 
 /**
@@ -61,6 +74,21 @@ export function useQuotedRates(units: readonly string[], date: IsoDate) {
     if (q.stale) stale.push(uniq[i] ?? "");
   });
   return { rows, stale, pending: results.some((r) => r.isPending) };
+}
+
+/** The table rate of a currency on each of several days; undefined while unknown. */
+export function useDayRates(units: readonly string[], days: readonly string[]) {
+  const client = useCoreClient();
+  const pairs = [...new Set(days.filter(Boolean))].flatMap((day) =>
+    [...new Set(units.filter(Boolean))].map((unit) => ({ unit, day })),
+  );
+  const results = useQueries({
+    queries: pairs.map((p) => ({ ...capQuery(client, "core.rate.quote", { unit: p.unit, date: isoDate(p.day) }) })),
+  });
+  return (unit: string, day: string): string | undefined => {
+    const hit = results[pairs.findIndex((p) => p.unit === unit && p.day === day)];
+    return (hit?.data as { rate: string | null } | undefined)?.rate ?? undefined;
+  };
 }
 
 /** The names a system account may carry in report rows: its raw key or the seeded English name. */

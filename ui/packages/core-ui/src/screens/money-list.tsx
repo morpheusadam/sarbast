@@ -21,6 +21,7 @@ import { addDaysIso, docStatusTone, iqdOf, useCoreQuery, useErrorText, useMoney,
 import { SelectField, TextField } from "../ui";
 import { CHEQUE_TONE } from "./cheque-tone";
 import { METHODS } from "./settle";
+import { useSeesCost } from "./staff";
 
 const PAGE = 50;
 const PERIODS = ["any", "today", "7", "30", "365", "custom"] as const;
@@ -46,6 +47,7 @@ export function ShopMoneyList({
 }) {
   const t = useT();
   const fmt = useFormat();
+  const full = useSeesCost();
   const money = useMoney();
   const yearName = useYearName();
   const errorText = useErrorText();
@@ -145,7 +147,7 @@ export function ShopMoneyList({
       >
         <Printer aria-hidden />
       </Button>
-      {r.status === "posted" ? (
+      {full && r.status === "posted" ? (
         <>
           <Button variant="ghost" size="sm" onClick={() => onCorrect(r)} data-testid="money-correct">
             {t("core.money.correct")}

@@ -1,9 +1,10 @@
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
+import { newClient } from "./seed";
 
 /** The quick ways in of a shop, on the real server: a sentence, a question, a bank message, the counter. */
-const HEADERS = { "x-sotun": "1", "content-type": "application/json" };
+const HEADERS = { ...newClient(), "content-type": "application/json" };
 
-async function openShop(page: Page, api: APIRequestContext, baseURL: string | undefined) {
+async function openShop(page: Page, api: APIRequestContext, baseURL: string | undefined, second = "") {
   const tag = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   const signup = await api.post("/api/v1/auth/signup", {
     headers: HEADERS,
@@ -22,6 +23,7 @@ async function openShop(page: Page, api: APIRequestContext, baseURL: string | un
     profile: {
       preset: "iran",
       currency: "IRT",
+      second_currency: second,
       calendar: "jalali",
       weight_unit: "gram",
       mithqal_grams: "4.608",
@@ -155,4 +157,72 @@ test("instalments, payment terminal and customer club work for a shop", async ({
   await cap("sb_party.club.add_points", { id: party.id, points: 10 });
   await page.goto("/club");
   await expect(page.getByText("رضایی").first()).toBeVisible();
+});
+
+test("foreign prices and boxes, a taxed past sale and a half-failed import keep the books right", async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(240_000);
+  const cap = await openShop(page, request, baseURL, "USD");
+  const goods = { category: "", unit: "piece", reorder_level: "0", opening_qty: "10" };
+  await cap("sb_money.rate.set", { code: "USD", rate: "60000" });
+  await cap("sb_stock.item.create", {
+    ...goods,
+    name: "ترازو",
+    code: "U1",
+    barcode: "626000000002",
+    price_minor: "1000",
+    price_unit: "USD",
+    cost_minor: "800",
+    cost_unit: "USD",
+  });
+  await cap("sb_stock.item.create", {
+    ...goods,
+    name: "سماور",
+    code: "S1",
+    price_minor: "100000",
+    cost_minor: "90000",
+    tax_rate: "10",
+  });
+
+  // ten dollars are sold as their worth in home money, never as a thousand toman
+  await page.goto("/counter");
+  await page.getByTestId("counter-search").fill("626000000002");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("counter-total")).toContainText("۶۰۰٬۰۰۰");
+  await page.keyboard.press("F9");
+  await expect(page.getByTestId("counter-qty-0")).toHaveCount(0);
+
+  // a past sale with no customer is paid in full, tax included
+  await page.goto("/shop-import");
+  await page.getByTestId("shop-import-sales").click();
+  await page.getByTestId("shop-import-text").fill("\t\tسماور\t1\t100000");
+  await page.getByTestId("shop-import-run").click();
+  await expect(page.getByTestId("shop-import-text")).toHaveValue("");
+  const sales = await cap<{ rows: { total: { minor: string } }[] }>("sb_trade.invoice.page", {
+    kind: "sale",
+    status: "posted",
+  });
+  expect(sales.rows.map((r) => r.total.minor).sort()).toEqual(["110000", "600000"]);
+
+  // the second goods row repeats a code: the first is saved and leaves the box, the second stays
+  await page.getByTestId("shop-import-goods").click();
+  await page.getByTestId("shop-import-text").fill("قوری\tK1\t\t\t50000\t40000\t1\nکتری\tK1\t\t\t60000\t50000\t1");
+  await page.getByTestId("shop-import-run").click();
+  await expect(page.getByTestId("shop-import-text")).toHaveValue(/^کتری\tK1/);
+
+  // the only bank now holds dollars: an expense said "by card" must not be booked as dollars
+  const accounts = () => cap<{ id: string; kind: string; balance: { unit: string } }[]>("sb_money.account.list", {});
+  for (const a of (await accounts()).filter((x) => x.kind === "bank"))
+    await cap("sb_money.account.save", { id: a.id, name: `old ${a.id.slice(-6)}`, active: false });
+  await cap("sb_money.account.save", { name: "حساب دلاری", kind: "bank", unit: "USD" });
+  await page.goto("/smart");
+  await page.getByTestId("smart-text").fill("۵۰۰ هزار تومن با کارت اجاره دادم");
+  await page.getByTestId("smart-go").click();
+  await page.getByTestId("smart-record").click();
+  await expect(page.getByTestId("smart-money")).toHaveCount(0);
+  const dollars = (await accounts()).find((a) => a.balance.unit === "USD");
+  expect(dollars?.balance).toMatchObject({ unit: "USD", minor: "0" });
 });

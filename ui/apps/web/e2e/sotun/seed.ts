@@ -11,6 +11,10 @@ import { ACCOUNT_FILE } from "./global-setup";
 export const slug = () => (JSON.parse(readFileSync(ACCOUNT_FILE, "utf8")) as { slug: string }).slug;
 export const HEADERS = { "x-sotun": "1", "content-type": "application/json" };
 
+const octet = () => Math.floor(Math.random() * 250) + 1;
+/** Headers of a spec that signs up its own account: a client address of its own (sign-ups are limited per address). */
+export const newClient = () => ({ "x-sotun": "1", "x-forwarded-for": `10.${octet()}.${octet()}.${octet()}` });
+
 /** Run a capability and answer its value. */
 export async function cap<T = Record<string, unknown>>(api: APIRequestContext, id: string, input: unknown): Promise<T> {
   const r = await api.post(`/api/v1/t/${slug()}/cap/${id}`, { headers: HEADERS, data: input });

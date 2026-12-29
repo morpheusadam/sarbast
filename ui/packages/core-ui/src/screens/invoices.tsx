@@ -67,6 +67,7 @@ import { PortalLinkButton } from "./portal-link";
 import { ShopInvoiceEdit, ShopInvoiceNew } from "./shop-invoice";
 import { ShopChequeActions, ShopFinalize, ShopMoves, ShopShare } from "./shop-invoice-view";
 import { ShopInvoiceList } from "./shop-invoices";
+import { useSeesCost } from "./staff";
 
 type Kind = "sale" | "purchase";
 const base = { sale: "/sales", purchase: "/purchases" } as const;
@@ -369,6 +370,8 @@ function InvoiceView({ kind }: { kind: Kind }) {
   const einvoice = useCoreQuery("core.einvoice.settings", {});
   const d = inv.data;
   const shop = useShop();
+  // a seller posts and reads; taking a posted invoice back (void, edit, proforma) is not theirs
+  const mayUndo = useSeesCost();
   const voidPayment = useCoreMutation("core.payment.void");
   const [takeBack, setTakeBack] = useState<{ id: string; number: string } | null>(null);
   const [finalizing, setFinalizing] = useState(false);
@@ -385,6 +388,22 @@ function InvoiceView({ kind }: { kind: Kind }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [preview]);
   const due: Money | null = d ? iqdOf(decSub(d.total.minor, d.paid.minor)) : null;
+  // one list for the table foot and, on a phone, the rows under the table
+  const sum = (label: string, value: Money, strong = false) => ({
+    label,
+    strong,
+    value: <Amount value={money.amount(value)} unit={strong ? fmt.currency(value.unit) : undefined} />,
+  });
+  const totals = d
+    ? [
+        sum(t("core.invoice.subtotal"), d.subtotal),
+        sum(t("core.invoice.discount"), d.discount),
+        ...(decIsZero(d.tax.minor) ? [] : [sum(t("core.invoice.tax"), d.tax)]),
+        ...(d.extra && !d.extra.account_id ? [sum(t("core.shop.extra_amount"), iqdOf(d.extra.base_minor))] : []),
+        sum(t("core.invoice.total"), d.total, true),
+      ]
+    : [];
+  const priceColumns = shop ? "max-md:hidden" : "";
   const isReturn = d?.kind.endsWith("_return") ?? false;
   const canReturn = d?.status === "posted" && !isReturn && (d.returnable?.length ?? 0) > 0;
   const canRevert = d?.status === "posted" && !isReturn && decIsZero(d.paid.minor) && (d.returns?.length ?? 0) === 0;
@@ -449,7 +468,7 @@ function InvoiceView({ kind }: { kind: Kind }) {
               <Kbd className="max-md:hidden">{KEYS.print.label}</Kbd>
             </Button>
             {kind === "sale" && d.party_id && d.status === "posted" ? <PortalLinkButton partyId={d.party_id} /> : null}
-            {shop && !isReturn && d.status !== "void" ? (
+            {shop && !isReturn && d.status !== "void" && (mayUndo || d.status === "draft") ? (
               <Button variant="outline" render={<Link to={`${base[kind]}/${id}/edit`} />} data-testid="invoice-edit">
                 <PenLine aria-hidden />
                 {t("core.shop.edit")}
@@ -499,7 +518,7 @@ function InvoiceView({ kind }: { kind: Kind }) {
                 {t("core.invoice.mark_delivered")}
               </Button>
             ) : null}
-            {canRevert ? (
+            {canRevert && mayUndo ? (
               <Button variant="outline" onClick={() => setReverting(true)} data-testid="invoice-to-proforma">
                 <FilePen aria-hidden />
                 {t("core.invoice.to_proforma")}
@@ -531,7 +550,7 @@ function InvoiceView({ kind }: { kind: Kind }) {
                 {t(kind === "sale" ? "core.action.receive" : "core.action.pay")}
               </Button>
             ) : null}
-            {d.status !== "void" ? (
+            {mayUndo && d.status !== "void" ? (
               <Button variant="destructive" onClick={() => setConfirm(true)} data-testid="invoice-void">
                 <Ban aria-hidden />
                 {t("core.invoice.void")}
@@ -673,8 +692,8 @@ function InvoiceView({ kind }: { kind: Kind }) {
                     <TableRow>
                       <TableHead>{t("core.invoice.item")}</TableHead>
                       <TableHead className="text-end">{t("core.invoice.qty")}</TableHead>
-                      <TableHead className="text-end">{t("core.invoice.unit_price")}</TableHead>
-                      <TableHead className="text-end">{t("core.invoice.discount")}</TableHead>
+                      <TableHead className={`text-end ${priceColumns}`}>{t("core.invoice.unit_price")}</TableHead>
+                      <TableHead className={`text-end ${priceColumns}`}>{t("core.invoice.discount")}</TableHead>
                       <TableHead className="text-end">{t("core.invoice.line_total")}</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -683,6 +702,17 @@ function InvoiceView({ kind }: { kind: Kind }) {
                       <TableRow key={`${l.item_id}-${n}`}>
                         <TableCell className="font-medium">
                           {l.item_name}
+                          {shop ? (
+                            <span className="block text-caption font-normal text-muted-foreground md:hidden">
+                              {t("core.invoice.unit_price")}: <Amount value={money.amount(l.unit_price)} />
+                              {decIsZero(l.discount.minor) ? null : (
+                                <>
+                                  {" · "}
+                                  {t("core.invoice.discount")}: <Amount value={money.amount(l.discount)} />
+                                </>
+                              )}
+                            </span>
+                          ) : null}
                           {l.seq === undefined ? null : (
                             <LinePhoto id={d.id} seq={l.seq} name={l.item_name} has={l.has_photo === true} />
                           )}
@@ -701,10 +731,10 @@ function InvoiceView({ kind }: { kind: Kind }) {
                           <Amount value={fmt.number(l.qty)} />{" "}
                           <span className="text-caption text-muted-foreground">{t(`core.unit.${l.unit}`)}</span>
                         </TableCell>
-                        <TableCell className="text-end">
+                        <TableCell className={`text-end ${priceColumns}`}>
                           <Amount value={money.amount(l.unit_price)} />
                         </TableCell>
-                        <TableCell className="text-end">
+                        <TableCell className={`text-end ${priceColumns}`}>
                           <Amount value={money.amount(l.discount)} />
                         </TableCell>
                         <TableCell className="text-end">
@@ -713,44 +743,29 @@ function InvoiceView({ kind }: { kind: Kind }) {
                       </TableRow>
                     ))}
                   </TableBody>
-                  <TableFooter>
-                    <TableRow>
-                      <TableCell colSpan={4}>{t("core.invoice.subtotal")}</TableCell>
-                      <TableCell className="text-end">
-                        <Amount value={money.amount(d.subtotal)} />
-                      </TableCell>
-                    </TableRow>
-                    <TableRow>
-                      <TableCell colSpan={4}>{t("core.invoice.discount")}</TableCell>
-                      <TableCell className="text-end">
-                        <Amount value={money.amount(d.discount)} />
-                      </TableCell>
-                    </TableRow>
-                    {!decIsZero(d.tax.minor) ? (
-                      <TableRow>
-                        <TableCell colSpan={4}>{t("core.invoice.tax")}</TableCell>
-                        <TableCell className="text-end">
-                          <Amount value={money.amount(d.tax)} />
-                        </TableCell>
+                  <TableFooter className={shop ? "max-md:hidden" : undefined}>
+                    {totals.map((r) => (
+                      <TableRow key={r.label} className={r.strong ? "text-body font-semibold" : undefined}>
+                        <TableCell colSpan={4}>{r.label}</TableCell>
+                        <TableCell className="text-end">{r.value}</TableCell>
                       </TableRow>
-                    ) : null}
-                    {d.extra && !d.extra.account_id ? (
-                      <TableRow>
-                        <TableCell colSpan={4}>{t("core.shop.extra_amount")}</TableCell>
-                        <TableCell className="text-end">
-                          <Amount value={money.amount(iqdOf(d.extra.base_minor))} />
-                        </TableCell>
-                      </TableRow>
-                    ) : null}
-                    <TableRow className="text-body font-semibold">
-                      <TableCell colSpan={4}>{t("core.invoice.total")}</TableCell>
-                      <TableCell className="text-end">
-                        <Amount value={money.amount(d.total)} unit={fmt.currency(d.total.unit)} />
-                      </TableCell>
-                    </TableRow>
+                    ))}
                   </TableFooter>
                 </Table>
               </div>
+              {shop ? (
+                <dl className="mt-2 flex flex-col gap-1 text-small md:hidden" data-testid="invoice-totals-phone">
+                  {totals.map((r) => (
+                    <div
+                      key={r.label}
+                      className={`flex justify-between gap-3 ${r.strong ? "text-body font-semibold" : ""}`}
+                    >
+                      <dt>{r.label}</dt>
+                      <dd>{r.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : null}
               {d.extra?.account_id ? (
                 <p className="mt-2 text-small text-muted-foreground">
                   {t("core.shop.extra_paid_apart", { amount: money.full(iqdOf(d.extra.base_minor)) })}
@@ -780,7 +795,7 @@ function InvoiceView({ kind }: { kind: Kind }) {
                         </span>
                         <span className="flex items-center gap-1">
                           <Amount value={money.amount(p.amount)} tone="profit" />
-                          {shop && d.status === "posted" ? (
+                          {shop && mayUndo && d.status === "posted" ? (
                             <Button
                               variant="ghost"
                               size="icon"

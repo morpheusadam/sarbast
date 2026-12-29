@@ -1,4 +1,10 @@
-import { type ExchangePosition, isoDate, type Money, type MoneyAccount, type PaymentDoc } from "@sarbast/client-core";
+import {
+  type ExchangePosition,
+  isoDate,
+  type Money,
+  type MoneyAccount,
+  type ShopPaymentDoc,
+} from "@sarbast/client-core";
 import { baseUnit, currencyScale, minorToDecimal, type MessageKey, useFormat, useT } from "@sarbast/i18n";
 import { Button, Checkbox, lastOr, writeLast } from "@sarbast/ui-kit";
 import { Trash2 } from "lucide-react";
@@ -100,7 +106,7 @@ export function TransferDialog({
 }: {
   accounts: readonly MoneyAccount[];
   /** The saved transfer being corrected; it is reversed only when this one is saved. */
-  replaces?: PaymentDoc;
+  replaces?: ShopPaymentDoc;
   onClose: () => void;
 }) {
   const t = useT();
@@ -115,12 +121,13 @@ export function TransferDialog({
   const [received, setReceived] = useState(typed(replaces?.received));
   const [receivedProblem, setReceivedProblem] = useState<MessageKey | null>(null);
   const [amount, setAmount] = useState(typed(replaces?.amount));
-  const [fee, setFee] = useState("");
+  const [fee, setFee] = useState(replaces?.fee_minor ? minorToDecimal(replaces.fee_minor, replaces.amount.unit) : "");
   const [date, setDate] = useState<string>(replaces?.date ?? workingDate());
   const [memo, setMemo] = useState(replaces?.memo ?? "");
   const [problem, setProblem] = useState<MessageKey | null>(null);
   const [fx, setFx] = useState<FxState>(NO_FX);
-  const { typedBase, mayFill, changeFx } = useTypedBase(fx, setFx);
+  // a correction keeps both saved amounts until the user touches them
+  const { typedBase, mayFill, changeFx } = useTypedBase(fx, setFx, replaces ? ["amount", "received"] : []);
   const docCurrencies = useDocCurrencies([...accounts]);
   const unit = accounts.find((a) => a.id === from)?.balance.unit ?? baseUnit();
   const toUnit = accounts.find((a) => a.id === to)?.balance.unit ?? unit;
@@ -165,6 +172,7 @@ export function TransferDialog({
         amount_minor: minor,
         to_amount_minor: arrives,
         fee_minor: feeMinor && BigInt(feeMinor) > 0n ? feeMinor : undefined,
+        ...(replaces?.fee_account_id ? { fee_account_id: replaces.fee_account_id } : {}),
         date: isoDate(date || todayIso()),
         memo,
         ...(replaces ? { replaces: replaces.id } : {}),
@@ -271,6 +279,7 @@ export function TransferDialog({
               amount={foreignIsFrom ? amount : received}
               value={fx}
               onChange={changeFx}
+              defaultLive={replaces ? false : undefined}
               onBase={(minor) => {
                 if (minor === null || !mayFill(foreignIsFrom ? "received" : "amount")) return;
                 const text = minorToDecimal(minor.toString(), base);
@@ -341,13 +350,17 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
   const bankNames = [
     ...new Set([...(banks.data ?? []).filter((b) => b.active).map((b) => b.name), ...(bank ? [bank] : [])]),
   ];
-  const titleKey = account
-    ? isBank
-      ? "gold.pmoney.acct.edit_title"
-      : "core.money.account_edit"
-    : isBank
-      ? "gold.pmoney.acct.title"
-      : "gold.pmoney.cash.title";
+  const titleKey = shop
+    ? account
+      ? "core.money.account_edit"
+      : "core.money.account_new"
+    : account
+      ? isBank
+        ? "gold.pmoney.acct.edit_title"
+        : "core.money.account_edit"
+      : isBank
+        ? "gold.pmoney.acct.title"
+        : "gold.pmoney.cash.title";
 
   // the shop opens cash boxes and foreign accounts with a balance too
   const openable = !account && (shop || (isBank && !foreign));
@@ -405,9 +418,15 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
         onOpenChange={(open) => !open && onClose()}
         title={t(titleKey)}
         submitLabel={t(
-          account ? "gold.pmoney.apply_changes" : isBank ? "gold.pmoney.save_f6" : "gold.pmoney.save_f6_set",
+          shop
+            ? "core.common.save"
+            : account
+              ? "gold.pmoney.apply_changes"
+              : isBank
+                ? "gold.pmoney.save_f6"
+                : "gold.pmoney.save_f6_set",
         )}
-        cancelLabel={t("gold.pmoney.exit_esc")}
+        cancelLabel={t(shop ? "core.common.cancel" : "gold.pmoney.exit_esc")}
         pending={save.isPending || post.isPending}
         onSubmit={submit}
         testId="cash-account-form"
@@ -415,11 +434,13 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
         <DialogKeys keys={{ F6: submit }}>
           <FormGroup
             title={t(
-              account
-                ? "gold.pmoney.acct.edit_group"
-                : isBank
-                  ? "gold.pmoney.acct.new_group"
-                  : "gold.pmoney.cash.add_group",
+              shop
+                ? "core.shop.account.details"
+                : account
+                  ? "gold.pmoney.acct.edit_group"
+                  : isBank
+                    ? "gold.pmoney.acct.new_group"
+                    : "gold.pmoney.cash.add_group",
             )}
           >
             <TextField
@@ -509,7 +530,7 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
             {openable ? (
               <>
                 <TextField
-                  label={t("gold.pmoney.acct.opening")}
+                  label={t(shop ? "core.shop.opening.amount" : "gold.pmoney.acct.opening")}
                   value={opening}
                   onChange={setOpening}
                   inputMode="decimal"
@@ -533,7 +554,7 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
             ) : null}
           </FormGroup>
           {account || isBank ? (
-            <FormGroup title={t("gold.pmoney.report_mgmt")}>
+            <FormGroup title={t(shop ? "core.shop.account.more" : "gold.pmoney.report_mgmt")}>
               {isBank ? (
                 <label className="flex min-h-touch items-center gap-2">
                   <Checkbox
