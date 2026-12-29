@@ -1,9 +1,11 @@
-import { type ExchangePosition, isoDate, type MoneyAccount } from "@sarbast/client-core";
+import { type ExchangePosition, isoDate, type Money, type MoneyAccount, type PaymentDoc } from "@sarbast/client-core";
 import { baseUnit, currencyScale, minorToDecimal, type MessageKey, useFormat, useT } from "@sarbast/i18n";
 import { Button, Checkbox, lastOr, writeLast } from "@sarbast/ui-kit";
 import { useState } from "react";
 import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
 import { DialogKeys, FormGroup } from "../dialog-keys";
+import { baseEquivalent } from "../fx-math";
+import { useShop } from "../shop";
 import { CurrencyChip, FxRateBlock, NO_FX, type FxState, useDocCurrencies, useTypedBase } from "../fx";
 import { amountError, FormDialog, SelectField, TextField, toMinor } from "../ui";
 
@@ -89,21 +91,31 @@ export function RevalueDialog({
 }
 
 /** Move money between two cash boxes or banks; different currencies make it an exchange. */
-export function TransferDialog({ accounts, onClose }: { accounts: readonly MoneyAccount[]; onClose: () => void }) {
+export function TransferDialog({
+  accounts,
+  replaces,
+  onClose,
+}: {
+  accounts: readonly MoneyAccount[];
+  /** The saved transfer being corrected; it is reversed only when this one is saved. */
+  replaces?: PaymentDoc;
+  onClose: () => void;
+}) {
   const t = useT();
   const errorText = useErrorText();
   const save = useCoreMutation("core.transfer.save");
   const errors = useFieldErrors(save.error);
   const fmt = useFormat();
   const ids = accounts.map((a) => a.id);
-  const [from, setFrom] = useState(lastOr("transfer.from", ids, accounts[0]?.id ?? ""));
-  const [to, setTo] = useState(lastOr("transfer.to", ids, accounts[1]?.id ?? ""));
-  const [received, setReceived] = useState("");
+  const typed = (m?: Money) => (m ? minorToDecimal(m.minor, m.unit) : "");
+  const [from, setFrom] = useState(replaces?.account_id ?? lastOr("transfer.from", ids, accounts[0]?.id ?? ""));
+  const [to, setTo] = useState(replaces?.to_account_id ?? lastOr("transfer.to", ids, accounts[1]?.id ?? ""));
+  const [received, setReceived] = useState(typed(replaces?.received));
   const [receivedProblem, setReceivedProblem] = useState<MessageKey | null>(null);
-  const [amount, setAmount] = useState("");
+  const [amount, setAmount] = useState(typed(replaces?.amount));
   const [fee, setFee] = useState("");
-  const [date, setDate] = useState<string>(workingDate());
-  const [memo, setMemo] = useState("");
+  const [date, setDate] = useState<string>(replaces?.date ?? workingDate());
+  const [memo, setMemo] = useState(replaces?.memo ?? "");
   const [problem, setProblem] = useState<MessageKey | null>(null);
   const [fx, setFx] = useState<FxState>(NO_FX);
   const { typedBase, mayFill, changeFx } = useTypedBase(fx, setFx);
@@ -153,6 +165,7 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
         fee_minor: feeMinor && BigInt(feeMinor) > 0n ? feeMinor : undefined,
         date: isoDate(date || todayIso()),
         memo,
+        ...(replaces ? { replaces: replaces.id } : {}),
       },
       {
         onSuccess: () => {
@@ -168,7 +181,7 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
     <FormDialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title={t("core.money.transfer")}
+      title={replaces ? t("core.money.correct_title", { number: replaces.number }) : t("core.money.transfer")}
       submitLabel={t("core.common.save")}
       pending={save.isPending}
       onSubmit={submit}
@@ -311,6 +324,11 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
   const [hide, setHide] = useState(account?.hide_in_vouchers === true);
   const [active, setActive] = useState(account?.active !== false);
   const [managing, setManaging] = useState(false);
+  const shop = useShop();
+  const [description, setDescription] = useState(account?.description ?? "");
+  const [openingFx, setOpeningFx] = useState<FxState>(NO_FX);
+  // a new account saved once stays saved when its opening balance fails and Save is pressed again
+  const [created, setCreated] = useState<string | null>(null);
   const shown = (currencies.data ?? []).filter((c) => c.active);
   const unitValue = unit || (shown.find((c) => c.base)?.id ?? "");
   const code = shown.find((c) => c.id === unitValue)?.code ?? baseUnit();
@@ -327,32 +345,47 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
       ? "gold.pmoney.acct.title"
       : "gold.pmoney.cash.title";
 
+  // the shop opens cash boxes and foreign accounts with a balance too
+  const openable = !account && (shop || (isBank && !foreign));
+
   const submit = () => {
-    const bad = !account && isBank && opening.trim() && !foreign ? amountError(opening, code, true) : null;
+    const wanted = openable && !!opening.trim();
+    const bad = wanted
+      ? (amountError(opening, code, true) ?? (foreign && !openingFx.rate ? "core.error.money.rate_missing" : null))
+      : null;
     setOpeningProblem(bad);
     if (bad) return;
-    const minor = !account && isBank && !foreign && opening.trim() ? toMinor(opening, code) : null;
+    const minor = wanted ? toMinor(opening, code) : null;
+    const worth = minor && foreign ? baseEquivalent(BigInt(minor), code, openingFx.rate, baseUnit()) : null;
     save.mutate(
       {
-        id: account?.id,
+        id: account?.id ?? created ?? undefined,
         name,
         kind,
         account_no: number,
         branch,
         active,
-        unit_id: account ? undefined : unitValue || undefined,
+        unit_id: account || created ? undefined : unitValue || undefined,
+        ...(shop ? { description: description.trim() } : {}),
         ...(isBank ? { bank, open_date: openDate ? isoDate(openDate) : "", hide_in_vouchers: hide } : {}),
       },
       {
         onSuccess: (done) => {
           if (minor === null || BigInt(minor) === 0n) return onClose();
+          setCreated(done.id);
           // the opening balance is a real ledger entry (opening document), never a number written onto the account
           post.mutate(
             {
               date: isoDate(openDate || todayIso()),
               memo: t("gold.pmoney.acct.opening_memo", { name }),
               kind: "opening",
-              lines: [{ account_id: done.id, amount_minor: minor }],
+              lines: [
+                {
+                  account_id: done.id,
+                  amount_minor: minor,
+                  ...(worth === null ? {} : { base_minor: String(worth) as typeof minor }),
+                },
+              ],
             },
             { onSuccess: onClose },
           );
@@ -460,10 +493,17 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
                 options={shown.map((c) => ({ value: c.id, label: fmt.currency(c.code) }))}
               />
             )}
-            {!account && isBank ? (
-              foreign ? (
-                <p className="text-caption text-muted-foreground">{t("gold.pmoney.acct.opening_foreign")}</p>
-              ) : (
+            {shop ? (
+              <TextField
+                label={t("core.money.account_description")}
+                value={description}
+                onChange={setDescription}
+                example={t("core.money.account_description_example")}
+                testId="cash-account-description"
+              />
+            ) : null}
+            {openable ? (
+              <>
                 <TextField
                   label={t("gold.pmoney.acct.opening")}
                   value={opening}
@@ -474,7 +514,18 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
                   error={openingProblem ? t(openingProblem) : undefined}
                   testId="cash-account-opening"
                 />
-              )
+                {foreign && opening.trim() ? (
+                  <FxRateBlock
+                    unit={code}
+                    date={isoDate(openDate || todayIso())}
+                    amount={opening}
+                    value={openingFx}
+                    onChange={setOpeningFx}
+                  />
+                ) : null}
+              </>
+            ) : !account && isBank && foreign ? (
+              <p className="text-caption text-muted-foreground">{t("gold.pmoney.acct.opening_foreign")}</p>
             ) : null}
           </FormGroup>
           {account || isBank ? (
