@@ -1,5 +1,5 @@
 //! The address of a customer page: the workspace (22 characters) and a secret (32 characters,
-//! 192 random bits). Only the secret's hash is stored, so a copy of the database opens nothing.
+//! 186 random bits). Only the secret's hash is stored, so a copy of the database opens nothing.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD as B64;
@@ -10,7 +10,7 @@ use uuid::Uuid;
 pub fn secret() -> String {
     let mut bytes = [0u8; 24];
     bytes[..16].copy_from_slice(Uuid::new_v4().as_bytes());
-    // bytes 6 and 8 of a v4 uuid are partly fixed: take the second one around them
+    // bytes 6 and 8 of a v4 uuid are partly fixed: the last 8 bytes skip them in the second one
     let more = Uuid::new_v4();
     let more = more.as_bytes();
     bytes[16..22].copy_from_slice(&more[..6]);
