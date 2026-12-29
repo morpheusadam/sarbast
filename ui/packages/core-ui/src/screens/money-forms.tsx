@@ -337,13 +337,17 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
   const bankNames = [
     ...new Set([...(banks.data ?? []).filter((b) => b.active).map((b) => b.name), ...(bank ? [bank] : [])]),
   ];
-  const titleKey = account
-    ? isBank
-      ? "gold.pmoney.acct.edit_title"
-      : "core.money.account_edit"
-    : isBank
-      ? "gold.pmoney.acct.title"
-      : "gold.pmoney.cash.title";
+  const titleKey = shop
+    ? account
+      ? "core.money.account_edit"
+      : "core.money.account_new"
+    : account
+      ? isBank
+        ? "gold.pmoney.acct.edit_title"
+        : "core.money.account_edit"
+      : isBank
+        ? "gold.pmoney.acct.title"
+        : "gold.pmoney.cash.title";
 
   // the shop opens cash boxes and foreign accounts with a balance too
   const openable = !account && (shop || (isBank && !foreign));
@@ -401,9 +405,15 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
         onOpenChange={(open) => !open && onClose()}
         title={t(titleKey)}
         submitLabel={t(
-          account ? "gold.pmoney.apply_changes" : isBank ? "gold.pmoney.save_f6" : "gold.pmoney.save_f6_set",
+          shop
+            ? "core.common.save"
+            : account
+              ? "gold.pmoney.apply_changes"
+              : isBank
+                ? "gold.pmoney.save_f6"
+                : "gold.pmoney.save_f6_set",
         )}
-        cancelLabel={t("gold.pmoney.exit_esc")}
+        cancelLabel={t(shop ? "core.common.cancel" : "gold.pmoney.exit_esc")}
         pending={save.isPending || post.isPending}
         onSubmit={submit}
         testId="cash-account-form"
@@ -411,11 +421,13 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
         <DialogKeys keys={{ F6: submit }}>
           <FormGroup
             title={t(
-              account
-                ? "gold.pmoney.acct.edit_group"
-                : isBank
-                  ? "gold.pmoney.acct.new_group"
-                  : "gold.pmoney.cash.add_group",
+              shop
+                ? "core.shop.account.details"
+                : account
+                  ? "gold.pmoney.acct.edit_group"
+                  : isBank
+                    ? "gold.pmoney.acct.new_group"
+                    : "gold.pmoney.cash.add_group",
             )}
           >
             <TextField
@@ -505,7 +517,7 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
             {openable ? (
               <>
                 <TextField
-                  label={t("gold.pmoney.acct.opening")}
+                  label={t(shop ? "core.shop.opening.amount" : "gold.pmoney.acct.opening")}
                   value={opening}
                   onChange={setOpening}
                   inputMode="decimal"
@@ -529,7 +541,7 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
             ) : null}
           </FormGroup>
           {account || isBank ? (
-            <FormGroup title={t("gold.pmoney.report_mgmt")}>
+            <FormGroup title={t(shop ? "core.shop.account.more" : "gold.pmoney.report_mgmt")}>
               {isBank ? (
                 <label className="flex min-h-touch items-center gap-2">
                   <Checkbox

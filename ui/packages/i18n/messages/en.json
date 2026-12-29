@@ -6790,5 +6790,19 @@
   "core.error.import.too_big": "This file unpacks to far more than a shop holds, so it was not read. Make a new export in Zhmeryar.",
   "core.error.invoice.edit.rate_paid": "Money was already taken on this invoice, so its rate cannot change. Undo the payment first.",
   "core.error.invoice.return.currency": "A return is in the currency of its invoice.",
-  "core.shop.club_kept": "Paid with club points"
+  "core.shop.club_kept": "Paid with club points",
+  "core.shop.opening.title": "Money at the start",
+  "core.shop.opening.hint": "Write how much money is in each drawer and bank account on your first day.",
+  "core.shop.opening.now": "In it now: {amount}",
+  "core.shop.opening.amount": "Money you had in it",
+  "core.shop.opening.saved": "Saved",
+  "core.shop.opening.memo": "Money at the start: {name}",
+  "core.shop.opening.also": "The rest of what you had at the start",
+  "core.shop.opening.goods": "Goods on the shelves",
+  "core.shop.opening.people": "Who owed whom",
+  "core.shop.opening.cheques": "Cheques",
+  "core.shop.account.details": "Details",
+  "core.shop.account.more": "More",
+  "core.shop.count.post": "Record the differences",
+  "core.shop.count.hint": "Count what is on the shelf; the stock is corrected by what is missing or extra."
 }

@@ -6790,5 +6790,19 @@
   "core.error.import.too_big": "Une fois décompressé, ce fichier est bien trop gros pour une boutique ; il n’a pas été lu. Refaites un export dans Zhmeryar.",
   "core.error.invoice.edit.rate_paid": "De l'argent a déjà été encaissé, le taux ne peut pas changer. Annulez d'abord le paiement.",
   "core.error.invoice.return.currency": "Un retour se fait dans la devise de sa facture.",
-  "core.shop.club_kept": "Payé avec des points fidélité"
+  "core.shop.club_kept": "Payé avec des points fidélité",
+  "core.shop.opening.title": "L'argent au départ",
+  "core.shop.opening.hint": "Indiquez l'argent présent dans chaque caisse et compte bancaire le premier jour.",
+  "core.shop.opening.now": "Contient : {amount}",
+  "core.shop.opening.amount": "Argent qu'il contenait",
+  "core.shop.opening.saved": "Enregistré",
+  "core.shop.opening.memo": "Argent au départ : {name}",
+  "core.shop.opening.also": "Le reste de ce que vous aviez au départ",
+  "core.shop.opening.goods": "Marchandises en rayon",
+  "core.shop.opening.people": "Créances et dettes",
+  "core.shop.opening.cheques": "Chèques",
+  "core.shop.account.details": "Détails",
+  "core.shop.account.more": "Plus",
+  "core.shop.count.post": "Enregistrer les écarts",
+  "core.shop.count.hint": "Comptez ce qui est en rayon ; le stock est corrigé des manques et des surplus."
 }

@@ -6790,5 +6790,19 @@
   "core.error.import.too_big": "حجم الملف بعد فكّه أكبر بكثير من بيانات متجر، لذا لم يُقرأ. أنشئ تصديرًا جديدًا في جميريار.",
   "core.error.invoice.edit.rate_paid": "قُبض مبلغ على هذه الفاتورة فلا يتغير سعر صرفها. ألغِ الدفعة أولاً.",
   "core.error.invoice.return.currency": "يكون المرتجع بعملة فاتورته نفسها.",
-  "core.shop.club_kept": "مدفوع بنقاط النادي"
+  "core.shop.club_kept": "مدفوع بنقاط النادي",
+  "core.shop.opening.title": "المال في البداية",
+  "core.shop.opening.hint": "اكتب كم من المال في كل صندوق وحساب مصرفي في يومك الأول.",
+  "core.shop.opening.now": "فيه الآن: {amount}",
+  "core.shop.opening.amount": "المال الذي كان فيه",
+  "core.shop.opening.saved": "تم الحفظ",
+  "core.shop.opening.memo": "مال البداية: {name}",
+  "core.shop.opening.also": "باقي ما كان لديك في البداية",
+  "core.shop.opening.goods": "البضاعة في المحل",
+  "core.shop.opening.people": "الديون لك وعليك",
+  "core.shop.opening.cheques": "الشيكات",
+  "core.shop.account.details": "التفاصيل",
+  "core.shop.account.more": "المزيد",
+  "core.shop.count.post": "تسجيل الفروقات",
+  "core.shop.count.hint": "عُدّ ما على الرف؛ يُصحَّح المخزون بالنقص أو الزيادة."
 }
