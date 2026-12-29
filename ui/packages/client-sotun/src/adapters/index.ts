@@ -10,4 +10,14 @@ import { adapters as setup } from "./setup";
 import { adapters as stock } from "./stock";
 import { adapters as trade } from "./trade";
 
-export const adapters: AdapterMap = { ...party, ...ledger, ...setup, ...stock, ...trade, ...money, ...gold, ...portal, ...access };
+export const adapters: AdapterMap = {
+  ...party,
+  ...ledger,
+  ...setup,
+  ...stock,
+  ...trade,
+  ...money,
+  ...gold,
+  ...portal,
+  ...access,
+};

@@ -163,7 +163,10 @@ type BookId = "core.ledger.page" | `core.journal.draft_${"list" | "save" | "post
 /** `core.sms.*` panel settings and the backup history live in `sms-mock.ts`, registered beside these. */
 type SmsId = Exclude<keyof ReturnType<typeof smsHandlers>, "core.sms.set_status">;
 export type CoreHandlers = {
-  [K in Exclude<keyof CoreCapabilityTable, "core.invoice.page" | "core.dashboard.shop" | BookId | MoneyMockIds | SmsId | AccessIds>]: (input: In<K>) => Out<K>;
+  [K in Exclude<
+    keyof CoreCapabilityTable,
+    "core.invoice.page" | "core.dashboard.shop" | BookId | MoneyMockIds | SmsId | AccessIds
+  >]: (input: In<K>) => Out<K>;
 };
 
 export class MockFailure extends Error {
@@ -1135,6 +1138,7 @@ function ledger(store: Store, accountId: string): LedgerLine[] {
 /** As the server does: a buy price in another currency is kept in the books' own, with what was typed. */
 function costInBase(store: Store, input: In<"core.item.create">): Pick<Item, "cost" | "buy"> {
   const unit = input.cost_unit;
+  if (unit && editionOf(store) !== "inventory") return { cost: { unit, minor: input.cost_minor }, buy: null };
   if (!unit || unit === baseCode() || BigInt(input.cost_minor) === 0n)
     return { cost: iqd(BigInt(input.cost_minor)), buy: null };
   const rate = input.cost_rate || store.settings.rates.find((r) => r.code === unit)?.rate || "";
