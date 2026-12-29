@@ -72,9 +72,9 @@ function Box({ box }: { box: CashBoxDay }) {
   return (
     <section className="flex flex-col gap-3 rounded-xl border bg-card p-4" data-testid="cash-box">
       <h2 className="text-h3 font-bold">{box.name}</h2>
-      <dl className="grid grid-cols-3 gap-2">
+      <dl className="flex flex-col gap-1 md:grid md:grid-cols-3 md:gap-2">
         {lines.map((k) => (
-          <div key={k} className="min-w-0">
+          <div key={k} className="flex min-w-0 items-baseline justify-between gap-2 md:block">
             <dt className="text-caption text-muted-foreground">{t(`core.cash.${k}`)}</dt>
             <dd className="font-semibold break-words" data-testid={`cash-${k}`}>
               {money.full(box[k])}

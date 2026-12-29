@@ -791,11 +791,13 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                 </div>
               );
             })}
-            <DrCrFooter
-              debit={receipt ? entered : (toPay ?? entered)}
-              credit={receipt ? (toPay ?? entered) : entered}
-              unit={baseUnit()}
-            />
+            {shop ? null : (
+              <DrCrFooter
+                debit={receipt ? entered : (toPay ?? entered)}
+                credit={receipt ? (toPay ?? entered) : entered}
+                unit={baseUnit()}
+              />
+            )}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Button type="button" variant="ghost" size="sm" onClick={addRow}>
                 <Plus aria-hidden />

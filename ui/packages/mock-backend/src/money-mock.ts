@@ -30,6 +30,7 @@ type Details = Pick<ShopExpenseRow, "receipt_no" | "item_id" | "repeat" | "categ
 export function moneyHandlers(store: Store, core: Core, fail: Fail) {
   const details = new Map<string, Details>();
   const cheques = new Map<string, string>();
+  const counts = new Map<string, { date: ReturnType<typeof today>; counted: bigint; difference: bigint }>();
   const money = (minor: bigint) => iqd(minor);
   const worth = (p: { base_minor?: string | null; amount: { minor: string } }) =>
     BigInt(p.base_minor ?? p.amount.minor);
@@ -210,7 +211,11 @@ export function moneyHandlers(store: Store, core: Core, fail: Fail) {
                 (p) => p.account_id === a.id && p.kind === kind && p.status === "posted" && p.date === today(store),
               )
               .reduce((s, p) => s + BigInt(p.amount.minor), 0n);
-          const [got, gave] = [moved("receipt"), moved("payment")];
+          // a counted difference is booked on the day too, as the server books it
+          const last = counts.get(a.id);
+          const off = last && last.date === today(store) ? last.difference : 0n;
+          const got = moved("receipt") + (off > 0n ? off : 0n);
+          const gave = moved("payment") + (off < 0n ? -off : 0n);
           const same = (minor: bigint) => ({ ...a.balance, minor: money(minor).minor });
           return {
             account_id: a.id,
@@ -220,20 +225,21 @@ export function moneyHandlers(store: Store, core: Core, fail: Fail) {
             received: same(got),
             paid: same(gave),
             expected: a.balance,
-            last: null,
+            last: last ? { date: last.date, counted: same(last.counted), difference: same(last.difference) } : null,
             denominations: [],
           };
         }),
     }),
     "core.cashcount.save": (input) => {
       const account = store.moneyAccounts.find((a) => a.id === input.account_id);
-      if (!account || account === store.moneyAccounts[0]) {
-        const done = core["core.cashcount.save"](input);
-        if (account) account.balance = { ...account.balance, minor: input.counted_minor };
-        return done;
+      const difference = account ? BigInt(input.counted_minor) - big(account.balance) : 0n;
+      const first = !account || account === store.moneyAccounts[0];
+      const done = first ? core["core.cashcount.save"](input) : { id: `cc-${account.id}`, number: "CC-1" };
+      if (account) {
+        account.balance = { ...account.balance, minor: input.counted_minor };
+        counts.set(account.id, { date: today(store), counted: BigInt(input.counted_minor), difference });
       }
-      account.balance = { ...account.balance, minor: input.counted_minor };
-      return { id: `cc-${account.id}`, number: "CC-1" };
+      return done;
     },
   } satisfies Handlers;
 }

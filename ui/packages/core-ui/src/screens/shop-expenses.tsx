@@ -1,4 +1,4 @@
-import { type ShopExpenseQuery, type ShopExpenseRow } from "@sarbast/client-core";
+import { type IsoDate, type ShopExpenseQuery, type ShopExpenseRow } from "@sarbast/client-core";
 import { dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
   Amount,
@@ -14,17 +14,30 @@ import {
 import { ChevronLeft, ChevronRight, Plus, Repeat, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AttachmentsPanel } from "../attachments/attachments-panel";
-import { iqdOf, useCoreMutation, useCoreQuery, useErrorText, useMoney, workingDate } from "../lib";
+import {
+  addDaysIso,
+  iqdOf,
+  periodStart,
+  useCoreMutation,
+  useCoreQuery,
+  useErrorText,
+  useMoney,
+  workingDate,
+} from "../lib";
 import { Facts, ReasonDialog, Screen, SelectField } from "../ui";
 import { ExpenseForm, type ExpenseSeed } from "./expense-form";
 
 const PAGE = 50;
 
-/** The first and last day of a `YYYY-MM` month. */
-function monthRange(month: string): { from: string; to: string } {
-  const [y = 0, m = 1] = month.split("-").map(Number);
-  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, "0")}` };
+const MONTHS = 36;
+
+/** The first days of the last `count` months of the reader's calendar, newest first. */
+function monthStarts(today: string, locale: string, count: number): string[] {
+  const starts = [periodStart(today, "month", locale)];
+  while (starts.length < count) {
+    starts.push(periodStart(addDaysIso(starts.at(-1) as string, -1), "month", locale));
+  }
+  return starts;
 }
 
 function ExpenseDetail({
@@ -106,7 +119,10 @@ export function ShopExpenses() {
   const fmt = useFormat();
   const money = useMoney();
   const errorText = useErrorText();
-  const thisMonth = workingDate().slice(0, 7);
+  const locale = useLocale();
+  const months = monthStarts(workingDate(), locale, MONTHS);
+  const thisMonth = months[0] as string;
+  // "" is all time
   const [month, setMonth] = useState<string>(thisMonth);
   const [category, setCategory] = useState("");
   const [text, setText] = useState("");
@@ -124,12 +140,21 @@ export function ShopExpenses() {
     return () => clearTimeout(timer);
   }, [text]);
 
-  const range = month ? monthRange(month) : null;
+  const at = months.indexOf(month);
+  const range = month
+    ? {
+        from: month,
+        to:
+          at > 0
+            ? addDaysIso(months[at - 1] as string, -1)
+            : addDaysIso(periodStart(addDaysIso(month, 32), "month", locale), -1),
+      }
+    : null;
   const list = useCoreQuery("core.expense.page", {
     ...(range ? { from: range.from as ShopExpenseQuery["from"], to: range.to as ShopExpenseQuery["to"] } : {}),
     ...(category ? { category_id: category } : {}),
     ...(search ? { search } : {}),
-    month_from: `${thisMonth}-01` as ShopExpenseQuery["month_from"],
+    month_from: thisMonth as ShopExpenseQuery["month_from"],
     limit: PAGE,
     offset: page * PAGE,
   });
@@ -179,19 +204,19 @@ export function ShopExpenses() {
             data-testid="expense-search"
           />
         </label>
-        <label className="flex flex-col gap-1 text-caption text-muted-foreground">
-          {t("core.expense.shop.month")}
-          <Input
-            type="month"
-            className="h-11"
-            value={month}
-            onChange={(e) => {
-              setMonth(e.target.value);
-              setPage(0);
-            }}
-            data-testid="expense-month"
-          />
-        </label>
+        <SelectField
+          label={t("core.expense.shop.month")}
+          value={month}
+          onChange={(v) => {
+            setMonth(v);
+            setPage(0);
+          }}
+          options={[
+            ...months.map((m) => ({ value: m, label: fmt.month(m as IsoDate) })),
+            { value: "", label: t("core.money.any") },
+          ]}
+          testId="expense-month"
+        />
         <SelectField
           label={t("core.expense.shop.category")}
           value={category}
