@@ -86,7 +86,7 @@ export function AboutButton() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
+      <Button variant="outline" onClick={() => setOpen(true)} data-testid="about-open">
         <Info aria-hidden />
         {t("shell.about.open")}
       </Button>

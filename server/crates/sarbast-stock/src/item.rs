@@ -632,7 +632,7 @@ async fn update_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
     };
     crate::prices::record(ctx, Some(&current), &r, "").await?;
     let r = match text(&input, "buy_price_minor") {
-        Some(buy) if !tracked(&r) && crate::query::sees_cost(ctx) => {
+        Some(buy) if !tracked(&r) && crate::query::sees_cost(ctx).await? => {
             let buy = buy
                 .parse::<i128>()
                 .ok()
