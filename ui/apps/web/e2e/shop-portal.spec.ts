@@ -15,8 +15,7 @@ test("what customers sent is answered from the customer page", async ({ page }) 
   const dialog = page.getByTestId("portal-accept-dialog");
   await dialog.getByRole("button", { name: "تأیید" }).click();
   await expect(page.getByTestId("portal-claim")).toHaveCount(1);
-  await page.getByTestId("portal-apply-to").click();
-  await page.getByRole("option", { name: "علی‌الحساب" }).click();
+  await page.getByTestId("portal-apply-to").selectOption("account");
   await dialog.getByRole("button", { name: "تأیید" }).click();
   await expect(page.getByTestId("portal-claim")).toHaveCount(0);
 
