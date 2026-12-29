@@ -222,6 +222,7 @@ impl<'a> Run<'a> {
 
     /// Book everything and compare; must run inside a unit of work. Returns the report.
     pub async fn book(mut self) -> Result<Value> {
+        self.plan_each_statement().await?;
         let company = self.relax_company().await?;
         for (k, what) in self.shop.left_behind() {
             self.note(k, what);
@@ -819,6 +820,19 @@ impl<'a> Run<'a> {
             .await?;
         tx.commit().await?;
         Ok(rows.into_iter().collect())
+    }
+
+    /// Nothing written here is analyzed before the whole run commits, so a plan the database
+    /// cached while a table was still empty (read all of it) would be reused for every later row:
+    /// each posting then takes longer than the one before.
+    async fn plan_each_statement(&self) -> Result<()> {
+        let mut tx = sarbast_posting::sql::read_tx(self.ctx).await?;
+        // `local`: ends with the run's transaction
+        sqlx::query("set local plan_cache_mode = force_custom_plan")
+            .execute(tx.conn())
+            .await?;
+        tx.commit().await?;
+        Ok(())
     }
 
     /// Goods in or out by hand, with the entry that explains their value.
