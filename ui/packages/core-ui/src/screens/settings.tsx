@@ -120,7 +120,7 @@ import {
   SheetPrefsSection,
 } from "./settings-prefs";
 import { EssentialsSection } from "./settings-essentials";
-import { ESSENTIALS_SECTION, SETTINGS_GROUPS, coreSearchRows } from "./settings-registry";
+import { ESSENTIALS_SECTION, SETTINGS_GROUPS, coreSearchRows, SHOP_HIDDEN } from "./settings-registry";
 import { CORE_SECTION_IDS, resolveSection } from "./settings-routes";
 import { Panel, Screen, SelectField, TextField } from "../ui";
 import { PAPERS } from "./print";
@@ -132,7 +132,7 @@ import { AccountSection, InviteUser, ResetPassword, TotpSection, UserAccess } fr
 import { type PickedBackup, RestoreDialog } from "./restore-dialog";
 import { WallpaperPanel } from "./settings-wallpaper";
 import { ZhmeryarImportCard } from "./zhmeryar-import";
-import { useShop } from "../shop";
+import { useShop, useExample } from "../shop";
 import { SalesSection } from "./settings-sales";
 import { DocDescriptions } from "./settings-doc-descriptions";
 
@@ -352,6 +352,7 @@ function isMonthDay(s: string): boolean {
 }
 
 function CompanySection({ settings }: { settings: Settings }) {
+  const example = useExample();
   const t = useT();
   const shop = useShop();
   const [v, setV] = useState<Company>(settings.company);
@@ -384,13 +385,13 @@ function CompanySection({ settings }: { settings: Settings }) {
           required
           error={nameError}
           testId="company-name"
-          example={t("core.example.company")}
+          example={example("company")}
         />
         <TextField
           label={t("core.settings.company.legal_name")}
           value={v.legal_name}
           onChange={set("legal_name")}
-          example={t("core.example.company")}
+          example={example("company")}
         />
         <TextField
           label={t("core.contact.tax_id")}
@@ -416,7 +417,7 @@ function CompanySection({ settings }: { settings: Settings }) {
           label={t("core.contact.address")}
           value={v.address}
           onChange={set("address")}
-          example={t("core.example.address")}
+          example={example("address")}
         />
       </div>
       {shop ? <ShopCompanyFields value={v} onChange={(patch) => setV((s) => ({ ...s, ...patch }))} /> : null}
@@ -428,6 +429,7 @@ function CompanySection({ settings }: { settings: Settings }) {
             onChange={set("fiscal_year_start")}
             dir="ltr"
             error={fiscalBad ? t("core.settings.company.fiscal_year_bad") : null}
+            hint={shop ? t("core.years.start_hint") : undefined}
             testId="company-fiscal-year-start"
             example="01-01"
           />
@@ -536,7 +538,8 @@ function CompanySection({ settings }: { settings: Settings }) {
 
 function CountrySection({ settings }: { settings: Settings }) {
   // Toman as a currency of its own belongs to the shop edition; the gold list stays as it was.
-  const toman = useShop() ? ["IRT"] : [];
+  const shop = useShop();
+  const toman = shop ? ["IRT"] : [];
   const t = useT();
   const [v, setV] = useState<CountryProfile>(settings.profile);
   const save = useSave();
@@ -555,7 +558,9 @@ function CountrySection({ settings }: { settings: Settings }) {
   const custom = (patch: Partial<CountryProfile>) => setV((s) => ({ ...s, ...patch, preset: "custom" }));
   return (
     <Panel title={t("core.settings.section.country")}>
-      <p className="text-small text-muted-foreground">{t("core.settings.country.hint")}</p>
+      <p className="text-small text-muted-foreground">
+        {t(shop ? "core.shop.country_hint" : "core.settings.country.hint")}
+      </p>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <SelectField
           label={t("core.settings.country.preset")}
@@ -605,23 +610,27 @@ function CountrySection({ settings }: { settings: Settings }) {
             label: t(`core.settings.country.calendar_${c}`),
           }))}
         />
-        <SelectField
-          label={t("core.settings.country.weight_unit")}
-          value={v.weight_unit}
-          onChange={(c) => custom({ weight_unit: c as CountryProfile["weight_unit"] })}
-          options={(["gram", "mithqal"] as const).map((c) => ({
-            value: c,
-            label: t(`core.settings.country.weight_${c}`),
-          }))}
-        />
-        <TextField
-          label={t("core.settings.country.mithqal_grams")}
-          value={v.mithqal_grams}
-          onChange={(x) => custom({ mithqal_grams: x as CountryProfile["mithqal_grams"] })}
-          inputMode="decimal"
-          dir="ltr"
-          error={mithqalBad ? t("core.validation.number") : null}
-        />
+        {shop ? null : (
+          <>
+            <SelectField
+              label={t("core.settings.country.weight_unit")}
+              value={v.weight_unit}
+              onChange={(c) => custom({ weight_unit: c as CountryProfile["weight_unit"] })}
+              options={(["gram", "mithqal"] as const).map((c) => ({
+                value: c,
+                label: t(`core.settings.country.weight_${c}`),
+              }))}
+            />
+            <TextField
+              label={t("core.settings.country.mithqal_grams")}
+              value={v.mithqal_grams}
+              onChange={(x) => custom({ mithqal_grams: x as CountryProfile["mithqal_grams"] })}
+              inputMode="decimal"
+              dir="ltr"
+              error={mithqalBad ? t("core.validation.number") : null}
+            />
+          </>
+        )}
         <TextField
           label={t("core.settings.country.rounding")}
           hint={t("core.settings.country.rounding_hint")}
@@ -1980,7 +1989,7 @@ export function SettingsScreen() {
   const section =
     resolveSection(rawSection, (id) => CORE_SECTION_IDS.includes(id) || modulePages.some((p) => p.id === id)) ??
     rawSection;
-  const coreRows = coreSearchRows();
+  const coreRows = coreSearchRows(shop);
   const allEntries: Entry[] = [
     {
       id: ESSENTIALS_SECTION,
@@ -1996,14 +2005,19 @@ export function SettingsScreen() {
         .filter((id) => id !== "sms" || shop)
         .map((id) => ({
           id,
-          label: id === "print" && shop ? t("core.papers.title") : t(`core.settings.section.${id as CoreSection}`),
+          label:
+            shop && id === "print"
+              ? t("core.papers.title")
+              : shop && id === "setupprefs"
+                ? t("core.shop.setup_section")
+                : t(`core.settings.section.${id as CoreSection}`),
           icon: CORE_SECTIONS.find((c) => c.id === id)?.icon ?? Puzzle,
           group: t(`core.settings.group.${g.id}`),
           advanced: g.id === "advanced",
           fields: [
-            ...(SEARCH_KEYS[id as CoreSection] ?? []).map((k) => ({
-              text: dt(k),
-            })),
+            ...(SEARCH_KEYS[id as CoreSection] ?? [])
+              .filter((k) => !shop || !SHOP_HIDDEN.has(k))
+              .map((k) => ({ text: dt(k) })),
             ...coreRows.filter((r) => r.section === id).map((r) => ({ text: dt(r.labelKey), anchor: r.anchor })),
           ],
         })),
@@ -2289,7 +2303,7 @@ export function SettingsScreen() {
               <ProfileSection />
               <AccountSection />
               <TotpSection />
-              <ApiKeys />
+              {shop ? <ApiKeys /> : null}
             </>
           ) : null}
           {section === "companies" ? <CompaniesSection /> : null}

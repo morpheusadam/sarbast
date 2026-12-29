@@ -1,12 +1,25 @@
 # Sarbast
 
-Accounting software for gold and jewelry shops, Persian-first (fa), with English (en) and Sorani Kurdish (ckb).
+Offline-first accounting for shops: Persian first, with Sorani Kurdish, English, Arabic, Turkish and French.
 
-This repository currently holds the **frontend only**: **UI v0.1**, the first complete web version of every screen, running in the browser on a mock backend (fixture data, no server). Two editions share one app: general accounting (edition 1) and the **Gold & jewelry** module, switched on or off in Settings > Modules. The backend (Rust kernel), the desktop app (Tauri) and the mobile apps come later.
+The first setup asks what the business is, and the program shows only that:
 
-> **Scope of this pass: web only.** No Tauri crate, Rust/Cargo workspace, installer, Android, iOS, macOS or Linux app jobs exist yet. The `Transport` abstraction and a `tauri` Vite mode (stub transport) are in place, so desktop and mobile can be added later without screen changes. Android UI is planned as the last task of the project.
+- **Sales & Inventory** for any shop: a home page with today's figures, sales, purchases, returns, quotations, instalments, receipts and payments, expenses, cheques, stock and warehouses, price lists and labels, customers and their own page, text messages, staff roles, reports and an assistant. It can take over a shop's books from an earlier program and compares the totals.
+- **Gold & jewelry**: counter sale by tag, trade-in, daily rates per karat, fixing, wholesale, workshops and the reports that go with them.
+
+Under both is one double-entry ledger that is only ever added to: a mistake is voided or corrected, never erased, and money is never a floating-point number.
+
+| Part | Where | Built with |
+|---|---|---|
+| Server and books | `server/` | Rust on [Sotun](https://github.com/morpheusadam/sotun), PostgreSQL 18 |
+| Screens | `ui/` | React 19, TypeScript, Vite |
+| Windows program (server, database and screens in one installer) | `desktop/` | Tauri 2 |
+
+What changed in each version is in [docs/STATUS.md](docs/STATUS.md). Android, iOS, macOS and Linux programs are not built yet.
 
 ## Quick start
+
+The screens alone, on made-up data. For the real server see [server/README.md](server/README.md).
 
 Prerequisites: **Node 26** (see `.nvmrc`) and **pnpm 12.25.1** (`npm install -g pnpm@12.25.1`; Node 26 no longer ships Corepack).
 
@@ -15,9 +28,9 @@ pnpm install   # also compiles the Paraglide message functions
 pnpm dev       # mock mode, no backend needed
 ```
 
-Then open <http://localhost:5173>. The app starts in Persian, right to left, with Persian digits. Use the sliders icon in the top bar to switch language (fa / en / ckb), theme (light / dark / high contrast), density and digits. `Ctrl K` opens the command palette, `F1` the help panel.
+Then open <http://localhost:5173>. The app starts in Persian, right to left, with Persian digits. Use the sliders icon in the top bar to switch language, theme (light / dark / high contrast), density and digits. `Ctrl K` opens the command palette, `F1` the help panel.
 
-## Screens (UI v0.1)
+## Screens
 
 All screens work on mock data and have loading, empty and error states; tables sort, filter and paginate; forms validate before they post. Money travels as decimal strings in minor units (IQD scale 0, USD scale 2) and is never added as floats.
 
@@ -65,8 +78,9 @@ Behind a proxy, set `HTTP_PROXY` / `HTTPS_PROXY` before `pnpm install` and `pnpm
 | Mode | Transport | Service worker | Used by |
 |---|---|---|---|
 | `mock` | `MockTransport` (in-memory fixtures, 150 ms latency, error injection) | no | `pnpm dev`, e2e, Storybook |
-| `web` | `HttpTransport` → `POST {VITE_API_BASE}/v1/cap/{id}` | yes (installable PWA) | future web deployment |
-| `tauri` | `TauriTransport` stub (returns `unavailable`) | no | placeholder for the desktop shell |
+| `web` | `HttpTransport` → `POST {VITE_API_BASE}/v1/cap/{id}` | yes (installable PWA) | a web deployment against an HTTP server |
+| `tauri` | `TauriTransport` stub (returns `unavailable`) | no | not used by the Windows program |
+| `sotun` | the Sotun client of `client-sotun` | no | the Windows program and the real-server tests |
 
 The transport is chosen in `ui/apps/web/src/composition.ts` with a dynamic import, so the mock backend is tree-shaken out of `web` and `tauri` builds (`pnpm check:bundle` proves it). A bare `vite build` without `--mode` fails on purpose. Build targets: Chrome 111, Safari 16.4, Firefox 128.
 
@@ -77,8 +91,10 @@ Old browsers get a plain message instead of a broken app: `/feature-check.js` is
 ```
 package.json, pnpm-workspace.yaml   pnpm workspace (root)
 scripts/                            i18n-check, check-bundle, check-names, check-css
-.github/workflows/ci.yml            web-only CI
-design/                             screenshots (m0-hello-*, v01/)
+.github/workflows/                  screens, server, real-server tests, audit, Windows installer
+server/                             the server: apps (models, rules), crates, its own README
+desktop/                            the Windows program (Tauri 2)
+design/                             screenshots
 ui/
   boundaries.json                   allowed imports between layers (read by ESLint)
   apps/web/                         the app: Vite config, composition root, e2e, Storybook
@@ -88,7 +104,8 @@ ui/
     sdk/           @sarbast/sdk           UiModule / NavItem / ModuleRoute types for modules
     i18n/          @sarbast/i18n          Paraglide catalogs, locale + digit stores, translate, formatters
     ui-kit/        @sarbast/ui-kit        tokens.css, fonts, Tailwind globals, shadcn components on Base UI
-    core-ui/       @sarbast/core-ui       edition-1 screens (desk, trade, money, inventory, accounting, reports, settings)
+    client-sotun/  @sarbast/client-sotun  the same contract against the real server
+    core-ui/       @sarbast/core-ui       shared and Sales & Inventory screens
     gold-ui/       @sarbast/gold-ui       gold module (counter, rates, tags, fixing, wholesale, display, widgets, reports)
     shell/         @sarbast/shell         app frame: providers, router, layout for four form factors, prefs
     mock-backend/  @sarbast/mock-backend  MockTransport and fixtures (never in production builds)
@@ -127,10 +144,10 @@ Policy: pin exact latest stables; a major released less than 14 days ago waits f
 
 Other deviations and decisions:
 
-- **Workspace root** is the repository root (not `ui/`), so one lockfile and one CI install serve the future Rust side too.
+- **Workspace root** is the repository root (not `ui/`), so one lockfile and one install serve everything.
 - `pnpm-workspace.yaml` lists a few exact patch releases in `minimumReleaseAgeExclude`: they are newer than pnpm's minimum release age and were checked by hand.
-- **Desktop, Android, iOS, macOS and Linux builds are deferred** (owner scope change, 2026-12-02). Frontend-Plan M0 criterion (1) is met for the web (installable PWA) only.
-- **Sorani (ckb)** has the full key set, but only the language names are translated; other strings are empty and fall back to English until a native review (planned for M5).
+- **Android, iOS, macOS and Linux programs are deferred.** Windows and the web (installable PWA) are built.
+- **Sorani, Arabic, Turkish and French** are fully translated but not yet read by native speakers.
 - **ckb dates** use the Gregorian calendar for now; fa uses the Persian (Jalali) calendar.
 - The **feature-check page** uses inline hex colors on purpose: the browsers it targets cannot parse `oklch()` from `tokens.css`.
 - The initial JS of the mock build is about 1.17 MB (351 kB gzip) with every v0.1 screen, **over** the CI-09 budget of 250 kB gzip; the budget is record-only until enforced. Route-level lazy loading of screens is the planned fix.

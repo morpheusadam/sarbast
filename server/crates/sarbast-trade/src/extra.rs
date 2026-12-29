@@ -72,6 +72,10 @@ impl Extra {
             ),
             None => None,
         };
+        if account.is_some() {
+            // the cost leaves a cash box or bank: the same right as paying from the money screen
+            sarbast_posting::shop_roles::require_money(ctx, "sb_money.payment.save").await?;
+        }
         let ledger = match account {
             Some(a) => Some(ledger_of(ctx, a).await?),
             None => None,
@@ -102,6 +106,15 @@ impl Extra {
         let typed = self.minor;
         self.minor = d.add_owed(ctx, typed).await?;
         self.doc_minor = Some(typed);
+        Ok(())
+    }
+
+    /// A stored extra cost the seller is owed, at the invoice's new rate.
+    pub(crate) async fn owe_again(&mut self, ctx: &Ctx, d: &mut Draft) -> Result<()> {
+        if let (None, Some(typed)) = (self.account, self.doc_minor) {
+            self.minor = typed;
+            self.owe(ctx, d).await?;
+        }
         Ok(())
     }
 

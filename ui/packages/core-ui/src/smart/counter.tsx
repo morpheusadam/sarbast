@@ -6,11 +6,12 @@ import { useNavigate } from "@tanstack/react-router";
 import { Minus, Plus, Printer, ShoppingBasket, Star, Trash2, X } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
-import { iqdOf, useCoreMutation, useCoreQuery, useErrorText, workingDate } from "../lib";
+import { iqdOf, useCoreMutation, useCoreQuery, useErrorText, useQuotedRates, workingDate } from "../lib";
 import { PartyField } from "../party-field";
 import { ScanBox, type ScanFound } from "../screens/scan-box";
+import { convertMinor } from "../shop-invoice-math";
 import { Panel, plainAmount, Screen, toMinor } from "../ui";
-import { type CartLine, cartTotal, type PayWay, split, step } from "./counter-math";
+import { type CartLine, cartTotal, type PayWay, split, step, typedQty } from "./counter-math";
 import { setIntake, useIntake } from "./intake";
 import { foldName } from "./sentence";
 
@@ -28,7 +29,9 @@ const STARS = "counter.favourites";
 const WAYS: readonly PayWay[] = ["cash", "card", "mixed", "credit"];
 const emptySale = (id: number): Sale => ({ id, lines: [], party: "", way: "cash", given: "" });
 
-const accountOf = (accounts: readonly MoneyAccount[], kind: "cash" | "bank") => accounts.find((a) => a.kind === kind);
+/** The counter takes home money only, so a box or bank in another currency is left alone. */
+const accountOf = (accounts: readonly MoneyAccount[], kind: "cash" | "bank", unit: string) =>
+  accounts.find((a) => a.kind === kind && a.balance.unit === unit);
 
 /** A list kept on this device (the preference store holds text only). */
 function kept<T>(name: string): T[] {
@@ -66,6 +69,7 @@ export function CounterScreen() {
   const [stars, setStars] = useState<string[]>(() => kept<string>(STARS));
   const [search, setSearch] = useState("");
   const [pick, setPick] = useState(0);
+  const [selling, setSelling] = useState<number | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const givenRef = useRef<HTMLInputElement>(null);
   const codesRef = useRef<((code: string) => void) | null>(null);
@@ -73,8 +77,11 @@ export function CounterScreen() {
   useEffect(() => setDevicePref(SALES, JSON.stringify(sales)), [sales]);
 
   const sale = sales.find((s) => s.id === at) ?? sales[0] ?? emptySale(1);
-  const change = (patch: Partial<Sale>) =>
+  // A sale on its way to the books takes no more changes.
+  const change = (patch: Partial<Sale>) => {
+    if (sale.id === selling) return;
     setSales((all) => all.map((s) => (s.id === sale.id ? { ...s, ...patch } : s)));
+  };
 
   const list = (items.data ?? []).filter((i) => i.active);
   const itemOf = (id: string) => list.find((i) => i.id === id);
@@ -85,8 +92,23 @@ export function CounterScreen() {
   const paid = split(total, sale.way, given === null ? null : BigInt(given));
   const money = (minor: bigint) => fmt.money(iqdOf(String(minor)));
 
+  const quoted = useQuotedRates(
+    list.map((i) => i.price.unit).filter((u) => u !== unit),
+    isoDate(workingDate()),
+  );
+  const rateOf = (code: string) => quoted.rows.find((r) => r.code === code)?.rate ?? "";
+  /** The item's price in home money at today's rate; null when there is no rate. */
+  const homePrice = (item: Item) => {
+    const minor = convertMinor(BigInt(item.price.minor), item.price.unit, unit, unit, rateOf);
+    return minor === null ? null : String(minor);
+  };
+
   const add = (item: Item, qty?: string, priceMinor?: string) => {
-    const price = priceMinor ?? item.price.minor;
+    const price = priceMinor ?? homePrice(item);
+    if (price === null) {
+      toast.add({ title: t("core.counter.no_rate", { name: item.name, unit: item.price.unit }), type: "error" });
+      return;
+    }
     const found = sale.lines.findIndex((l) => l.item === item.id && l.price === price);
     change({
       lines:
@@ -102,10 +124,10 @@ export function CounterScreen() {
   // A code scanned on another screen arrives here once the goods are loaded.
   const code = intake?.scan;
   useEffect(() => {
-    if (!code || !items.data || !codesRef.current) return;
+    if (!code || !items.data || quoted.pending || !codesRef.current) return;
     setIntake(null);
     codesRef.current(code);
-  }, [code, items.data]);
+  }, [code, items.data, quoted.pending]);
 
   const needle = foldName(search);
   const hits = needle
@@ -127,18 +149,22 @@ export function CounterScreen() {
     setAt(id);
     searchRef.current?.focus();
   };
+  // Works on the latest list: a sale saved a moment ago must not undo what was added elsewhere since.
+  // A closed current sale falls back to the first one.
   const closeSale = (id: number) => {
-    const rest = sales.filter((s) => s.id !== id);
-    const next = rest.length ? rest : [emptySale(1)];
-    setSales(next);
-    if (id === at) setAt(next[0]?.id ?? 1);
+    setSales((all) => {
+      const rest = all.filter((s) => s.id !== id);
+      return rest.length ? rest : [emptySale(1)];
+    });
     searchRef.current?.focus();
   };
 
-  const till = accountOf(accounts.data ?? [], "cash");
-  const bank = accountOf(accounts.data ?? [], "bank");
+  const till = accountOf(accounts.data ?? [], "cash", unit);
+  const bank = accountOf(accounts.data ?? [], "bank", unit);
+  const badQty = sale.lines.some((l) => typedQty(l.qty) === null);
   const ready =
     sale.lines.length > 0 &&
+    !badQty &&
     total > 0n &&
     (sale.way === "credit" || paid.owed === 0n ? true : !!sale.party) &&
     (sale.way !== "credit" || !!sale.party) &&
@@ -157,6 +183,7 @@ export function CounterScreen() {
         ? [{ account_id: bank?.id ?? "", amount_minor: intStr(String(paid.card)), method: "card" as const }]
         : []),
     ];
+    setSelling(sale.id);
     save.mutate(
       {
         kind: "sale",
@@ -169,7 +196,7 @@ export function CounterScreen() {
         ...(payments.length ? { payments } : {}),
         lines: sale.lines.map((l) => ({
           item_id: l.item,
-          qty: decStr(l.qty),
+          qty: decStr(typedQty(l.qty) ?? "0"),
           unit_price_minor: intStr(l.price || "0"),
           discount_minor: intStr("0"),
         })),
@@ -184,6 +211,7 @@ export function CounterScreen() {
           closeSale(sale.id);
           if (print) void navigate({ to: "/print/$id", params: { id: done.id } });
         },
+        onSettled: () => setSelling(null),
       },
     );
   };
@@ -252,6 +280,7 @@ export function CounterScreen() {
                   size="sm"
                   className="max-md:min-h-11"
                   aria-label={t("core.counter.close_sale", { n: fmt.number(String(n + 1)) })}
+                  disabled={s.id === selling}
                   onClick={() => closeSale(s.id)}
                 >
                   <X aria-hidden />
@@ -470,6 +499,11 @@ export function CounterScreen() {
               {save.error ? (
                 <p role="alert" className="text-small text-destructive">
                   {errorText(save.error)}
+                </p>
+              ) : null}
+              {badQty ? (
+                <p role="alert" className="text-small text-destructive">
+                  {t("core.error.invoice.line.qty_positive")}
                 </p>
               ) : null}
               <Button

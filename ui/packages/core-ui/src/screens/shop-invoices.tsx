@@ -28,23 +28,31 @@ import {
   useMoney,
   workingDate,
 } from "../lib";
-import { Screen, SelectField } from "../ui";
+import { DateBox, Screen, SelectField } from "../ui";
+import { useYearName, useYearRange } from "../years";
 
 type Kind = "sale" | "purchase";
 const base = { sale: "/sales", purchase: "/purchases" } as const;
 const PAGE = 50;
 const SUMS = ["total", "paid", "open"] as const;
-const VIEWS = ["all", "open", "overdue", "draft", "void"] as const;
+const VIEWS = ["all", "open", "partial", "paid", "overdue", "draft", "void"] as const;
 type View = (typeof VIEWS)[number];
 const viewQuery: Record<View, Partial<InvoicePageQuery>> = {
   all: {},
   open: { pay: "open" },
+  partial: { pay: "partial" },
+  paid: { pay: "paid" },
   overdue: { pay: "overdue" },
   draft: { status: "draft" },
   void: { status: "void" },
 };
-const PERIODS = ["any", "today", "7", "30", "365"] as const;
+/** Payment states a link may ask for on top of the views. */
+const PAY = ["paid", "partial", "unpaid"] as const;
+const PERIODS = ["year", "today", "7", "30", "365", "custom", "any"] as const;
 type Period = (typeof PERIODS)[number];
+/** Money still owed and unfinished drafts carry from one year into the next: these views show all years. */
+const ENDS = ["from", "to"] as const;
+const CARRIED: readonly View[] = ["open", "overdue", "draft"];
 
 /** Is any of it still unpaid after the day it was promised? */
 export const isOverdue = (r: InvoiceSummary) =>
@@ -57,9 +65,14 @@ export function ShopInvoiceList({ kind }: { kind: Kind }) {
   const money = useMoney();
   const navigate = useNavigate();
   const errorText = useErrorText();
-  const asked = useSearch({ strict: false }) as { from?: string; to?: string; view?: string };
+  const asked = useSearch({ strict: false }) as { from?: string; to?: string; view?: string; pay?: string };
+  const pay = PAY.find((p) => p === asked.pay);
   const [view, setView] = useState<View>(() => VIEWS.find((v) => v === asked.view) ?? "all");
-  const [period, setPeriod] = useState<Period>("any");
+  const year = useYearRange();
+  const yearName = useYearName();
+  const [pickedPeriod, setPeriod] = useState<Period>(() => (asked.from || asked.to ? "any" : "year"));
+  const [range, setRange] = useState({ from: "", to: "" });
+  const period: Period = pickedPeriod === "year" && (!year || CARRIED.includes(view)) ? "any" : pickedPeriod;
   const [returns, setReturns] = useState(false);
   const [text, setText] = useState("");
   const [search, setSearch] = useState("");
@@ -73,21 +86,31 @@ export function ShopInvoiceList({ kind }: { kind: Kind }) {
   }, [text]);
 
   const today = workingDate();
-  const from = period === "any" ? asked.from : period === "today" ? today : addDaysIso(today, 1 - Number(period));
+  const since = (days: string) => addDaysIso(today, 1 - Number(days));
+  const bounds: { from?: string; to?: string } =
+    period === "any"
+      ? asked
+      : period === "year"
+        ? (year as NonNullable<typeof year>)
+        : period === "custom"
+          ? range
+          : { from: period === "today" ? today : since(period) };
+  const { from, to } = bounds;
   const listKind: InvoiceKind = returns ? `${kind}_return` : kind;
   const list = useCoreQuery("core.invoice.page", {
     kind: listKind,
     ...viewQuery[view],
+    ...(pay && view === "all" ? { pay } : {}),
     ...(search ? { search } : {}),
     ...(from ? { from: from as InvoicePageQuery["from"] } : {}),
-    ...(period === "any" && asked.to ? { to: asked.to as InvoicePageQuery["to"] } : {}),
+    ...(to ? { to: to as InvoicePageQuery["to"] } : {}),
     limit: PAGE,
     offset: page * PAGE,
   });
   const data = list.data;
   const rows = data?.rows ?? [];
   const pages = Math.max(1, Math.ceil((data?.count ?? 0) / PAGE));
-  const narrowed = view !== "all" || !!search || !!from || returns;
+  const narrowed = view !== "all" || !!pay || !!search || !!from || !!to || returns;
   const pick = (change: () => void) => {
     change();
     setPage(0);
@@ -173,9 +196,31 @@ export function ShopInvoiceList({ kind }: { kind: Kind }) {
           label={t("core.shop.period")}
           value={period}
           onChange={(v) => pick(() => setPeriod(v as Period))}
-          options={PERIODS.map((p) => ({ value: p, label: t(`core.shop.period.${p}`) }))}
+          options={PERIODS.filter((p) => p !== "year" || (year && !CARRIED.includes(view))).map((p) => ({
+            value: p,
+            label:
+              p === "year"
+                ? t("core.years.option", { year: year ? yearName(year) : "" })
+                : p === "custom"
+                  ? t("core.money.period_custom")
+                  : p === "any"
+                    ? t("core.period.all_years")
+                    : t(`core.shop.period.${p}`),
+          }))}
           testId="invoice-period"
         />
+        {period === "custom"
+          ? ENDS.map((k) => (
+              <DateBox
+                key={k}
+                className="w-60"
+                aria-label={t(k === "from" ? "core.money.date_from" : "core.money.date_to")}
+                value={range[k]}
+                onChange={(v) => pick(() => setRange({ ...range, [k]: v }))}
+                data-testid={`invoice-${k}`}
+              />
+            ))
+          : null}
       </div>
       <div className="overflow-x-auto">
         <ToggleGroup
@@ -193,14 +238,21 @@ export function ShopInvoiceList({ kind }: { kind: Kind }) {
           ))}
         </ToggleGroup>
       </div>
-      {asked.from && period === "any" ? (
+      {(asked.from && period === "any") || pay ? (
         <Button
           variant="secondary"
           size="sm"
           className="self-start"
           onClick={() => navigate({ to: base[kind], search: {}, replace: true })}
         >
-          {t("core.common.since", { date: fmt.date(asked.from) })}
+          {pay ? t(`core.pay_status.${pay}`) : null}
+          {asked.from ? (
+            <span>
+              {asked.to
+                ? `${fmt.date(asked.from)} – ${fmt.date(asked.to)}`
+                : t("core.common.since", { date: fmt.date(asked.from) })}
+            </span>
+          ) : null}
           <X aria-hidden />
         </Button>
       ) : null}

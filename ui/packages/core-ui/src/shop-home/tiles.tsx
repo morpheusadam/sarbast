@@ -65,7 +65,7 @@ function Tile({ label, value, go, shown, rate, wide, spark, foreign, children, t
           {t("core.shophome.about_dollars", { amount: shown.full({ minor: cents as never, unit: "USD" }) })}
         </span>
       ) : null}
-      <span className="flex flex-col gap-0.5 text-small">{children}</span>
+      {children ? <span className="flex flex-col gap-0.5 text-small">{children}</span> : null}
       {spark ? (
         <span className="mt-auto pt-1">
           <Spark values={spark} />
@@ -89,6 +89,14 @@ export function HeadTiles({
   const rate = data.usd_rate?.rate ?? null;
   const search = { period: "custom", from: range.from, to: range.to };
   const { sales, received, cash, profit } = data;
+  const owed = (
+    [
+      ["tile-receivable", "core.shophome.receivable", "/reports/aged_receivables", data.receivable],
+      ["tile-payable", "core.shophome.payable", "/reports/aged_payables", data.payable],
+    ] as const
+  ).flatMap(([testId, label, to, total]) =>
+    total && (total.amount.minor !== "0" || total.foreign.length > 0) ? [{ testId, label, to, total }] : [],
+  );
   return (
     <div className="grid grid-cols-2 gap-2 md:gap-3 xl:grid-cols-4" data-testid="shop-tiles">
       {sales ? (
@@ -114,7 +122,7 @@ export function HeadTiles({
           testId="tile-received"
           label={t("core.shophome.received")}
           value={received.amount}
-          go={{ to: "/money" }}
+          go={{ to: "/money", search: { from: range.from, to: range.to, kind: "receipt" } }}
           shown={shown}
           rate={rate}
           spark={received.spark}
@@ -162,6 +170,18 @@ export function HeadTiles({
           {profit.missing_cost ? <span className="text-warning">{t("core.shophome.incomplete")}</span> : null}
         </Tile>
       ) : null}
+      {owed.map((o) => (
+        <Tile
+          key={o.testId}
+          testId={o.testId}
+          label={t(o.label)}
+          value={o.total.amount}
+          go={{ to: o.to }}
+          shown={shown}
+          rate={rate}
+          foreign={o.total.foreign}
+        />
+      ))}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { capQuery, setLocked, staffRole, useCoreClient, useTransport } from "@sarbast/client-core";
+import { capQuery, setLocked, staffReach, staffRole, useCoreClient, useTransport } from "@sarbast/client-core";
 import { type MessageKey, useFormat, useT } from "@sarbast/i18n";
 import { type MenuOverlay, type NavItem, useModules } from "@sarbast/sdk";
 import {
@@ -28,7 +28,13 @@ import { SHORTCUTS, useOverlay } from "./overlays";
 
 /** Open inbox items, shown as a badge on the Inbox destination. */
 export function useInboxCount(): number {
-  const inbox = useQuery(capQuery(useCoreClient(), "core.inbox.list", {}));
+  const client = useCoreClient();
+  // a seller or a storekeeper has no inbox: ask who is signed in before asking for it
+  const roles = useQuery(capQuery(client, "core.session.me", {}));
+  const inbox = useQuery({
+    ...capQuery(client, "core.inbox.list", {}),
+    enabled: !roles.isPending && !staffReach(roles.data?.roles ?? []),
+  });
   return inbox.data?.filter((i) => i.status === "open").length ?? 0;
 }
 
@@ -298,6 +304,7 @@ function GroupedSections({ expanded, onNavigate }: { expanded: boolean; onNaviga
 
 export function BrandBlock({ expanded }: { expanded: boolean }) {
   const t = useT();
+  const shop = useModules().profile?.id === "inventory";
   const hello = useQuery(capQuery(useCoreClient(), "core.system.hello", {}));
   return (
     <Link
@@ -314,7 +321,7 @@ export function BrandBlock({ expanded }: { expanded: boolean }) {
         <span className="flex min-w-0 flex-col leading-tight">
           <span className="text-body font-bold text-foreground">{t("shell.app.name")}</span>
           <span className="truncate text-caption text-muted-foreground">
-            {hello.data?.company_name ?? t("shell.app.tagline")}
+            {hello.data?.company_name ?? t(shop ? "core.shop.tagline" : "shell.app.tagline")}
           </span>
         </span>
       ) : null}
@@ -336,9 +343,16 @@ export function UserMenu({ expanded }: { expanded: boolean }) {
   const t = useT();
   const navigate = useNavigate();
   const show = useOverlay((s) => s.show);
-  const desk = useQuery(capQuery(useCoreClient(), "core.home.desk", {}));
   const client = useCoreClient();
-  const me = useQuery(capQuery(client, "core.session.me", {})).data;
+  // Sales & Inventory shows who is signed in; the other editions show the desk's name and "owner"
+  const shop = useModules().profile?.id === "inventory";
+  const session = useQuery({ ...capQuery(client, "core.session.me", {}), enabled: shop });
+  const me = shop ? session.data : undefined;
+  // the desk adds up the whole books: the shop asks it only when the session has no name to show
+  const desk = useQuery({
+    ...capQuery(client, "core.home.desk", {}),
+    enabled: !shop || (!session.isPending && !me?.display_name),
+  });
   const transport = useTransport();
   const lock = () => {
     setLocked(true);
@@ -385,7 +399,9 @@ export function UserMenu({ expanded }: { expanded: boolean }) {
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuItem onClick={() => void navigate({ to: "/settings/$section", params: { section: "account" } })}>
+          <DropdownMenuItem
+            onClick={() => void navigate({ to: "/settings/$section", params: { section: shop ? "account" : "users" } })}
+          >
             <UserRound aria-hidden />
             {t("shell.user.profile")}
           </DropdownMenuItem>

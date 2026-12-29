@@ -71,6 +71,8 @@ export interface ExpenseInput {
   unit?: string;
   /** The number printed on the receipt or bill. */
   receipt_no?: string;
+  /** How it was paid; left out, the box or bank says it. */
+  method?: PayMethod;
   /** The goods this cost belongs to. */
   item_id?: string;
   /** Paid every month: offered again as one tap when the next month has none. */
@@ -86,9 +88,13 @@ export interface ShopExpenseRow extends ExpenseRow {
   party_id: string | null;
   party_name: string;
   receipt_no: string;
+  /** "" = booked on credit, nothing was paid yet. */
+  method: PayMethod | "";
   item_id: string | null;
   item_name: string;
   repeat: boolean;
+  /** Frozen rate of a foreign cost. */
+  rate?: string | null;
 }
 
 export interface ShopExpenseQuery {
@@ -389,7 +395,11 @@ export type SmsEventKey =
   | "instalment_due"
   | "approved"
   | "rejected"
-  | "birthday";
+  | "birthday"
+  | "otp";
+
+/** The values a message text can name. */
+export type SmsWord = "name" | "shop" | "amount" | "number" | "date" | "code";
 
 /** The shop's SMS panel. The key is never sent back, only a hint of it. */
 export interface SmsConfig {
@@ -397,6 +407,8 @@ export interface SmsConfig {
   provider: SmsProviderCode;
   username: string;
   sender: string;
+  /** The provider's phonebook new recipients are added to; empty = none. */
+  phonebook: string;
   key_hint: string;
   from_hour: number;
   to_hour: number;
@@ -412,6 +424,20 @@ export interface SmsEvent {
   body: string;
   default_body: string;
   pattern: string;
+  /** The approved pattern's own variable name, pointing at our value. */
+  slots: Record<string, SmsWord>;
+}
+
+export type SmsOffer = "senders" | "patterns" | "phonebooks";
+
+/** What the shop's account at the provider holds; `offers` says what that provider can list. */
+export interface SmsCatalog {
+  offers: Record<SmsOffer, boolean>;
+  senders: string[];
+  patterns: { code: string; title: string; text: string; vars: string[] }[];
+  phonebooks: { id: string; name: string }[];
+  error: "" | "offline" | "no_answer" | "rejected";
+  answer: string;
 }
 
 export interface SmsLogRow {
@@ -601,7 +627,8 @@ export type PartyDocumentType = "sale" | "purchase" | "sale_return" | "purchase_
 export interface PartyDocumentsInput {
   id: string;
   kind?: PartyDocumentType;
-  status?: "draft" | "posted" | "void";
+  /** A document state, or how far a sale or purchase is paid. */
+  status?: "draft" | "posted" | "void" | "unpaid" | "partial" | "paid" | "overdue";
   from?: IsoDate;
   to?: IsoDate;
   limit?: number;
@@ -805,6 +832,8 @@ export interface StockMove {
   warehouse_name?: string;
   /** The invoice behind the move, when there is one. */
   invoice_id?: string;
+  /** What was typed on a manual receipt or issue. */
+  note?: string;
 }
 
 export interface StockMoveQuery {
@@ -840,6 +869,8 @@ export interface InvoiceLine {
   tax_rate?: DecStr | null;
   /** The line in the currency the invoice is owed in. */
   doc_total?: Money | null;
+  doc_unit_price?: Money | null;
+  doc_discount?: Money | null;
   /** The line as it was typed: what the edit form and a copy start from. */
   input?: InvoiceDraftLine;
 }
@@ -1199,9 +1230,17 @@ export interface ShopPaymentDoc extends PaymentDoc {
   cheque_status?: ChequeStatus;
   cheque_due?: IsoDate;
   cheque_bank?: string;
-  /** Set when one amount was split over several invoices: the whole of it and the invoices. */
+  cheque_written?: IsoDate | "";
+  cheque_note?: string;
+  /** Set when one amount was split over several invoices: the whole of it. */
   batch_amount?: Money;
-  batch_invoice_ids?: string[];
+  /** The invoices it settles, each with what is open on it once the document is taken back. */
+  settles?: { id: string; number: string; date: IsoDate; open: Money }[];
+  /** Base units per one unit of the invoices' currency, when the money was another one. */
+  settle_rate?: string | null;
+  /** A transfer's fee and the account it went to. */
+  fee_minor?: string;
+  fee_account_id?: string;
 }
 
 export interface ShopMoneyQuery {
@@ -2152,6 +2191,19 @@ export interface StockCount {
   lines: StockCountLine[];
 }
 
+/** One fiscal year, from the company's year start. A closed year takes no more bookings. */
+export interface FiscalYear {
+  from: IsoDate;
+  to: IsoDate;
+  closed: boolean;
+  drafts: number;
+}
+/** Newest first; never empty. */
+export interface FiscalYears {
+  today: IsoDate;
+  years: FiscalYear[];
+}
+
 export interface CloseState {
   business_date: IsoDate;
   /** The last closed day: nothing may be posted on or before it (null = no lock). */
@@ -2433,7 +2485,7 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   /** `all` also returns hidden parties. */
   /** `all` adds hidden parties; `staff` adds employees to `kind: "all"`. */
   "core.party.list": CapabilitySpec<
-    { kind?: PartyKind | "all"; all?: boolean; staff?: boolean; role?: string },
+    { kind?: PartyKind | "all"; all?: boolean; staff?: boolean; role?: string; born?: boolean },
     Party[]
   >;
   /** Server-side person search, most recently used first. */
@@ -2512,7 +2564,7 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   "core.party.documents": CapabilitySpec<PartyDocumentsInput, { total: number; rows: PartyDocument[] }>;
   "core.party.debts": CapabilitySpec<{ as_of?: IsoDate }, { as_of: IsoDate; units: DebtUnit[] }>;
   "core.party.followups": CapabilitySpec<
-    { as_of?: IsoDate; sort?: "amount" | "days"; limit?: number; offset?: number },
+    { as_of?: IsoDate; sort?: "amount" | "days"; limit?: number; offset?: number; promised_only?: boolean },
     FollowUps
   >;
   /** Balances in currencies other than the base unit, one row per party that has any. */
@@ -2667,7 +2719,7 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   >;
   "core.sms.events": CapabilitySpec<Empty, SmsEvent[]>;
   "core.sms.event_save": CapabilitySpec<
-    { key: SmsEventKey; on: boolean; body: string; pattern: string },
+    { key: SmsEventKey; on: boolean; body: string; pattern: string; slots?: Record<string, SmsWord> },
     { ok: boolean }
   >;
   "core.sms.preview": CapabilitySpec<{ key: SmsEventKey; body: string }, { text: string }>;
@@ -2678,7 +2730,12 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   /** Writes the messages that are due now and sends the waiting ones. */
   "core.sms.sweep": CapabilitySpec<Empty, { created: number; sent: number; failed: number }>;
   "core.sms.send": CapabilitySpec<{ id: string }, { status: SmsMessage["status"] }>;
-  "core.sms.test": CapabilitySpec<{ phone: string }, { status: "sent" | "failed"; error: string; answer: string }>;
+  /** With `key`, that event's own text or pattern is sent, filled with example values. */
+  "core.sms.test": CapabilitySpec<
+    { phone: string; key?: SmsEventKey },
+    { status: "sent" | "failed"; error: string; answer: string }
+  >;
+  "core.sms.catalog": CapabilitySpec<Empty, SmsCatalog>;
   "core.sms.opt_state": CapabilitySpec<{ party_id: string }, { off: boolean }>;
   "core.sms.opt_out": CapabilitySpec<{ party_id: string; off: boolean }, { ok: boolean }>;
   /** A backup kept on the server or computer, next to the automatic ones. */
@@ -2688,14 +2745,21 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   "core.backup.mirror": CapabilitySpec<{ folder?: string }, { available: boolean; folder: string; error: string }>;
   "core.item.list": CapabilitySpec<Empty, Item[]>;
   "core.item.create": CapabilitySpec<ItemInput, Item>;
-  "core.item.update": CapabilitySpec<ItemInput & { id: string; active?: boolean }, Item>;
+  "core.item.update": CapabilitySpec<
+    Omit<ItemInput, "cost_rate" | "opening_qty" | "warehouse_id"> & {
+      id: string;
+      active?: boolean;
+      buy_price_minor?: IntStr;
+    },
+    Item
+  >;
   "core.stock.moves": CapabilitySpec<StockMoveQuery, StockMove[]>;
   "core.stock.levels": CapabilitySpec<Empty, StockLevel[]>;
   "core.warehouse.list": CapabilitySpec<Empty, Warehouse[]>;
   "core.warehouse.save": CapabilitySpec<WarehouseInput, { id: string }>;
   "core.stocktransfer.list": CapabilitySpec<Empty, StockTransfer[]>;
   "core.stocktransfer.save": CapabilitySpec<StockTransferInput, { id: string; number: string }>;
-  "core.stocktransfer.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "core.stocktransfer.void": CapabilitySpec<{ id: string; reason: string }, { ok: boolean }>;
   "core.invoice.list": CapabilitySpec<{ kind: InvoiceKind }, InvoiceSummary[]>;
   "core.invoice.page": CapabilitySpec<InvoicePageQuery, InvoicePage>;
   "core.invoice.get": CapabilitySpec<{ id: string }, Invoice>;
@@ -2707,11 +2771,23 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   /** Changes the notes of an invoice in any state (TP-094); no accounting effect. */
   "core.invoice.describe": CapabilitySpec<{ id: string; notes: string }, { ok: boolean }>;
   "core.invoice.convert": CapabilitySpec<
-    { id: string; over_limit_ok?: boolean; payments?: InvoiceTender[]; party_id?: string; date?: IsoDate },
+    {
+      id: string;
+      over_limit_ok?: boolean;
+      payments?: InvoiceTender[];
+      party_id?: string;
+      date?: IsoDate;
+      due_date?: IsoDate;
+      rate?: string;
+      rate_source?: string;
+      rate_at?: string;
+    },
     Done
   >;
   "core.money.accounts": CapabilitySpec<{ all?: boolean }, MoneyAccount[]>;
   "core.money.account_save": CapabilitySpec<CashAccountInput, { id: string }>;
+  /** Only a box or bank that nothing ever named; anything else is switched off instead. */
+  "core.money.account_delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "core.bank.list": CapabilitySpec<{ all?: boolean }, Bank[]>;
   "core.bank.save": CapabilitySpec<BankInput, { id: string }>;
   "core.transfer.save": CapabilitySpec<TransferInput, Done>;
@@ -2911,6 +2987,8 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   "core.document.void": CapabilitySpec<{ id: string; reason?: string }, { ok: boolean }>;
   /** Posts the closing entry: income and expense up to `date` move to retained earnings. */
   "core.close.year": CapabilitySpec<{ date: IsoDate }, Done>;
+  "core.years.list": CapabilitySpec<Empty, FiscalYears>;
+  "core.years.close": CapabilitySpec<{ date: IsoDate }, { ok: boolean; number: string | null }>;
   "core.close.period": CapabilitySpec<{ month: IsoDate; status: "closed" | "locked" }, { ok: boolean }>;
   "core.import.preview": CapabilitySpec<{ target: "parties" | "items"; text: string }, ImportPreview>;
   "core.import.commit": CapabilitySpec<{ target: "parties" | "items"; text: string }, { imported: number }>;

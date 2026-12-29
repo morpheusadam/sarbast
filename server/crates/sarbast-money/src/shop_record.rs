@@ -137,8 +137,13 @@ async fn cancel(ctx: &Ctx, id: Uuid) -> Result<()> {
             }
         }
     }
-    let day = today(ctx).await?;
     for p in parts {
+        // a part a cancelled invoice already took back stays as it is
+        if p != id && !payments::is_live(ctx, p).await? {
+            continue;
+        }
+        let r = records::get(ctx, &PAYMENT, p).await?;
+        let day = sarbast_posting::reversal_day(ctx, st::str_of(&r, "date").unwrap_or("")).await?;
         payments::void_payment(ctx, p, &day, Some("corrected")).await?;
     }
     Ok(())
@@ -166,6 +171,7 @@ async fn part(ctx: &Ctx, i: usize, input: &Value) -> Result<Value> {
 
 /// `sb_money.payment.record {...payment.save, invoice_ids?, replaces?}` -> `{id, number, ids}`.
 pub async fn record(ctx: &Ctx, input: &Value) -> Result<Value> {
+    payments::customer_money_only(ctx, input).await?;
     if let Some(key) = ctx.idempotency_key.as_deref()
         && let Some(r) = st::find_one(
             ctx,
@@ -188,7 +194,7 @@ pub async fn record(ctx: &Ctx, input: &Value) -> Result<Value> {
     let ids = ids_of(input);
     let mut one = input.clone();
     if let Some(o) = one.as_object_mut() {
-        for k in ["invoice_ids", "invoice_id", "replaces", "settle_minor"] {
+        for k in ["invoice_ids", "invoice_id", "replaces"] {
             o.remove(k);
         }
     }
@@ -280,6 +286,9 @@ pub async fn record(ctx: &Ctx, input: &Value) -> Result<Value> {
         if let Some(u) = other {
             v["settle_unit_id"] = json!(u.to_string());
             v["settle_minor"] = st::minor_json(settled);
+        } else if let Some(o) = v.as_object_mut() {
+            // told in the invoices' own money: the amount says it already
+            o.remove("settle_minor");
         }
         if !done.is_empty() && method == "cheque" {
             v["cheque_part"] = json!(true);
@@ -365,7 +374,7 @@ pub(crate) fn register(r: &mut Registrar<'_>) {
     for k in ["accept_stale", "live_rate"] {
         fields.insert(k.into(), json!({ "type": "boolean" }));
     }
-    for k in ["amount_minor", "base_minor"] {
+    for k in ["amount_minor", "base_minor", "settle_minor"] {
         fields.insert(k.into(), amount.clone());
     }
     for k in ["rate", "settle_rate"] {

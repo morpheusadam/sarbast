@@ -1,6 +1,7 @@
 //! What the shop does in the app: links, the queue of reported payments, sign-ups, settings.
 
 use sarbast_party::party::NewParty;
+use sarbast_party::sms_events;
 use sarbast_party::util::{base_unit_code, field_err, money};
 use sarbast_posting::errors::map_store;
 use sarbast_posting::{Code, modules, sql, st};
@@ -12,7 +13,7 @@ use time::format_description::well_known::Rfc3339;
 use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
-use crate::{APP, token};
+use crate::{APP, public, token};
 
 /// Days a link lives unless the maker says otherwise.
 pub(crate) const LINK_DAYS: i64 = 90;
@@ -443,12 +444,20 @@ pub(crate) async fn claim_reject(ctx: &Ctx, input: Value) -> Result<Value> {
 /// `sb_portal.registration.list` `{status?}` -> `{items, pending}`.
 pub(crate) async fn registration_list(ctx: &Ctx, input: Value) -> Result<Value> {
     require_shop(ctx).await?;
-    let items: Vec<Value> = newest(ctx, "registration", status_in(&input)?)
-        .await?
+    let rows = newest(ctx, "registration", status_in(&input)?).await?;
+    // still undecided and not one brought over with its own customer
+    let open = |r: &Record| {
+        st::str_of(r, "status") == Some("pending") && st::uuid_of(r, "party").is_none()
+    };
+    let tail = |r: &Record| public::tail(st::str_of(r, "mobile").unwrap_or("")).to_string();
+    let tails: Vec<String> = rows.iter().filter(|r| open(r)).map(tail).collect();
+    let holders = public::holders(ctx, &tails).await?;
+    let items: Vec<Value> = rows
         .iter()
         .map(|r| {
             let text = |k: &str| st::str_of(r, k).unwrap_or("").to_string();
             json!({
+                "known": open(r).then(|| holders.get(&tail(r))).flatten(),
                 "id": st::id_of(r).map(|i| i.to_string()).unwrap_or_default(),
                 "name": text("name"),
                 "mobile": text("mobile"),
@@ -469,7 +478,25 @@ pub(crate) async fn registration_list(ctx: &Ctx, input: Value) -> Result<Value> 
 /// taken.
 pub(crate) async fn registration_approve(ctx: &Ctx, input: Value) -> Result<Value> {
     require_shop(ctx).await?;
-    sotun_engine::unit(ctx, Box::pin(accept_in_unit(ctx, &input))).await
+    let mut out = sotun_engine::unit(ctx, Box::pin(accept_in_unit(ctx, &input))).await?;
+    // after the approval is kept: a message that cannot be written never undoes it
+    let party = out["party_id"]
+        .as_str()
+        .and_then(|p| Uuid::parse_str(p).ok());
+    if let Some(party) = party {
+        out["message"] = json!(queued(
+            sms_events::notify(ctx, "approved", party, &[]).await
+        ));
+    }
+    Ok(out)
+}
+
+/// Whether the shop's text message to the person is now waiting to go.
+fn queued(written: Result<bool>) -> bool {
+    written.unwrap_or_else(|e| {
+        tracing::warn!(code = %e.code, "sign-up message not written");
+        false
+    })
 }
 
 async fn accept_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
@@ -528,8 +555,15 @@ pub(crate) async fn registration_reject(ctx: &Ctx, input: Value) -> Result<Value
     require_shop(ctx).await?;
     let reg = open_row(ctx, "registration", id_in(&input, "id")?).await?;
     let change = json!({ "status": "rejected", "reason": reason_in(&input), "decided_at": now() });
-    patch(ctx, "registration", &reg, change).await?;
-    Ok(json!({ "ok": true }))
+    let reg = patch(ctx, "registration", &reg, change).await?;
+    let written = match st::uuid_of(&reg, "party") {
+        Some(party) => sms_events::notify(ctx, "rejected", party, &[]).await,
+        None => {
+            let text = |k: &str| st::str_of(&reg, k).unwrap_or_default();
+            sms_events::notify_number(ctx, "rejected", text("name"), text("mobile")).await
+        }
+    };
+    Ok(json!({ "ok": true, "message": queued(written) }))
 }
 
 fn setting_json(ctx: &Ctx, s: Option<&Record>) -> Result<Value> {

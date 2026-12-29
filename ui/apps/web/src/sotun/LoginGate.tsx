@@ -154,6 +154,9 @@ function Gate({ transport, children }: { transport: SotunTransport; children: Re
     case "pick":
       return (
         <CompanyChooser
+          transport={transport}
+          errorText={errorText}
+          onDone={refresh}
           list={phase.list}
           onPick={(entry) => void open(transport, entry).then(setPhase)}
           onSignOut={signOut}
@@ -452,15 +455,41 @@ function StartCompany({
 }
 
 function CompanyChooser({
+  transport,
+  errorText,
+  onDone,
   list,
   onPick,
   onSignOut,
 }: {
+  transport: SotunTransport;
+  errorText: (code: string) => string;
+  onDone: () => void;
   list: Company[];
   onPick: (entry: WorkspaceEntry) => void;
   onSignOut: () => void;
 }) {
   const t = useT();
+  const [invited, setInvited] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const join = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const token = String(new FormData(event.currentTarget).get("token") ?? "").trim();
+    if (!token) return;
+    setBusy(true);
+    setError(null);
+    const r = await transport.session.acceptInvite(token);
+    setBusy(false);
+    if (!r.ok) {
+      setError(errorText(r.error.code));
+      return;
+    }
+    transport.session.select(r.value.workspace);
+    onDone();
+  };
+
   return (
     <Frame title={t("shell.login.workspace_title")}>
       <ul className="flex flex-col gap-2" data-testid="company-list">
@@ -480,6 +509,19 @@ function CompanyChooser({
           </li>
         ))}
       </ul>
+      <form className="flex flex-col gap-3" onSubmit={(e) => void join(e)}>
+        <InviteCode open={invited} onOpen={() => setInvited(true)} />
+        {error ? (
+          <p role="alert" className="text-destructive">
+            {error}
+          </p>
+        ) : null}
+        {invited ? (
+          <Button type="submit" className="min-h-11" disabled={busy}>
+            {t("shell.login.invite_submit")}
+          </Button>
+        ) : null}
+      </form>
       <Button type="button" variant="link" className="min-h-11" onClick={onSignOut}>
         {t("shell.login.logout")}
       </Button>

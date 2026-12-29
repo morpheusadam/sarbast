@@ -4,6 +4,7 @@ import { Button, cn, Dialog, DialogContent, DialogHeader, DialogTitle, QueryStat
 import { useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
 import { SelectField, TextField } from "../ui";
+import { useAskDelete } from "./ask-delete";
 import { Group, KeyLabel, useFormKeys } from "./master-lists";
 
 /** One phone book row: the list item name is the person, the rest is kept as JSON in the note. */
@@ -66,6 +67,7 @@ export function PhonebookDialog({ onClose }: { onClose: () => void }) {
   const all = useCoreQuery("core.list.list", {});
   const save = useCoreMutation("core.list.save");
   const remove = useCoreMutation("core.list.delete");
+  const [askDelete, askDialog] = useAskDelete();
   const items = (all.data ?? []).filter((x) => x.kind === "phonebook");
   const entries = items.map((i) => ({ id: i.id, ...decodePhone(i) }));
   const [form, setForm] = useState<PhoneEntry>(BLANK);
@@ -96,17 +98,20 @@ export function PhonebookDialog({ onClose }: { onClose: () => void }) {
     );
   };
   const del = () => {
-    if (!selected) return;
-    remove.mutate(
-      { id: selected },
-      {
-        onSuccess: () => {
-          toast.add({ title: t("gold.ppeople.master.deleted"), type: "success" });
-          setForm(BLANK);
-          setSelected("");
+    const row = entries.find((e) => e.id === selected);
+    if (!row) return;
+    askDelete(row.name, () =>
+      remove.mutate(
+        { id: row.id },
+        {
+          onSuccess: () => {
+            toast.add({ title: t("gold.ppeople.master.deleted"), type: "success" });
+            setForm(BLANK);
+            setSelected("");
+          },
+          onError: fail,
         },
-        onError: fail,
-      },
+      ),
     );
   };
   useFormKeys({ F6: submit });
@@ -258,6 +263,7 @@ export function PhonebookDialog({ onClose }: { onClose: () => void }) {
           </div>
         </form>
       </DialogContent>
+      {askDialog}
     </Dialog>
   );
 }

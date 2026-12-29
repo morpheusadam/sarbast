@@ -110,6 +110,7 @@ function journalRows(store: Store) {
       warehouse_name: m.warehouse_name ?? mainOf(store).name,
       doc_no: m.doc_no,
       source: invoice ? "invoice" : "manual",
+      note: m.note ?? "",
       invoice_id: invoice?.id ?? "",
       invoice_kind: invoice?.kind ?? "",
       kind: m.kind,
@@ -160,7 +161,13 @@ export function shopStockHandlers(store: Store, fail: Fail) {
             : q.stock === "out"
               ? counted(i) && decCmp(i.on_hand, "0") <= 0
               : counted(i) && decCmp(i.on_hand, "0") > 0);
-        return shown && stock && (!q.category || i.category === q.category) && matches(i, q.search);
+        return (
+          (!q.ids || q.ids.includes(i.id)) &&
+          shown &&
+          stock &&
+          (!q.category || i.category === q.category) &&
+          matches(i, q.search)
+        );
       });
       found.sort((a, b) => {
         if (q.sort === "code") return a.code.localeCompare(b.code);
@@ -169,7 +176,7 @@ export function shopStockHandlers(store: Store, fail: Fail) {
         return a.name.localeCompare(b.name, "fa");
       });
       return {
-        rows: slice(found, q.page, q.page_size).map((i) =>
+        rows: (q.ids ? found : slice(found, q.page, q.page_size)).map((i) =>
           level ? { ...row(i), party_price: priceOf(i, level) ?? i.price } : row(i),
         ),
         total: found.length,

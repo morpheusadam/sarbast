@@ -118,6 +118,16 @@ test("first day: the shop, its money, its goods and its people", async () => {
   await page.getByTestId("setup-edition-inventory").click();
   await page.getByTestId("setup-next").click();
   await page.getByTestId("setup-open").click();
+  await expect(page).not.toHaveURL(/setup/);
+  // this shop charges no tax (the Iran preset would add it to every document), as the figures below assume
+  const settings = `/api/v1/t/${slug}/cap/sb_setup.settings.`;
+  const headers = { "x-sotun": "1" };
+  const now = await (await page.request.post(`${settings}get`, { headers, data: {} })).json();
+  const taxOff = await page.request.post(`${settings}save`, {
+    headers,
+    data: { section: "profile", value: { ...now.profile, tax_rate_pct: "0" } },
+  });
+  expect(taxOff.ok(), await taxOff.text()).toBe(true);
   // the dev server builds a screen on its first visit and may reload the page then: visit each one once
   for (const path of [
     "/opening",

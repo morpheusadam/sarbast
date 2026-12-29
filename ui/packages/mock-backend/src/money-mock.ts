@@ -25,11 +25,12 @@ export type MoneyMockIds =
   | "core.expense.page"
   | "core.cashcount.day";
 
-type Details = Pick<ShopExpenseRow, "receipt_no" | "item_id" | "repeat" | "category_id" | "cash_id">;
+type Details = Pick<ShopExpenseRow, "receipt_no" | "item_id" | "repeat" | "category_id" | "cash_id" | "method">;
 
 export function moneyHandlers(store: Store, core: Core, fail: Fail) {
   const details = new Map<string, Details>();
   const cheques = new Map<string, string>();
+  const fees = new Map<string, string>();
   const counts = new Map<string, { date: ReturnType<typeof today>; counted: bigint; difference: bigint }>();
   const money = (minor: bigint) => iqd(minor);
   const worth = (p: { base_minor?: string | null; amount: { minor: string } }) =>
@@ -41,10 +42,25 @@ export function moneyHandlers(store: Store, core: Core, fail: Fail) {
     store.payments.map((p) => {
       const invoice = invoiceOf(p.id);
       const cheque = store.cheques.find((c) => c.id === cheques.get(p.id));
+      const fee = fees.get(p.id);
       return {
         ...p,
+        ...(fee ? { fee_minor: fee } : {}),
         ...(invoice ? { invoice_number: invoice.number, invoice_id: invoice.id, invoice_kind: invoice.kind } : {}),
         ...(cheque ? { cheque_status: cheque.status, cheque_due: cheque.due_date } : {}),
+        ...(invoice && p.status === "posted"
+          ? {
+              settles: [
+                {
+                  id: invoice.id,
+                  number: invoice.number,
+                  date: invoice.date,
+                  // open now, plus what this document had paid on it
+                  open: money(big(invoice.total) - big(invoice.paid) + worth(p)),
+                },
+              ],
+            }
+          : {}),
       };
     });
 
@@ -83,6 +99,10 @@ export function moneyHandlers(store: Store, core: Core, fail: Fail) {
     return done;
   };
 
+  const boxMethod = (id: string | null | undefined): ShopExpenseRow["method"] => {
+    const box = store.moneyAccounts.find((a) => a.id === id);
+    return box ? (box.kind === "bank" ? "transfer" : "cash") : "";
+  };
   const rows = (): ShopExpenseRow[] =>
     core["core.expense.list"]({}).map((e) => {
       const more = details.get(e.id);
@@ -91,10 +111,12 @@ export function moneyHandlers(store: Store, core: Core, fail: Fail) {
         party_id: null,
         party_name: "",
         receipt_no: more?.receipt_no ?? "",
+        method: more?.method || boxMethod(more?.cash_id),
         item_id: more?.item_id ?? null,
         item_name: store.items.find((i) => i.id === more?.item_id)?.name ?? "",
         repeat: more?.repeat ?? false,
         category_id: more?.category_id ?? "",
+        rate: null,
         cash_id: more?.cash_id ?? null,
       };
     });
@@ -151,7 +173,9 @@ export function moneyHandlers(store: Store, core: Core, fail: Fail) {
     },
     "core.transfer.save": (input) => {
       if (input.replaces) voidTransfer(input.replaces);
-      return core["core.transfer.save"](input);
+      const done = core["core.transfer.save"](input);
+      if (input.fee_minor) fees.set(done.id, input.fee_minor);
+      return done;
     },
     "core.transfer.void": ({ id }) => {
       voidTransfer(id);
@@ -164,6 +188,7 @@ export function moneyHandlers(store: Store, core: Core, fail: Fail) {
       const done = core["core.expense.save"](input);
       details.set(done.id, {
         receipt_no: input.receipt_no ?? "",
+        method: input.method ?? "",
         item_id: input.item_id ?? null,
         repeat: input.repeat ?? false,
         category_id: input.ledger_account_id ?? "",
@@ -193,7 +218,7 @@ export function moneyHandlers(store: Store, core: Core, fail: Fail) {
         rows: found.slice(from, from + (q.limit ?? 50)),
         count: found.length,
         total: sum(found),
-        categories: [...new Set(period.map((e) => e.category_id))].map((id) => {
+        categories: [...new Set(period.map((e) => e.category_id))].filter(Boolean).map((id) => {
           const list = period.filter((e) => e.category_id === id);
           return { id, name: list[0]?.account_name ?? "", count: list.length, total: sum(list) };
         }),

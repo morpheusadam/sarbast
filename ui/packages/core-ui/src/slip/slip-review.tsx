@@ -3,6 +3,7 @@ import { useLocale, useT } from "@sarbast/i18n";
 import { Badge, Button, Input, jalaliToGregorian, NativeSelect, Progress } from "@sarbast/ui-kit";
 import { useEffect, useMemo, useState } from "react";
 import { useCoreQuery } from "../lib";
+import { useShop } from "../shop";
 import type { SlipApply } from "./apply";
 import { BANK_BY_CODE, BANKS } from "./banks";
 import { confidenceLevel, findDuplicateRef, type SlipFields, type SlipUnit } from "./parser";
@@ -64,7 +65,10 @@ export function SlipReview({
   const [bank, setBank] = useState("");
   const [touched, setTouched] = useState({ amount: false, date: false });
   const [attempt, setAttempt] = useState(0);
-  const money = useCoreQuery("core.money.list", {});
+  const shop = useShop();
+  // the shop asks only for the payments that carry this reference; gold keeps its whole list
+  const matching = useCoreQuery("core.money.page", { search: ref, limit: 20 }, shop && ref.length >= 4);
+  const money = useCoreQuery("core.money.list", {}, !shop);
 
   useEffect(() => {
     let live = true;
@@ -90,7 +94,7 @@ export function SlipReview({
     };
   }, [reader, image, attempt]);
 
-  const duplicate = ref ? findDuplicateRef(ref, money.data ?? []) : undefined;
+  const duplicate = ref ? findDuplicateRef(ref, (shop ? matching.data?.rows : money.data) ?? []) : undefined;
   const iso = jalaliToIso(date);
   const amountOk = /^[1-9]\d*$/.test(amount);
   const dateOk = date === "" || iso !== "";

@@ -97,12 +97,8 @@ pub(crate) async fn by_id(
     model: &str,
     ids: &[Uuid],
 ) -> Result<HashMap<Uuid, Record>> {
-    if ids.is_empty() {
-        return Ok(HashMap::new());
-    }
-    let list: Vec<String> = ids.iter().map(Uuid::to_string).collect();
-    let rows = st::list_all(ctx, app, model, Some(json!({ "id": { "in": list } })), &[]).await?;
-    Ok(rows
+    Ok(st::by_ids(ctx, app, model, ids)
+        .await?
         .into_iter()
         .filter_map(|r| st::id_of(&r).ok().map(|id| (id, r)))
         .collect())
@@ -700,9 +696,11 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
     let ids: Vec<Uuid> = raw.iter().filter_map(|l| in_uuid(l, "item_id")).collect();
     let items = by_id(ctx, "stock", "item", &ids).await?;
     let replaces = in_uuid(input, "replaces");
+    // words-only lines and returns priced from their original belong to Sales & Inventory
+    let shop = sarbast_posting::shop_roles::shop_edition(ctx).await?;
     // what a return brings back is priced, and put where, as the invoice it takes back told
     let origin = match in_uuid(input, "return_of").filter(|_| is_return(&kind)) {
-        Some(id) => returns::Origin::load(ctx, id, replaces).await?,
+        Some(id) => returns::Origin::load(ctx, id, replaces, shop).await?,
         None => None,
     };
     let warehouse = warehouse.or_else(|| origin.as_ref().and_then(|o| o.warehouse()));
@@ -719,7 +717,7 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
         // a line may be told in words alone, but an item that is named must exist
         let words = in_str(l, "description")
             .map(|w| w.chars().take(300).collect::<String>())
-            .filter(|_| in_str(l, "item_id").is_none());
+            .filter(|_| shop && in_str(l, "item_id").is_none());
         if item.is_none() && words.is_none() {
             errs.push(FieldError::new(
                 format!("lines.{i}.item_id"),
@@ -1349,7 +1347,10 @@ async fn save_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
     let mut d = parse(ctx, &input).await?;
     check_sales_side(ctx, &d.kind)?;
     if let Some(old) = in_uuid(&input, "replaces") {
-        load(ctx, &json!({ "id": old.to_string() })).await?;
+        let (_, old) = load(ctx, &json!({ "id": old.to_string() })).await?;
+        if st::str_of(&old, "state") != Some("draft") {
+            check_may_undo(ctx)?;
+        }
     }
     // a return of a foreign debt comes priced in its currency already
     let priced = d.doc.is_some();
@@ -1476,8 +1477,19 @@ async fn save_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
                 "this sale takes the party above its credit limit",
             ));
         }
+        follow_return(ctx, &d.kind, d.return_of).await?;
     }
     Ok(json!({ "id": id.to_string(), "number": number }))
+}
+
+/// After a sale return is posted or voided: the instalment plan of its sale follows.
+async fn follow_return(ctx: &Ctx, kind: &str, sale: Option<Uuid>) -> Result<()> {
+    if kind == "sale_return"
+        && let Some(sale) = sale
+    {
+        Box::pin(sarbast_money::instalments::rebalance(ctx, sale)).await?;
+    }
+    Ok(())
 }
 
 /// Write the head and the lines of a checked draft, in the state `draft`; returns its id.
@@ -1850,6 +1862,15 @@ pub(crate) fn check_sales_side(ctx: &Ctx, kind: &str) -> Result<()> {
     Ok(())
 }
 
+/// Replacing or taking back a posted invoice reverses it in the books: a void under another name,
+/// so not for a restricted shop role.
+fn check_may_undo(ctx: &Ctx) -> Result<()> {
+    if sarbast_posting::shop_roles::restricted(ctx) {
+        return Err(Code::Forbidden.with("your role cannot change a posted invoice", &[]));
+    }
+    Ok(())
+}
+
 /// The invoice of an `{id}` input; a missing one is `not_found` with `invoice.not_found` on `id`.
 async fn load(ctx: &Ctx, input: &Value) -> Result<(Uuid, Record)> {
     let missing = || field_err(Code::NotFound, "id", "invoice.not_found", "no such invoice");
@@ -1930,18 +1951,24 @@ pub(crate) async fn void_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
         "draft" => {}
         // a pending invoice moved its stock already; `reverse` rejects its held entry
         "posted" | "pending" => {
+            // taking back an extra cost paid from a box puts money into it again
+            if st::uuid_of(&inv, "extra_account").is_some() {
+                sarbast_posting::shop_roles::require_money(ctx, "sb_money.payment.void").await?;
+            }
             // cancelling a paid invoice can take its payments back in the same step
             let mut inv = inv.clone();
             if input.get("with_payments").and_then(Value::as_bool) == Some(true) {
                 let paid = json!({ "invoice": id.to_string(), "state": "posted" });
-                let paid = records::list(ctx, &records::PAYMENT, Some(paid), &["date"]).await?;
+                let mut paid = records::list(ctx, &records::PAYMENT, Some(paid), &[]).await?;
+                // newest first: the receipt that completed an instalment goes before its parts
+                paid.sort_by_key(|p| std::cmp::Reverse(st::id_of(p).ok()));
                 if !paid.is_empty() {
                     sarbast_posting::shop_roles::require_money(ctx, "sb_money.payment.void")
                         .await?;
                 }
                 for p in paid {
                     let one = json!({ "id": st::id_of(&p)?.to_string(), "date": date });
-                    Box::pin(sarbast_money::payments::void(ctx, &one)).await?;
+                    Box::pin(sarbast_money::payments::void_part(ctx, &one)).await?;
                 }
                 inv = records::get(ctx, &INVOICE, id).await?;
             }
@@ -2006,7 +2033,13 @@ pub(crate) async fn void_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
         }
         _ => return Err(bad("")),
     }
+    // an edit refuses a running plan and takes a finished one along to the new version
+    if input.get("editing").and_then(Value::as_bool) != Some(true) {
+        sarbast_money::instalments::end_plans(ctx, id).await?;
+    }
     records::modify(ctx, &INVOICE, id, |_| st::rec(json!({ "state": "void" }))).await?;
+    let kind = st::str_of(&inv, "kind").unwrap_or("");
+    follow_return(ctx, kind, st::uuid_of(&inv, "return_of")).await?;
     if state != "draft"
         && let Some(party) = st::uuid_of(&inv, "party")
     {
@@ -2080,8 +2113,8 @@ pub async fn set_receiver(ctx: &Ctx, input: Value) -> Result<Value> {
     Ok(json!({ "id": id.to_string(), "number": number }))
 }
 
-/// What `convert` may still set on a draft: the contact of one saved without a name, and the day
-/// of the sale (a quotation becomes a sale of that day).
+/// What `convert` may still set on a draft: the contact of one saved without a name, the day of
+/// the sale (a quotation becomes a sale of that day) and the day it is to be paid by.
 async fn name_draft(ctx: &Ctx, input: &Value, id: Uuid, inv: Record) -> Result<Record> {
     let mut patch = serde_json::Map::new();
     if let Some(p) = in_str(input, "party_id") {
@@ -2104,13 +2137,28 @@ async fn name_draft(ctx: &Ctx, input: &Value, id: Uuid, inv: Record) -> Result<R
             patch.insert("party".into(), json!(p));
         }
     }
+    let due = date_part(&inv, "due_date");
+    let mut sold_on = date_part(&inv, "date");
     if let Some(day) = in_str(input, "date") {
-        let day = sarbast_posting::posting::check_date(day)
+        sold_on = sarbast_posting::posting::check_date(day)
             .map_err(|_| field_err(Code::Validation, "date", "validation", "bad date"))?;
-        if date_part(&inv, "due_date") < day && !date_part(&inv, "due_date").is_empty() {
-            patch.insert("due_date".into(), json!(day));
+        if !due.is_empty() && due < sold_on {
+            patch.insert("due_date".into(), json!(sold_on));
         }
-        patch.insert("date".into(), json!(day));
+        patch.insert("date".into(), json!(sold_on));
+    }
+    if let Some(day) = in_str(input, "due_date") {
+        let day = sarbast_posting::posting::check_date(day)
+            .map_err(|_| field_err(Code::Validation, "due_date", "validation", "bad date"))?;
+        if day < sold_on {
+            return Err(field_err(
+                Code::Validation,
+                "due_date",
+                "validation",
+                "the due date cannot be before the invoice date",
+            ));
+        }
+        patch.insert("due_date".into(), json!(day));
     }
     if patch.is_empty() {
         return Ok(inv);
@@ -2149,6 +2197,7 @@ async fn convert_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
     let due = date_part(&inv, "due_date");
     let rows = lines_of(ctx, id).await?;
     if state == "posted" {
+        check_may_undo(ctx)?;
         // The club discount was spread over the line discounts; the new draft starts from the
         // pre-club discounts (the void refunds the points, and they can be spent again on re-post).
         let takes = match party {
@@ -2202,7 +2251,11 @@ async fn convert_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
         ));
     }
     let inv = name_draft(ctx, &input, id, inv).await?;
-    let d = stored_draft(ctx, &inv, &rows).await?;
+    let mut d = stored_draft(ctx, &inv, &rows).await?;
+    // a foreign-currency draft sold on another day is booked at that day's rate
+    if d.doc.is_some() && (d.date != date || input.get("rate").is_some()) {
+        Box::pin(rerate(ctx, &input, id, &mut d, &rows)).await?;
+    }
     if d.total <= 0 {
         return Err(field_err(
             Code::Validation,
@@ -2256,6 +2309,71 @@ async fn convert_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
         ));
     }
     Ok(json!({ "id": id.to_string(), "number": number }))
+}
+
+/// Work the base amounts of a stored foreign-currency draft out again at the rate of `d.date`
+/// (typed in `input`, else the company's): the document amounts stand. Written back to the draft.
+async fn rerate(ctx: &Ctx, input: &Value, id: Uuid, d: &mut Draft, rows: &[Record]) -> Result<()> {
+    let Some(old) = d.doc.take() else {
+        return Ok(());
+    };
+    let owed = old.owed.is_some();
+    if owed {
+        for (l, r) in d.lines.iter_mut().zip(rows) {
+            l.price = st::minor_of(r, "doc_price_minor");
+            l.discount = st::minor_of(r, "doc_discount_minor");
+            l.total = st::minor_of(r, "doc_total_minor");
+            l.tax = line_tax_checked(l.total, l.tax_rate)?;
+        }
+        d.subtotal = d.lines.iter().map(|l| l.total + l.discount).sum();
+        d.discount = d.lines.iter().map(|l| l.discount).sum();
+        d.tax = d.lines.iter().map(|l| l.tax).sum();
+        d.total = d.subtotal - d.discount + d.tax;
+    }
+    let mut rated = input.clone();
+    rated["doc_unit"] = json!(old.rate.doc_unit);
+    let mut c = doc_currency(ctx, &rated, &d.date, d.total)
+        .await?
+        .ok_or_else(Error::internal)?;
+    if owed {
+        c = owe_in_doc(ctx, d, c).await?;
+    }
+    d.doc = Some(c);
+    if owed && let Some(mut e) = d.extra.take() {
+        e.owe_again(ctx, d).await?;
+        d.extra = Some(e);
+    }
+    let c = d.doc.as_ref().ok_or_else(Error::internal)?;
+    let mut head = json!({
+        "subtotal_minor": d.subtotal.to_string(),
+        "discount_minor": d.discount.to_string(),
+        "tax_minor": d.tax.to_string(),
+        "total_minor": d.total.to_string(),
+        "rate": c.rate.rate,
+        "rate_source": c.rate.source,
+        "rate_date": c.rate.date,
+        "rate_at": c.rate.at,
+        "doc_total_minor": c.total_minor.to_string(),
+    });
+    if let Some(e) = &d.extra {
+        e.store(&mut head);
+    }
+    records::modify(ctx, &INVOICE, id, |_| st::rec(head.clone())).await?;
+    if owed {
+        for (l, r) in d.lines.iter().zip(rows) {
+            let patch = json!({
+                "unit_price_minor": l.price.to_string(),
+                "discount_minor": l.discount.to_string(),
+                "tax_minor": l.tax.to_string(),
+                "line_total_minor": l.total.to_string(),
+            });
+            records::modify(ctx, &INVOICE_LINE, st::id_of(r)?, |_| {
+                st::rec(patch.clone())
+            })
+            .await?;
+        }
+    }
+    Ok(())
 }
 
 /// A stored line as `sb_trade.invoice.save` takes it, in the currency it was typed in. `back` is
@@ -2537,6 +2655,10 @@ pub async fn get(ctx: &Ctx, input: Value) -> Result<Value> {
                 "tax_rate": has_rate(l).then(|| dec_str(dec_of(l, "tax_rate"))),
                 "doc_total": owed_code.as_deref()
                     .map(|c| money(c, st::minor_of(l, "doc_total_minor"))),
+                "doc_unit_price": owed_code.as_deref()
+                    .map(|c| money(c, st::minor_of(l, "doc_price_minor"))),
+                "doc_discount": owed_code.as_deref()
+                    .map(|c| money(c, st::minor_of(l, "doc_discount_minor"))),
                 // the line as it was typed: what the edit form and a copy start from
                 "input": line_input(l, takes.get(n).copied().unwrap_or(0)),
             })

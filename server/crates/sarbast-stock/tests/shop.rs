@@ -81,14 +81,24 @@ async fn the_list_searches_and_pages_and_the_card_tells_who_bought() {
     assert_eq!(found["rows"][0]["on_hand"], "6");
     assert_eq!(found["low"], 1);
     assert_eq!(found["categories"], json!(["Glass"]));
-    let page = call(
+    // the search box asks for rows only: the same rows and stock, without the catalogue figures
+    let light = call(
         &h,
         "sb_stock.item.query",
-        json!({"page_size": 1, "page": 1, "sort": "code"}),
+        json!({"search": "ليوان كوچک", "rows_only": true}),
     )
     .await;
-    assert_eq!(page["total"], 2);
-    assert_eq!(page["rows"][0]["name"], "Plate");
+    assert_eq!(light["rows"], found["rows"]);
+    assert_eq!(light["total"], 1);
+    assert_eq!(light["categories"], json!([]));
+    // Pages count from 1: the goods page asks for page 1 first.
+    let first = json!({"page_size": 1, "page": 1, "sort": "code"});
+    let first = call(&h, "sb_stock.item.query", first).await;
+    let second = json!({"page_size": 1, "page": 2, "sort": "code"});
+    let second = call(&h, "sb_stock.item.query", second).await;
+    assert_eq!(second["total"], 2);
+    assert_ne!(first["rows"][0]["name"], "Plate");
+    assert_eq!(second["rows"][0]["name"], "Plate");
 
     let card = call(&h, "sb_stock.item.get", json!({"id": cup})).await;
     assert_eq!(card["last_buy"]["price"]["minor"], "600");
@@ -302,4 +312,51 @@ async fn bought_by_the_carton_sold_by_the_piece() {
     assert_eq!(card["cost"]["minor"], "1000");
     assert_eq!(card["last_buy"]["price"]["minor"], "1000");
     assert_eq!(card["pack"]["barcode"], "12");
+}
+
+#[tokio::test]
+async fn only_an_item_with_a_minimum_runs_low_and_picked_ones_come_alone() {
+    let Some(h) = harness!() else { return };
+    basic_books(&h.ctx(&h.admin)).await;
+    item(&h, json!({"name": "No minimum"})).await;
+    let plate = item(&h, json!({"name": "Plate", "reorder_level": "3"})).await;
+
+    let low = call(&h, "sb_stock.item.query", json!({"stock": "low"})).await;
+    assert_eq!(low["total"], 1);
+    assert_eq!(low["low"], 1);
+    assert_eq!(low["rows"][0]["name"], "Plate");
+
+    let picked = call(&h, "sb_stock.item.query", json!({"ids": [plate]})).await;
+    assert_eq!(picked["total"], 1);
+    assert_eq!(picked["rows"][0]["id"], json!(plate));
+}
+
+#[tokio::test]
+async fn a_rounding_step_in_the_shops_money_leaves_foreign_prices_exact() {
+    let Some(h) = harness!() else { return };
+    basic_books(&h.ctx(&h.admin)).await;
+    let cheap = item(
+        &h,
+        json!({"name": "A", "price_minor": "100", "price_unit": "USD"}),
+    )
+    .await;
+    item(
+        &h,
+        json!({"name": "B", "price_minor": "1200", "price_unit": "USD"}),
+    )
+    .await;
+    item(&h, json!({"name": "C", "price_minor": "1100"})).await;
+
+    let done = call(
+        &h,
+        "sb_stock.price.bulk",
+        json!({"list": "retail", "mode": "percent", "value": "10", "round": "250", "apply": true}),
+    )
+    .await;
+    assert_eq!(done["changed"], 3);
+    assert_eq!(done["rows"][0]["new"]["minor"], "110");
+    assert_eq!(done["rows"][1]["new"]["minor"], "1320");
+    assert_eq!(done["rows"][2]["new"]["minor"], "1250");
+    let card = call(&h, "sb_stock.item.get", json!({"id": cheap})).await;
+    assert_eq!(card["price"]["minor"], "110");
 }

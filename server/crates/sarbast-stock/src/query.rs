@@ -59,10 +59,14 @@ pub(crate) fn haystack() -> String {
     )
 }
 
+/// `(rows, rows to skip)`; pages count from 1, as the screens show them.
 pub(crate) fn page_of(input: &Value, default: i64) -> (i64, i64) {
     let n = |k: &str| input.get(k).and_then(Value::as_i64);
     let size = n("page_size").unwrap_or(default).clamp(1, 200);
-    (size, n("page").unwrap_or(0).max(0) * size)
+    (
+        size,
+        (n("page").unwrap_or(1).clamp(1, 1_000_000) - 1) * size,
+    )
 }
 
 /// Stock on hand per item, as a subquery `(item, q)`; `$1` is an optional warehouse.
@@ -74,6 +78,8 @@ fn stock_sql(sm: &str) -> String {
 }
 
 const TRACKED: &str = "(i.track_stock and i.kind::text <> 'service')";
+/// At or under its minimum; an item without a minimum is never low.
+const LOW: &str = "(i.reorder_level > 0 and coalesce(s.q, 0) <= i.reorder_level)";
 
 /// The items of the ids, in their order, as the UI `Item`, with `on_hand` and the thumbnail.
 async fn rows_of(ctx: &Ctx, ids: &[(Uuid, Decimal)], party: Option<Uuid>) -> Result<Vec<Value>> {
@@ -81,16 +87,12 @@ async fn rows_of(ctx: &Ctx, ids: &[(Uuid, Decimal)], party: Option<Uuid>) -> Res
         return Ok(Vec::new());
     }
     let unit = base_unit_code(ctx).await?;
-    let list: Vec<String> = ids.iter().map(|(id, _)| id.to_string()).collect();
-    let found = st::list(
-        ctx,
-        "stock",
-        "item",
-        Some(json!({ "id": { "in": list } })),
-        &[],
-        ids.len() as u32,
-    )
-    .await?;
+    let mut found = Vec::new();
+    for part in ids.chunks(200) {
+        let list: Vec<String> = part.iter().map(|(id, _)| id.to_string()).collect();
+        let filter = Some(json!({ "id": { "in": list } }));
+        found.extend(st::list(ctx, "stock", "item", filter, &[], 200).await?);
+    }
     let by_id: HashMap<Uuid, _> = found
         .into_iter()
         .filter_map(|r| Some((st::id_of(&r).ok()?, r)))
@@ -117,14 +119,25 @@ async fn rows_of(ctx: &Ctx, ids: &[(Uuid, Decimal)], party: Option<Uuid>) -> Res
         .collect())
 }
 
-/// `sb_stock.item.query` -> `{rows, total, low, categories}`.
+/// `sb_stock.item.query` -> `{rows, total, low, categories}`. With `rows_only` (a search box)
+/// the low-stock count and the categories, which read the whole catalogue, are left empty.
 pub async fn items(ctx: &Ctx, input: Value) -> Result<Value> {
     let it = sql::table(ctx, "stock", "item")?;
     let sm = sql::table(ctx, "stock", "stock_move")?;
     let (size, skip) = page_of(&input, 50);
+    // the picked ones of a label run, all at once
+    let picked: Option<Vec<Uuid>> = input.get("ids").and_then(Value::as_array).map(|a| {
+        a.iter()
+            .filter_map(|v| v.as_str().and_then(|s| Uuid::parse_str(s).ok()))
+            .take(2000)
+            .collect()
+    });
+    let size = picked
+        .as_ref()
+        .map_or(size, |p| i64::try_from(p.len()).unwrap_or(size));
     let stock = text(&input, "stock").unwrap_or_default();
     let by_stock = match stock.as_str() {
-        "low" => format!("{TRACKED} and coalesce(s.q, 0) <= coalesce(i.reorder_level, 0)"),
+        "low" => format!("{TRACKED} and {LOW}"),
         "out" => format!("{TRACKED} and coalesce(s.q, 0) <= 0"),
         "in" => "coalesce(s.q, 0) > 0".to_string(),
         _ => "true".to_string(),
@@ -141,18 +154,31 @@ pub async fn items(ctx: &Ctx, input: Value) -> Result<Value> {
         _ => "i.name",
     };
     let hay = haystack();
+    // adding up every movement is only needed to filter or sort by stock; otherwise the rows of
+    // the page are added up after they are found
+    let by_level = by_stock != "true" || order.starts_with("coalesce(s.q");
+    let (level, from) = if by_level {
+        (
+            "coalesce(s.q, 0)",
+            format!(
+                "{it} i left join ({}) s on s.item = i.id where true",
+                stock_sql(&sm)
+            ),
+        )
+    } else {
+        ("0", format!("{it} i where $1::uuid is null"))
+    };
     let q = format!(
-        "select i.id, coalesce(s.q, 0)::text, count(*) over() from {it} i \
-         left join ({}) s on s.item = i.id \
-         where i.archived_at is null and {visible} and {by_stock} \
+        "select i.id, {level}::text, count(*) over() from {from} \
+         and i.archived_at is null and {visible} and {by_stock} \
            and ($2::text is null or i.category = $2) \
            and not exists (select 1 from unnest($3::text[]) w where {hay} not like w) \
-         order by {order}, i.id limit $4 offset $5",
-        stock_sql(&sm)
+           and ($6::uuid[] is null or i.id = any($6)) \
+         order by {order}, i.id limit $4 offset $5"
     );
     let low = format!(
         "select count(*) from {it} i left join ({}) s on s.item = i.id \
-         where i.archived_at is null and i.active and {TRACKED} and coalesce(s.q, 0) <= coalesce(i.reorder_level, 0)",
+         where i.archived_at is null and i.active and {TRACKED} and {LOW}",
         stock_sql(&sm)
     );
     let categories = format!(
@@ -170,27 +196,47 @@ pub async fn items(ctx: &Ctx, input: Value) -> Result<Value> {
         .bind(words(&input, "search"))
         .bind(size)
         .bind(skip)
+        .bind(picked)
         .fetch_all(tx.conn())
         .await?;
-    let (low,): (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(low))
-        .bind(None::<Uuid>)
-        .fetch_one(tx.conn())
-        .await?;
-    let categories: Vec<(String,)> = sqlx::query_as(sqlx::AssertSqlSafe(categories))
+    let rows_only = input.get("rows_only").and_then(Value::as_bool) == Some(true);
+    let (mut low_count, mut names) = (0_i64, Vec::<(String,)>::new());
+    if !rows_only {
+        (low_count,) = sqlx::query_as(sqlx::AssertSqlSafe(low))
+            .bind(None::<Uuid>)
+            .fetch_one(tx.conn())
+            .await?;
+        names = sqlx::query_as(sqlx::AssertSqlSafe(categories))
+            .fetch_all(tx.conn())
+            .await?;
+    }
+    let mut on_hand_of: HashMap<Uuid, String> = HashMap::new();
+    if !by_level {
+        let page: Vec<Uuid> = found.iter().map(|r| r.0).collect();
+        let sums: Vec<(Uuid, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "select item, sum(case when direction = 'in' then qty else -qty end)::text from {sm} \
+             where state = 'posted' and archived_at is null and item = any($1) group by item"
+        )))
+        .bind(page)
         .fetch_all(tx.conn())
         .await?;
+        on_hand_of.extend(sums);
+    }
     tx.commit().await?;
     let total = found.first().map_or(0, |r| r.2);
     let ids: Vec<(Uuid, Decimal)> = found
         .into_iter()
-        .map(|(id, n, _)| (id, n.parse().unwrap_or(Decimal::ZERO)))
+        .map(|(id, n, _)| {
+            let n = on_hand_of.get(&id).unwrap_or(&n);
+            (id, n.parse().unwrap_or(Decimal::ZERO))
+        })
         .collect();
     let rows = rows_of(ctx, &ids, id_input(&input, "party_id")?).await?;
     Ok(json!({
         "rows": rows,
         "total": total,
-        "low": low,
-        "categories": categories.into_iter().map(|c| c.0).collect::<Vec<_>>(),
+        "low": low_count,
+        "categories": names.into_iter().map(|c| c.0).collect::<Vec<_>>(),
     }))
 }
 
@@ -355,6 +401,7 @@ pub async fn journal(ctx: &Ctx, input: Value) -> Result<Value> {
     let it = sql::table(ctx, "stock", "item")?;
     let wh = sql::table(ctx, "stock", "warehouse")?;
     let inv = sql::table(ctx, "trade", "invoice")?;
+    let count = sql::table(ctx, "stock", "stock_count")?;
     let (size, skip) = page_of(&input, 50);
     let date = |k: &str| -> Result<Option<String>> {
         text(&input, k)
@@ -384,9 +431,10 @@ pub async fn journal(ctx: &Ctx, input: Value) -> Result<Value> {
          select m.id, m.date::text date, m.item, i.name item_name, m.warehouse, w.name warehouse_name, \
                 m.qty::text qty, m.direction::text direction, m.kind, m.unit_cost_minor::text cost, \
                 coalesce(m.doc_no, '') doc_no, coalesce(m.source_kind, '') source_kind, m.created_by, m.balance, \
-                v.id invoice_id, v.kind::text invoice_kind, count(*) over() total \
+                v.id invoice_id, v.kind::text invoice_kind, coalesce(c.reason, '') note, count(*) over() total \
          from m join {it} i on i.id = m.item join {wh} w on w.id = m.warehouse \
          left join {inv} v on m.source_kind like 'trade.invoice%' and v.id::text = split_part(m.source_id, ':', 1) \
+         left join {count} c on m.source_kind = 'stock.count' and c.id::text = split_part(m.source_id, ':', 1) \
          where ($3::date is null or m.date >= $3::date) and ($4::date is null or m.date <= $4::date) \
            and ($5::text is null or m.kind = $5) \
          order by m.date desc, m.created_at desc, m.id desc limit $6 offset $7"
@@ -431,6 +479,7 @@ pub async fn journal(ctx: &Ctx, input: Value) -> Result<Value> {
                 "invoice_id": r.get::<Option<Uuid>, _>("invoice_id").map(|i| i.to_string()).unwrap_or_default(),
                 "invoice_kind": r.get::<Option<String>, _>("invoice_kind").unwrap_or_default(),
                 "kind": kind,
+                "note": r.get::<String, _>("note"),
                 "qty": dec_str(if signed { -qty } else { qty }),
                 "unit_cost": see.then(|| money(&unit, cost)),
                 "value": see.then(|| money(&unit, value_of(qty, cost))),

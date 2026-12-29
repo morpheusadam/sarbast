@@ -2,6 +2,7 @@
 //! query, odd entries show up once in the inbox and stay dismissed, and instalments, the pay
 //! terminal and the customer club answer for an inventory company.
 
+use sarbast_posting::st;
 use sarbast_testkit::harness;
 use serde_json::{Value, json};
 
@@ -157,4 +158,92 @@ async fn a_shop_asks_checks_and_collects() {
         json!({ "id": buyer, "points": 10 }),
     )
     .await;
+
+    // Two equal sales to the walk-in customer are an ordinary day at the counter.
+    let walk_in = json!({
+        "kind": "sale", "walk_in": true, "post": true,
+        "lines": [{ "item_id": pot, "qty": "1", "unit_price_minor": "700000" }],
+        "payments": [{ "account_id": till, "amount_minor": "700000", "method": "cash" }],
+    });
+    call("sb_trade.invoice.save", walk_in.clone()).await;
+    call("sb_trade.invoice.save", walk_in).await;
+    let inbox = call("sb_setup.inbox.list", json!({})).await;
+    assert!(
+        !inbox
+            .as_array()
+            .expect("inbox")
+            .iter()
+            .any(|i| i["code"] == "double_invoice" && i["status"] == "open"),
+        "{inbox}"
+    );
+
+    // Goods priced in dollars answer in home money, and not at all without a rate.
+    let scale = id(&call(
+        "sb_stock.item.create",
+        json!({
+            "name": "ترازو", "code": "U1", "category": "", "unit": "piece",
+            "price_minor": "1000", "price_unit": "USD",
+            "cost_minor": "800",
+            "reorder_level": "0", "opening_qty": "2",
+        }),
+    )
+    .await);
+    // A shop converts a dollar buy price as it is typed, so only a record from elsewhere
+    // still carries its cost in dollars.
+    let ctx = h.ctx(&a);
+    let row = st::get(&ctx, "stock", "item", scale.parse().expect("id"))
+        .await
+        .expect("item");
+    st::update(
+        &ctx,
+        "stock",
+        "item",
+        scale.parse().expect("id"),
+        st::version_of(&row),
+        &st::rec(json!({ "cost_unit": "USD" })),
+        &[],
+    )
+    .await
+    .expect("dollar cost");
+    let ask = |q: &'static str| call("sb_setup.assistant.ask", json!({ "question": q }));
+    assert_eq!(ask("قیمت ترازو چنده").await["key"], "item_price_no_rate");
+    assert_eq!(ask("ارزش موجودی انبار").await["key"], "stock_value_partial");
+    call(
+        "sb_money.rate.set",
+        json!({ "code": "USD", "rate": "60000" }),
+    )
+    .await;
+    // 10.00 dollars at 60000.
+    assert_eq!(ask("قیمت ترازو چنده").await["params"]["amount"], "600000");
+    assert_eq!(ask("ارزش موجودی انبار").await["key"], "stock_value");
+
+    // Cost of goods sold is not a shop expense, but it still comes off the profit.
+    assert_eq!(ask("هزینه‌های این ماه").await["params"]["amount"], "0");
+    assert_ne!(ask("سود این ماه").await["params"]["cost"], "0");
+
+    // A dismissed empty cash box warns again once its balance moves.
+    let spend = || {
+        call(
+            "sb_money.expense.save",
+            json!({ "kind": "expense", "reason": "rent", "account_id": till, "amount_minor": "9000000" }),
+        )
+    };
+    spend().await;
+    let cash = |inbox: &Value| {
+        inbox
+            .as_array()
+            .expect("inbox")
+            .iter()
+            .find(|i| i["code"] == "negative_cash" && i["status"] == "open")
+            .map(id)
+    };
+    let first = cash(&call("sb_setup.inbox.list", json!({})).await).expect("cash warning");
+    call(
+        "sb_setup.inbox.resolve",
+        json!({ "id": first, "decision": "rejected" }),
+    )
+    .await;
+    assert!(cash(&call("sb_setup.inbox.list", json!({})).await).is_none());
+    spend().await;
+    assert!(cash(&call("sb_setup.inbox.list", json!({})).await).is_some());
 }

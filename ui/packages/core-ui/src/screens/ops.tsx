@@ -1,3 +1,4 @@
+import { ShopYearsPanel } from "./years-close";
 import {
   type BankLine,
   type Cheque,
@@ -646,6 +647,7 @@ export function CloseScreen() {
   const toast = useToast();
   const navigate = useNavigate();
   const errorText = useErrorText();
+  const shop = useShop();
   const state = useCoreQuery("core.close.get", {});
   const day = useCoreMutation("core.close.day");
   const period = useCoreMutation("core.close.period");
@@ -812,7 +814,7 @@ export function CloseScreen() {
               </ul>
               <p className="text-caption text-muted-foreground">{t("core.close.lock_hint")}</p>
             </Panel>
-            <YearClosePanel />
+            {shop ? <ShopYearsPanel /> : <YearClosePanel />}
           </div>
         ) : null}
       </QueryState>

@@ -1,4 +1,4 @@
-import type { Item } from "@sarbast/client-core";
+import { type Item, parseUserDecimal } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
 import { Barcode, Button, Checkbox, EmptyState, Input, PrintPortal, QueryState, useToast } from "@sarbast/ui-kit";
 import { useSearch } from "@tanstack/react-router";
@@ -7,6 +7,7 @@ import { useDeferredValue, useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText, useMoney } from "../lib";
 import { Panel, Screen, SelectField } from "../ui";
 import { ean13Modules } from "./ean13";
+import { useStaffReach } from "./staff";
 
 /** Label sizes in millimetres: common rolls print one label a page, sheets fill an A4 page. */
 const SIZES = {
@@ -24,6 +25,9 @@ type Size = { w: number; h: number; cols?: number; rows?: number };
 /** More than this at once is a mistake, and too much for one print job. */
 const MOST = 2000;
 const PREVIEW = 8;
+/** A typed count with Persian, Arabic or Latin digits; whole, from 0 to `most`. */
+const whole = (text: string, most: number) =>
+  Math.min(Math.max(Math.floor(Number(parseUserDecimal(text) ?? "0")), 0), most);
 const PARTS = ["name", "price", "code"] as const;
 const pageRule = (size: Size) => `@page { size: ${size.cols ? "210mm 297mm" : `${size.w}mm ${size.h}mm`}; margin: 0; }`;
 
@@ -127,8 +131,10 @@ export function ShopLabelsScreen() {
   const toast = useToast();
   const errorText = useErrorText();
   const address = useSearch({ strict: false }) as { items?: string };
-  const list = useCoreQuery("core.item.list", {});
-  const purchases = useCoreQuery("core.invoice.list", { kind: "purchase" });
+  // purchases are the owner's papers; a seller prints labels but gives no barcodes
+  const reach = useStaffReach();
+  const mayAssign = !reach || reach.commands.has("barcode-manager");
+  const purchases = useCoreQuery("core.invoice.page", { kind: "purchase", limit: 200 }, !reach);
   const assign = useCoreMutation("core.barcode.assign");
   const [copies, setCopies] = useState<ReadonlyMap<string, number>>(
     () =>
@@ -141,6 +147,9 @@ export function ShopLabelsScreen() {
   );
   const [purchase, setPurchase] = useState("");
   const bought = useCoreQuery("core.invoice.get", { id: purchase }, Boolean(purchase));
+  const ids = [...copies.keys()];
+  // only the picked goods are read, never the whole catalogue
+  const list = useCoreQuery("core.item.query", { ids, visibility: "all" }, ids.length > 0, true);
   const [added, setAdded] = useState("");
   const [search, setSearch] = useState("");
   const typed = useDeferredValue(search).trim();
@@ -158,7 +167,7 @@ export function ShopLabelsScreen() {
     setCopies(next);
   }
 
-  const byId = new Map((list.data ?? []).map((i) => [i.id, i]));
+  const byId = new Map((list.data?.rows ?? []).map((i) => [i.id, i]));
   const rows = [...copies].flatMap(([id, n]) => {
     const item = byId.get(id);
     return item ? [{ item, n }] : [];
@@ -222,21 +231,21 @@ export function ShopLabelsScreen() {
               ))}
             </ul>
           ) : null}
-          {purchases.data?.length ? (
+          {purchases.data?.rows.length ? (
             <SelectField
               searchable
               label={t("core.label.from_purchase")}
               placeholder={t("core.label.pick_purchase")}
               value={purchase}
               onChange={setPurchase}
-              options={purchases.data.slice(0, 200).map((p) => ({
+              options={purchases.data.rows.map((p) => ({
                 value: p.id,
                 label: `${p.number} · ${p.party_name} · ${fmt.date(p.date)}`,
               }))}
             />
           ) : null}
           <QueryState
-            pending={list.isPending}
+            pending={ids.length > 0 && list.isPending}
             error={list.error ? errorText(list.error) : null}
             onRetry={() => list.refetch()}
             rows={3}
@@ -258,7 +267,7 @@ export function ShopLabelsScreen() {
                       inputMode="numeric"
                       aria-label={t("core.label.copies", { name: r.item.name })}
                       value={String(r.n)}
-                      onChange={(e) => set(r.item.id, Math.min(Number(e.target.value.replace(/\D/g, "")) || 0, MOST))}
+                      onChange={(e) => set(r.item.id, whole(e.target.value, MOST))}
                     />
                     <Button
                       variant="ghost"
@@ -274,7 +283,12 @@ export function ShopLabelsScreen() {
               </ul>
             )}
           </QueryState>
-          {without.length ? (
+          {total > MOST ? (
+            <p role="alert" className="text-small text-warning" data-testid="labels-too-many">
+              {t("core.label.too_many", { count: fmt.number(MOST) })}
+            </p>
+          ) : null}
+          {mayAssign && without.length ? (
             <div className="flex flex-wrap items-center gap-2 rounded-lg border p-2" data-testid="labels-no-barcode">
               <span className="text-small">{t("core.label.without", { count: fmt.number(without.length) })}</span>
               <Button
@@ -325,9 +339,7 @@ export function ShopLabelsScreen() {
                 className="h-11 w-24"
                 inputMode="numeric"
                 value={String(skip)}
-                onChange={(e) =>
-                  setSkip(Math.min(Number(e.target.value.replace(/\D/g, "")) || 0, size.cols! * (size.rows ?? 1) - 1))
-                }
+                onChange={(e) => setSkip(whole(e.target.value, size.cols! * (size.rows ?? 1) - 1))}
               />
             </label>
           ) : null}

@@ -1,4 +1,5 @@
 import type { ModuleCommand, ModuleReport, ModuleRoute, NavGroup, NavItem, UiModule } from "@sarbast/sdk";
+import { YearBanner, YearSwitch } from "./years";
 import { useMetalPrice } from "./market/live";
 import {
   CalendarClock,
@@ -313,8 +314,8 @@ const reports: ModuleReport[] = [
 ];
 
 const commands: ModuleCommand[] = [
-  { id: "smart", labelKey: "core.smart.title", path: "/smart", icon: Wand2 },
-  { id: "counter", labelKey: "core.counter.title", path: "/counter", icon: ShoppingBasket },
+  { id: "smart", labelKey: "core.smart.title", path: "/smart", icon: Wand2, profile: "inventory" },
+  { id: "counter", labelKey: "core.counter.title", path: "/counter", icon: ShoppingBasket, profile: "inventory" },
   { id: "new-sale", labelKey: "core.action.new_sale", path: "/sales/new", icon: ShoppingCart, quick: true },
   { id: "new-purchase", labelKey: "core.action.new_purchase", path: "/purchases/new", icon: ShoppingBag, quick: true },
   {
@@ -376,6 +377,8 @@ const commands: ModuleCommand[] = [
 export const coreModule: UiModule = {
   id: "core",
   overlay: SmartLayer,
+  headerSlot: YearSwitch,
+  bannerSlot: YearBanner,
   useMetalPrice,
   labelKey: "core.module.name",
   descriptionKey: "core.module.description",

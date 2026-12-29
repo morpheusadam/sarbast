@@ -129,11 +129,28 @@ async fn a_seller_and_a_keeper_read_no_cost_anywhere() {
         invoice(&s, "sale", None),
     )
     .await;
+    // goods bought and paid for: the supplier's figures are cost too
+    let mut bought = invoice(&s, "purchase", Some("7919"));
+    bought["lines"][0]["unit_price_minor"] = json!("7919");
+    call(&h, &h.admin, "sb_trade.invoice.save", bought).await;
+    let supplier = json!({"id": s.supplier});
+    let statement = "sb_party.party.statement";
+    assert_eq!(status(&h, &seller, statement, supplier.clone()).await, 403);
+    call(&h, &seller, statement, json!({"id": s.customer})).await;
+    for input in [json!({}), json!({"party_id": s.supplier})] {
+        let cap = "sb_money.payment.list";
+        let paid = call(&h, &seller, cap, input).await;
+        assert_eq!(paid, json!([]), "{cap}");
+    }
+    let paid = call(&h, &h.admin, "sb_money.payment.list", json!({})).await;
+    assert!(paid.to_string().contains("7919"), "{paid}");
+    call(&h, &h.admin, statement, supplier).await;
 
     let both = [
         "sb_stock.item.list",
         "sb_stock.stock.levels",
         "sb_stock.warehouse.list",
+        "sb_stock.item.query",
         "sb_setup.home.desk",
         "sb_setup.dashboard.shop",
         "sb_setup.system.hello",
@@ -159,14 +176,15 @@ async fn a_seller_and_a_keeper_read_no_cost_anywhere() {
         }
         let hello = call(&h, who, "sb_setup.system.hello", json!({})).await;
         assert_eq!(hello["sees_cost"], false);
+        // the item's own card is part of both jobs, without what it cost
+        let card = call(&h, who, "sb_stock.item.get", json!({"id": s.item})).await;
+        let text = card.to_string();
+        assert!(!text.contains(COST) && !text.contains(VALUE), "{text}");
         for cap in [
-            "sb_stock.item.get",
-            "sb_stock.item.query",
             "sb_stock.price.batches",
             "sb_stock.reorder.suggest",
             "sb_stock.reorder.idle",
             "sb_stock.report.stock_valuation",
-            "sb_stock.warehouse.goods",
             "sb_trade.report.sales_by_item",
             "sb_ledger.report.profit_loss",
             "sb_setup.dashboard.get",
@@ -219,6 +237,28 @@ async fn the_desk_shows_figures_only_to_who_may_read_them() {
         assert_eq!(desk["recent"], json!([]), "{role}");
         assert_eq!(desk["tasks"], json!([]), "{role}");
     }
+
+    // the home dashboard follows the one cost rule
+    let readonly = [
+        "trade.viewer",
+        "stock.viewer",
+        "money.viewer",
+        "party.viewer",
+        "ledger.clerk",
+        "setup.viewer",
+    ];
+    let readonly = h.member(&h.admin, "readonly", &readonly).await;
+    let dash = "sb_setup.dashboard.shop";
+    let seen = call(&h, &readonly, dash, json!({})).await;
+    assert_eq!(seen["can"]["cost"], false, "{seen}");
+    assert!(seen.get("profit").is_none(), "{seen}");
+    assert!(!seen.to_string().contains(VALUE), "{seen}");
+    let manager = h.as_role("stock.manager").await;
+    let seen = call(&h, &manager, dash, json!({})).await;
+    assert!(seen["stock"]["total"].is_object(), "{seen}");
+    assert!(seen.get("profit").is_none(), "{seen}");
+    let seen = call(&h, &h.admin, dash, json!({})).await;
+    assert!(seen.get("profit").is_some(), "{seen}");
 }
 
 #[tokio::test]
@@ -236,7 +276,7 @@ async fn a_document_moves_money_only_for_who_may_move_it() {
         let input = invoice(&s, kind, Some("9000"));
         assert_eq!(status(&h, &cashier, save, input).await, 403, "{kind}");
     }
-    let void = json!({"id": sold["id"], "with_payments": true});
+    let void = json!({"id": sold["id"], "with_payments": true, "reason": "mistake"});
     let cap = "sb_trade.invoice.void";
     assert_eq!(status(&h, &cashier, cap, void.clone()).await, 403);
     // nothing of the refused requests stayed
@@ -249,7 +289,7 @@ async fn a_document_moves_money_only_for_who_may_move_it() {
 #[tokio::test]
 async fn a_user_who_may_not_void_takes_nothing_back() {
     let Some(h) = harness!() else { return };
-    let _s = shop(&h).await;
+    let s = shop(&h).await;
     let who = h
         .member(
             &h.admin,
@@ -259,10 +299,13 @@ async fn a_user_who_may_not_void_takes_nothing_back() {
         .await;
     let id = Uuid::now_v7().to_string();
     let cases = [
-        ("sb_money.payment.void", json!({ "id": id })),
-        ("sb_money.transfer.void", json!({ "id": id })),
-        ("sb_money.transfer_read.void", json!({ "id": id })),
-        ("sb_stock.transfer.void", json!({ "id": id })),
+        ("sb_money.payment.void", json!({ "id": id, "reason": "r" })),
+        ("sb_money.transfer.void", json!({ "id": id, "reason": "r" })),
+        (
+            "sb_money.transfer_read.void",
+            json!({ "id": id, "reason": "r" }),
+        ),
+        ("sb_stock.transfer.void", json!({ "id": id, "reason": "r" })),
         (
             "sb_ledger.journal.reverse",
             json!({ "entry_id": id, "date": "2026-03-01" }),
@@ -278,6 +321,11 @@ async fn a_user_who_may_not_void_takes_nothing_back() {
         (
             "sb_money.payment.record",
             json!({ "kind": "receipt", "account_id": id, "amount_minor": "1", "replaces": id }),
+        ),
+        (
+            "sb_money.expense.save",
+            json!({ "kind": "expense", "reason": "rent", "account_id": s.bank,
+                    "amount_minor": "1", "date": "2026-03-01", "replaces": id }),
         ),
     ];
     // without the limit the role reaches the (missing) document

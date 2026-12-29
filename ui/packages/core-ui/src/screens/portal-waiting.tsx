@@ -3,11 +3,15 @@ import { Link } from "@tanstack/react-router";
 import { Globe } from "lucide-react";
 import { useCoreQuery } from "../lib";
 import { useShop } from "../shop";
+import { useSeesCost } from "./staff";
 
 /** One line saying that customers wait for an answer; nothing when none do. */
 export function PortalWaiting() {
   const t = useT();
-  const counts = useCoreQuery("core.portal.counts", {}, useShop()).data;
+  const shop = useShop();
+  // customers' claims are answered by the owner
+  const full = useSeesCost();
+  const counts = useCoreQuery("core.portal.counts", {}, shop && full).data;
   if (!counts || !(counts.claims || counts.registrations)) return null;
   return (
     <Link

@@ -99,9 +99,9 @@ pub async fn home(ctx: &Ctx) -> Result<Value> {
     let mut recent: Vec<Value> = vec![];
     if !restricted
         && sees("sb_ledger.document.list")
-        && let Value::Array(a) = sarbast_ledger::documents::list(ctx, "").await?
+        && let Value::Array(a) = sarbast_ledger::documents::newest(ctx, "", RECENT as i64).await?
     {
-        recent = a.into_iter().take(RECENT).collect();
+        recent = a;
     }
     let mut tasks: Vec<Value> = vec![];
     if !restricted && sees("sb_setup.inbox.list") {
@@ -113,17 +113,30 @@ pub async fn home(ctx: &Ctx) -> Result<Value> {
             .collect();
     }
     let (mut sales, mut count) = (0, 0);
-    if sees("sb_trade.invoice.list") {
+    // the shop's money is not for a restricted role; a storekeeper gets no sales figure either
+    let keeper = restricted && !ctx.principal.has_role(sarbast_posting::shop_roles::SELLER);
+    if !keeper && sees("sb_trade.invoice.list") {
         sales = revenue(ctx, d, d).await?;
         count = sales_count(ctx, d).await?;
     }
-    let cash = if sees("sb_money.account.list") {
-        money_on_hand(ctx, d, false).await?
+    // cash and receivables come out of the same balances: one pass over the books
+    let (see_cash, see_people) = (
+        !restricted && sees("sb_money.account.list"),
+        !restricted && sees("sb_party.party.statement"),
+    );
+    let balances = if see_cash || see_people {
+        sums(ctx, None, Some(&util::fmt_date(d))).await?
+    } else {
+        Default::default()
+    };
+    let cash = if see_cash {
+        let money = util::money_accounts(ctx, false).await?;
+        total(&balances, |a| money.contains(&a.id))
     } else {
         0
     };
-    let receivables = if sees("sb_party.party.statement") {
-        keyed(&sums(ctx, None, Some(&util::fmt_date(d))).await?, "ar")
+    let receivables = if see_people {
+        keyed(&balances, "ar")
     } else {
         0
     };

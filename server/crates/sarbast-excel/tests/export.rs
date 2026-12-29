@@ -226,3 +226,64 @@ async fn nothing_to_export_is_refused() {
         .expect_err("empty");
     assert!(format!("{e}").contains("nothing to export") || !format!("{e}").is_empty());
 }
+
+fn everything_in(xlsx: &[u8]) -> String {
+    let mut z = zip::ZipArchive::new(Cursor::new(xlsx.to_vec())).unwrap();
+    let mut all = String::new();
+    for i in 0..z.len() {
+        let mut part = Vec::new();
+        z.by_index(i).unwrap().read_to_end(&mut part).unwrap();
+        all.push_str(&String::from_utf8_lossy(&part));
+    }
+    all
+}
+
+#[tokio::test]
+async fn a_shop_workbook_and_role_list_have_nothing_of_the_gold_trade() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("xlshop").await;
+    h.call(
+        &a,
+        "sb_setup.setup.complete",
+        json!({ "company": { "name": "Corner Shop" }, "edition_profile": "inventory",
+                "profile": { "preset": "iran", "currency": "IRR", "second_currency": "USD", "rounding_minor": "1" } }),
+    )
+    .await
+    .expect("complete");
+    let ctx = h.ctx(&a);
+    st::create(
+        &ctx,
+        "party",
+        "party",
+        &st::rec(json!({ "code": "P001", "name": "Party" })),
+        &[],
+    )
+    .await
+    .expect("party");
+
+    let r = h
+        .exec(
+            &a,
+            "sb_excel.export.run",
+            json!({ "locale": "en", "models": ["party.party"] }),
+        )
+        .await
+        .unwrap();
+    let book = everything_in(find(&unzip(&r), "Parties.xlsx"));
+    for word in ["default_metal", "debt_limit_grams", "show_karat"] {
+        assert!(!book.contains(word), "{word}");
+    }
+
+    let settings = h
+        .exec(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .unwrap();
+    let roles = settings["roles"].as_array().unwrap();
+    assert!(!roles.is_empty());
+    assert!(
+        roles
+            .iter()
+            .all(|r| !r["id"].as_str().unwrap().starts_with("gold.")),
+        "{roles:?}"
+    );
+}

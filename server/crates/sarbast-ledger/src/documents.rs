@@ -70,6 +70,12 @@ fn num(row: &sqlx::postgres::PgRow, col: &str) -> i128 {
 
 /// `sb_ledger.document.list`.
 pub async fn list(ctx: &Ctx, number: &str) -> Result<Value> {
+    newest(ctx, number, LIMIT).await
+}
+
+/// The `limit` newest documents. Each branch of the union takes its own newest, so the whole books
+/// are never put in order to show a handful.
+pub async fn newest(ctx: &Ctx, number: &str, limit: i64) -> Result<Value> {
     let base = util::base_unit(ctx).await?;
     let mut tx = sql::read_tx(ctx).await?;
     // tenant rows look like one row to the planner: a nested loop would add up the whole
@@ -86,7 +92,7 @@ pub async fn list(ctx: &Ctx, number: &str) -> Result<Value> {
 
     let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
         "select docs.*, (select he.id from {e} he where he.id = docs.je and he.state::text = 'draft') as held from ( \
-           select i.id, 'invoice' as src, i.kind::text as kind, coalesce(i.number, '') as number, \
+           (select i.id, 'invoice' as src, i.kind::text as kind, coalesce(i.number, '') as number, \
                   i.\"date\"::text as d, coalesce(p.name, '') as party_name, u.code as unit, \
                   i.total_minor::text as amount, i.state::text as state, i.created_by, \
                   '' as source_kind, '' as purpose, false as reversible, \
@@ -95,8 +101,10 @@ pub async fn list(ctx: &Ctx, number: &str) -> Result<Value> {
            from {inv} i left join {party} p on p.id = i.party \
            left join {unit} u on u.id = i.unit \
            where i.archived_at is null \
+             and ($2 = '' or position(lower($2) in lower(coalesce(i.number, ''))) > 0) \
+           order by i.\"date\" desc, coalesce(i.number, '') desc limit $1) \
            union all \
-           select m.id, 'payment', m.kind::text, coalesce(m.number, ''), m.\"date\"::text, \
+           (select m.id, 'payment', m.kind::text, coalesce(m.number, ''), m.\"date\"::text, \
                   coalesce(p.name, ''), u.code, m.amount_minor::text, m.state::text, m.created_by, \
                   '', '', false, \
                   (select coalesce(sum(wl.debit_minor), 0)::text from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = m.journal_entry and wl.archived_at is null and wu.kind::text = 'commodity') , (select min(wu.code) from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = m.journal_entry and wl.archived_at is null and wu.kind::text = 'commodity'), \
@@ -104,8 +112,10 @@ pub async fn list(ctx: &Ctx, number: &str) -> Result<Value> {
            from {pay} m left join {party} p on p.id = m.party \
            left join {unit} u on u.id = m.unit \
            where m.archived_at is null \
+             and ($2 = '' or position(lower($2) in lower(coalesce(m.number, ''))) > 0) \
+           order by m.\"date\" desc, coalesce(m.number, '') desc limit $1) \
            union all \
-           select e.id, 'entry', '', coalesce(e.number, ''), e.\"date\"::text, \
+           (select e.id, 'entry', '', coalesce(e.number, ''), e.\"date\"::text, \
                   coalesce((select p.name from {l} l2 join {party} p on p.id = l2.party \
                             where l2.entry = e.id and l2.archived_at is null \
                             order by l2.seq limit 1), ''), null, \
@@ -126,12 +136,13 @@ pub async fn list(ctx: &Ctx, number: &str) -> Result<Value> {
              and (e.reverses is null or ( \
                not exists (select 1 from {inv} i where i.journal_entry = e.reverses) \
                and not exists (select 1 from {pay} m where m.journal_entry = e.reverses))) \
+             and ($2 = '' or position(lower($2) in lower(coalesce(e.number, ''))) > 0) \
+           order by e.\"date\" desc, coalesce(e.number, '') desc limit $1) \
          ) docs \
-         where position(lower($2) in lower(number)) > 0 or $2 = '' \
          order by d desc, number desc \
          limit $1"
     )))
-    .bind(LIMIT)
+    .bind(limit)
     .bind(number.trim())
     .fetch_all(tx.conn())
     .await?;

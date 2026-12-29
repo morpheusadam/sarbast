@@ -1,21 +1,23 @@
-import {
-  type ChequeStatus,
-  type Invoice,
-  type InvoicePayment,
-  intStr,
-  isoDate,
-  isOverLimit,
-} from "@sarbast/client-core";
+import { type ChequeStatus, type Invoice, type InvoicePayment, isoDate, isOverLimit } from "@sarbast/client-core";
 import { baseUnit, useFormat, useT } from "@sarbast/i18n";
 import { Amount, Button, StatusChip, useToast } from "@sarbast/ui-kit";
 import { Share2 } from "lucide-react";
 import { useId, useState } from "react";
-import { type FxState, NO_FX } from "../fx";
-import { useCoreMutation, useCoreQuery, useErrorText, useMoney, useQuotedRates, workingDate } from "../lib";
+import { FxRateBlock, type FxState, NO_FX } from "../fx";
+import { addDaysIso, useCoreMutation, useCoreQuery, useErrorText, useMoney, useQuotedRates, workingDate } from "../lib";
 import { PartyField } from "../party-field";
 import { FormDialog, Panel, TextField } from "../ui";
 import { WALK_IN } from "./shop-invoice";
-import { type SettleMode, ShopSettle, shopTender, type ShopTender, sumTenders, tenderInput } from "./shop-settle";
+import { useSeesCost } from "./staff";
+import {
+  type SettleMode,
+  ShopSettle,
+  shopTender,
+  type ShopTender,
+  sumTenders,
+  tenderInput,
+  useTenderRates,
+} from "./shop-settle";
 
 /** A quotation becomes a sale (or a kept purchase a purchase) in one step: who, which day, how it is paid. */
 export function ShopFinalize({ invoice, onClose }: { invoice: Invoice; onClose: () => void }) {
@@ -31,6 +33,9 @@ export function ShopFinalize({ invoice, onClose }: { invoice: Invoice; onClose: 
   const parties = useCoreQuery("core.party.list", { kind: "all" }).data ?? [];
   const convert = useCoreMutation("core.invoice.convert");
   const [date, setDate] = useState<string>(() => workingDate());
+  const [due, setDue] = useState("");
+  /** A rate typed or fetched here; without one, the quotation's on its own day, else the sale day's. */
+  const [fx, setFx] = useState<FxState>(NO_FX);
   const [partyId, setPartyId] = useState("");
   const [mode, setMode] = useState<SettleMode>("full");
   const [tenders, setTenders] = useState<ShopTender[]>(() => [shopTender(1, null)]);
@@ -39,25 +44,34 @@ export function ShopFinalize({ invoice, onClose }: { invoice: Invoice; onClose: 
   const named = !walkIn || !!partyId;
   const foreign = [docUnit, ...accounts.map((a) => a.balance.unit)].filter((u) => u !== home);
   const quoted = useQuotedRates(foreign, isoDate(date)).rows;
-  const docFx: FxState =
-    invoice.owed_unit && invoice.rate
+  const docFx: FxState = fx.rate
+    ? fx
+    : invoice.owed_unit && invoice.rate && date === invoice.date
       ? { rate: invoice.rate, source: invoice.rate_source ?? "manual", at: invoice.rate_at ?? "" }
       : NO_FX;
   const rateOf = (unit: string) =>
     (unit === docUnit && docFx.rate) || (quoted.find((r) => r.code === unit)?.rate ?? "");
+  const tenderRate = useTenderRates(tenders, foreign, rateOf);
   const payMode: SettleMode = named ? mode : "full";
-  const sums = payMode === "none" ? [] : sumTenders(tenders, total, accounts, docUnit, rateOf);
+  const sums = payMode === "none" ? [] : sumTenders(tenders, total, accounts, docUnit, tenderRate);
   const open = total - sums.reduce((a, s) => a + s.covers, 0n);
   const over = isOverLimit(convert.error);
+  // a day agreed on the quotation stands; else a month on while something stays owed
+  const later = invoice.due_date > invoice.date && invoice.due_date >= date ? invoice.due_date : addDaysIso(date, 30);
+  const dueText = due || (open > 0n ? later : date);
 
   const submit = () => {
     setTried(true);
     if (open < 0n) return;
-    const payments = tenderInput(sums, docUnit, docFx, rateOf(docUnit));
+    const payments = tenderInput(sums, docUnit, docFx, tenderRate);
     convert.mutate(
       {
         id: invoice.id,
         date: isoDate(date),
+        due_date: isoDate(open > 0n && dueText > date ? dueText : date),
+        ...(invoice.owed_unit && fx.rate
+          ? { rate: fx.rate, rate_source: fx.source || "manual", ...(fx.at ? { rate_at: fx.at } : {}) }
+          : {}),
         ...(partyId ? { party_id: partyId } : {}),
         ...(payments.length ? { payments } : {}),
         ...(over ? { over_limit_ok: true } : {}),
@@ -86,10 +100,16 @@ export function ShopFinalize({ invoice, onClose }: { invoice: Invoice; onClose: 
         label={t("core.invoice.date")}
         type="date"
         value={date}
-        onChange={setDate}
+        onChange={(v) => {
+          setDate(v);
+          setFx(NO_FX);
+        }}
         required
         testId="finalize-date"
       />
+      {invoice.owed_unit ? (
+        <FxRateBlock unit={docUnit} date={isoDate(date)} amount="1" value={docFx} onChange={setFx} />
+      ) : null}
       {walkIn ? (
         <PartyField
           id={`${formId}-party`}
@@ -119,6 +139,15 @@ export function ShopFinalize({ invoice, onClose }: { invoice: Invoice; onClose: 
         tried={tried}
         errors={{}}
       />
+      {open > 0n ? (
+        <TextField
+          label={t("core.shop.pay_until")}
+          type="date"
+          value={dueText}
+          onChange={setDue}
+          testId="finalize-due"
+        />
+      ) : null}
       {open < 0n ? (
         <p role="alert" className="text-caption text-destructive">
           {t("core.shop.too_much")}
@@ -140,6 +169,8 @@ export function ShopChequeActions({ cheque }: { cheque: NonNullable<InvoicePayme
   const errorText = useErrorText();
   const move = useCoreMutation("core.cheque.status");
   const [sure, setSure] = useState(false);
+  // a seller sees where a cheque stands; banking it and bouncing it are the owner's
+  const full = useSeesCost();
   const live = ["on_hand", "deposited", "issued"].includes(cheque.status);
   const run = async (steps: readonly ChequeStatus[]) => {
     try {
@@ -157,7 +188,7 @@ export function ShopChequeActions({ cheque }: { cheque: NonNullable<InvoicePayme
       <StatusChip tone={cheque.status === "bounced" ? "loss" : live ? "warning" : "profit"}>
         {t(`core.cheque.status.${cheque.status}`)}
       </StatusChip>
-      {!live ? null : sure ? (
+      {!live || !full ? null : sure ? (
         <>
           <span className="text-caption">{t("core.shop.cheque_bounce_sure")}</span>
           <Button
@@ -233,13 +264,22 @@ export function ShopShare({ invoice }: { invoice: Invoice }) {
   const toast = useToast();
   const company = useCoreQuery("core.settings.get", {}).data?.company;
   const share = async () => {
+    // the customer gets the price in the currency it was quoted in
+    const doc = !!invoice.owed_unit;
+    const tax = (doc ? invoice.doc_tax : invoice.tax) ?? invoice.tax;
     const text = [
       company?.name ?? "",
       `${t("core.shop.quotation")} ${invoice.number} · ${fmt.date(invoice.date)}`,
       "",
-      ...invoice.lines.map((l) => `${l.item_name} × ${fmt.number(l.qty)} = ${money.full(l.total)}`),
+      ...invoice.lines.map((l) => {
+        const off = (doc ? l.doc_discount : l.discount) ?? l.discount;
+        const less = BigInt(off.minor) ? ` (${t("core.invoice.discount")} ${money.full(off)})` : "";
+        const each = money.full((doc ? l.doc_unit_price : l.unit_price) ?? l.unit_price);
+        return `${l.item_name}: ${fmt.number(l.qty)} × ${each}${less} = ${money.full((doc ? l.doc_total : l.total) ?? l.total)}`;
+      }),
       "",
-      `${t("core.invoice.total")}: ${money.full({ ...invoice.total, minor: intStr(invoice.total.minor) })}`,
+      ...(BigInt(tax.minor) ? [`${t("core.invoice.tax")}: ${money.full(tax)}`] : []),
+      `${t("core.invoice.total")}: ${money.full((doc ? invoice.doc_total : invoice.total) ?? invoice.total)}`,
     ]
       .join("\n")
       .trim();

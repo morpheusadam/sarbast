@@ -1,7 +1,8 @@
-import { type Company, type CountryProfile, decStr, intStr, setLocked } from "@sarbast/client-core";
+import { type Company, type CountryProfile, decStr, intStr, setLocked, useCoreClient } from "@sarbast/client-core";
 import { dirOf, type Locale, locales, setAppLocale, useFormat, useLocale, useT } from "@sarbast/i18n";
 import { useModules } from "@sarbast/sdk";
 import { Button, cn, DirectionalIcon, FormField, Input, PinPad, setUiMode, Stepper, useToast } from "@sarbast/ui-kit";
+import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowLeftRight, ArrowRight, Check, LockKeyhole } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -267,11 +268,7 @@ export function SetupScreen() {
         <StepList current={step} onPick={setStep} />
         <div className="flex min-w-0 flex-1 flex-col gap-6">
           {step === 0 ? (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Button type="button" variant="outline" onClick={() => setMoving(true)} data-testid="setup-zhmeryar">
-                <ArrowLeftRight aria-hidden className="size-4" />
-                {t("core.zhmeryar.from_setup")}
-              </Button>
+            <div className="flex justify-end">
               <RestoreLink />
             </div>
           ) : null}
@@ -286,7 +283,7 @@ export function SetupScreen() {
                   required
                   error={nameError}
                   autoFocus
-                  example={t("core.example.company")}
+                  example={t(edition === "inventory" ? "core.shop.example.company" : "core.example.company")}
                   testId="setup-company"
                 />
                 <TextField
@@ -374,6 +371,18 @@ export function SetupScreen() {
                   })}
                 </div>
                 <p className="text-caption text-muted-foreground">{t("core.setup.edition_later")}</p>
+                {edition === "inventory" ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="self-start"
+                    onClick={() => setMoving(true)}
+                    data-testid="setup-zhmeryar"
+                  >
+                    <ArrowLeftRight aria-hidden className="size-4" />
+                    {t("core.zhmeryar.from_setup")}
+                  </Button>
+                ) : null}
                 <div className="flex flex-col gap-2" data-testid="setup-coa">
                   <p className="font-semibold">{t("core.setup.coa.title")}</p>
                   <p className="text-small text-muted-foreground">{t("core.setup.coa.hint")}</p>
@@ -457,7 +466,16 @@ export function LockScreen() {
   const settings = useCoreQuery("core.settings.get", {});
   const users = (settings.data?.users ?? []).filter((u) => u.active);
   const me = useCoreQuery("core.session.me", {});
-  const signOut = useCoreMutation("core.session.logout");
+  const client = useCoreClient();
+  // not useCoreMutation: that refetches every query first, which the ended session only refuses, slowly
+  const signOut = useMutation({
+    mutationFn: () => client.call("core.session.logout", {}),
+    onSuccess: (r) => {
+      if (!r.ok) return;
+      setLocked(false);
+      window.location.assign("/");
+    },
+  });
   const byPassword = me.data?.lock === "password";
   const [password, setPassword] = useState("");
   useEffect(() => setLocked(true), []);
@@ -547,22 +565,7 @@ export function LockScreen() {
           <Button type="submit" className="min-h-11" data-testid="lock-submit" disabled={unlock.isPending}>
             {t("core.access.lock.open")}
           </Button>
-          <Button
-            type="button"
-            variant="link"
-            className="min-h-11"
-            onClick={() =>
-              signOut.mutate(
-                {},
-                {
-                  onSuccess: () => {
-                    setLocked(false);
-                    window.location.assign("/");
-                  },
-                },
-              )
-            }
-          >
+          <Button type="button" variant="link" className="min-h-11" onClick={() => signOut.mutate()}>
             {t("shell.user.sign_out")}
           </Button>
         </form>

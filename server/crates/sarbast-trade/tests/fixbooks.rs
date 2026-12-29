@@ -10,6 +10,7 @@ use sarbast_testkit::fixtures::{Books, basic_books};
 use sarbast_testkit::harness;
 use sarbast_testkit::{ApiError, Harness};
 use serde_json::{Value, json};
+use sotun_store::Record;
 use std::collections::HashMap;
 use uuid::Uuid;
 
@@ -93,9 +94,12 @@ impl Shop {
         if shop.main.is_empty() {
             // the main warehouse is made by the first movement
             let inv = shop.buy("1", "1").await;
-            shop.call("sb_trade.invoice.void", json!({"id": inv["id"]}))
-                .await
-                .expect("void");
+            shop.call(
+                "sb_trade.invoice.void",
+                json!({"id": inv["id"], "reason": "wrong"}),
+            )
+            .await
+            .expect("void");
             let back = shop.back.clone();
             shop.main = st::list_all(&ctx, "stock", "warehouse", None, &[])
                 .await
@@ -105,7 +109,27 @@ impl Shop {
                 .find(|w| *w != back)
                 .unwrap_or_default();
         }
+        shop.edition("inventory").await;
         shop
+    }
+
+    async fn edition(&self, profile: &str) {
+        let ctx = self.h.ctx(&self.h.admin);
+        let co = st::list(&ctx, "setup", "company", None, &[], 1)
+            .await
+            .expect("company")
+            .remove(0);
+        st::update(
+            &ctx,
+            "setup",
+            "company",
+            st::id_of(&co).expect("id"),
+            st::version_of(&co),
+            &st::rec(json!({ "edition_profile": profile })),
+            &[],
+        )
+        .await
+        .expect("edition");
     }
 
     async fn call(&self, cap: &str, v: Value) -> Result<Value, ApiError> {
@@ -165,16 +189,32 @@ impl Shop {
             .await
     }
 
-    async fn lines_of(&self, filter: Option<Value>) -> Vec<st::Record> {
+    async fn lines_of(&self, filter: Option<Value>) -> Vec<Record> {
         let ctx = self.h.ctx(&self.h.admin);
         st::list_all(&ctx, "ledger", "journal_line", filter, &[])
             .await
             .expect("lines")
     }
 
+    /// How many cost true-up entries the books hold.
+    async fn cost_entries(&self) -> usize {
+        let ctx = self.h.ctx(&self.h.admin);
+        let filter = Some(json!({ "source_kind": "stock.cost" }));
+        st::list_all(&ctx, "ledger", "journal_entry", filter, &[])
+            .await
+            .expect("entries")
+            .len()
+    }
+
     /// Balance of an account in base money.
     async fn base(&self, key: &str) -> i128 {
-        let filter = json!({"account": self.books.account(key).to_string()});
+        let ctx = self.h.ctx(&self.h.admin);
+        let found = st::find_one(&ctx, "ledger", "account", json!({"system_key": key}))
+            .await
+            .expect("account");
+        // accounts that are only made when first needed have nothing on them until then
+        let Some(account) = found else { return 0 };
+        let filter = json!({"account": st::id_of(&account).expect("id").to_string()});
         self.lines_of(Some(filter))
             .await
             .iter()
@@ -227,14 +267,15 @@ impl Shop {
     async fn stock_value(&self) -> i128 {
         let mut sum = 0;
         for i in &self.items {
-            let value = self.on_hand(i).await * Decimal::from(self.cost(i).await as i64);
-            sum += value.round().to_i128().expect("value");
+            sum += sarbast_stock::moves::value_of(self.on_hand(i).await, self.cost(i).await);
         }
         sum
     }
 
     async fn inventory_matches_the_shelves(&self) {
-        assert_eq!(self.base(keys::INVENTORY).await, self.stock_value().await);
+        // what a whole-number average cannot carry is booked at once, so nothing is left over
+        let gap = self.base(keys::INVENTORY).await - self.stock_value().await;
+        assert_eq!(gap, 0, "inventory is {gap} away from the shelves");
     }
 }
 
@@ -256,8 +297,12 @@ async fn a_purchase_corrected_after_goods_were_sold_keeps_the_average_and_the_bo
     // a price typed ten times too high, sold from, then voided
     let typo = s.buy("10", "2000").await;
     s.sell("5", "3000").await;
-    s.must("sb_trade.invoice.void", json!({"id": typo["id"]}))
-        .await;
+    // seven are left of the ten it brought: taking them back waits for more on the shelf
+    let void = json!({"id": typo["id"], "reason": "wrong price"});
+    let short = s.call("sb_trade.invoice.void", void.clone()).await;
+    assert_eq!(short.expect_err("gone out").code, "insufficient_stock");
+    s.buy("5", "200").await;
+    s.must("sb_trade.invoice.void", void).await;
     s.inventory_matches_the_shelves().await;
     assert!(s.cost(&s.items[0]).await >= 0);
 }
@@ -312,7 +357,8 @@ async fn a_corrected_sale_keeps_the_cost_it_was_sold_at() {
     let s = Shop::open(h).await;
     s.buy("10", "100").await;
     let sold = s.sell("5", "1000").await;
-    s.buy("10", "300").await;
+    // ten units worth 2000 afterwards: an average in whole money, so the shelf can match
+    s.buy("5", "400").await;
     s.save(
         json!({"kind": "sale", "party_id": s.customer, "replaces": sold["id"],
                   "lines": [s.line("5", "900")]}),
@@ -345,7 +391,7 @@ async fn a_paid_dollar_invoice_keeps_its_rate_and_leaves_nothing_behind() {
     assert_eq!(code, "invoice.edit.rate_paid");
     s.must(
         "sb_trade.invoice.void",
-        json!({"id": sold["id"], "with_payments": true}),
+        json!({"id": sold["id"], "with_payments": true, "reason": "wrong"}),
     )
     .await;
     assert_eq!(s.owes(&s.customer, s.books.usd).await, (0, 0));
@@ -448,6 +494,36 @@ async fn returned_goods_go_back_to_the_warehouse_of_the_invoice() {
 async fn a_dollar_cheque_passed_to_the_supplier_leaves_nothing_in_cheques_on_hand() {
     let Some(h) = harness!() else { return };
     let s = Shop::open(h).await;
+    pass_a_dollar_cheque_on(&s).await;
+    assert_eq!(s.base(keys::CHEQUES_ON_HAND).await, 0);
+}
+
+/// Outside Sales & Inventory the cheque leaves at the rate of the day it is passed on.
+#[tokio::test]
+async fn in_the_gold_edition_a_passed_cheque_is_valued_on_the_day_it_leaves() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    s.edition("gold").await;
+    pass_a_dollar_cheque_on(&s).await;
+    // the account is made by the first cheque, so the fixture's list does not hold it
+    let ctx = s.h.ctx(&s.h.admin);
+    let filter = json!({ "system_key": keys::CHEQUES_ON_HAND });
+    let account = st::find_one(&ctx, "ledger", "account", filter)
+        .await
+        .expect("find")
+        .expect("cheques on hand");
+    let filter = json!({"account": st::id_of(&account).expect("id").to_string()});
+    let left: i128 = s
+        .lines_of(Some(filter))
+        .await
+        .iter()
+        .map(|l| st::minor_of(l, "base_debit_minor") - st::minor_of(l, "base_credit_minor"))
+        .sum();
+    assert_ne!(left, 0);
+}
+
+/// A dollar cheque comes in at 1400 and goes to the supplier when the day's rate is 1500.
+async fn pass_a_dollar_cheque_on(s: &Shop) {
     s.buy("10", "400").await;
     let sold = s.sell_usd("4", "500").await;
     s.must(
@@ -463,11 +539,15 @@ async fn a_dollar_cheque_passed_to_the_supplier_leaves_nothing_in_cheques_on_han
         .expect("cheques");
     let cheque = st::id_of(&cheques[0]).expect("id").to_string();
     s.must(
+        "sb_money.rate.set",
+        json!({"code": "USD", "rate": "1500", "date": "2026-03-03"}),
+    )
+    .await;
+    s.must(
         "sb_money.cheque.endorse",
         json!({"id": cheque, "party_id": s.supplier, "date": "2026-03-03"}),
     )
     .await;
-    assert_eq!(s.base(keys::CHEQUES_ON_HAND).await, 0);
 }
 
 #[tokio::test]
@@ -696,7 +776,7 @@ async fn a_long_day_of_mixed_work_never_breaks_the_books() {
                     let r = s
                         .call(
                             "sb_trade.invoice.void",
-                            json!({"id": old, "with_payments": with}),
+                            json!({"id": old, "with_payments": with, "reason": "wrong"}),
                         )
                         .await;
                     if r.is_ok() {
@@ -825,4 +905,313 @@ async fn a_long_day_of_mixed_work_never_breaks_the_books() {
         done.iter().all(|n| *n > 0),
         "every kind of work happened at least once: {done:?}"
     );
+}
+
+#[tokio::test]
+async fn only_the_shop_prices_a_return_from_its_invoice_and_takes_lines_in_words() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    s.buy("20", "100").await;
+    // sold below the list price of 1000, then given back without a price
+    let back = |sold: &Value| {
+        json!({"kind": "sale_return", "party_id": s.customer, "return_of": sold["id"],
+               "lines": [{"item_id": s.items[0], "qty": "4"}]})
+    };
+    let words = json!({"kind": "sale", "party_id": s.customer,
+                       "lines": [{"description": "Delivery", "qty": "1", "unit_price_minor": "50"}]});
+
+    let sold = s.sell("4", "900").await;
+    assert_eq!(minor(&s.save(back(&sold)).await["total"]), 3600);
+    s.save(words.clone()).await;
+
+    s.edition("gold").await;
+    let sold = s.sell("4", "900").await;
+    assert_eq!(minor(&s.save(back(&sold)).await["total"]), 4000);
+    assert_eq!(s.refused(words).await, "invoice.line.item_required");
+}
+
+#[tokio::test]
+async fn only_the_shop_books_what_a_voided_purchase_leaves_on_the_cost_account() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    for (profile, item, booked) in [("inventory", 0, true), ("gold", 1, false)] {
+        s.edition(profile).await;
+        let line = |qty: &str, price: &str| json!({"item_id": s.items[item], "qty": qty, "unit_price_minor": price});
+        let buy = |price: &str| json!({"kind": "purchase", "party_id": s.supplier, "lines": [line("10", price)]});
+        s.save(buy("100")).await;
+        let typo = s.save(buy("2000")).await;
+        s.save(json!({"kind": "sale", "party_id": s.customer, "lines": [line("10", "3000")]}))
+            .await;
+        let before = s.cost_entries().await;
+        s.must(
+            "sb_trade.invoice.void",
+            json!({"id": typo["id"], "reason": "typo"}),
+        )
+        .await;
+        assert_eq!(s.cost_entries().await > before, booked, "{profile}");
+    }
+}
+
+#[tokio::test]
+async fn an_average_that_does_not_divide_leaves_nothing_behind_on_an_empty_shelf() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    for _ in 0..3 {
+        s.buy("2", "100").await;
+        s.buy("1", "101").await;
+        s.inventory_matches_the_shelves().await;
+        s.sell("3", "300").await;
+        s.inventory_matches_the_shelves().await;
+    }
+    assert_eq!(s.base(keys::INVENTORY).await, 0);
+    assert_eq!(s.base(keys::COGS).await, 903, "all that was paid is cost");
+
+    // weighed goods: each sale rounds its own value
+    s.buy("1", "101").await;
+    s.sell("0.5", "300").await;
+    s.inventory_matches_the_shelves().await;
+    s.sell("0.5", "300").await;
+    s.inventory_matches_the_shelves().await;
+    assert_eq!(s.base(keys::INVENTORY).await, 0);
+
+    // taking a receipt back averages again, which rounds too
+    s.buy("2", "100").await;
+    let dear = s.buy("1", "200").await;
+    s.buy("4", "101").await;
+    s.must(
+        "sb_trade.invoice.void",
+        json!({"id": dear["id"], "reason": "test"}),
+    )
+    .await;
+    s.inventory_matches_the_shelves().await;
+}
+
+impl Shop {
+    /// A sale of three units at 300, to be paid in `count` monthly parts.
+    async fn on_instalments(&self, count: u32) -> (Value, Vec<Value>) {
+        let sold = self.sell("3", "300").await;
+        self.must(
+            "sb_money.instalment.create",
+            json!({"invoice_id": sold["id"], "count": count, "date": "2026-03-01"}),
+        )
+        .await;
+        let plans = self.must("sb_money.instalment.list", json!({})).await;
+        let lines = plans[0]["lines"].as_array().expect("lines");
+        (sold, lines.iter().map(|l| l["id"].clone()).collect())
+    }
+
+    async fn pay(&self, line: &Value, amount: Option<&str>) -> Value {
+        let mut v = json!({"id": line, "account_id": self.till, "date": "2026-03-02"});
+        if let Some(a) = amount {
+            v["amount_minor"] = json!(a);
+        }
+        self.must("sb_money.instalment.pay", v).await["id"].clone()
+    }
+
+    /// Every instalment that would be chased, long after all of them fell due.
+    async fn chased(&self) -> Vec<Value> {
+        let due = self
+            .must("sb_money.instalment.due", json!({"date": "2027-06-01"}))
+            .await;
+        due["overdue"].as_array().expect("overdue").clone()
+    }
+
+    async fn states(&self, model: &str) -> Vec<String> {
+        let ctx = self.h.ctx(&self.h.admin);
+        st::list_all(&ctx, "money", model, None, &[])
+            .await
+            .expect("rows")
+            .iter()
+            .map(|r| st::str_of(r, "state").unwrap_or("").to_string())
+            .collect()
+    }
+}
+
+#[tokio::test]
+async fn voiding_a_partly_paid_instalment_sale_ends_its_plan() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    s.buy("10", "100").await;
+    let (sold, lines) = s.on_instalments(3).await;
+    // one line received in two receipts, another only in part
+    s.pay(&lines[0], Some("100")).await;
+    s.pay(&lines[0], None).await;
+    s.pay(&lines[1], Some("50")).await;
+    assert_eq!(s.chased().await.len(), 2);
+
+    s.must(
+        "sb_trade.invoice.void",
+        json!({"id": sold["id"], "with_payments": true, "reason": "test"}),
+    )
+    .await;
+    assert_eq!(s.get(&sold["id"]).await["status"], "void");
+    assert_eq!(s.owes(&s.customer, s.books.iqd).await, (0, 0));
+    assert!(s.chased().await.is_empty());
+    let plans = s.must("sb_money.instalment.list", json!({})).await;
+    assert_eq!(plans, json!([]));
+    // the history stays
+    assert_eq!(s.states("instalment_plan").await, ["void"]);
+    assert_eq!(s.states("instalment").await, ["void", "void", "void"]);
+}
+
+#[tokio::test]
+async fn voiding_an_unpaid_instalment_sale_leaves_nothing_to_chase() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    s.buy("10", "100").await;
+    let (sold, _) = s.on_instalments(3).await;
+    assert_eq!(s.chased().await.len(), 3);
+    s.must(
+        "sb_trade.invoice.void",
+        json!({"id": sold["id"], "reason": "test"}),
+    )
+    .await;
+    assert!(s.chased().await.is_empty());
+    assert_eq!(s.states("instalment_plan").await, ["void"]);
+}
+
+#[tokio::test]
+async fn a_paid_off_plan_follows_the_corrected_invoice() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    s.buy("10", "100").await;
+    let (sold, lines) = s.on_instalments(1).await;
+    let receipt = s.pay(&lines[0], None).await;
+    let new = s
+        .save(
+            json!({"kind": "sale", "party_id": s.customer, "replaces": sold["id"],
+                   "number": "S-CORRECTED", "lines": [s.line("4", "300")]}),
+        )
+        .await;
+    s.must(
+        "sb_money.payment.void",
+        json!({"id": receipt, "reason": "test"}),
+    )
+    .await;
+    let chased = s.chased().await;
+    assert_eq!(chased.len(), 1);
+    assert_eq!(chased[0]["invoice_number"], new["number"]);
+    // and voiding the new version ends the plan too
+    s.must(
+        "sb_trade.invoice.void",
+        json!({"id": new["id"], "reason": "test"}),
+    )
+    .await;
+    assert!(s.chased().await.is_empty());
+}
+
+impl Shop {
+    /// Take `qty` units of a sale back at its price of 300.
+    async fn take_back(&self, sold: &Value, qty: &str) -> Value {
+        self.save(json!({"kind": "sale_return", "party_id": self.customer,
+                         "return_of": sold["id"], "lines": [self.line(qty, "300")]}))
+            .await
+    }
+
+    async fn void_document(&self, cap: &str, id: &Value) {
+        self.must(cap, json!({"id": id, "reason": "test"})).await;
+    }
+
+    /// Each line of the only plan as `(status, payable)`, and the plan's status.
+    async fn schedule(&self) -> (String, Vec<(String, String)>) {
+        let plans = self
+            .must("sb_money.instalment.list", json!({"date": "2026-03-02"}))
+            .await;
+        let text = |v: &Value| v.as_str().expect("text").to_string();
+        let lines = plans[0]["lines"].as_array().expect("lines");
+        let lines = lines
+            .iter()
+            .map(|l| (text(&l["status"]), text(&l["payable"]["minor"])))
+            .collect();
+        (text(&plans[0]["status"]), lines)
+    }
+}
+
+fn rows(of: &[(&str, &str)]) -> Vec<(String, String)> {
+    of.iter()
+        .map(|(a, b)| (a.to_string(), b.to_string()))
+        .collect()
+}
+
+#[tokio::test]
+async fn a_return_comes_off_the_latest_instalments_and_voiding_it_puts_them_back() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    s.buy("10", "100").await;
+    let (sold, _) = s.on_instalments(3).await;
+    let whole = rows(&[("open", "300"), ("open", "300"), ("open", "300")]);
+
+    let one = s.take_back(&sold, "1").await;
+    let less = rows(&[("open", "300"), ("open", "300"), ("void", "0")]);
+    assert_eq!(s.schedule().await, ("active".into(), less));
+    assert_eq!(s.chased().await.len(), 2);
+
+    let rest = s.take_back(&sold, "2").await;
+    let none = rows(&[("void", "0"), ("void", "0"), ("void", "0")]);
+    assert_eq!(s.schedule().await, ("closed".into(), none));
+    assert!(s.chased().await.is_empty());
+
+    s.void_document("sb_trade.invoice.void", &rest["id"]).await;
+    s.void_document("sb_trade.invoice.void", &one["id"]).await;
+    assert_eq!(s.schedule().await, ("active".into(), whole));
+    assert_eq!(s.chased().await.len(), 3);
+}
+
+#[tokio::test]
+async fn a_return_leaves_received_instalments_alone() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    s.buy("10", "100").await;
+    let (sold, lines) = s.on_instalments(3).await;
+    s.pay(&lines[0], None).await;
+    let part = s.pay(&lines[1], Some("100")).await;
+
+    // 450 back: all of the third line, and 150 of the 200 left on the second
+    let back = s
+        .save(json!({"kind": "sale_return", "party_id": s.customer,
+                     "return_of": sold["id"], "lines": [s.line("1.5", "300")]}))
+        .await;
+    let now = rows(&[("paid", "0"), ("open", "50"), ("void", "0")]);
+    assert_eq!(s.schedule().await.1[1..], now[1..]);
+    assert_eq!(s.chased().await[0]["payable"]["minor"], "50");
+
+    // a voided receipt gives its principal back to the line, the return still counted
+    s.void_document("sb_money.payment.void", &part).await;
+    assert_eq!(
+        s.schedule().await.1[1..],
+        rows(&[("open", "150"), ("void", "0")])
+    );
+    s.pay(&lines[1], None).await;
+    assert_eq!(s.schedule().await.0, "closed");
+    assert!(s.chased().await.is_empty());
+
+    // voided after that: the third line comes back, the second stays received
+    s.void_document("sb_trade.invoice.void", &back["id"]).await;
+    let (status, lines) = s.schedule().await;
+    assert_eq!(status, "active");
+    assert_eq!(lines[2], ("open".to_string(), "300".to_string()));
+    assert_eq!(s.chased().await.len(), 1);
+}
+
+#[tokio::test]
+async fn money_paid_back_for_a_return_stays_on_the_plan() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    s.buy("10", "100").await;
+    let (sold, _) = s.on_instalments(3).await;
+    let back = s
+        .save(json!({"kind": "sale_return", "party_id": s.customer,
+                     "return_of": sold["id"], "lines": [s.line("2", "300")],
+                     "payments": [{"account_id": s.till, "amount_minor": "200"}]}))
+        .await;
+    // 600 came back, 200 of it in cash: 400 less to receive
+    let less = rows(&[("open", "300"), ("open", "200"), ("void", "0")]);
+    assert_eq!(s.schedule().await.1, less);
+    s.must(
+        "sb_trade.invoice.void",
+        json!({"id": back["id"], "reason": "test", "with_payments": true}),
+    )
+    .await;
+    let whole = rows(&[("open", "300"), ("open", "300"), ("open", "300")]);
+    assert_eq!(s.schedule().await.1, whole);
 }

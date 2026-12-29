@@ -1,3 +1,4 @@
+import { useYearName, useYearRange } from "../years";
 import {
   decSum,
   type Money,
@@ -139,7 +140,10 @@ function periodLabel(t: ReturnType<typeof useT>, p: Period): string {
 function ReportDescription({ report }: { report: ModuleReport }) {
   const dt = useDynamicT();
   const params = report.useDescriptionParams?.();
-  return <>{dt(report.descriptionKey, params)}</>;
+  // a shop deals in no coins
+  const shopCoins = useShop() && report.descriptionKey === "core.report.desc.currency_split";
+  const key = shopCoins ? "core.shop.report.currency_split" : report.descriptionKey;
+  return <>{dt(key, params)}</>;
 }
 
 /** All reports of the switched-on modules: favourites, all, recent and saved views. */
@@ -437,8 +441,12 @@ export function ReportViewScreen() {
     ? reportDefaultTo(workingDate(), closeState.data?.latest_posted_date)
     : workingDate();
   const extended = defaultTo !== workingDate();
-  const from = period === "custom" ? (search.from ?? "") : periodStart(workingDate(), period, locale);
-  const to = period === "custom" ? (search.to ?? workingDate()) : defaultTo;
+  // in the shop "year" is the fiscal year being looked at
+  const fiscal = useYearRange();
+  const yearName = useYearName();
+  const year = period === "year" ? fiscal : null;
+  const from = period === "custom" ? (search.from ?? "") : (year?.from ?? periodStart(workingDate(), period, locale));
+  const to = period === "custom" ? (search.to ?? workingDate()) : year && year.to < defaultTo ? year.to : defaultTo;
   const validRange = !!from && !!to && from <= to;
   const liveCalendar = useCalendar();
   const calendar = liveCalendar === "local" && locale === "fa" ? "jalali" : "gregorian";
@@ -796,7 +804,7 @@ export function ReportViewScreen() {
               data-testid={`report-period-${p}`}
               onClick={() => setSearch(p === "custom" ? { period: p, from, to } : { period: p, from: "", to: "" })}
             >
-              {periodLabel(t, p)}
+              {p === "year" && fiscal ? t("core.years.option", { year: yearName(fiscal) }) : periodLabel(t, p)}
             </Button>
           ))}
         </fieldset>

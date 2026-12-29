@@ -135,10 +135,33 @@ export interface SearchRow {
   labelKey: string;
 }
 
+/**
+ * What the shop edition neither shows nor finds, by stored key or label key: everything of the gold
+ * trade, the live-price providers of the home page, and the tax method (a shop sets its tax under "sales").
+ */
+export const SHOP_HIDDEN: ReadonlySet<string> = new Set([
+  PREF.vatMethod,
+  PREF.weightDigits,
+  PREF.baseGold,
+  PREF.basePlatinum,
+  PREF.baseSilver,
+  PREF.coinInBalance,
+  PREF.costMethod,
+  PREF.metalPriceSource,
+  "core.settings.country.weight_unit",
+  "core.settings.country.mithqal_grams",
+  "core.settings.market.metals",
+  "core.settings.market.fx",
+  "core.settings.market.crypto",
+  "core.settings.market.provider",
+  "core.settings.market.key",
+  "core.settings.market.refresh",
+]);
+
 /** The visible core rows, in registry order. */
-export function coreSearchRows(): SearchRow[] {
+export function coreSearchRows(shop = false): SearchRow[] {
   return Object.entries(PREF_REGISTRY).flatMap(([anchor, r]) =>
-    r.hidden ? [] : [{ anchor, section: r.section, labelKey: r.labelKey }],
+    r.hidden || (shop && SHOP_HIDDEN.has(anchor)) ? [] : [{ anchor, section: r.section, labelKey: r.labelKey }],
   );
 }
 

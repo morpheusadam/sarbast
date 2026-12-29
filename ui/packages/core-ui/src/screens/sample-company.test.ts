@@ -18,7 +18,7 @@ const mem = () => {
 
 describe("sample company", () => {
   it("flags a company as sample and waits for its demo data", () => {
-    const s = markSample(loadSample(mem()), "abc");
+    const s = markSample(loadSample(mem()), "abc", "2026-01-01");
     expect(isSample(s, "abc")).toBe(true);
     expect(isSample(s, "other")).toBe(false);
     expect(isSample(s, "demo-7")).toBe(true);
@@ -27,7 +27,7 @@ describe("sample company", () => {
   });
   it("soft delete hides the sample and keeps the record", () => {
     const store = mem();
-    const s = hideSample(markSample(loadSample(store), "abc"), "abc");
+    const s = hideSample(markSample(loadSample(store), "abc", "2026-01-01"), "abc");
     saveSample(store, s);
     const back = loadSample(store);
     expect(back.slugs).toContain("abc");

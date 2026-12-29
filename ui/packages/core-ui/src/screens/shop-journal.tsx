@@ -1,3 +1,4 @@
+import { useYearRange } from "../years";
 import { isoDate, type JournalRow } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
 import { Amount, EmptyState, QueryState } from "@sarbast/ui-kit";
@@ -36,7 +37,16 @@ export function ShopJournal({ itemId, testId }: { itemId?: string; testId: strin
   const money = useMoney();
   const errorText = useErrorText();
   const shop = useShop();
-  const [f, setF] = useState({ warehouse: "", kind: "all", from: "", to: "" });
+  const [f, setF] = useState<{ warehouse: string; kind: string; from: string | null; to: string | null }>({
+    warehouse: "",
+    kind: "all",
+    from: null,
+    to: null,
+  });
+  // untouched boxes follow the fiscal year being looked at
+  const year = useYearRange();
+  const from = f.from ?? year?.from ?? "";
+  const to = f.to ?? year?.to ?? "";
   const [page, setPage] = useState(1);
   const set = (patch: Partial<typeof f>) => {
     setF((x) => ({ ...x, ...patch }));
@@ -46,8 +56,8 @@ export function ShopJournal({ itemId, testId }: { itemId?: string; testId: strin
     item_id: itemId,
     warehouse_id: f.warehouse || undefined,
     kind: KINDS.find((k) => k === f.kind),
-    from: f.from ? isoDate(f.from) : undefined,
-    to: f.to ? isoDate(f.to) : undefined,
+    from: from ? isoDate(from) : undefined,
+    to: to ? isoDate(to) : undefined,
     page,
     page_size: PAGE,
   });
@@ -72,11 +82,11 @@ export function ShopJournal({ itemId, testId }: { itemId?: string; testId: strin
         />
         <label className="flex flex-col gap-1.5 text-small font-medium">
           {t("core.stock.from")}
-          <DateBox value={f.from} onChange={(from) => set({ from })} />
+          <DateBox value={from} onChange={(from) => set({ from })} />
         </label>
         <label className="flex flex-col gap-1.5 text-small font-medium">
           {t("core.stock.to")}
-          <DateBox value={f.to} onChange={(to) => set({ to })} />
+          <DateBox value={to} onChange={(to) => set({ to })} />
         </label>
       </div>
       <QueryState
@@ -124,6 +134,11 @@ export function ShopJournal({ itemId, testId }: { itemId?: string; testId: strin
                     </td>
                     <td className={cell}>
                       <KindChip kind={r.kind} />
+                      {r.note ? (
+                        <bdi dir="auto" className="block text-caption text-muted-foreground">
+                          {r.note}
+                        </bdi>
+                      ) : null}
                     </td>
                     <td className={cell}>{warehouseName({ name: r.warehouse_name }, t)}</td>
                     <td className={cell}>

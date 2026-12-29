@@ -1,6 +1,8 @@
 import type { Cheque, ChequeStatus } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
 import { Button, QueryState, StatusChip, ToggleGroup, ToggleGroupItem, useToast } from "@sarbast/ui-kit";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { X } from "lucide-react";
 import { useState } from "react";
 import { addDaysIso, useCoreMutation, useCoreQuery, useErrorText, useMoney, workingDate } from "../lib";
 import { FormDialog, Screen } from "../ui";
@@ -39,14 +41,24 @@ export function ShopCheques() {
   const errorText = useErrorText();
   const list = useCoreQuery("core.cheque.list", {});
   const status = useCoreMutation("core.cheque.status");
-  const [side, setSide] = useState<(typeof SIDES)[number]>("received");
+  // a link from the home asks for one side's open cheques by when they fall due
+  const { dir, due } = useSearch({ strict: false }) as { dir?: string; due?: string };
+  const goTo = useNavigate();
+  const [side, setSide] = useState<(typeof SIDES)[number]>(dir === "issued" ? "issued" : "received");
   const [passing, setPassing] = useState<Cheque | null>(null);
   const [asking, setAsking] = useState<{ cheque: Cheque; to: ChequeStatus } | null>(null);
 
   const today = workingDate();
   const week = addDaysIso(today, 7);
+  const dueIn = (c: Cheque, when: string) =>
+    WAITING.includes(c.status) &&
+    (when === "overdue"
+      ? c.due_date < today
+      : when === "today"
+        ? c.due_date === today
+        : c.due_date > today && c.due_date <= week);
   const rows = (list.data ?? [])
-    .filter((c) => c.direction === side)
+    .filter((c) => c.direction === side && (!due || dueIn(c, due)))
     .sort((a, b) => a.due_date.localeCompare(b.due_date));
 
   const move = (cheque: Cheque, to: ChequeStatus) =>
@@ -85,6 +97,18 @@ export function ShopCheques() {
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
+      {due ? (
+        <Button
+          variant="secondary"
+          size="sm"
+          className="self-start"
+          data-testid="cheque-filter"
+          onClick={() => goTo({ to: "/cheques", search: {}, replace: true })}
+        >
+          {t(`core.shophome.due_${due}` as never)}
+          <X aria-hidden />
+        </Button>
+      ) : null}
       <QueryState
         pending={list.isPending}
         error={list.error ? errorText(list.error) : null}

@@ -26,6 +26,7 @@ import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
 import { useShop, warehouseName } from "../shop";
 import { Panel, Screen } from "../ui";
 import { CameraScan } from "./camera-scan";
+import { countedByCode } from "./count-scan";
 import { useWarehouses, WarehousePicker } from "./warehouses";
 
 const DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0"] as const;
@@ -157,7 +158,9 @@ export function StockCountScreen() {
   const searchRef = useRef<HTMLInputElement>(null);
 
   const lines = useMemo(() => count.data?.lines ?? [], [count.data]);
-  const barcodes = useMemo(() => new Map((items.data ?? []).map((i) => [i.id, i.barcode])), [items.data]);
+  const goods = useMemo(() => new Map((items.data ?? []).map((i) => [i.id, i])), [items.data]);
+  /** The item's own barcode and the one on its pack. */
+  const codesOf = (id: string) => [goods.get(id)?.barcode, goods.get(id)?.pack?.barcode].filter(Boolean) as string[];
   const valueOf = (l: StockCountLine): string => values[l.item_id] ?? (l.counted ? toUserDecimal(l.counted) : "");
   const counted = lines.map((l) => ({ line: l, qty: parseUserDecimal(valueOf(l)) }));
   const done = counted.filter((c) => c.qty !== null).length;
@@ -169,7 +172,7 @@ export function StockCountScreen() {
   const shown = lines.filter(
     (l) =>
       (!onlyDiff || differs(l)) &&
-      (!filter || matchesText(`${l.name} ${l.code} ${barcodes.get(l.item_id) ?? ""}`, filter)),
+      (!filter || matchesText(`${l.name} ${l.code} ${codesOf(l.item_id).join(" ")}`, filter)),
   );
   // a shop may have thousands of goods: it sees the first ones and finds the rest by scanning
   const listed = shop ? shown.slice(0, LISTED) : shown;
@@ -182,24 +185,26 @@ export function StockCountScreen() {
     e.preventDefault();
     const q = filter.trim().toLowerCase();
     if (!q) return;
-    const hit = exact(q) ?? (shown.length === 1 ? shown[0] : undefined);
+    const hit = countedByCode(lines, goods, q)?.line ?? (shown.length === 1 ? shown[0] : undefined);
     if (!hit) return;
     setActiveId(hit.item_id);
     setFilter("");
   };
 
-  const exact = (code: string) =>
-    lines.find((l) => l.code.toLowerCase() === code || barcodes.get(l.item_id)?.toLowerCase() === code);
-
   // on a phone every read of the camera is one more piece on the shelf
   const onCamera = (code: string) => {
-    const hit = exact(code.toLowerCase());
-    if (!hit) {
+    const found = countedByCode(lines, goods, code);
+    if (!found) {
       toast.add({ title: t("core.stockcount.unknown_code", { code }), type: "error" });
       return;
     }
+    const hit = found.line;
+    // a pack's code stands for every piece in it
+    const qty = decAdd(parseUserDecimal(valueOf(hit)) ?? "0", found.pieces);
     setActiveId(hit.item_id);
-    setValue(hit.item_id, decAdd(parseUserDecimal(valueOf(hit)) ?? "0", "1"));
+    setValue(hit.item_id, qty);
+    navigator.vibrate?.(80);
+    toast.add({ title: t("core.stockcount.scanned", { name: hit.name, qty: fmt.number(qty) }), type: "success" });
   };
 
   const run = (post: boolean) => {

@@ -55,8 +55,9 @@ fn party_lines(ctx: &Ctx, join: &str) -> Result<String> {
         "from {jl} l join {je} e on e.id = l.entry join {acc} a on a.id = l.account \
          join {un} u on u.id = l.unit {join} \
          where l.party is not null and l.archived_at is null and e.archived_at is null \
-           and e.state in {states} and a.system_key in ('ar', 'ap')",
-        states = sql::COUNTED_STATES
+           and e.state in {states} and a.system_key in {accounts}",
+        states = sql::COUNTED_STATES,
+        accounts = party::shown_accounts(ctx)
     ))
 }
 
@@ -94,8 +95,10 @@ pub async fn list_page(ctx: &Ctx, input: Value) -> Result<Value> {
         .and_then(Value::as_bool)
         .unwrap_or(false)
     {
-        cond.push("coalesce(p.active, true)".into());
+        // a hidden person with money still open stays, so the totals match the debts report
+        cond.push("(coalesce(p.active, true) or per.party is not null)".into());
     }
+    cond.extend(crate::search::shown(ctx));
     cond.push("($1::text is null or p.group_name = $1)".into());
     cond.push(
         "not exists (select 1 from unnest($2::text[]) w where not \
@@ -146,8 +149,9 @@ pub async fn list_page(ctx: &Ctx, input: Value) -> Result<Value> {
     .fetch_all(tx.conn())
     .await?;
     let groups: Vec<(String,)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "select distinct group_name::text from {pt} \
-         where archived_at is null and coalesce(group_name, '') <> '' order by 1"
+        "select distinct group_name::text from {pt} p \
+         where archived_at is null and coalesce(group_name, '') <> '' and {who} order by 1",
+        who = crate::search::shown(ctx).unwrap_or_else(|| "true".into())
     )))
     .fetch_all(tx.conn())
     .await?;
@@ -155,7 +159,7 @@ pub async fn list_page(ctx: &Ctx, input: Value) -> Result<Value> {
 
     let base = base_unit_code(ctx).await?;
     let ids: Vec<Uuid> = ids.into_iter().map(|r| r.0).collect();
-    let cells = party::balances_by_unit(ctx, Some(&ids), None).await?;
+    let cells = party::shown_balances(ctx, Some(&ids), None).await?;
     let mut rows = Vec::with_capacity(ids.len());
     for id in &ids {
         let r = st::get(ctx, "party", "party", *id).await?;
@@ -185,7 +189,8 @@ pub async fn list_page(ctx: &Ctx, input: Value) -> Result<Value> {
         "total": total,
         "counts": { "all": counts.0, "owes_us": counts.1, "we_owe": counts.2, "settled": counts.3 },
         "owes_us": side(|s| &s.1),
-        "we_owe": side(|s| &s.2),
+        // the sum of what the shop owes is the owner's
+        "we_owe": if sarbast_posting::shop_roles::restricted(ctx) { vec![] } else { side(|s| &s.2) },
         "groups": groups.into_iter().map(|g| g.0).collect::<Vec<_>>(),
     }))
 }
@@ -193,7 +198,12 @@ pub async fn list_page(ctx: &Ctx, input: Value) -> Result<Value> {
 /// `sb_party.party.next_code` `{kind?}` -> `{code}`: the code the next person of this kind gets.
 /// Nothing is reserved.
 pub async fn next_code(ctx: &Ctx, input: Value) -> Result<Value> {
-    let prefix = party::prefix_of(text(&input, "kind").as_deref().unwrap_or("customer"));
+    let kind = text(&input, "kind");
+    let kind = kind.as_deref().unwrap_or("customer");
+    if sarbast_posting::shop_roles::restricted(ctx) && kind == "supplier" {
+        return Err(party::customers_refusal());
+    }
+    let prefix = party::prefix_of(kind);
     let pt = sql::table(ctx, "party", "party")?;
     let mut tx = sql::read_tx(ctx).await?;
     let max: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
@@ -219,16 +229,28 @@ fn cells(base: &str, rows: impl Iterator<Item = (String, i128)>) -> Vec<Value> {
     party::cells_json(base, &map)
 }
 
+/// The invoices and the money a caller sees on a contact, as conditions on their `kind`: a
+/// restricted shop role gets the sales side only (a "both" contact also has purchases).
+fn shown_papers(ctx: &Ctx) -> (&'static str, &'static str) {
+    if sarbast_posting::shop_roles::restricted(ctx) {
+        ("kind in ('sale', 'sale_return')", "kind = 'receipt'")
+    } else {
+        ("true", "kind is not null")
+    }
+}
+
 /// `sb_party.party.card` `{id}` -> what the shop knows about one person at a glance.
 pub async fn card(ctx: &Ctx, input: Value) -> Result<Value> {
     let id = party_id(&input)?;
+    party::customers_only(ctx, id).await?;
+    let (sold, taken) = shown_papers(ctx);
     let inv = sql::table(ctx, "trade", "invoice")?;
     let pay = sql::table(ctx, "money", "payment")?;
     let un = sql::table(ctx, "ledger", "unit")?;
     let mut tx = sql::read_tx(ctx).await?;
     let counts: Vec<(String, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "select kind::text, count(*) from {inv} where party = $1 and archived_at is null \
-         and state = 'posted' and replaced_by is null group by kind"
+         and state = 'posted' and replaced_by is null and {sold} group by kind"
     )))
     .bind(id)
     .fetch_all(tx.conn())
@@ -236,7 +258,7 @@ pub async fn card(ctx: &Ctx, input: Value) -> Result<Value> {
     let paid: Vec<(String, String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "select p.kind::text, u.code::text, sum(p.amount_minor)::text \
          from {pay} p join {un} u on u.id = p.unit \
-         where p.party = $1 and p.archived_at is null and p.state = 'posted' \
+         where p.party = $1 and p.archived_at is null and p.state = 'posted' and p.{taken} \
          group by p.kind, u.code"
     )))
     .bind(id)
@@ -245,8 +267,10 @@ pub async fn card(ctx: &Ctx, input: Value) -> Result<Value> {
     let last: Option<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "select max(d)::text from ( \
            select date as d from {inv} where party = $1 and archived_at is null and state = 'posted' \
+             and {sold} \
            union all \
-           select date from {pay} where party = $1 and archived_at is null and state = 'posted') x"
+           select date from {pay} where party = $1 and archived_at is null and state = 'posted' \
+             and {taken}) x"
     )))
     .bind(id)
     .fetch_one(tx.conn())
@@ -255,7 +279,7 @@ pub async fn card(ctx: &Ctx, input: Value) -> Result<Value> {
 
     let base = base_unit_code(ctx).await?;
     let today = sarbast_posting::clock::today(ctx).await?;
-    let habit = habits(ctx, &today, Some(id)).await?.remove(&id);
+    let habit = habits(ctx, &today, &[id]).await?.remove(&id);
     let side = |kind: &str| {
         cells(
             &base,
@@ -285,12 +309,12 @@ struct Habit {
 
 /// How long each person takes to pay: the debts are paid oldest first, and the days between a debt
 /// and the money that covered it are averaged by the amount covered.
-async fn habits(ctx: &Ctx, as_of: &str, only: Option<Uuid>) -> Result<HashMap<Uuid, Habit>> {
+async fn habits(ctx: &Ctx, as_of: &str, only: &[Uuid]) -> Result<HashMap<Uuid, Habit>> {
     let q = format!(
         "with ln as (select l.party, l.unit, l.id, e.date, e.created_at, e.source_kind, \
              l.debit_minor as d, l.credit_minor as c, l.base_debit_minor as bd {lines} \
              and e.state <> 'reversed' and e.reverses is null and e.date <= $1::date \
-             and ($2::uuid is null or l.party = $2)), \
+             and l.party = any($2)), \
          debt as (select party, unit, date, d, bd, sum(d) over w as hi from ln where d > 0 \
              window w as (partition by party, unit order by date, created_at, id)), \
          paid as (select party, unit, id, date, source_kind, c, sum(c) over w as hi \
@@ -310,7 +334,7 @@ async fn habits(ctx: &Ctx, as_of: &str, only: Option<Uuid>) -> Result<HashMap<Uu
     let mut tx = sql::read_tx(ctx).await?;
     let rows: Vec<(Uuid, Option<i64>, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(q))
         .bind(as_of)
-        .bind(only)
+        .bind(only.to_vec())
         .fetch_all(tx.conn())
         .await?;
     tx.commit().await?;
@@ -329,9 +353,12 @@ async fn habits(ctx: &Ctx, as_of: &str, only: Option<Uuid>) -> Result<HashMap<Uu
 }
 
 /// `sb_party.party.documents` `{id, kind?, status?, from?, to?, limit?, offset?}` -> the invoices,
-/// returns, receipts and payments of one person, newest first.
+/// returns, receipts and payments of one person, newest first. `status` is a document state, or how
+/// far a sale or purchase is paid: `unpaid`, `partial`, `paid`, `overdue`.
 pub async fn documents(ctx: &Ctx, input: Value) -> Result<Value> {
     let id = party_id(&input)?;
+    party::customers_only(ctx, id).await?;
+    let (sold, taken) = shown_papers(ctx);
     let kind = text(&input, "kind");
     let status = text(&input, "status");
     let from = date_input(&input, "from")?;
@@ -341,17 +368,24 @@ pub async fn documents(ctx: &Ctx, input: Value) -> Result<Value> {
     let pay = sql::table(ctx, "money", "payment")?;
     let un = sql::table(ctx, "ledger", "unit")?;
     let base = base_unit_code(ctx).await?;
+    let today = sarbast_posting::clock::today(ctx).await?;
     let with = format!(
         "with doc as ( \
            select id, number, kind::text as kind, date, total_minor as amount, $2::text as unit, \
-                  state::text as state, created_at from {inv} \
-           where party = $1 and archived_at is null and replaced_by is null \
+                  state::text as state, created_at, paid_minor as paid, due_date as due from {inv} \
+           where party = $1 and archived_at is null and replaced_by is null and {sold} \
            union all \
            select p.id, p.number, p.kind::text, p.date, p.amount_minor, u.code::text, \
-                  p.state::text, p.created_at from {pay} p join {un} u on u.id = p.unit \
-           where p.party = $1 and p.archived_at is null), \
+                  p.state::text, p.created_at, null, null from {pay} p join {un} u on u.id = p.unit \
+           where p.party = $1 and p.archived_at is null and p.{taken}), \
          hit as (select * from doc where ($3::text is null or kind = $3) \
-           and ($4::text is null or state = $4) \
+           and ($4::text is null or case when $4 in ('unpaid', 'partial', 'paid', 'overdue') \
+             then state = 'posted' and kind in ('sale', 'purchase') and case $4 \
+               when 'unpaid' then paid = 0 \
+               when 'partial' then paid > 0 and paid < amount \
+               when 'paid' then paid >= amount \
+               else paid < amount and due < $7::date end \
+             else state = $4 end) \
            and ($5::date is null or date >= $5::date) and ($6::date is null or date <= $6::date)) "
     );
     let mut tx = sql::read_tx(ctx).await?;
@@ -364,6 +398,7 @@ pub async fn documents(ctx: &Ctx, input: Value) -> Result<Value> {
     .bind(&status)
     .bind(&from)
     .bind(&to)
+    .bind(&today)
     .fetch_one(tx.conn())
     .await?;
     type Row = (Uuid, String, String, String, String, String, String);
@@ -377,6 +412,7 @@ pub async fn documents(ctx: &Ctx, input: Value) -> Result<Value> {
     .bind(&status)
     .bind(&from)
     .bind(&to)
+    .bind(&today)
     .fetch_all(tx.conn())
     .await?;
     tx.commit().await?;
@@ -452,9 +488,11 @@ pub async fn debts(ctx: &Ctx, input: Value) -> Result<Value> {
     Ok(json!({ "as_of": day, "units": out }))
 }
 
-/// `sb_party.party.followups` `{as_of?, sort?, limit?, offset?}` -> the debts to chase. A debt is
-/// overdue after its due date (30 days after its own date when it has none), oldest debts paid
-/// first and instalments not yet due left out. Promises due come first, promises still ahead last.
+/// `sb_party.party.followups` `{as_of?, sort?, limit?, offset?, promised_only?}` -> the debts to
+/// chase. A debt is overdue after its due date (30 days after its own date when it has none),
+/// oldest debts paid first and instalments not yet due left out. Promises due come first, promises
+/// still ahead last; money received after a promise was written down closes it. `promised_only`
+/// reads just the people who gave a date that has come, for a cheap reminder.
 pub async fn followups(ctx: &Ctx, input: Value) -> Result<Value> {
     let day = as_of(ctx, &input).await?;
     let by_days = match text(&input, "sort").as_deref().unwrap_or("amount") {
@@ -474,11 +512,23 @@ pub async fn followups(ctx: &Ctx, input: Value) -> Result<Value> {
     let pt = sql::table(ctx, "party", "party")?;
     let un = sql::table(ctx, "ledger", "unit")?;
     let base = base_unit_code(ctx).await?;
+    let only = if input
+        .get("promised_only")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+    {
+        format!(
+            "and l.party in (select party from {call} where archived_at is null \
+             and promised_on <= $1::date)"
+        )
+    } else {
+        String::new()
+    };
     let q = format!(
-        "with ln as (select l.party, u.code::text as unit, l.id, e.date, e.created_at, \
+        "with ln as (select l.party, u.code::text as unit, l.id, e.date, e.created_at, e.source_kind, \
              coalesce(l.value_date, i.due_date, e.date + {GRACE_DAYS}) as due, \
              l.debit_minor as d, l.credit_minor as c, l.base_debit_minor as bd {lines} \
-             and e.state <> 'reversed' and e.reverses is null and e.date <= $1::date), \
+             and e.state <> 'reversed' and e.reverses is null and e.date <= $1::date {only}), \
          tot as (select party, unit, sum(d) - sum(c) as bal, sum(c) as paid from ln \
              group by party, unit having sum(d) - sum(c) > 0), \
          debt as (select party, unit, due, date, d, bd, sum(d) over w as hi from ln where d > 0 \
@@ -489,11 +539,12 @@ pub async fn followups(ctx: &Ctx, input: Value) -> Result<Value> {
          late as (select party, unit, sum(n) as overdue, sum(n * bd / d) as worth, min(due) as since, min(date) as born \
              from open where n > 0 and due < $1::date group by party, unit), \
          ahead as (select pl.party, coalesce(u.code::text, $2) as unit, \
-             sum(i.principal_minor - least(i.paid_part_minor, i.principal_minor)) as n \
+             sum(i.principal_minor - least(i.paid_part_minor + coalesce(i.returned_minor, 0), \
+             i.principal_minor)) as n \
              from {part} i join {plan} pl on pl.id = i.plan left join {un} u on u.id = pl.unit \
              where i.archived_at is null and pl.archived_at is null and i.state = 'open' \
                and pl.state = 'active' and i.due_date >= $1::date group by 1, 2), \
-         promise as (select distinct on (party) party, promised_on from {call} \
+         promise as (select distinct on (party) party, promised_on, date, created_at from {call} \
              where archived_at is null and promised_on is not null \
              order by party, date desc, created_at desc), \
          hit as (select t.party, t.unit, t.bal, \
@@ -502,12 +553,14 @@ pub async fn followups(ctx: &Ctx, input: Value) -> Result<Value> {
              from tot t \
              left join late on late.party = t.party and late.unit = t.unit \
              left join ahead on ahead.party = t.party and ahead.unit = t.unit \
-             left join promise pr on pr.party = t.party), \
+             left join promise pr on pr.party = t.party and not exists (select 1 from ln r \
+                 where r.party = pr.party and r.c > 0 and r.source_kind like 'money.%' \
+                 and r.date >= pr.date and r.created_at > pr.created_at)), \
          pick as (select h.*, p.name, p.code, coalesce(p.phone, '') as phone, \
              case when h.promised_on <= $1::date then 0 when h.promised_on > $1::date then 2 \
                   else 1 end as rank \
              from hit h join {pt} p on p.id = h.party \
-             where coalesce(p.active, true) and (h.overdue > 0 or h.promised_on <= $1::date)) ",
+             where h.overdue > 0 or h.promised_on <= $1::date) ",
     );
     let order = if by_days {
         "rank, days desc nulls last, worth desc"
@@ -551,7 +604,8 @@ pub async fn followups(ctx: &Ctx, input: Value) -> Result<Value> {
     .await?;
     tx.commit().await?;
 
-    let habit = habits(ctx, &day, None).await?;
+    let ids: Vec<Uuid> = rows.iter().map(|r| r.0).collect();
+    let habit = habits(ctx, &day, &ids).await?;
     let mut sums = sums;
     sums.sort_by_key(|s| (s.0 != base, s.0.clone()));
     let rows: Vec<Value> = rows

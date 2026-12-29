@@ -47,7 +47,8 @@ pub async fn find(ctx: &Ctx) -> Result<Vec<Value>> {
         .execute(tx.conn())
         .await?;
 
-    // The same person, amount and day, entered more than once.
+    // The same person, amount and day, entered more than once. The walk-in customer is everybody
+    // at the counter, so two equal sales there are normal.
     for (table, code) in [(&inv, "double_invoice"), (&pay, "double_payment")] {
         let total = if code == "double_invoice" {
             "d.total_minor"
@@ -60,6 +61,7 @@ pub async fn find(ctx: &Ctx) -> Result<Vec<Value>> {
              (array_agg(d.id::text order by d.created_at desc))[1] as doc, d.kind::text as kind \
              from {table} d join {pt} p on p.id = d.party \
              where d.state::text = 'posted' and d.archived_at is null and d.\"date\" >= $1::date \
+             and coalesce(p.code::text, '') <> 'WALKIN' \
              group by d.kind, d.party, p.name, {total}, d.\"date\" having count(*) > 1 \
              order by d.\"date\" desc limit {MAX}"
         )))
@@ -109,11 +111,12 @@ pub async fn find(ctx: &Ctx) -> Result<Vec<Value>> {
     }
 
     let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "select id::text as key, name, trim_scale(q)::text as qty from (select it.id, it.name, \
-         coalesce((select sum(case when m.direction::text = 'in' then m.qty else -m.qty end) \
-         from {mv} m where m.item = it.id and m.state::text = 'posted' and m.archived_at is null), \
-         0) as q from {it} it where it.archived_at is null and it.track_stock) t \
-         where q < 0 order by q limit {MAX}"
+        "select it.id::text || ':' || trim_scale(s.q)::text as key, it.name, \
+         trim_scale(s.q)::text as qty \
+         from (select item, sum(case when direction::text = 'in' then qty else -qty end) as q \
+         from {mv} where state::text = 'posted' and archived_at is null group by item) s \
+         join {it} it on it.id = s.item \
+         where s.q < 0 and it.archived_at is null and it.track_stock order by s.q limit {MAX}"
     )))
     .fetch_all(tx.conn())
     .await?;
@@ -135,7 +138,8 @@ pub async fn find(ctx: &Ctx) -> Result<Vec<Value>> {
         if !a.is_group && cash.contains(&a.id) && a.balance() < 0 {
             found.push(Found {
                 code: "negative_cash",
-                key: a.id.to_string(),
+                // The balance is part of the id: a dismissal does not silence a box for good.
+                key: format!("{}:{}", a.id, a.balance()),
                 params: json!({ "name": a.name }),
                 doc: None,
             });

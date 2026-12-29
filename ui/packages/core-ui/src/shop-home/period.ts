@@ -1,3 +1,4 @@
+import type { ShopDashboard } from "@sarbast/client-core";
 import type { IsoDate } from "@sarbast/client-core";
 import { addDaysIso, periodStart } from "../lib";
 
@@ -22,6 +23,9 @@ export function homeRange(
   period: HomePeriod,
   locale: string,
   custom: { from: string; to: string },
+  persian = locale === "fa",
+  /** First day of the running fiscal year: what "year" counts from, in place of the calendar year. */
+  yearStart?: IsoDate,
 ): HomeRange {
   if (period === "custom") {
     const to = (custom.to || today) as IsoDate;
@@ -33,8 +37,11 @@ export function homeRange(
     const before = addDaysIso(today, -7);
     return { from: today, to: today, prev_from: before, prev_to: before };
   }
-  const from = periodStart(today, period, locale) as IsoDate;
-  const prev_from = periodStart(addDaysIso(from, -1), period, locale) as IsoDate;
+  const fiscal = period === "year" && yearStart && yearStart <= today ? yearStart : null;
+  const from = fiscal ?? (periodStart(today, period, locale, persian) as IsoDate);
+  const prev_from = fiscal
+    ? addDaysIso(fiscal, -365)
+    : (periodStart(addDaysIso(from, -1), period, locale, persian) as IsoDate);
   const same = addDaysIso(prev_from, days(from, today));
   const end = addDaysIso(from, -1);
   return { from, to: today, prev_from, prev_to: same < end ? same : end };
@@ -55,4 +62,24 @@ export function dollarCents(amountMinor: string, rate: string, scale: number): s
   const micro = BigInt(whole + part.padEnd(6, "0").slice(0, 6));
   if (micro <= 0n) return null;
   return String((BigInt(amountMinor) * 100n * 1_000_000n) / (micro * 10n ** BigInt(scale)));
+}
+
+/**
+ * Nothing at all to show yet: no sale, no goods and no money anywhere. A shop that has only opening balances,
+ * purchases or cheques already has figures.
+ */
+export function isBareShop(d: ShopDashboard): boolean {
+  const { counts, cash, received, cheques, debts, bills, expenses } = d;
+  const zero = (m?: { minor: string }) => !m || m.minor === "0";
+  return (
+    counts.invoices === 0 &&
+    !counts.items &&
+    zero(cash?.amount) &&
+    !cash?.foreign.length &&
+    zero(received?.amount) &&
+    zero(expenses?.amount) &&
+    !debts?.count &&
+    !bills?.count &&
+    !(cheques && [cheques.received, cheques.issued].some((s) => s.overdue.count + s.today.count + s.week.count > 0))
+  );
 }

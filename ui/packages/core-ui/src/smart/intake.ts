@@ -14,6 +14,8 @@ export interface Prefill {
   source: Invoice;
   /** The photo of the paper the invoice is typed from: shown beside the form and attached to it. */
   photo?: File;
+  /** When and how it was paid, as said in the sentence. */
+  said?: { date?: string; method?: "cash" | "card" | "bank"; accountId?: string };
 }
 
 let intake: Intake | null = null;
@@ -43,3 +45,15 @@ export function keepPrefill(prefill: Prefill): string {
 }
 
 export const prefillOf = (key: string): Prefill | undefined => prefills.get(key);
+
+let scanners = 0;
+
+/** A screen with its own barcode box takes the scans while it is open. Returns the release. */
+export function claimScans(): () => void {
+  scanners += 1;
+  return () => {
+    scanners -= 1;
+  };
+}
+
+export const scansClaimed = (): boolean => scanners > 0;

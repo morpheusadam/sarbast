@@ -1,3 +1,4 @@
+import { atPriceList } from "../customer-price";
 import {
   decAdd,
   decCmp,
@@ -33,7 +34,7 @@ import {
   writeLast,
 } from "@sarbast/ui-kit";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { prefillOf } from "../smart/intake";
+import { type Prefill, prefillOf } from "../smart/intake";
 import { PhotoBeside, useAttachPhoto } from "../smart/photo";
 import { PenLine } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -50,7 +51,7 @@ import {
   workingDate,
 } from "../lib";
 import { PartyField } from "../party-field";
-import { warehouseName } from "../shop";
+import { useShop, warehouseName } from "../shop";
 import {
   convertMinor,
   discountText,
@@ -71,7 +72,15 @@ import { type LineErrors, ShopLineRow } from "./shop-line-row";
 import { priceWarnings } from "../shop-invoice-warnings";
 import { ShopExtra } from "./shop-invoice-extra";
 import { ItemThumb } from "./shop-common";
-import { type SettleMode, ShopSettle, shopTender, type ShopTender, sumTenders, tenderInput } from "./shop-settle";
+import {
+  type SettleMode,
+  ShopSettle,
+  shopTender,
+  type ShopTender,
+  sumTenders,
+  tenderInput,
+  useTenderRates,
+} from "./shop-settle";
 import { useAltT, useTemplateLabels } from "./template-hotkey";
 
 type Kind = "sale" | "purchase";
@@ -93,11 +102,13 @@ function linesOf(inv: Invoice): ShopLine[] {
   return inv.lines.map((l, n) => {
     const as = l.input;
     const discount = as?.discount_minor ?? l.discount.minor;
+    // A prefill with no price said leaves it empty: the form then uses the item's own.
+    const price = as?.unit_price_minor ?? l.unit_price.minor;
     return shopLine(n + 1, {
       item: l.item_id ?? "",
       words: l.item_id ? "" : (l.description ?? l.item_name),
       qty: toUserDecimal(as?.qty ?? l.qty),
-      price: toUserDecimal(typedAmount(as?.unit_price_minor ?? l.unit_price.minor, unit)),
+      price: price === "" ? null : toUserDecimal(typedAmount(price, unit)),
       discount: BigInt(discount) === 0n ? "" : toUserDecimal(typedAmount(discount, unit)),
       pack: as?.pack === true,
       warehouse: as?.warehouse_id && as.warehouse_id !== inv.warehouse_id ? as.warehouse_id : "",
@@ -115,7 +126,7 @@ export function ShopInvoiceNew({ kind }: { kind: Kind }) {
   if (filled)
     return (
       <PhotoBeside photo={filled.photo}>
-        <ShopInvoiceForm key={quick} kind={kind} source={filled.source} copy photo={filled.photo} />
+        <ShopInvoiceForm key={quick} kind={kind} source={filled.source} copy photo={filled.photo} said={filled.said} />
       </PhotoBeside>
     );
   return copy ? <Loaded kind={kind} id={copy} copy /> : <ShopInvoiceForm kind={kind} />;
@@ -155,11 +166,13 @@ function ShopInvoiceForm({
   source,
   copy,
   photo,
+  said,
 }: {
   kind: Kind;
   source?: Invoice;
   copy?: boolean;
   photo?: File;
+  said?: Prefill["said"];
 }) {
   const attachPhoto = useAttachPhoto();
   const t = useT();
@@ -173,6 +186,7 @@ function ShopInvoiceForm({
   const home = baseUnit();
 
   const items = useCoreQuery("core.item.list", {});
+  const shop = useShop();
   const parties = useCoreQuery("core.party.list", { kind: "all" });
   const accounts = useCoreQuery("core.money.accounts", {});
   const settings = useCoreQuery("core.settings.get", {}).data;
@@ -187,16 +201,16 @@ function ShopInvoiceForm({
 
   const closeDraft = useDraftClose();
   const [partyId, setPartyId] = useDraftState("party", source?.party_id ?? "");
-  const [date, setDate] = useDraftState<string>("date", () => old?.date ?? workingDate());
+  const [date, setDate] = useDraftState<string>("date", () => said?.date ?? old?.date ?? workingDate());
   const [due, setDue] = useDraftState<string>("due", old?.due_date ?? "");
   const [notes, setNotes] = useDraftState("notes", source?.notes ?? "");
   const [docNo, setDocNo] = useDraftState("docno", "");
   const [pending, setPending] = useDraftState("delivery_pending", old?.delivery_pending ?? false);
   const [warehouse, setWarehouse] = useDraftState("warehouse", source?.warehouse_id ?? "");
   const [lines, setLines] = useDraftState<ShopLine[]>("lines", () => (source ? linesOf(source) : []));
-  // null until picked: the company's currency can arrive after the first paint
-  const [pickedUnit, setDocUnit] = useDraftState<string | null>("unit", source?.owed_unit ?? null);
-  const docUnit = pickedUnit ?? home;
+  // "" = the company's own money, which may be known only after the first paint
+  const [chosenUnit, setDocUnit] = useDraftState("unit", source?.owed_unit ?? "");
+  const docUnit = chosenUnit || home;
   const [docFx, setDocFx] = useDraftState<FxState>("fx", () =>
     old?.owed_unit && old.rate ? { rate: old.rate, source: old.rate_source ?? "manual", at: old.rate_at ?? "" } : NO_FX,
   );
@@ -207,11 +221,19 @@ function ShopInvoiceForm({
   );
   const [tax, setTax] = useDraftState<string | null>("tax", null);
   const [mode, setMode] = useDraftState<SettleMode>("mode", () => {
+    if (said?.method) return "full";
     if (old) return "none";
     const last = lastOr(`shop.settle.${kind}`, ["full", "none"], "full");
     return last === "none" ? "none" : "full";
   });
-  const [tenders, setTenders] = useDraftState<ShopTender[]>("tenders", () => [shopTender(1, null)]);
+  const [tenders, setTenders] = useDraftState<ShopTender[]>("tenders", () => [
+    said?.method
+      ? {
+          ...shopTender(1, null, said.method === "bank" ? "transfer" : said.method),
+          account: said.accountId ?? "",
+        }
+      : shopTender(1, null),
+  ]);
   const extraWas = sale ? undefined : source?.extra;
   const [extra, setExtra] = useDraftState("extra", () => {
     if (!extraWas) return "";
@@ -245,7 +267,11 @@ function ShopInvoiceForm({
     else wanted.current = name;
   };
 
-  const itemMap = useMemo(() => new Map((items.data ?? []).map((i) => [i.id, i])), [items.data]);
+  // a customer on the wholesale or colleague list is charged from it
+  const priceLists = useCoreQuery("core.price.levels", {}, sale && shop).data;
+  const list = sale ? priceLists?.find((l) => l.party_id === partyId)?.level : undefined;
+  const goods = useMemo(() => (items.data ?? []).map((i) => atPriceList(i, list)), [items.data, list]);
+  const itemMap = useMemo(() => new Map(goods.map((i) => [i.id, i])), [goods]);
   const party = (parties.data ?? []).find((p) => p.id === partyId && p.code !== WALK_IN);
   const named = !!partyId && (parties.isPending || !!party);
   const main = warehouses.find((w) => w.is_default)?.id ?? "";
@@ -257,12 +283,14 @@ function ShopInvoiceForm({
     docUnit,
     ...(accounts.data ?? []).map((a) => a.balance.unit),
     ...lines.map((l) => itemMap.get(l.item)?.price.unit ?? home),
+    ...lines.map((l) => itemMap.get(l.item)?.cost.unit ?? home),
   ].filter((u) => u !== home);
   const quoted = useQuotedRates(foreign, isoDate(date)).rows;
   const rateOf = (unit: string) =>
     (unit === docUnit && docFx.rate) || (quoted.find((r) => r.code === unit)?.rate ?? "");
   const inDoc = (minor: bigint, unit: string) => convertMinor(minor, unit, docUnit, home, rateOf);
   const owed = docUnit !== home;
+  const tenderRate = useTenderRates(tenders, foreign, rateOf);
   const doc = (minor: bigint) => ({ unit: docUnit, minor: intStr(String(minor)) });
 
   const companyTax = settings?.profile.tax_rate_pct ?? "0";
@@ -326,7 +354,7 @@ function ShopInvoiceForm({
   const toPay = total - paidBefore;
   const payMode: SettleMode = named ? mode : "full";
   const paying =
-    payMode === "none" || toPay <= 0n ? [] : sumTenders(tenders, toPay, accounts.data ?? [], docUnit, rateOf);
+    payMode === "none" || toPay <= 0n ? [] : sumTenders(tenders, toPay, accounts.data ?? [], docUnit, tenderRate);
   const covered = paying.reduce((a, s) => a + s.covers, 0n);
   const open = toPay - covered;
   // every invoice has a day it is due: a month on while something stays owed, else its own day
@@ -399,7 +427,7 @@ function ShopInvoiceForm({
   };
 
   // goods sold by the pack are offered twice, so a carton code or a carton price needs no second step
-  const active = (items.data ?? []).filter((i) => i.active);
+  const active = goods.filter((i) => i.active);
   const priceCell = (i: Item, pack: boolean) => {
     const own = ownPrice(i, kind, pack, inDoc);
     return <bdi dir="ltr">{own === null ? "—" : money.amount(doc(own))}</bdi>;
@@ -504,7 +532,7 @@ function ShopInvoiceForm({
       return;
     }
     if (save.isPending) return;
-    const payments = post ? tenderInput(paying, docUnit, docFx, rateOf(docUnit)) : [];
+    const payments = post ? tenderInput(paying, docUnit, docFx, tenderRate) : [];
     const draft: InvoiceDraft = {
       kind,
       party_id: named ? partyId : "",

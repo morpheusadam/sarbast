@@ -121,6 +121,8 @@ export interface ModuleCommand {
   quick?: boolean;
   /** The real entry form, opened in place (command palette) instead of navigating; Esc/close returns to the palette. */
   quickEntry?: ComponentType<{ onClose: () => void }>;
+  /** Listed in the palette under this edition profile only. */
+  profile?: string;
 }
 
 /** A shell panel a menu entry can open instead of navigating (command palette, assistant, calculator, help sheet). */
@@ -224,6 +226,10 @@ export interface UiModule {
   commands?: readonly ModuleCommand[];
   /** Listeners and pop-ups of the module, mounted once over the whole app. Renders nothing for other editions. */
   overlay?: ComponentType;
+  /** A control at the start of the header's tools. Renders nothing for other editions. */
+  headerSlot?: ComponentType;
+  /** A notice over every screen with the sidebar. Renders nothing for other editions. */
+  bannerSlot?: ComponentType;
   /** Extra panels on the contact (party) page, e.g. the gold balance. */
   partyPanels?: readonly ComponentType<{ partyId: string }>[];
   /** Extra balance rows in the account hint dialog (مشخصات حساب), e.g. the gold balance per karat. */

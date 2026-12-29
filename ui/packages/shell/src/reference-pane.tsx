@@ -1,10 +1,11 @@
-import { capQuery, useCoreClient } from "@sarbast/client-core";
+import { capQuery, staffReach, useCoreClient } from "@sarbast/client-core";
 import { dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import { Button, Input, matchesText } from "@sarbast/ui-kit";
 import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useOverlay } from "./overlays";
+import { useStaffRoles } from "./staff";
 
 /**
  * RD-2: Ctrl+. side reference. A non-modal pane beside the entry form, so the party balance and its last
@@ -15,7 +16,9 @@ export function ReferencePane() {
   const fmt = useFormat();
   const locale = useLocale();
   const client = useCoreClient();
-  const open = useOverlay((s) => s.open === "reference");
+  // the look-up pane reads every contact and every stock move: it is not part of a staff job
+  const staff = useStaffRoles((s) => staffReach(s.roles) !== null);
+  const open = useOverlay((s) => s.open === "reference") && !staff;
   const close = useOverlay((s) => s.close);
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<string | null>(null);

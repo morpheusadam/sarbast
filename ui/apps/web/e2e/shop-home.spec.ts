@@ -56,3 +56,23 @@ test("a new shop is shown three first steps", async ({ page }) => {
   await expect(welcome.getByRole("listitem")).toHaveCount(3);
   await expect(welcome.getByTestId("shop-sample")).toBeVisible();
 });
+
+test("each figure opens its list with the same filter", async ({ page }) => {
+  await openShop(page);
+  await page.getByTestId("tile-received").click();
+  await expect(page).toHaveURL(/money\?.*kind=receipt/);
+  await expect(page.getByTestId("money-kind")).toHaveValue("receipt");
+  await expect(page.getByTestId("money-from")).not.toHaveValue("");
+  await expect(page.getByTestId("money-to")).not.toHaveValue("");
+
+  await page.goto("/");
+  await page.getByTestId("chart-statuses").getByRole("link").first().click();
+  await expect(page).toHaveURL(/sales\?.*(pay|view)=/);
+  await expect(page.getByTestId("shop-invoices")).toBeVisible();
+
+  await page.goto("/");
+  await page.getByTestId("today-cheques-in").getByRole("link").first().click();
+  await expect(page).toHaveURL(/cheques\?.*due=/);
+  await page.getByTestId("cheque-filter").click();
+  await expect(page).not.toHaveURL(/due=/);
+});

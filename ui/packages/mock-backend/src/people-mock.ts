@@ -16,7 +16,8 @@ export function peopleHandlers(store: Store, base: Base) {
     (base[id] as unknown as (input: In<K>) => Out<K>)(input);
   /** Dollar and other foreign cells per party, filled by opening balances in another currency. */
   const foreign = new Map<string, Map<string, bigint>>();
-  const promises = new Map<string, string>();
+  /** The date each party gave, the day it was written down and the receipts that existed then. */
+  const promises = new Map<string, { on: string; noted: string; before: Set<string> }>();
   const promiseOfCall = new Map<string, string>();
 
   const unitOf = () => store.parties[0]?.balance.unit ?? store.settings.profile.currency;
@@ -122,10 +123,11 @@ export function peopleHandlers(store: Store, base: Base) {
       const list = call("core.party.list", {
         kind: input.kind ?? "all",
         staff: input.staff,
-        all: input.hidden,
+        all: true,
       });
       const q = (input.q ?? "").trim().toLowerCase();
       const found = list
+        .filter((p) => input.hidden || p.active !== false || cellsOf(p).length > 0)
         .filter((p) => !input.group || p.group === input.group)
         .filter((p) => `${p.name} ${p.code} ${p.phone}`.toLowerCase().includes(q))
         .map((p) => ({ ...p, balances: cellsOf(p) }));
@@ -198,7 +200,14 @@ export function peopleHandlers(store: Store, base: Base) {
     "core.party.documents": (input: In<"core.party.documents">): Out<"core.party.documents"> => {
       const rows = documentsOf(input.id)
         .filter((d) => !input.kind || d.type === input.kind)
-        .filter((d) => !input.status || d.status === input.status)
+        .filter((d) => {
+          const want = input.status;
+          if (!want) return true;
+          if (want === "draft" || want === "posted" || want === "void") return d.status === want;
+          const inv = store.invoices.find((i) => i.id === d.id && (i.kind === "sale" || i.kind === "purchase"));
+          if (!inv || d.status !== "posted") return false;
+          return want === "overdue" ? inv.pay_status !== "paid" && inv.due_date < day() : inv.pay_status === want;
+        })
         .filter((d) => (!input.from || d.date >= input.from) && (!input.to || d.date <= input.to))
         .sort((a, b) => b.date.localeCompare(a.date) || b.number.localeCompare(a.number));
       const offset = input.offset ?? 0;
@@ -237,10 +246,16 @@ export function peopleHandlers(store: Store, base: Base) {
     "core.party.followups": (input: In<"core.party.followups">): Out<"core.party.followups"> => {
       const asOf = day(input.as_of);
       const rows = store.parties
-        .filter((p) => p.active !== false && BigInt(p.balance.minor) > 0n)
+        .filter((p) => BigInt(p.balance.minor) > 0n)
         .flatMap((p): FollowUp[] => {
           const age = aging(p, asOf);
-          const promised = promises.get(p.id) ?? null;
+          const given = promises.get(p.id);
+          const paid =
+            given &&
+            documentsOf(p.id).some(
+              (d) => d.type === "receipt" && d.status === "posted" && d.date >= given.noted && !given.before.has(d.id),
+            );
+          const promised = given && !paid ? given.on : null;
           if (age.overdue <= 0n && !(promised && promised <= asOf)) return [];
           const usual = age.payments >= 3 ? age.usual : null;
           return [
@@ -277,12 +292,21 @@ export function peopleHandlers(store: Store, base: Base) {
     "core.party.statement": (input: In<"core.party.statement">): Out<"core.party.statement"> => {
       const out = call("core.party.statement", input);
       const cells = foreign.get(input.id);
-      return { ...out, units: [unitOf(), ...[...(cells?.keys() ?? [])].sort()] };
+      const open = call("core.party.list", { kind: "all", all: true }).find((p) => p.id === input.id);
+      return {
+        ...out,
+        units: [unitOf(), ...[...(cells?.keys() ?? [])].sort()],
+        balances: open ? cellsOf(open) : out.balances,
+      };
     },
     "core.party.add_call": (input: In<"core.party.add_call">): Out<"core.party.add_call"> => {
       const saved = call("core.party.add_call", input);
       if (input.promised_on) {
-        promises.set(input.id, input.promised_on);
+        promises.set(input.id, {
+          on: input.promised_on,
+          noted: day(input.date),
+          before: new Set(documentsOf(input.id).map((d) => d.id)),
+        });
         promiseOfCall.set(saved.id, input.promised_on);
       }
       return { ...saved, promised_on: input.promised_on ?? null };

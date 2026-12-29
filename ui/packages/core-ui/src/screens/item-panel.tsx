@@ -15,7 +15,7 @@ import {
 import { type ComponentProps, type FormEvent, type KeyboardEvent, useState } from "react";
 import { CurrencyPicker } from "../fx";
 import { useCoreMutation, useCoreQuery, useErrorText, useFieldErrors } from "../lib";
-import { ITEM_UNITS, useShop } from "../shop";
+import { ITEM_UNITS, useShop, useExample } from "../shop";
 import { amountError, plainAmount, SelectField, TextField, toMinor } from "../ui";
 import { ShopItemPanel } from "./shop-item-panel";
 
@@ -37,6 +37,7 @@ function PlainItemPanel({
   onClose: () => void;
   onCreated?: (item: Item) => void;
 }) {
+  const example = useExample();
   const t = useT();
   const locale = useLocale();
   const toast = useToast();
@@ -140,7 +141,7 @@ function PlainItemPanel({
               required
               error={errors.name}
               autoFocus
-              example={t("core.example.item_name")}
+              example={example("item_name")}
             />
             <TextField
               label={t("core.item.code")}

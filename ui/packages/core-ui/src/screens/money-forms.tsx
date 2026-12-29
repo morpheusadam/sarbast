@@ -1,13 +1,21 @@
-import { type ExchangePosition, isoDate, type Money, type MoneyAccount, type PaymentDoc } from "@sarbast/client-core";
+import {
+  type ExchangePosition,
+  isoDate,
+  type Money,
+  type MoneyAccount,
+  type ShopPaymentDoc,
+} from "@sarbast/client-core";
 import { baseUnit, currencyScale, minorToDecimal, type MessageKey, useFormat, useT } from "@sarbast/i18n";
 import { Button, Checkbox, lastOr, writeLast } from "@sarbast/ui-kit";
+import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
 import { DialogKeys, FormGroup } from "../dialog-keys";
 import { baseEquivalent } from "../fx-math";
-import { useShop } from "../shop";
+import { useShop, useExample } from "../shop";
 import { CurrencyChip, FxRateBlock, NO_FX, type FxState, useDocCurrencies, useTypedBase } from "../fx";
 import { amountError, FormDialog, SelectField, TextField, toMinor } from "../ui";
+import { useAskDelete } from "./ask-delete";
 
 /** D23: restate the foreign money held at a chosen date and rate; the document is reversible. */
 export function RevalueDialog({
@@ -98,7 +106,7 @@ export function TransferDialog({
 }: {
   accounts: readonly MoneyAccount[];
   /** The saved transfer being corrected; it is reversed only when this one is saved. */
-  replaces?: PaymentDoc;
+  replaces?: ShopPaymentDoc;
   onClose: () => void;
 }) {
   const t = useT();
@@ -113,12 +121,13 @@ export function TransferDialog({
   const [received, setReceived] = useState(typed(replaces?.received));
   const [receivedProblem, setReceivedProblem] = useState<MessageKey | null>(null);
   const [amount, setAmount] = useState(typed(replaces?.amount));
-  const [fee, setFee] = useState("");
+  const [fee, setFee] = useState(replaces?.fee_minor ? minorToDecimal(replaces.fee_minor, replaces.amount.unit) : "");
   const [date, setDate] = useState<string>(replaces?.date ?? workingDate());
   const [memo, setMemo] = useState(replaces?.memo ?? "");
   const [problem, setProblem] = useState<MessageKey | null>(null);
   const [fx, setFx] = useState<FxState>(NO_FX);
-  const { typedBase, mayFill, changeFx } = useTypedBase(fx, setFx);
+  // a correction keeps both saved amounts until the user touches them
+  const { typedBase, mayFill, changeFx } = useTypedBase(fx, setFx, replaces ? ["amount", "received"] : []);
   const docCurrencies = useDocCurrencies([...accounts]);
   const unit = accounts.find((a) => a.id === from)?.balance.unit ?? baseUnit();
   const toUnit = accounts.find((a) => a.id === to)?.balance.unit ?? unit;
@@ -163,6 +172,7 @@ export function TransferDialog({
         amount_minor: minor,
         to_amount_minor: arrives,
         fee_minor: feeMinor && BigInt(feeMinor) > 0n ? feeMinor : undefined,
+        ...(replaces?.fee_account_id ? { fee_account_id: replaces.fee_account_id } : {}),
         date: isoDate(date || todayIso()),
         memo,
         ...(replaces ? { replaces: replaces.id } : {}),
@@ -269,6 +279,7 @@ export function TransferDialog({
               amount={foreignIsFrom ? amount : received}
               value={fx}
               onChange={changeFx}
+              defaultLive={replaces ? false : undefined}
               onBase={(minor) => {
                 if (minor === null || !mayFill(foreignIsFrom ? "received" : "amount")) return;
                 const text = minorToDecimal(minor.toString(), base);
@@ -309,6 +320,8 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
   const errorText = useErrorText();
   const save = useCoreMutation("core.money.account_save");
   const post = useCoreMutation("core.opening.post");
+  const remove = useCoreMutation("core.money.account_delete");
+  const [askDelete, askDialog] = useAskDelete();
   const errors = useFieldErrors(save.error);
   const currencies = useCoreQuery("core.currency.list", {});
   const banks = useCoreQuery("core.bank.list", {});
@@ -560,13 +573,27 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
               ) : null}
             </FormGroup>
           ) : null}
-          {save.error || post.error ? (
+          {account && shop ? (
+            <Button
+              type="button"
+              variant="ghost"
+              className="self-start text-destructive"
+              disabled={remove.isPending}
+              data-testid="cash-account-delete"
+              onClick={() => askDelete(account.name, () => remove.mutate({ id: account.id }, { onSuccess: onClose }))}
+            >
+              <Trash2 aria-hidden />
+              {t("core.money.account_delete")}
+            </Button>
+          ) : null}
+          {save.error || post.error || remove.error ? (
             <p role="alert" className="text-small text-destructive">
-              {errors.active ?? errorText(save.error ?? post.error)}
+              {errors.active ?? errorText(save.error ?? post.error ?? remove.error)}
             </p>
           ) : null}
         </DialogKeys>
       </FormDialog>
+      {askDialog}
       {managing ? <BanksDialog onClose={() => setManaging(false)} onPick={setBank} /> : null}
     </>
   );
@@ -574,6 +601,7 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
 
 /** Tahesab TBANKHA: the list of banks (name, address, three phones). Banks are hidden, never deleted. */
 export function BanksDialog({ onClose, onPick }: { onClose: () => void; onPick?: (name: string) => void }) {
+  const example = useExample();
   const t = useT();
   const shop = useShop();
   const errorText = useErrorText();
@@ -636,7 +664,7 @@ export function BanksDialog({ onClose, onPick }: { onClose: () => void; onPick?:
             label={t("gold.pmoney.bank.address")}
             value={address}
             onChange={setAddress}
-            example={t("core.example.address")}
+            example={example("address")}
           />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <TextField

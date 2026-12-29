@@ -2,11 +2,11 @@
  * Listens on the whole app of the shop edition: a picture dropped on the window or pasted goes to the
  * smart box, and a barcode scanner's burst of keys outside any field goes to the counter.
  */
-import { useNavigate, useRouterState } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 
 import { useShop } from "../shop";
-import { setIntake } from "./intake";
+import { scansClaimed, setIntake } from "./intake";
 
 const picture = (files: FileList | null | undefined): File | undefined =>
   Array.from(files ?? []).find((f) => f.type.startsWith("image/"));
@@ -20,7 +20,6 @@ const SCAN_GAP_MS = 50;
 export function SmartLayer() {
   const shop = useShop();
   const navigate = useNavigate();
-  const path = useRouterState({ select: (s) => s.location.pathname });
 
   useEffect(() => {
     if (!shop) return;
@@ -54,8 +53,8 @@ export function SmartLayer() {
       if (e.key === "Enter") {
         const scanned = code;
         code = "";
-        // The counter reads its own scans.
-        if (scanned.length < 6 || e.timeStamp - last > SCAN_GAP_MS || path === "/counter") return;
+        // A screen with its own scan box reads it there; leaving it would lose what is typed.
+        if (scanned.length < 6 || e.timeStamp - last > SCAN_GAP_MS || e.defaultPrevented || scansClaimed()) return;
         e.preventDefault();
         setIntake({ scan: scanned });
         void navigate({ to: "/counter" });
@@ -75,7 +74,7 @@ export function SmartLayer() {
       window.removeEventListener("paste", paste);
       window.removeEventListener("keydown", key);
     };
-  }, [shop, navigate, path]);
+  }, [shop, navigate]);
 
   return null;
 }

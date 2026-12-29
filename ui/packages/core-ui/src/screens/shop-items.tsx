@@ -22,6 +22,7 @@ import { Panel, Screen, SelectField } from "../ui";
 import { ItemPanel } from "./item-panel";
 import { Pager, Picture } from "./shop-common";
 import { ShopJournal } from "./shop-journal";
+import { useStaffReach } from "./staff";
 
 const PAGE = 50;
 type Stock = NonNullable<ItemQuery["stock"]> | "all" | "hidden";
@@ -60,6 +61,9 @@ export function ShopItemsScreen() {
     page_size: PAGE,
   });
   const rows = list.data?.rows ?? [];
+  const reach = useStaffReach();
+  const canBarcode = !reach || reach.commands.has("barcode-manager");
+  const canAdd = !reach || reach.commands.has("new-item");
   const close = () => {
     setCreating(false);
     if (address.new) navigate({ to: "/items", search: {}, replace: true });
@@ -86,22 +90,30 @@ export function ShopItemsScreen() {
       description={t("core.item.description")}
       actions={
         <>
-          <Button variant="outline" render={<Link to="/order" />}>
-            <Truck aria-hidden />
-            {t("core.order.title")}
-          </Button>
-          <Button variant="outline" render={<Link to="/prices" />}>
-            <Tags aria-hidden />
-            {t("core.price.title")}
-          </Button>
-          <Button variant="outline" onClick={labels} data-testid="item-labels">
-            <Printer aria-hidden />
-            {t("core.label.title")}
-          </Button>
-          <Button onClick={() => setCreating(true)} data-testid="item-new">
-            <PackagePlus aria-hidden />
-            {t("core.item.new")}
-          </Button>
+          {reach ? null : (
+            <>
+              <Button variant="outline" render={<Link to="/order" />}>
+                <Truck aria-hidden />
+                {t("core.order.title")}
+              </Button>
+              <Button variant="outline" render={<Link to="/prices" />}>
+                <Tags aria-hidden />
+                {t("core.price.title")}
+              </Button>
+            </>
+          )}
+          {canBarcode ? (
+            <Button variant="outline" onClick={labels} data-testid="item-labels">
+              <Printer aria-hidden />
+              {t("core.label.title")}
+            </Button>
+          ) : null}
+          {canAdd ? (
+            <Button onClick={() => setCreating(true)} data-testid="item-new">
+              <PackagePlus aria-hidden />
+              {t("core.item.new")}
+            </Button>
+          ) : null}
         </>
       }
     >
@@ -171,26 +183,28 @@ export function ShopItemsScreen() {
           <Button size="sm" variant="outline" onClick={labels}>
             {t("core.label.print_these")}
           </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={assign.isPending}
-            onClick={() =>
-              assign.mutate(
-                { ids: [...picked] },
-                {
-                  onSuccess: (r) =>
-                    toast.add({
-                      title: t("core.label.assigned", { count: fmt.number(r.assigned) }),
-                      type: "success",
-                    }),
-                  onError: (e) => toast.add({ title: errorText(e), type: "error" }),
-                },
-              )
-            }
-          >
-            {t("core.label.assign")}
-          </Button>
+          {canBarcode ? (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={assign.isPending}
+              onClick={() =>
+                assign.mutate(
+                  { ids: [...picked] },
+                  {
+                    onSuccess: (r) =>
+                      toast.add({
+                        title: t("core.label.assigned", { count: fmt.number(r.assigned) }),
+                        type: "success",
+                      }),
+                    onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+                  },
+                )
+              }
+            >
+              {t("core.label.assign")}
+            </Button>
+          ) : null}
           <Button size="sm" variant="ghost" onClick={() => setPicked([])}>
             {t("core.common.cancel")}
           </Button>

@@ -1,4 +1,4 @@
-import { decCmp, decStr, type Invoice, isoDate } from "@sarbast/client-core";
+import { decCmp, decStr, type Invoice, intStr, isoDate } from "@sarbast/client-core";
 import { dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
   Button,
@@ -16,6 +16,7 @@ import {
 import { useState } from "react";
 import { workingDate, useCoreMutation, useCoreQuery, useErrorText } from "../lib";
 import { WALK_IN } from "./shop-invoice";
+import { useShop } from "../shop";
 
 /** Persian and Arabic digits (and the decimal mark) typed on a local keyboard. */
 const latin = (s: string) => s.replace(/[۰-۹٠-٩]/g, (c) => String(c.charCodeAt(0) & 0xf)).replace("٫", ".");
@@ -36,6 +37,7 @@ export function ReturnDialog({
   const toast = useToast();
   const errorText = useErrorText();
   const save = useCoreMutation("core.invoice.save");
+  const shop = useShop();
   const parties = useCoreQuery("core.party.list", { kind: "all" }).data ?? [];
   const cashBack = invoice.kind === "sale" && parties.find((p) => p.id === invoice.party_id)?.code === WALK_IN;
   // what is left per item is shared out over its lines, in order
@@ -66,15 +68,19 @@ export function ReturnDialog({
         notes: "",
         post: true,
         tax_exempt: Number(invoice.tax.minor) === 0,
-        // no price: the server gives back the line's own part of what was charged, in its currency
+        // Sales & Inventory sends no price: the server gives back the line's own part of what was
+        // charged, in its currency
         lines: rows.flatMap(({ line }, n) => {
           const q = clean[n] ?? "0";
           if (Number(q) === 0) return [];
+          // the line's discount follows the share of the quantity given back
+          const share = Math.floor((Number(line.discount.minor) * Number(q)) / Number(line.qty));
           return [
             {
               item_id: line.item_id,
               ...(line.item_id ? {} : { description: line.description ?? line.item_name }),
               qty: decStr(q),
+              ...(shop ? {} : { unit_price_minor: line.unit_price.minor, discount_minor: intStr(String(share)) }),
             },
           ];
         }),

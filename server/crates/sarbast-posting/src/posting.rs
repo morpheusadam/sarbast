@@ -498,6 +498,26 @@ pub async fn check_open(ctx: &Ctx, date: &str) -> Result<()> {
     check_period(ctx, date, "").await
 }
 
+/// The day to reverse a corrected document on: its own, so that the period it was booked in nets
+/// out; today when nothing may be posted into that day any more.
+pub async fn reversal_day(ctx: &Ctx, original: &str) -> Result<String> {
+    let allowed = match check_period(ctx, original, "reversal").await {
+        Ok(()) => check_backdate(ctx, original, "reversal").await,
+        closed => closed,
+    };
+    match allowed {
+        Ok(()) => Ok(original.to_string()),
+        Err(e)
+            if [Code::PeriodClosed, Code::Validation]
+                .iter()
+                .any(|c| e.code.as_str() == c.as_str()) =>
+        {
+            crate::clock::today(ctx).await
+        }
+        Err(e) => Err(e),
+    }
+}
+
 async fn check_period(ctx: &Ctx, date: &str, purpose: &str) -> Result<()> {
     crate::sql::hold_books(ctx, false).await?;
     if purpose != CLOSING

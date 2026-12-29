@@ -118,6 +118,8 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
     SOTUN_OWNER_DATABASE_URL: db.owner,
     SOTUN_BIND: `127.0.0.1:${port}`,
     SOTUN_ENV: "dev",
+    // the specs name a client address each, so one run is not cut off by the sign-up limit
+    SOTUN_TRUST_PROXY: "1",
     SOTUN_PUBLIC_URL: origin,
     SOTUN_DATA_DIR: mkdtempSync(path.join(tmpdir(), "sarbast-live-")),
   };

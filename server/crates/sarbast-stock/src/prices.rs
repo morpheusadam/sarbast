@@ -242,6 +242,18 @@ fn changed(old: i128, percent: bool, value: Decimal, step: Decimal) -> Option<i1
     i128::try_from(new.max(Decimal::ZERO)).ok()
 }
 
+/// id, code, name, price unit, cost unit, source price, target price, version.
+type Priced = (
+    Uuid,
+    String,
+    String,
+    String,
+    String,
+    Option<String>,
+    Option<String>,
+    i64,
+);
+
 /// `sb_stock.price.bulk` -> `{rows: [{id, code, name, old, new}], changed, skipped, batch}`.
 /// Without `apply` nothing is written.
 pub async fn bulk(ctx: &Ctx, input: Value) -> Result<Value> {
@@ -271,50 +283,44 @@ pub async fn bulk(ctx: &Ctx, input: Value) -> Result<Value> {
 
     let it = sql::table(ctx, "stock", "item")?;
     let hay = haystack();
+    // only the columns the sum needs: a catalogue of pictures stays in the database
     let q = format!(
-        "select i.id from {it} i where i.archived_at is null and i.active \
+        "select i.id, i.code, i.name, coalesce(i.price_unit, ''), coalesce(i.cost_unit, ''), \
+                i.{source}::text, i.{target}::text, i.version::bigint from {it} i \
+         where i.archived_at is null and i.active \
            and ($1::text is null or i.category = $1) \
            and not exists (select 1 from unnest($2::text[]) w where {hay} not like w) \
          order by i.name, i.id"
     );
     let mut tx = sql::read_tx(ctx).await?;
-    let ids: Vec<(Uuid,)> = sqlx::query_as(sqlx::AssertSqlSafe(q))
+    let found: Vec<Priced> = sqlx::query_as(sqlx::AssertSqlSafe(q))
         .bind(text(&input, "category"))
         .bind(words(&input, "search"))
         .fetch_all(tx.conn())
         .await?;
     tx.commit().await?;
-    let wanted: std::collections::HashSet<Uuid> = ids.iter().map(|r| r.0).collect();
     let unit = base_unit_code(ctx).await?;
     let batch = if apply {
         Uuid::now_v7().to_string()
     } else {
         String::new()
     };
+    let minor = |v: &Option<String>| v.as_deref().and_then(|v| v.parse::<i128>().ok());
     let (mut rows, mut count, mut skipped) = (Vec::new(), 0usize, 0usize);
-    for r in st::list_all(ctx, "stock", "item", None, &["name"]).await? {
-        let id = st::id_of(&r)?;
-        if !wanted.contains(&id) {
-            continue;
-        }
-        let own = |k: &str| {
-            st::str_of(&r, k)
-                .filter(|u| !u.is_empty())
-                .unwrap_or(&unit)
-                .to_string()
+    for (id, code, name, price_unit, cost_unit, from_minor, old_minor, version) in found {
+        let own = |u: String| if u.is_empty() { unit.clone() } else { u };
+        let price_unit = own(price_unit);
+        let source_unit = if source == "cost_minor" {
+            own(cost_unit)
+        } else {
+            price_unit.clone()
         };
-        let (price_unit, source_unit) = (
-            own("price_unit"),
-            own(if source == "cost_minor" {
-                "cost_unit"
-            } else {
-                "price_unit"
-            }),
-        );
         // an amount is in the shop's own money, and a cost in one currency gives no price in another
-        let foreign = (!percent && price_unit != unit) || source_unit != price_unit;
-        let base = price(&r, source).filter(|v| *v > 0);
-        let new = match base {
+        let other = price_unit != unit;
+        let foreign = (!percent && other) || source_unit != price_unit;
+        // the step is typed in the shop's money: it says nothing about another currency
+        let step = if other { Decimal::ONE } else { step };
+        let new = match minor(&from_minor).filter(|v| *v > 0) {
             Some(b) if !foreign => changed(b, percent, value, step),
             _ => None,
         };
@@ -322,7 +328,7 @@ pub async fn bulk(ctx: &Ctx, input: Value) -> Result<Value> {
             skipped += 1;
             continue;
         };
-        let old = price(&r, target);
+        let old = minor(&old_minor);
         if old == Some(new) {
             continue;
         }
@@ -330,15 +336,15 @@ pub async fn bulk(ctx: &Ctx, input: Value) -> Result<Value> {
         if rows.len() < 200 {
             rows.push(json!({
                 "id": id.to_string(),
-                "code": st::str_of(&r, "code"),
-                "name": st::str_of(&r, "name"),
+                "code": code,
+                "name": name,
                 "old": old.map(|v| money(&price_unit, v)),
                 "new": money(&price_unit, new),
             }));
         }
         if apply {
             let patch = st::rec(json!({ target: new.to_string() }));
-            st::update(ctx, "stock", "item", id, st::version_of(&r), &patch, &[]).await?;
+            st::update(ctx, "stock", "item", id, version, &patch, &[]).await?;
             log(ctx, id, &list, old, Some(new), &batch).await?;
         }
     }

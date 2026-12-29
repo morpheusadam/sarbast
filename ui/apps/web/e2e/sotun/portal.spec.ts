@@ -1,10 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
+import { newClient } from "./seed";
 
 /** The whole round on the real server: a link, the customer's page on a phone, a reported payment, its receipt. */
 test("a customer reports a payment and the owner books it", async ({ page, browser, request, baseURL }) => {
   test.setTimeout(240_000);
   const tag = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-  const headers = { "x-sotun": "1" };
+  const headers = newClient();
   const signup = await request.post("/api/v1/auth/signup", {
     headers,
     data: { email: `pt-${tag}@example.test`, password: `Pw-${tag}-pt`, display_name: "Shop Owner" },
@@ -21,6 +22,10 @@ test("a customer reports a payment and the owner books it", async ({ page, brows
 
   // a shop taken over from Zhmeryar comes with customers, invoices and a claim already waiting
   await page.goto("/setup");
+  await page.getByTestId("setup-company").fill("Test Shop");
+  await page.getByTestId("setup-next").click();
+  await page.getByTestId("setup-next").click();
+  await page.getByTestId("setup-edition-inventory").click();
   await page.getByTestId("setup-zhmeryar").click();
   await page.getByTestId("import-file").setInputFiles("../../../server/crates/sarbast-import/tests/data/shop.sql");
   await expect(page.getByTestId("import-preview")).toBeVisible();
@@ -39,7 +44,8 @@ test("a customer reports a payment and the owner books it", async ({ page, brows
 
   // a customer of the shop
   await page.goto("/contacts");
-  await page.locator("tbody tr").filter({ hasText: "مشتری" }).first().click();
+  // by the name: a click in the middle of a row can land on its phone link
+  await page.locator("tbody tr").filter({ hasText: "بدهکار" }).first().locator('a[href^="/contacts/"]').click();
   await page.getByTestId("portal-link").click();
   await page.getByTestId("portal-link-dialog").getByRole("button", { name: "ساختن پیوند" }).click();
   const link = (await page.getByTestId("portal-url").textContent()) ?? "";
@@ -58,8 +64,9 @@ test("a customer reports a payment and the owner books it", async ({ page, brows
 
   await phone(join, "join", "light", async (p) => {
     await p.locator('input[name="name"]').fill("مشتری تازه");
-    await p.locator('input[name="mobile"]').fill("09350000007");
+    await p.locator('input[name="mobile"]').fill("09350000099"); // a number the imported shop does not have
     await p.locator("form button").click();
+    await expect(p).not.toHaveURL(/\/c\/join\//);
     await p.screenshot({ path: "test-results/portal-waiting.png", fullPage: true });
   });
   await phone(link, "account-before", "light");
@@ -77,12 +84,15 @@ test("a customer reports a payment and the owner books it", async ({ page, brows
 
   await page.goto("/portal");
   await expect(page.getByTestId("portal-claim")).toHaveCount(2);
-  await expect(page.getByTestId("portal-signup")).toHaveCount(1);
+  // two customers came waiting with the imported shop, the third just joined
+  await expect(page.getByTestId("portal-signup")).toHaveCount(3);
+  const joined = page.getByTestId("portal-signup").filter({ hasText: "مشتری تازه" });
   await page.getByTestId("portal-claim").filter({ hasText: "E2E-1" }).getByTestId("portal-claim-accept").click();
   await page.getByTestId("portal-accept-dialog").getByRole("button", { name: "تأیید" }).click();
   await expect(page.getByTestId("portal-claim")).toHaveCount(1);
-  await page.getByTestId("portal-signup-accept").click();
+  await joined.getByTestId("portal-signup-accept").click();
   await page.getByTestId("portal-signup-dialog").getByRole("button", { name: "تأیید" }).click();
-  await expect(page.getByTestId("portal-signup")).toHaveCount(0);
+  await expect(joined).toHaveCount(0);
+  await expect(page.getByTestId("portal-signup")).toHaveCount(2);
   await phone(link, "account-accepted", "light");
 });

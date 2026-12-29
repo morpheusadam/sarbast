@@ -1,6 +1,6 @@
 //! Database tests of the party area: create, list, statement, import and the role rules.
 
-use sarbast_posting::{AccountRef as A, EntryDraft, LineDraft as L, post};
+use sarbast_posting::{AccountRef as A, EntryDraft, LineDraft as L, post, st};
 use sarbast_testkit::{fixtures::basic_books, harness};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -1327,4 +1327,24 @@ async fn messages_and_contact_log_are_closed_to_the_generic_writes() {
         .await
         .expect("calls");
     assert_eq!(log[0]["result"], json!(""));
+}
+
+#[tokio::test]
+async fn searches_at_once_over_parties_without_folded_names_all_answer() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    // saved as an older version did: without the folded name the search fills in on the way
+    for n in 0..30 {
+        let r = st::rec(
+            json!({"code": format!("OLD-{n}"), "name": format!("Old {n}"), "kind": "customer"}),
+        );
+        st::create(&ctx, "party", "party", &r, &[])
+            .await
+            .expect("old party");
+    }
+    let ask = || h.call(&h.admin, "sb_party.party.search", json!({"q": "old"}));
+    let (a, b, c, d) = tokio::join!(ask(), ask(), ask(), ask());
+    for found in [a, b, c, d] {
+        assert_eq!(found.expect("search")["total_matches"], json!(30));
+    }
 }

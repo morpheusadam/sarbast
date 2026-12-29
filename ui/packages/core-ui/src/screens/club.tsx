@@ -2,6 +2,7 @@ import type { ClubLevel } from "@sarbast/client-core";
 import { useT } from "@sarbast/i18n";
 import { Button, useToast } from "@sarbast/ui-kit";
 import { useState } from "react";
+import { useExample, useShop } from "../shop";
 import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
 import { Panel, Screen, TextField } from "../ui";
 
@@ -18,6 +19,8 @@ const parseLevels = (s: string): ClubLevel[] =>
 
 /** Customer club (TP-025): the earning rule and levels, and every member with balance and level. */
 export function ClubScreen() {
+  const example = useExample();
+  const shop = useShop();
   const t = useT();
   const toast = useToast();
   const errorText = useErrorText();
@@ -72,11 +75,11 @@ export function ClubScreen() {
             testId="club-redeem-per"
           />
           <TextField
-            label={t("core.club.levels")}
+            label={t(shop ? "core.shop.club_levels" : "core.club.levels")}
             value={levels}
             onChange={setLevels}
             dir="ltr"
-            example={t("core.example.club_levels")}
+            example={example("club_levels")}
             testId="club-levels"
           />
         </div>

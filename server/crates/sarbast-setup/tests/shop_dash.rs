@@ -4,7 +4,7 @@
 use std::time::Instant;
 
 use sarbast_posting::{sql, st};
-use sarbast_testkit::fixtures::basic_books;
+use sarbast_testkit::fixtures::{Books, basic_books};
 use sarbast_testkit::{Harness, harness};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
@@ -33,6 +33,7 @@ fn minor(v: &Value) -> i128 {
 }
 
 struct Shop {
+    books: Books,
     customer: Uuid,
     supplier: Uuid,
     cup: Uuid,
@@ -42,9 +43,10 @@ struct Shop {
 /// month ago 4 sold.
 async fn open(h: &Harness) -> Shop {
     let ctx = h.ctx(&h.admin);
-    basic_books(&ctx).await;
+    let books = basic_books(&ctx).await;
     let who = |code: &str, name: &str, kind: &str| json!({"code": code, "name": name, "kind": kind, "active": true});
     let shop = Shop {
+        books,
         supplier: make(&ctx, "party", "party", who("S-1", "Supplier", "supplier")).await,
         customer: make(&ctx, "party", "party", who("C-1", "علی", "customer")).await,
         cup: make(
@@ -120,6 +122,153 @@ async fn figures_compare_like_with_like() {
     assert_eq!(out["outlook"]["days"].as_array().unwrap().len(), 14);
     // the late bill is expected out today
     assert_eq!(minor(&out["outlook"]["days"][0]["out"]), 40_000);
+    assert_eq!(minor(&out["receivable"]["amount"]), 14_000);
+    assert_eq!(minor(&out["payable"]["amount"]), 40_000);
+    assert_eq!(out["flow"].as_array().unwrap().len(), 6);
+    assert_eq!(minor(&out["flow"][5]["in"]), 0);
+
+    let books = &shop.books;
+    let cashbox = make(
+        &h.ctx(&h.admin),
+        "money",
+        "cash_account",
+        json!({"code": "T", "name": "Till", "kind": "cash", "unit": books.iqd.to_string(),
+               "account": books.account("cash").to_string(), "active": true}),
+    )
+    .await;
+    for (kind, party, amount) in [
+        ("receipt", shop.customer, "3000"),
+        ("payment", shop.supplier, "1000"),
+    ] {
+        h.call(
+            &h.admin,
+            "sb_money.payment.save",
+            json!({"kind": kind, "party_id": party, "account_id": cashbox,
+                   "date": day(now), "amount_minor": amount}),
+        )
+        .await
+        .unwrap_or_else(|e| panic!("{kind}: {e} {}", e.body));
+    }
+    let out = dash(&h, &h.admin, json!({})).await;
+    assert_eq!(minor(&out["flow"][5]["in"]), 3_000);
+    assert_eq!(minor(&out["flow"][5]["out"]), 1_000);
+    assert_eq!(minor(&out["receivable"]["amount"]), 11_000);
+    assert_eq!(minor(&out["payable"]["amount"]), 39_000);
+
+    // money in another currency counts at the value frozen on it
+    let till = h
+        .call(
+            &h.admin,
+            "sb_money.account.save",
+            json!({"name": "Dollars", "kind": "cash", "unit_id": shop.books.usd}),
+        )
+        .await
+        .expect("dollar till");
+    h.call(
+        &h.admin,
+        "sb_money.payment.save",
+        json!({"kind": "receipt", "party_id": shop.customer, "account_id": till["id"],
+               "date": day(now), "amount_minor": "200", "rate": "1300"}),
+    )
+    .await
+    .unwrap_or_else(|e| panic!("dollar receipt: {e} {}", e.body));
+    // buying dollars with dinars moves nothing in or out
+    h.call(
+        &h.admin,
+        "sb_money.transfer.save",
+        json!({"from_account_id": cashbox, "to_account_id": till["id"], "date": day(now),
+               "amount_minor": "1300", "to_amount_minor": "100", "rate": "1300"}),
+    )
+    .await
+    .unwrap_or_else(|e| panic!("exchange: {e} {}", e.body));
+    // nor does valuing the dollars again
+    h.call(
+        &h.admin,
+        "sb_money.fx.revalue",
+        json!({"unit": "USD", "date": day(now), "rate": "1500"}),
+    )
+    .await
+    .unwrap_or_else(|e| panic!("revalue: {e} {}", e.body));
+    let out = dash(&h, &h.admin, json!({})).await;
+    assert_eq!(minor(&out["flow"][5]["in"]), 3_000 + 2_600);
+    assert_eq!(minor(&out["flow"][5]["out"]), 1_000);
+}
+
+/// The one invoice of `kind` posted `ago` days ago.
+async fn posted(ctx: &Ctx, ago: i64, now: time::Date) -> Uuid {
+    let inv = sql::table(ctx, "trade", "invoice").expect("table");
+    let d = day(now - Duration::days(ago));
+    one(ctx, format!("select id from {inv} where \"date\" = '{d}'")).await
+}
+
+#[tokio::test]
+async fn returns_and_money_on_account_come_off_the_debts() {
+    let Some(h) = harness!() else { return };
+    let shop = open(&h).await;
+    let ctx = h.ctx(&h.admin);
+    let now = today(&h).await;
+    let sale = posted(&ctx, 1, now).await;
+    h.call(
+        &h.admin,
+        "sb_trade.invoice.save",
+        json!({"kind": "sale_return", "party_id": shop.customer, "post": true, "date": day(now),
+               "return_of": sale,
+               "lines": [{"item_id": shop.cup, "qty": "10", "unit_price_minor": "1000"}]}),
+    )
+    .await
+    .unwrap_or_else(|e| panic!("return: {e} {}", e.body));
+    let out = dash(&h, &h.admin, json!({"from": day(now - Duration::days(60))})).await;
+    // only the month-old sale of 4000 is still owed
+    assert_eq!(out["debts"]["count"], 1, "{out}");
+    assert_eq!(minor(&out["debts"]["amount"]), 4_000);
+    assert_eq!(out["debts"]["rows"][0]["days"], 35);
+    assert_eq!(out["statuses"]["overdue"], 1);
+
+    let till = make(
+        &ctx,
+        "money",
+        "cash_account",
+        json!({"code": "C1", "name": "Till", "kind": "cash", "unit": shop.books.iqd.to_string(),
+               "account": shop.books.account("cash").to_string()}),
+    )
+    .await;
+    for (kind, party, amount) in [
+        ("receipt", shop.customer, "4000"),
+        ("payment", shop.supplier, "40000"),
+    ] {
+        h.exec(
+            &h.admin,
+            "sb_money.payment.save",
+            json!({"kind": kind, "party_id": party, "account_id": till, "amount_minor": amount,
+                   "method": "cash", "date": day(now)}),
+        )
+        .await
+        .unwrap_or_else(|e| panic!("{kind}: {e} {:?}", e.errors));
+    }
+    let out = dash(&h, &h.admin, json!({"from": day(now - Duration::days(60))})).await;
+    assert_eq!(out["debts"]["count"], 0, "{out}");
+    assert_eq!(minor(&out["debts"]["amount"]), 0);
+    assert_eq!(out["statuses"]["overdue"], 0);
+    assert_eq!(out["bills"]["count"], 0);
+    assert_eq!(minor(&out["outlook"]["days"][0]["out"]), 0);
+}
+
+#[tokio::test]
+async fn an_opening_balance_is_a_debt_too() {
+    let Some(h) = harness!() else { return };
+    let shop = open(&h).await;
+    let now = today(&h).await;
+    h.call(
+        &h.admin,
+        "sb_ledger.opening.post",
+        json!({"date": day(now - Duration::days(10)),
+               "lines": [{"party_id": shop.customer, "side": "owes_us", "amount_minor": "700"}]}),
+    )
+    .await
+    .unwrap_or_else(|e| panic!("opening: {e} {}", e.body));
+    let out = dash(&h, &h.admin, json!({})).await;
+    assert_eq!(out["debts"]["count"], 3, "{out}");
+    assert_eq!(minor(&out["debts"]["amount"]), 14_700);
 }
 
 #[tokio::test]
@@ -144,10 +293,10 @@ async fn money_and_cost_stay_with_those_allowed_to_see_them() {
     basic_books(&h.ctx(&owner)).await;
     let seller = h.member(&owner, "dashseller", &["trade.manager"]).await;
     let out = dash(&h, &seller, json!({})).await;
-    assert!(out.get("sales").is_some());
+    assert!(out.get("sales").is_some() && out.get("receivable").is_some());
     for hidden in [
         "profit", "expenses", "received", "cash", "cheques", "bills", "outlook", "stock",
-        "usd_rate",
+        "usd_rate", "flow", "payable",
     ] {
         assert!(out.get(hidden).is_none(), "{hidden} leaked: {out}");
     }

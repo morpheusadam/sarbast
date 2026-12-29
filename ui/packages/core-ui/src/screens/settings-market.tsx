@@ -7,6 +7,7 @@ import { saveMarketSettings, useMarketSettings } from "../market/use-market-sett
 import { useDynamicT } from "../lib";
 import { Panel, SelectField } from "../ui";
 import { LiveRatesPanel } from "./settings-live-rates";
+import { useShop } from "../shop";
 import { PREF } from "./settings-prefs";
 
 type Tag = "free" | "free_key" | "optional_key";
@@ -53,14 +54,16 @@ const REFRESH = [30, 60, 300, 900, 0] as const;
 /** Settings > Price sources: which provider feeds each live price, plus the user's own API keys. */
 export function MarketSection() {
   const t = useT();
+  const shop = useShop();
   const s = useMarketSettings();
   const update = (patch: Partial<MarketSettings>) => saveMarketSettings({ ...s, ...patch });
   return (
     <Panel title={t("core.settings.section.market")} testId="settings-market-panel">
-      <p className="text-caption text-muted-foreground">{t("core.settings.market.intro")}</p>
-      {KINDS.map((kind) => (
-        <ProviderCard key={kind} kind={kind} settings={s} onChange={update} />
-      ))}
+      <p className="text-caption text-muted-foreground">
+        {t(shop ? "core.shop.market_intro" : "core.settings.market.intro")}
+      </p>
+      {/* the providers feed the live prices of the home page; a shop's home shows none */}
+      {shop ? null : KINDS.map((kind) => <ProviderCard key={kind} kind={kind} settings={s} onChange={update} />)}
       <LiveRatesPanel />
       <PrefNumber
         name={PREF.rateStaleDays}
@@ -72,20 +75,27 @@ export function MarketSection() {
       <PrefChoice
         name={PREF.rateDefaultMode}
         label={t("core.prefs.setup.rate_default_mode")}
-        fallback="live"
+        fallback={shop ? "manual" : "live"}
         options={[
           { value: "live", label: t("core.prefs.setup.rate_mode_live") },
           { value: "manual", label: t("core.prefs.setup.rate_mode_manual") },
         ]}
       />
-      <SelectField
-        label={t("core.settings.market.refresh")}
-        value={String(s.refreshSeconds)}
-        onChange={(x) => update({ refreshSeconds: Number(x) })}
-        options={REFRESH.map((n) => ({ value: String(n), label: t(`core.settings.market.refresh.s${n}` as const) }))}
-        testId="market-refresh"
-      />
-      <p className="text-caption text-muted-foreground">{t("core.settings.market.local_note")}</p>
+      {shop ? null : (
+        <>
+          <SelectField
+            label={t("core.settings.market.refresh")}
+            value={String(s.refreshSeconds)}
+            onChange={(x) => update({ refreshSeconds: Number(x) })}
+            options={REFRESH.map((n) => ({
+              value: String(n),
+              label: t(`core.settings.market.refresh.s${n}` as const),
+            }))}
+            testId="market-refresh"
+          />
+          <p className="text-caption text-muted-foreground">{t("core.settings.market.local_note")}</p>
+        </>
+      )}
     </Panel>
   );
 }

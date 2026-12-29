@@ -20,6 +20,7 @@ const DEFAULTS: Record<SmsEventKey, string> = {
   approved: "{نام} عزیز، ثبت‌نام شما در {فروشگاه} تأیید شد.",
   rejected: "{نام} عزیز، ثبت‌نام شما در {فروشگاه} تأیید نشد. با فروشگاه تماس بگیرید.",
   birthday: "{نام} عزیز، تولدتان مبارک! {فروشگاه}",
+  otp: "کد تأیید شما در {فروشگاه}: {کد}",
 };
 
 const PAGE = 50;
@@ -30,6 +31,7 @@ export function smsHandlers(store: Store, base: Base, fail: Fail) {
     provider: "kavenegar",
     username: "",
     sender: "",
+    phonebook: "",
     key_hint: "",
     from_hour: 9,
     to_hour: 20,
@@ -42,6 +44,7 @@ export function smsHandlers(store: Store, base: Base, fail: Fail) {
     body: "",
     default_body: DEFAULTS[key],
     pattern: "",
+    slots: {},
   }));
   const optedOut = new Set<string>();
   const changed = new Map<string, SmsLogRow["status"]>();
@@ -101,6 +104,28 @@ export function smsHandlers(store: Store, base: Base, fail: Fail) {
       opted_out: optedOut.has(r.party_id),
     }));
   };
+  const telling = (key: SmsEventKey) => config.ready && (events.find((e) => e.key === key)?.on ?? false);
+  const catalog = (): Out<"core.sms.catalog"> => {
+    if (!config.key_hint) fail("sms.not_configured", "key");
+    const ippanel = config.provider === "ippanel";
+    return {
+      offers: { senders: true, patterns: ippanel, phonebooks: ippanel },
+      senders: ["+983000505", "+985000125"],
+      patterns: ippanel
+        ? [
+            {
+              code: "welcome-1",
+              title: "خوش‌آمد",
+              text: "%customer% عزیز، کد شما %otp% است.",
+              vars: ["customer", "otp"],
+            },
+          ]
+        : [],
+      phonebooks: ippanel ? [{ id: "17", name: "مشتریان فروشگاه" }] : [],
+      error: "",
+      answer: "",
+    };
+  };
   const find = (id: string) => all().find((r) => r.id === id) ?? fail("validation", "id");
   const note = (action: "made" | "downloaded" | "restored", file: string) =>
     history.unshift({ at: new Date().toISOString(), action, file, who: "مدیر" });
@@ -109,6 +134,7 @@ export function smsHandlers(store: Store, base: Base, fail: Fail) {
     "core.sms.config": () => config,
     "core.sms.config_save": ({ key, clear_key, ...next }: In<"core.sms.config_save">) => {
       const moved = next.provider && next.provider !== config.provider;
+      if (moved) config = { ...config, phonebook: "" };
       let hint = moved || clear_key ? "" : config.key_hint;
       if (key) hint = `••••${key.slice(-4)}`;
       const merged = { ...config, ...next, key_hint: hint };
@@ -121,6 +147,11 @@ export function smsHandlers(store: Store, base: Base, fail: Fail) {
     "core.sms.events": () => events,
     "core.sms.event_save": (input: In<"core.sms.event_save">) => {
       const event = events.find((e) => e.key === input.key) ?? fail("validation", "key");
+      const text = input.body || DEFAULTS[input.key];
+      const coded =
+        /\{(code|کد|کۆد|الرمز)\}/.test(text) &&
+        (!Object.keys(input.slots ?? {}).length || Object.values(input.slots ?? {}).includes("code"));
+      if (input.key === "otp" && input.on && !coded) fail("party.sms_no_code", "body");
       Object.assign(event, input);
       return { ok: true };
     },
@@ -130,7 +161,18 @@ export function smsHandlers(store: Store, base: Base, fail: Fail) {
         .replaceAll("{فروشگاه}", "فروشگاه نمونه")
         .replaceAll("{شماره}", "۱۰۲۴")
         .replaceAll("{مبلغ}", "۲۵۰٬۰۰۰ دینار")
-        .replaceAll("{تاریخ}", "۱۴۰۵/۱۰/۰۱"),
+        .replaceAll("{تاریخ}", "۱۴۰۵/۱۰/۰۱")
+        .replaceAll("{کد}", "123456"),
+    }),
+    "core.sms.catalog": catalog,
+    // the portal answers as it always does; only the text message is added here
+    "core.portal.registration_approve": (input: In<"core.portal.registration_approve">) => ({
+      ...(base["core.portal.registration_approve"]?.(input) as Out<"core.portal.registration_approve">),
+      message: telling("approved"),
+    }),
+    "core.portal.registration_reject": (input: In<"core.portal.registration_reject">) => ({
+      ...(base["core.portal.registration_reject"]?.(input) as Out<"core.portal.registration_reject">),
+      message: telling("rejected"),
     }),
     "core.sms.log": ({ status, offset = 0, limit = PAGE }: In<"core.sms.log">) => {
       const rows = all().filter((r) =>

@@ -183,7 +183,9 @@ export function InviteUser() {
   const invite = useCoreMutation("core.member.invite");
   const [email, setEmail] = useState("");
   const shop = useShop();
-  const [roles, setRoles] = useState<string[]>(shop ? [...STAFF_ROLES.seller] : ["member"]);
+  // until the user picks, the default follows the edition, which may load after this form
+  const [picked, setRoles] = useState<string[] | null>(null);
+  const roles = picked ?? (shop ? [...STAFF_ROLES.seller] : ["member"]);
   const [code, setCode] = useState<string | null>(null);
   const submit = (e: FormEvent) => {
     e.preventDefault();

@@ -1,3 +1,5 @@
+import type { Money } from "@sarbast/client-core";
+
 /** Links that open another app with a ready text. Nothing is sent: the shop owner presses send there. */
 
 const digitsOf = (phone: string) =>
@@ -21,4 +23,19 @@ export function shareLinks(phone: string, text: string): { whatsapp: string; tel
     // "?&body=" is read by both Android and iOS
     sms: `sms:${digitsOf(phone)}?&body=${body}`,
   };
+}
+
+/**
+ * What a statement message says. A past period of a one-currency account states its closing on that
+ * day; otherwise every currency still open, as of today, so none is left out.
+ */
+export function shareBalances(
+  open: readonly Money[],
+  closing: Money,
+  currencies: number,
+  to: string,
+  today: string,
+): { date: string; cells: Money[] } {
+  const past = to !== "" && to < today && currencies <= 1;
+  return { date: past ? to : today, cells: (past ? [closing] : open).filter((m) => m.minor !== "0") };
 }

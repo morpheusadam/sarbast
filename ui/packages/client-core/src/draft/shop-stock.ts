@@ -14,6 +14,10 @@ export interface ItemQuery {
   page?: number;
   page_size?: number;
   party_id?: string;
+  /** A search box: skip the low-stock count and the categories (they come back empty). */
+  rows_only?: boolean;
+  /** Only these items, all of them at once. */
+  ids?: readonly string[];
 }
 
 export interface ItemTrade {
@@ -56,6 +60,8 @@ export interface JournalRow {
   warehouse_name: string;
   doc_no: string;
   source: string;
+  /** What was typed on a manual receipt or issue; empty = none. */
+  note?: string;
   /** Empty when the movement comes from something other than an invoice. */
   invoice_id: string;
   invoice_kind: string;

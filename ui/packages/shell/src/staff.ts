@@ -2,8 +2,15 @@ import type { MenuNode, UiModule } from "@sarbast/sdk";
 import { staffReach } from "@sarbast/client-core";
 import { create } from "zustand";
 
-/** The signed-in person's roles, as the backend last said. */
-export const useStaffRoles = create<{ roles: string[] }>(() => ({ roles: [] }));
+/** The signed-in person's roles, as the backend last said, and whether Sales & Inventory keeps cost
+ *  from them. */
+export const useStaffRoles = create<{ roles: string[]; costHidden: boolean }>(() => ({ roles: [], costHidden: false }));
+
+/** Without the reports the server refuses to whoever may not see cost: hub, search and menu alike. */
+export function costModules(modules: readonly UiModule[], costHidden: boolean): readonly UiModule[] {
+  if (!costHidden) return modules;
+  return modules.map((m) => ({ ...m, reports: m.reports?.filter((r) => r.id !== "stock_valuation") }));
+}
 
 /** The modules as a seller or a storekeeper sees them: their screens and commands only. */
 export function staffModules(modules: readonly UiModule[], roles: readonly string[]): readonly UiModule[] {

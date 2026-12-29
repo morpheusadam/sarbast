@@ -52,6 +52,26 @@ async fn fake_panel() -> Arc<Mutex<Vec<String>>> {
             }
         }),
     );
+    let list = |body: &'static str| axum::routing::get(move || async move { body });
+    let app = app
+        .route(
+            "/v1/api/number/numbers",
+            list(r#"{"data":[{"number":"+983000000"}],"meta":{"status":true}}"#),
+        )
+        .route(
+            "/v1/api/patterns",
+            list(
+                r#"{"data":[{"pattern_code":"ok1","pattern_status":"active",
+                     "pattern_message":"Hi %who%","variable":[{"name":"who"}]},
+                    {"pattern_code":"no1","pattern_status":"inactive"}],
+                    "meta":{"status":true,"last_page":1}}"#,
+            ),
+        )
+        // this account may not read its phonebooks: the other lists still come
+        .route(
+            "/v1/api/phonebooks/list-new",
+            list(r#"{"data":null,"meta":{"status":false,"message":"no access"}}"#),
+        );
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
         .expect("bind");
@@ -215,7 +235,7 @@ async fn due_debts_are_written_once_and_sent_only_through_a_panel() {
     assert_eq!(tried["status"], "sent");
     assert_eq!(log(&h).await.len(), 3);
     let events = exec(&h, &a, "sb_party.sms.events", json!({})).await;
-    assert_eq!(events.as_array().map(Vec::len), Some(9));
+    assert_eq!(events.as_array().map(Vec::len), Some(10));
     let preview = exec(
         &h,
         &a,
@@ -224,5 +244,52 @@ async fn due_debts_are_written_once_and_sent_only_through_a_panel() {
     )
     .await;
     assert!(preview["text"].as_str().unwrap_or("").starts_with("Buyer "));
+
+    let lists = exec(&h, &a, "sb_party.sms.catalog", json!({})).await;
+    assert_eq!(lists["senders"], json!(["+983000000"]));
+    assert_eq!(
+        lists["patterns"].as_array().map(Vec::len),
+        Some(1),
+        "{lists}"
+    );
+    assert_eq!(lists["patterns"][0]["vars"], json!(["who"]));
+    assert_eq!(lists["error"], "rejected");
+    assert!(!lists.to_string().contains("test-key"));
+
+    // one event's own pattern, with its names, can be tried before customers get it
+    exec(
+        &h,
+        &a,
+        "sb_party.sms.config_save",
+        json!({"phonebook": "77"}),
+    )
+    .await;
+    exec(
+        &h,
+        &a,
+        "sb_party.sms.event_save",
+        json!({"key": "approved", "on": true, "body": "", "pattern": "ok1",
+               "slots": {"who": "name"}}),
+    )
+    .await;
+    let tried = exec(
+        &h,
+        &a,
+        "sb_party.sms.test",
+        json!({"phone": "09350000002", "key": "approved"}),
+    )
+    .await;
+    assert_eq!(tried["status"], "sent");
+    let last: Value =
+        serde_json::from_str(panel.lock().expect("lock").last().expect("sent")).expect("json");
+    assert_eq!(last["code"], "ok1");
+    assert_eq!(last["params"].as_object().map(|m| m.len()), Some(1));
+    assert!(
+        last["params"]["who"]
+            .as_str()
+            .is_some_and(|n| !n.is_empty())
+    );
+    // the owner's own number is not filed in the phonebook
+    assert!(last.get("phonebook").is_none());
     sarbast_party::smsgw_live::set_test_base(None);
 }

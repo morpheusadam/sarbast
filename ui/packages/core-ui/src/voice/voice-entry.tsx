@@ -16,6 +16,7 @@ import {
 } from "@sarbast/ui-kit";
 import { Mic, Square } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useExample } from "../shop";
 import { workingDate } from "../lib";
 import { DateBox } from "../ui";
 import { type ItemRef, type LineFields, lineAmountMinor, matchItems, parseVoiceLine } from "./line";
@@ -110,6 +111,7 @@ export function VoiceEntry({
   onApply: (v: VoiceApply) => void;
   onClose: () => void;
 }) {
+  const example = useExample();
   const t = useT();
   const locale = useLocale();
   const parties = usePartyApi();
@@ -245,7 +247,7 @@ export function VoiceEntry({
         <Input
           value={itemQuery}
           className={ring(lineParsed?.item)}
-          example={t("core.example.item_name")}
+          example={example("item_name")}
           data-testid="voice-item-query"
           onChange={(e) => setItemQuery(e.target.value)}
         />,

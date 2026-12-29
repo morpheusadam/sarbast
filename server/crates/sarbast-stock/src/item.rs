@@ -4,11 +4,10 @@ use std::collections::HashMap;
 
 use rust_decimal::Decimal;
 use sarbast_party::util::{
-    base_unit_code, date_input, dec_input, dec_of, dec_str, field_err, int_str, money, next_code,
-    text,
+    base_unit_code, date_input, dec_input, dec_of, dec_str, field_err, int_str, money, text,
 };
 use sarbast_posting::errors::map_store;
-use sarbast_posting::{sql, st};
+use sarbast_posting::{Code, sql, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use sotun_store::Record;
@@ -209,7 +208,7 @@ pub(crate) fn drop_cost(item: &mut Value) {
 pub async fn list(ctx: &Ctx, _input: Value) -> Result<Value> {
     let unit = base_unit_code(ctx).await?;
     let stock = on_hand_all(ctx).await?;
-    let items = st::list_all(ctx, "stock", "item", None, &["code"]).await?;
+    let items = sql::all_in_order(ctx, "stock", "item", None, "code").await?;
     let see = may_see_cost(ctx).await?;
     let out: Vec<Value> = items
         .iter()
@@ -474,8 +473,7 @@ pub async fn insert(ctx: &Ctx, it: &NewItem) -> Result<Record> {
         };
     }
     for _ in 0..5 {
-        let all = st::list_all(ctx, "stock", "item", None, &[]).await?;
-        let code = next_code("IT-", 3, all.iter().filter_map(|r| st::str_of(r, "code")));
+        let code = sql::next_code(ctx, "stock", "item", "IT-", 3).await?;
         match st::create(
             ctx,
             "stock",
@@ -501,15 +499,21 @@ pub async fn create(ctx: &Ctx, input: Value) -> Result<Value> {
 
 async fn create_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
     let mut it = NewItem::parse(&input)?;
+    let opening = dec_input(&input, "opening_qty", "opening_qty")?.unwrap_or_default();
     if !may_see_cost(ctx).await? {
         it.cost_minor = 0;
         it.cost_unit = None;
+        // stock booked at no cost would overstate later profit: whoever knows the cost enters it
+        if opening > Decimal::ZERO {
+            return Err(
+                Code::Forbidden.with("a manager enters the opening stock with its cost", &[])
+            );
+        }
     }
     cost_in_base(ctx, &mut it, &input).await?;
     let r = insert(ctx, &it).await?;
     crate::prices::record(ctx, None, &r, "").await?;
     let unit = base_unit_code(ctx).await?;
-    let opening = dec_input(&input, "opening_qty", "opening_qty")?.unwrap_or_default();
     if opening < Decimal::ZERO {
         return Err(field_err(
             "opening_qty",
@@ -563,8 +567,10 @@ async fn cost_in_base(ctx: &Ctx, it: &mut NewItem, input: &Value) -> Result<()> 
 
 /// `sb_stock.item.update` `ItemInput & { id, active? }` -> `Item`.
 ///
-/// The cost is kept by posting, so an edit never sets it. The unit is locked once the item has a
-/// stock move: the booked quantities are in that unit.
+/// The cost of a counted item is kept by posting, so an edit never sets it. A service or an item
+/// that is not counted has no books behind its cost: `buy_price_minor` (base currency) sets the
+/// default for its next sale. The unit is locked once the item has a stock move: the booked
+/// quantities are in that unit.
 pub async fn update(ctx: &Ctx, input: Value) -> Result<Value> {
     sotun_engine::unit(ctx, Box::pin(update_in_unit(ctx, input))).await
 }
@@ -631,6 +637,26 @@ async fn update_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
         Err(e) => return Err(e),
     };
     crate::prices::record(ctx, Some(&current), &r, "").await?;
+    let r = match text(&input, "buy_price_minor") {
+        Some(buy) if !tracked(&r) && crate::query::sees_cost(ctx).await? => {
+            let buy = buy
+                .parse::<i128>()
+                .ok()
+                .filter(|v| *v >= 0)
+                .ok_or_else(|| field_err("buy_price_minor", "validation", "not an amount"))?;
+            st::update(
+                ctx,
+                "stock",
+                "item",
+                id,
+                st::version_of(&r),
+                &st::rec(json!({ "cost_minor": buy.to_string(), "cost_unit": "" })),
+                &["cost_minor"],
+            )
+            .await?
+        }
+        _ => r,
+    };
     let unit = base_unit_code(ctx).await?;
     let stock = on_hand(ctx, id).await?;
     Ok(hide_cost(may_see_cost(ctx).await?, to_ui(&r, &unit, stock)))

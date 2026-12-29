@@ -7,7 +7,8 @@ const WEB = `http://127.0.0.1:${WEB_PORT}`;
 
 /**
  * E2E of the `sotun` mode: a real sarbast-server (own database `sarbast_test_e2e`, never dropped)
- * behind the vite dev proxy, driven in Chromium. Run with `pnpm e2e:sotun`; needs the Postgres of
+ * behind the proxy of `vite preview`, driven in Chromium. The app is built first: that is what ships, and
+ * unlike the dev server it never compiles a screen, or reloads the page, in the middle of a test. Run with `pnpm e2e:sotun`; needs the Postgres of
  * `server/tools/test_db.sh` and a Rust toolchain, so it is not part of the mock `pnpm e2e`; CI runs it in `real.yml`.
  */
 export default defineConfig({
@@ -17,7 +18,6 @@ export default defineConfig({
   workers: 1,
   forbidOnly: !!process.env.CI,
   retries: 0,
-  // the first visit to a screen waits for the dev server to compile it
   timeout: 60_000,
   reporter: "list",
   use: { baseURL: WEB, trace: "retain-on-failure" },
@@ -31,10 +31,10 @@ export default defineConfig({
       env: { SARBAST_E2E_PORT: String(API_PORT) },
     },
     {
-      command: `pnpm exec vite --mode sotun --host 127.0.0.1 --port ${WEB_PORT} --strictPort`,
+      command: `pnpm build:sotun && pnpm exec vite preview --mode sotun --outDir dist-sotun --host 127.0.0.1 --port ${WEB_PORT} --strictPort`,
       url: WEB,
       reuseExistingServer: !process.env.CI,
-      timeout: 120_000,
+      timeout: 300_000,
       env: { SARBAST_API_ORIGIN: API },
     },
   ],
