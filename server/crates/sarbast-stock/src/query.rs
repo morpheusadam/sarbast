@@ -290,7 +290,7 @@ pub async fn item(ctx: &Ctx, input: Value) -> Result<Value> {
         lasts
             .iter()
             .find(|r| r.get::<String, _>("kind") == k)
-            .and_then(&of)
+            .and_then(of)
             .unwrap_or(Value::Null)
     };
     out["last_buy"] = last("purchase");

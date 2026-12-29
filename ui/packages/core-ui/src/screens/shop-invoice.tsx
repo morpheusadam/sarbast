@@ -66,6 +66,7 @@ import { QuickParty } from "./quick-party";
 import { ScanBox, type ScanFound } from "./scan-box";
 import { PREF } from "./settings-prefs";
 import { type LineErrors, ShopLineRow } from "./shop-line-row";
+import { ItemThumb } from "./shop-common";
 import { type SettleMode, ShopSettle, shopTender, type ShopTender, sumTenders, tenderInput } from "./shop-settle";
 import { useAltT, useTemplateLabels } from "./template-hotkey";
 
@@ -364,7 +365,18 @@ function ShopInvoiceForm({ kind, source, copy }: { kind: Kind; source?: Invoice;
       label: name,
       search: `${i.code} ${code}`,
       exact: [i.code, code].filter(Boolean),
-      cells: [name, <bdi dir="ltr">{i.tracked === false ? "—" : fmt.number(i.on_hand)}</bdi>, priceCell(i, pack)],
+      cells: [
+        i.has_picture ? (
+          <span className="flex items-center gap-2">
+            <ItemThumb id={i.id} has className="size-8" />
+            {name}
+          </span>
+        ) : (
+          name
+        ),
+        <bdi dir="ltr">{i.tracked === false ? "—" : fmt.number(i.on_hand)}</bdi>,
+        priceCell(i, pack),
+      ],
     });
     const single = row(i.id, i.name, i.barcode, false);
     return i.pack

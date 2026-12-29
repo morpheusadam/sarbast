@@ -7,6 +7,7 @@ import {
   type Item,
   type ItemInput,
   parseUserDecimal,
+  type ShopItem,
   toUserDecimal,
 } from "@sarbast/client-core";
 import { baseUnit, dirOf, useLocale, useT } from "@sarbast/i18n";
@@ -14,6 +15,7 @@ import {
   Button,
   Checkbox,
   matchKey,
+  PhotoField,
   Sheet,
   SheetContent,
   SheetFooter,
@@ -29,6 +31,7 @@ import { CurrencyPicker } from "../fx";
 import { useCoreMutation, useCoreQuery, useErrorText, useFieldErrors } from "../lib";
 import { ITEM_UNITS } from "../shop";
 import { amountError, plainAmount, TextField, toMinor } from "../ui";
+import { smallPicture, usePriceNames } from "./shop-common";
 import { WarehousePicker } from "./warehouses";
 
 const decText = (v: DecStr | null | undefined) => (v ? toUserDecimal(v) : "");
@@ -104,6 +107,11 @@ export function ShopItemPanel({
     active: item?.active ?? true,
   });
   const [tried, setTried] = useState(false);
+  const names = usePriceNames();
+  const [colleague, setColleague] = useState(price(item?.colleague_price));
+  // undefined: the picture was not touched, so it is not sent
+  const [picture, setPicture] = useState<string>();
+  const shownPicture = picture ?? (item as ShopItem | undefined)?.picture ?? "";
   const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
 
   const badMoney = (text: string, unit: string) => {
@@ -125,6 +133,7 @@ export function ShopItemPanel({
     reorder: badNumber(f.reorder),
     tax: badNumber(f.tax, "100"),
     wholesale: badMoney(f.wholesale, f.priceUnit),
+    colleague: badMoney(colleague, f.priceUnit),
     packPrice: badMoney(f.packPrice, f.priceUnit),
     packSize: packNeedsSize ? t("core.validation.required") : badNumber(f.packSize),
   };
@@ -156,6 +165,8 @@ export function ShopItemPanel({
       description: f.description.trim() || null,
       tax_rate: dec(f.tax),
       wholesale_price_minor: minor(f.wholesale, f.priceUnit),
+      colleague_price_minor: minor(colleague, f.priceUnit),
+      ...(picture === undefined ? {} : { picture }),
       pack_label: f.packLabel.trim() || null,
       pack_size: dec(f.packSize),
       pack_price_minor: minor(f.packPrice, f.priceUnit),
@@ -193,8 +204,8 @@ export function ShopItemPanel({
     }
   };
   const counted = !f.service && f.tracked;
-  const packPart = Boolean(item?.pack || item?.wholesale_price);
-  const packErrors = tried && Boolean(errors.wholesale || errors.packPrice || errors.packSize);
+  const packPart = Boolean(item?.pack || item?.wholesale_price || item?.colleague_price);
+  const packErrors = tried && Boolean(errors.wholesale || errors.colleague || errors.packPrice || errors.packSize);
   const moreErrors = tried && Boolean(errors.tax || errors.reorder || server.code);
 
   return (
@@ -306,14 +317,37 @@ export function ShopItemPanel({
               suggestions={categories}
               example={t("core.example.shop_category")}
             />
+            <div className="md:col-span-2">
+              <PhotoField
+                url={shownPicture || null}
+                alt={f.name || t("core.item.picture")}
+                onChange={(photo) => {
+                  if (!photo) setPicture("");
+                  else
+                    smallPicture(photo).then(setPicture, () =>
+                      toast.add({ title: t("core.item.picture_bad"), type: "error" }),
+                    );
+                }}
+                onError={() => toast.add({ title: t("core.item.picture_bad"), type: "error" })}
+              />
+            </div>
             <More label={t("core.item.pack_section")} open={packPart || packErrors}>
               <TextField
-                label={t("core.item.wholesale_price")}
+                label={names.wholesale}
                 value={f.wholesale}
                 onChange={(v) => set({ wholesale: v })}
                 inputMode="decimal"
                 entry="money"
                 error={shown("wholesale")}
+                example={t("core.example.amount")}
+              />
+              <TextField
+                label={names.colleague}
+                value={colleague}
+                onChange={setColleague}
+                inputMode="decimal"
+                entry="money"
+                error={shown("colleague")}
                 example={t("core.example.amount")}
               />
               <TextField

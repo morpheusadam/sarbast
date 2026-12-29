@@ -1,5 +1,5 @@
 import type { EditionProfile } from "@sarbast/sdk";
-import { ArrowLeftRight, Warehouse } from "lucide-react";
+import { ArrowLeftRight, Printer, Tags, Truck, Warehouse } from "lucide-react";
 import { cmd, reportGroup, route, section } from "./nodes";
 
 /**
@@ -34,6 +34,9 @@ export const inventoryProfile: EditionProfile = {
       { ...route("transfers", "/stock/transfers"), icon: ArrowLeftRight },
       route("stock-count", "/stock/count"),
       { ...route("warehouses", "/warehouses"), icon: Warehouse },
+      { ...route("prices", "/prices", "core.price.title"), icon: Tags },
+      { ...route("labels", "/labels", "core.label.title"), icon: Printer },
+      { ...route("order", "/order", "core.order.title"), icon: Truck },
       cmd("barcode-manager", "core.barcode.title"),
     ]),
     section("parties", "core.menu.parties", [
@@ -60,7 +63,7 @@ export const inventoryProfile: EditionProfile = {
     section("reports", "core.menu.reports", [
       route("reports", "/reports", "core.menu.all_reports"),
       reportGroup("sales", ["sales_daily", "sales_by_item", "sales_by_customer", "item_performance", "party_list"]),
-      reportGroup("stock", ["stock_valuation", "price_archive"]),
+      reportGroup("stock", ["stock_valuation", "stock_movement", "price_archive"]),
       reportGroup("financial", [
         "profit_loss",
         "balance_sheet",

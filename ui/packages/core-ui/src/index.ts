@@ -54,6 +54,10 @@ import { OpeningScreen } from "./screens/opening";
 import { ImportWizardScreen } from "./screens/import-wizard";
 import { LedgerScreen } from "./screens/ledger";
 import { ContactScreen, ContactsScreen } from "./screens/contacts";
+import { ShopLabelsScreen } from "./screens/shop-labels";
+import { ShopOrderScreen } from "./screens/shop-order";
+import { ShopPricesScreen } from "./screens/shop-prices";
+import { WarehouseGoodsScreen } from "./screens/warehouse-goods";
 import { DashboardScreen } from "./screens/dashboard";
 import { LockScreen, SetupScreen } from "./screens/entry";
 import { HomeScreen } from "./screens/home";
@@ -213,6 +217,10 @@ const routes: ModuleRoute[] = [
   { path: "/stock/count", component: StockCountScreen, titleKey: "core.nav.stock_count" },
   { path: "/import/zhmeryar", component: ZhmeryarImportScreen, titleKey: "core.zhmeryar.title" },
   { path: "/warehouses", component: WarehousesScreen, titleKey: "core.nav.warehouses" },
+  { path: "/warehouses/$id", component: WarehouseGoodsScreen, titleKey: "core.nav.warehouses" },
+  { path: "/prices", component: ShopPricesScreen, titleKey: "core.price.title" },
+  { path: "/labels", component: ShopLabelsScreen, titleKey: "core.label.title" },
+  { path: "/order", component: ShopOrderScreen, titleKey: "core.order.title" },
   { path: "/stock/transfers", component: TransfersScreen, titleKey: "core.nav.transfers" },
   { path: "/documents", component: DocumentsScreen, titleKey: "core.nav.documents", create: "/journal/new" },
   { path: "/accounts", component: AccountsScreen, titleKey: "core.nav.accounts" },
@@ -270,6 +278,7 @@ const reports: ModuleReport[] = [
   report("currency_split", "financial", Coins),
   report("value_dates", "financial", HandCoins),
   report("stock_valuation", "stock", PackageSearch),
+  report("stock_movement", "stock", ArrowLeftRight),
 ];
 
 const commands: ModuleCommand[] = [
