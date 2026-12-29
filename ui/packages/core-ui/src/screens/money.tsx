@@ -12,6 +12,7 @@ import {
   Plus,
   Printer,
   Wallet,
+  X,
 } from "lucide-react";
 import { useState } from "react";
 import { docStatusTone, workingDate, useCoreMutation, useCoreQuery, useErrorText, useMoney } from "../lib";
@@ -29,7 +30,10 @@ export function MoneyScreen() {
   const errorText = useErrorText();
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as Partial<
-    Record<"new" | "party" | "invoice" | "amount" | "slip_amount" | "slip_date" | "slip_ref", string>
+    Record<
+      "new" | "party" | "invoice" | "amount" | "slip_amount" | "slip_date" | "slip_ref" | "from" | "to" | "kind",
+      string
+    >
   >;
   const accounts = useCoreQuery("core.money.accounts", { all: true });
   const [editing, setEditing] = useState<{ account: MoneyAccount | null } | null>(null);
@@ -57,7 +61,16 @@ export function MoneyScreen() {
   const dialog = picked ?? fromSearch;
   // The account card in use narrows the movements below; "" shows every account.
   const [account, setAccount] = useState("");
-  const rows = (list.data ?? []).filter((r) => !account || r.account_id === account);
+  // a link from the home asks for one kind of movement in one period
+  const { from, to, kind } = search;
+  const asked = !!(from || to || kind);
+  const rows = (list.data ?? []).filter(
+    (r) =>
+      (!account || r.account_id === account) &&
+      (!kind || (r.kind === kind && r.status !== "void")) &&
+      (!from || r.date >= from) &&
+      (!to || r.date <= to),
+  );
 
   const close = () => {
     setDialog(null);
@@ -296,6 +309,19 @@ export function MoneyScreen() {
             {t("core.money.fx_realised")}: {money.full(exchange.data.realised)}
           </p>
         </section>
+      ) : null}
+      {asked ? (
+        <Button
+          variant="secondary"
+          size="sm"
+          className="self-start"
+          data-testid="money-filter"
+          onClick={() => navigate({ to: "/money", search: {}, replace: true })}
+        >
+          {kind ? t(`core.doc_type.${kind}` as never) : null}
+          {from && to ? <span>{`${fmt.date(from)} – ${fmt.date(to)}`}</span> : null}
+          <X aria-hidden />
+        </Button>
       ) : null}
       <QueryState
         pending={list.isPending}

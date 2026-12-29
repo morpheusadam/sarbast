@@ -5892,5 +5892,9 @@
   "core.shophome.bring_excel": "از Excel بیاور",
   "core.shophome.show_sample": "با داده‌ی نمونه نشانم بده",
   "core.shophome.company_counts": "آنچه در این شرکت ثبت است",
-  "core.shophome.filling": "در حال ساختن مغازه‌ی نمونه؛ کمی طول می‌کشد…"
+  "core.shophome.filling": "در حال ساختن مغازه‌ی نمونه؛ کمی طول می‌کشد…",
+  "core.shophome.filling_step": "مرحله‌ی {done} از {total}",
+  "core.shophome.due_overdue": "سررسید گذشته",
+  "core.shophome.due_today": "سررسید امروز",
+  "core.shophome.due_week": "سررسید هفت روز آینده"
 }

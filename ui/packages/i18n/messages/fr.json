@@ -5892,5 +5892,9 @@
   "core.shophome.bring_excel": "Importer depuis Excel",
   "core.shophome.show_sample": "Montrer avec des exemples",
   "core.shophome.company_counts": "Contenu de cette société",
-  "core.shophome.filling": "Préparation de la boutique d’exemple, un instant…"
+  "core.shophome.filling": "Préparation de la boutique d’exemple, un instant…",
+  "core.shophome.filling_step": "étape {done} sur {total}",
+  "core.shophome.due_overdue": "En retard",
+  "core.shophome.due_today": "Échéance aujourd’hui",
+  "core.shophome.due_week": "Échéance sous 7 jours"
 }

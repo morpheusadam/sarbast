@@ -5892,5 +5892,9 @@
   "core.shophome.bring_excel": "استورد من Excel",
   "core.shophome.show_sample": "أرني ببيانات تجريبية",
   "core.shophome.company_counts": "ما تحتويه هذه الشركة",
-  "core.shophome.filling": "يجري إعداد المتجر التجريبي، قد يستغرق ذلك قليلًا…"
+  "core.shophome.filling": "يجري إعداد المتجر التجريبي، قد يستغرق ذلك قليلًا…",
+  "core.shophome.filling_step": "الخطوة {done} من {total}",
+  "core.shophome.due_overdue": "متأخرة",
+  "core.shophome.due_today": "تستحق اليوم",
+  "core.shophome.due_week": "تستحق خلال ٧ أيام"
 }

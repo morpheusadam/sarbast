@@ -5892,5 +5892,9 @@
   "core.shophome.bring_excel": "Excel’den getir",
   "core.shophome.show_sample": "Örnek verilerle göster",
   "core.shophome.company_counts": "Bu şirketteki kayıtlar",
-  "core.shophome.filling": "Örnek dükkân hazırlanıyor, biraz sürebilir…"
+  "core.shophome.filling": "Örnek dükkân hazırlanıyor, biraz sürebilir…",
+  "core.shophome.filling_step": "{done}/{total}. adım",
+  "core.shophome.due_overdue": "Vadesi geçmiş",
+  "core.shophome.due_today": "Bugün vadeli",
+  "core.shophome.due_week": "7 gün içinde vadeli"
 }

@@ -5892,5 +5892,9 @@
   "core.shophome.bring_excel": "لە Excel بیهێنە",
   "core.shophome.show_sample": "بە داتای نموونە پیشانم بدە",
   "core.shophome.company_counts": "ئەوەی لەم کۆمپانیایەدا تۆمارکراوە",
-  "core.shophome.filling": "دوکانی نموونە دروست دەکرێت؛ کەمێک دەخایەنێت…"
+  "core.shophome.filling": "دوکانی نموونە دروست دەکرێت؛ کەمێک دەخایەنێت…",
+  "core.shophome.filling_step": "هەنگاوی {done} لە {total}",
+  "core.shophome.due_overdue": "کاتی تێپەڕیوە",
+  "core.shophome.due_today": "کاتی ئەمڕۆیە",
+  "core.shophome.due_week": "کاتی لە ٧ ڕۆژی داهاتوودایە"
 }

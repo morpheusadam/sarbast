@@ -191,6 +191,15 @@ export function StockValue({ data, shown }: Data) {
 }
 
 const STATUSES: readonly ShopStatus[] = ["paid", "partial", "unpaid", "overdue", "draft", "void"];
+/** How the sales list is asked for the invoices behind each bar. */
+const STATUS_SEARCH: Record<ShopStatus, { view?: string; pay?: string }> = {
+  paid: { pay: "paid" },
+  partial: { pay: "partial" },
+  unpaid: { pay: "unpaid" },
+  overdue: { view: "overdue" },
+  draft: { view: "draft" },
+  void: { view: "void" },
+};
 
 export function Statuses({ data, range }: Data & { range: { from: string; to: string } }) {
   const t = useT();
@@ -207,7 +216,7 @@ export function Statuses({ data, range }: Data & { range: { from: string; to: st
           label: t(`core.shophome.status.${s}`),
           value: statuses[s],
           text: fmt.number(String(statuses[s])),
-          go: { to: "/sales", search: { from: range.from } },
+          go: { to: "/sales", search: { from: range.from, to: range.to, ...STATUS_SEARCH[s] } },
         }))}
       />
     </Panel>

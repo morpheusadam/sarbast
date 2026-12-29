@@ -204,9 +204,9 @@ export type { Period };
  * First day of the period that holds `iso`. Persian uses Solar Hijri months and
  * years; the week starts on Saturday (Monday in English).
  */
-export function periodStart(iso: string, period: Period, locale: string): string {
+export function periodStart(iso: string, period: Period, locale: string, persian = locale === "fa"): string {
   return kitPeriodStart(iso, period, {
-    persian: locale === "fa",
+    persian,
     weekStartsOn: locale === "en" || locale === "tr" || locale === "fr" ? 1 : 6,
   });
 }

@@ -5892,5 +5892,9 @@
   "core.shophome.bring_excel": "Bring from Excel",
   "core.shophome.show_sample": "Show me with sample data",
   "core.shophome.company_counts": "What this company holds",
-  "core.shophome.filling": "Filling the sample shop, this takes a little while…"
+  "core.shophome.filling": "Filling the sample shop, this takes a little while…",
+  "core.shophome.filling_step": "step {done} of {total}",
+  "core.shophome.due_overdue": "Past due",
+  "core.shophome.due_today": "Due today",
+  "core.shophome.due_week": "Due in the next 7 days"
 }
