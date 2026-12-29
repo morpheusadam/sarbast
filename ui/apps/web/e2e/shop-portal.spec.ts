@@ -37,6 +37,8 @@ test("a customer's link is offered only once the shop has a web address", async 
   await page.getByTestId("portal-unreachable").getByRole("link", { name: "تنظیم نشانی" }).click();
   await page.getByTestId("portal-address").fill("https://shop.example.test");
   await page.getByTestId("portal-address-save").click();
+  // the next button would be pressed while this save is still running
+  await expect(page.getByText("ذخیره شد")).toBeVisible();
   await page.getByTestId("portal-signup-new").click();
   await expect(page.getByTestId("portal-url")).toContainText("https://shop.example.test/c/join/");
 
