@@ -42,7 +42,8 @@ async function open(browser: Browser, baseURL: string, api: APIRequestContext): 
   page.setDefaultNavigationTimeout(120_000);
   const refused: string[] = [];
   page.on("response", (r) => {
-    if (r.status() >= 400 && r.url().includes("/api/")) refused.push(`${r.status()} ${r.url().replace(/^.*\/api/, "")}`);
+    if (r.status() >= 400 && r.url().includes("/api/"))
+      refused.push(`${r.status()} ${r.url().replace(/^.*\/api/, "")}`);
   });
   return { page, refused };
 }
@@ -63,7 +64,12 @@ async function visit(staff: Staff, path: string) {
   await settled(staff, path);
 }
 
-async function join(browser: Browser, baseURL: string, playwright: { request: { newContext: (o: object) => Promise<APIRequestContext> } }, role: string) {
+async function join(
+  browser: Browser,
+  baseURL: string,
+  playwright: { request: { newContext: (o: object) => Promise<APIRequestContext> } },
+  role: string,
+) {
   const email = mail(role.replace("shop.", ""));
   const invite = await owner.post(`/api/v1/t/${slug}/invites`, { data: { email, roles: [role] } });
   expect(invite.ok(), await invite.text()).toBe(true);
@@ -104,7 +110,8 @@ test.beforeAll(async ({ browser, playwright, baseURL }) => {
   await expect(shop.page).not.toHaveURL(/\/setup/);
   await shop.page.context().close();
 
-  cup = (await cap("sb_stock.item.create", { name: CUP, cost_minor: "7919", price_minor: "9000", opening_qty: "5" })).id;
+  cup = (await cap("sb_stock.item.create", { name: CUP, cost_minor: "7919", price_minor: "9000", opening_qty: "5" }))
+    .id;
   const supplier = (await cap("sb_party.party.create", { name: SUPPLIER, kind: "supplier" })).id;
   buyer = (await cap("sb_party.party.create", { name: BUYER, kind: "customer" })).id;
   await cap("sb_trade.invoice.save", {
@@ -120,7 +127,10 @@ test.beforeAll(async ({ browser, playwright, baseURL }) => {
 
 test.afterEach(async ({ browserName }, info) => {
   if (info.status === info.expectedStatus) return;
-  for (const [who, staff] of [["seller", seller], ["keeper", keeper]] as const)
+  for (const [who, staff] of [
+    ["seller", seller],
+    ["keeper", keeper],
+  ] as const)
     await staff?.page.screenshot({ path: `test-results/staff-failed-${who}-${browserName}.png` });
 });
 

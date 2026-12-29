@@ -189,7 +189,8 @@ pub async fn list_page(ctx: &Ctx, input: Value) -> Result<Value> {
         "total": total,
         "counts": { "all": counts.0, "owes_us": counts.1, "we_owe": counts.2, "settled": counts.3 },
         "owes_us": side(|s| &s.1),
-        "we_owe": side(|s| &s.2),
+        // the sum of what the shop owes is the owner's
+        "we_owe": if sarbast_posting::shop_roles::restricted(ctx) { vec![] } else { side(|s| &s.2) },
         "groups": groups.into_iter().map(|g| g.0).collect::<Vec<_>>(),
     }))
 }
