@@ -1034,9 +1034,7 @@ async fn cash_accounts_are_added_edited_and_hidden() {
 
 #[tokio::test]
 async fn only_an_account_nothing_ever_named_is_deleted() {
-    let Some(h) = Harness::new().await else {
-        return;
-    };
+    let Some(h) = harness!() else { return };
     let s = setup(&h).await;
     let a = h.admin.clone();
     let add = |name: &str| json!({ "name": name, "kind": "bank" });

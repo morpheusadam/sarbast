@@ -125,15 +125,22 @@ async fn figures_compare_like_with_like() {
     assert_eq!(out["flow"].as_array().unwrap().len(), 6);
     assert_eq!(minor(&out["flow"][5]["in"]), 0);
 
-    let accounts = h
-        .call(&h.admin, "sb_money.account.list", json!({}))
+    let cashbox = h
+        .call(
+            &h.admin,
+            "sb_money.account.save",
+            json!({"name": "Box", "kind": "cash"}),
+        )
         .await
-        .expect("accounts");
-    for (kind, party, amount) in [("receipt", shop.customer, "3000"), ("payment", shop.supplier, "1000")] {
+        .expect("cash box");
+    for (kind, party, amount) in [
+        ("receipt", shop.customer, "3000"),
+        ("payment", shop.supplier, "1000"),
+    ] {
         h.call(
             &h.admin,
             "sb_money.payment.save",
-            json!({"kind": kind, "party_id": party, "account_id": accounts[0]["id"],
+            json!({"kind": kind, "party_id": party, "account_id": cashbox["id"],
                    "date": day(now), "amount_minor": amount}),
         )
         .await
