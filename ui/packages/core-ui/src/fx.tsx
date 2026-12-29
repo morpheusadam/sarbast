@@ -1,5 +1,6 @@
+import { useShop } from "./shop";
 import type { IsoDate, MoneyAccount } from "@sarbast/client-core";
-import { baseUnit, useT } from "@sarbast/i18n";
+import { baseUnit, useFormat, useT } from "@sarbast/i18n";
 import { Input, NativeSelect, useDevicePref } from "@sarbast/ui-kit";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { baseEquivalent, loadRecent, recentFirst, rememberCurrency } from "./fx-math";
@@ -42,6 +43,9 @@ export function CurrencyChip({
   label: string;
   always?: boolean;
 }) {
+  // a shop reads «تومان», not «IRT»
+  const shop = useShop();
+  const fmt = useFormat();
   // `always`: foreign currencies are enabled, so the picker stays even when only the base unit is on offer.
   if (units.length < 2 && !always) return null;
   return (
@@ -58,7 +62,7 @@ export function CurrencyChip({
       >
         {units.map((u) => (
           <option key={u} value={u}>
-            {u}
+            {shop ? fmt.currency(u) : u}
           </option>
         ))}
       </NativeSelect>
