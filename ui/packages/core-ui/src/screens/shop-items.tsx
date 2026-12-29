@@ -62,6 +62,7 @@ export function ShopItemsScreen() {
   });
   const rows = list.data?.rows ?? [];
   const reach = useStaffReach();
+  const mayAssign = !reach || reach.commands.has("barcode-manager");
   const close = () => {
     setCreating(false);
     if (address.new) navigate({ to: "/items", search: {}, replace: true });
@@ -100,7 +101,7 @@ export function ShopItemsScreen() {
               </Button>
             </>
           )}
-          {!reach || reach.commands.has("barcode-manager") ? (
+          {mayAssign ? (
             <Button variant="outline" onClick={labels} data-testid="item-labels">
               <Printer aria-hidden />
               {t("core.label.title")}
@@ -181,7 +182,7 @@ export function ShopItemsScreen() {
           <Button size="sm" variant="outline" onClick={labels}>
             {t("core.label.print_these")}
           </Button>
-          {!reach || reach.commands.has("barcode-manager") ? (
+          {mayAssign ? (
             <Button
               size="sm"
               variant="outline"
