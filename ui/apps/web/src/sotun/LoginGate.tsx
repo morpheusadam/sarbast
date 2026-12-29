@@ -98,10 +98,10 @@ function Gate({ transport, children }: { transport: SotunTransport; children: Re
     // each company's own name, asked one at a time because the answer is per company
     const companies: Company[] = [];
     for (const entry of list.value) {
-      session.select(entry.workspace);
+      session.select(entry.workspace, false);
       companies.push({ entry, name: (await hello(transport)).company_name || entry.workspace.name });
     }
-    session.select(null);
+    session.select(null, false);
     return { kind: "pick", list: companies };
   }, [transport]);
 
@@ -252,7 +252,7 @@ function PasswordField({ signup }: { signup: boolean }) {
         <Button
           type="button"
           variant="outline"
-          className="size-11 shrink-0"
+          className="h-auto min-h-11 w-11 shrink-0 self-stretch"
           aria-label={shown ? t("shell.login.password_hide") : t("shell.login.password_show")}
           aria-pressed={shown}
           onClick={() => setShown(!shown)}
