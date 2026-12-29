@@ -65,7 +65,7 @@ test("a shop records by sentence, bank message and counter, and asks in plain wo
   await page.getByTestId("smart-go").click();
   await expect(page).toHaveURL(/\/sales\/new\?quick=/);
   await expect(page.getByTestId("line-0-qty")).toHaveValue(/3|۳/);
-  await page.getByTestId("invoice-save").click();
+  await page.getByTestId("invoice-post").click();
   await expect(page).not.toHaveURL(/quick=/);
 
   // a bank message becomes a receipt after one tap
@@ -149,7 +149,8 @@ test("instalments, payment terminal and customer club work for a shop", async ({
   });
   await cap("sb_money.paylink.start", { provider_id: provider.id, party_id: party.id, amount_minor: "1000000" });
   await page.goto("/pos");
-  await expect(page.getByText("کارت‌خوان فروشگاه").first()).toBeVisible();
+  // the started payment waits there to be confirmed
+  await expect(page.getByTestId("paylink-pending")).toBeVisible();
 
   await cap("sb_party.club.add_points", { id: party.id, points: 10 });
   await page.goto("/club");
