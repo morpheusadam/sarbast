@@ -2720,7 +2720,7 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   "core.warehouse.save": CapabilitySpec<WarehouseInput, { id: string }>;
   "core.stocktransfer.list": CapabilitySpec<Empty, StockTransfer[]>;
   "core.stocktransfer.save": CapabilitySpec<StockTransferInput, { id: string; number: string }>;
-  "core.stocktransfer.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "core.stocktransfer.void": CapabilitySpec<{ id: string; reason: string }, { ok: boolean }>;
   "core.invoice.list": CapabilitySpec<{ kind: InvoiceKind }, InvoiceSummary[]>;
   "core.invoice.page": CapabilitySpec<InvoicePageQuery, InvoicePage>;
   "core.invoice.get": CapabilitySpec<{ id: string }, Invoice>;

@@ -42,7 +42,7 @@ test("the pattern names are shown and a stopped person gets no send button", asy
   await openApp(page, "fa", "/settings/sms", "light", "inventory");
   await page.getByTestId("sms-events").getByRole("button", { name: "تغییر متن" }).first().click();
   await page.getByTestId("sms-pattern").fill("welcome-1");
-  await expect(page.getByTestId("sms-pattern-values")).toContainText("token10");
+  await expect(page.getByTestId("sms-slot-name")).toHaveAttribute("placeholder", /token10/);
 
   await openApp(page, "fa", "/messages", "light", "inventory");
   const row = page.getByTestId("sms-row").first();

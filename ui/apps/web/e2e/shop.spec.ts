@@ -27,6 +27,13 @@ test("a new item gets its stock, moves to the back store and is corrected", asyn
   await move.getByRole("button", { name: "ثبت انتقال" }).click();
   await expect(move).toHaveCount(0);
   await expect(page.getByText("انجام شد").first()).toBeVisible();
+
+  // Undoing asks why: the server refuses an undo without a reason.
+  await page.locator("tbody tr").first().click({ button: "right" });
+  await page.getByRole("menuitem", { name: "برگرداندن انتقال" }).click();
+  await page.getByTestId("transfer-undo-reason").fill("اشتباه ثبت شد");
+  await page.getByTestId("transfer-undo").getByRole("button", { name: "برگرداندن انتقال" }).click();
+  await expect(page.locator("tbody").getByText("برگشت‌خورده")).toBeVisible();
 });
 
 test("correcting stock asks in plain words and refuses more than there is", async ({ page }) => {
