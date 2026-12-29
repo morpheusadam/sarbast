@@ -25,7 +25,11 @@ describe("commitment register", () => {
     fireEvent.click(await screen.findByTestId("commitment-add"));
     fireEvent.click(await screen.findByTestId("commitment-party"));
     // the dialog's currency select is native, so its options are skipped
-    const row = (await screen.findAllByRole("option")).find((o) => !o.closest("select")) as HTMLElement;
+    const row = await waitFor(() => {
+      const found = screen.getAllByRole("option").find((o) => !o.closest("select"));
+      if (!found) throw new Error("the people are not listed yet");
+      return found;
+    });
     fireEvent.pointerDown(row);
     fireEvent.mouseDown(row);
     fireEvent.click(row);
