@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
+import { newClient } from "./seed";
 
 /** A shop's money on the real server: a receipt and its correction, an expense, and the counted drawer. */
 test("a shop takes money, corrects it, pays the rent and closes the drawer", async ({ page, request, baseURL }) => {
   test.setTimeout(180_000);
   const tag = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   const slug = `money-${tag}`;
-  const headers = { "x-sotun": "1" };
+  const headers = newClient();
   const post = async (url: string, data: unknown) => {
     const res = await request.post(url, { headers, data });
     expect(res.ok(), `${url} ${await res.text()}`).toBe(true);

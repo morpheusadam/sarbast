@@ -193,7 +193,7 @@ pub async fn record(ctx: &Ctx, input: &Value) -> Result<Value> {
     let ids = ids_of(input);
     let mut one = input.clone();
     if let Some(o) = one.as_object_mut() {
-        for k in ["invoice_ids", "invoice_id", "replaces", "settle_minor"] {
+        for k in ["invoice_ids", "invoice_id", "replaces"] {
             o.remove(k);
         }
     }
@@ -285,6 +285,9 @@ pub async fn record(ctx: &Ctx, input: &Value) -> Result<Value> {
         if let Some(u) = other {
             v["settle_unit_id"] = json!(u.to_string());
             v["settle_minor"] = st::minor_json(settled);
+        } else if let Some(o) = v.as_object_mut() {
+            // told in the invoices' own money: the amount says it already
+            o.remove("settle_minor");
         }
         if !done.is_empty() && method == "cheque" {
             v["cheque_part"] = json!(true);
@@ -370,7 +373,7 @@ pub(crate) fn register(r: &mut Registrar<'_>) {
     for k in ["accept_stale", "live_rate"] {
         fields.insert(k.into(), json!({ "type": "boolean" }));
     }
-    for k in ["amount_minor", "base_minor"] {
+    for k in ["amount_minor", "base_minor", "settle_minor"] {
         fields.insert(k.into(), amount.clone());
     }
     for k in ["rate", "settle_rate"] {

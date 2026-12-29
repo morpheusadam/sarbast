@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { newClient } from "./seed";
 
 /** A new shop on the real server: empty home, then the sample shop, then its figures from the books. */
 test("a new shop opens its sample shop and reads its figures", async ({ page, request, baseURL }) => {
   test.setTimeout(420_000);
   const tag = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-  const headers = { "x-sotun": "1" };
+  const headers = newClient();
   const signup = await request.post("/api/v1/auth/signup", {
     headers,
     data: { email: `home-${tag}@example.test`, password: `Pw-${tag}-home`, display_name: "Shop Owner" },
@@ -21,7 +22,7 @@ test("a new shop opens its sample shop and reads its figures", async ({ page, re
   }, slug);
 
   await page.goto("/setup");
-  await page.locator('input[name="name"], form input').first().fill("Home Test Shop");
+  await page.getByTestId("setup-company").fill("Home Test Shop");
   await page.getByTestId("setup-next").click();
   await page.getByTestId("setup-next").click();
   await page.getByTestId("setup-edition-inventory").click();

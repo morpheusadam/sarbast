@@ -156,16 +156,19 @@ function Supplier({ rows, delivery, cover }: { rows: OrderRow[]; delivery: numbe
               </span>
               {r.last_price ? (
                 <span className="text-small text-muted-foreground">
-                  <Amount value={money.amount(r.last_price)} />
+                  {t("core.order.last_buy")} <Amount value={money.amount(r.last_price)} />
                 </span>
               ) : null}
-              <Input
-                className="h-11 w-24 text-center"
-                inputMode="decimal"
-                aria-label={t("core.order.qty_of", { name: r.name })}
-                value={typed[r.item_id] ?? plain(r.suggested)}
-                onChange={(e) => setTyped({ ...typed, [r.item_id]: e.target.value })}
-              />
+              <label className="flex flex-col gap-1 text-caption text-muted-foreground">
+                {t("core.order.qty")}
+                <Input
+                  className="h-11 w-24 text-center text-foreground"
+                  inputMode="decimal"
+                  aria-label={t("core.order.qty_of", { name: r.name })}
+                  value={typed[r.item_id] ?? plain(r.suggested)}
+                  onChange={(e) => setTyped({ ...typed, [r.item_id]: e.target.value })}
+                />
+              </label>
             </li>
           );
         })}

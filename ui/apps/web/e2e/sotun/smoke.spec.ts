@@ -37,11 +37,11 @@ test.describe("signed out", () => {
     await expect(page.getByRole("heading", { name: "Sign in to Sarbast" })).toBeVisible();
 
     await page.getByLabel("Email").fill(account().email);
-    await page.getByLabel("Password").fill("not-the-password");
+    await page.getByLabel("Password", { exact: true }).fill("not-the-password");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("alert")).toContainText("The email or password is not right.");
 
-    await page.getByLabel("Password").fill(account().password);
+    await page.getByLabel("Password", { exact: true }).fill(account().password);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expectShell(page);
   });

@@ -1,10 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
+import { newClient } from "./seed";
 
 /** The whole round on the real server: a link, the customer's page on a phone, a reported payment, its receipt. */
 test("a customer reports a payment and the owner books it", async ({ page, browser, request, baseURL }) => {
   test.setTimeout(240_000);
   const tag = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-  const headers = { "x-sotun": "1" };
+  const headers = newClient();
   const signup = await request.post("/api/v1/auth/signup", {
     headers,
     data: { email: `pt-${tag}@example.test`, password: `Pw-${tag}-pt`, display_name: "Shop Owner" },
