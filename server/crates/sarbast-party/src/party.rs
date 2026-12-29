@@ -894,6 +894,13 @@ pub async fn value_dates(ctx: &Ctx, input: Value) -> Result<Value> {
 pub async fn statement(ctx: &Ctx, input: Value) -> Result<Value> {
     let id = party_id(&input)?;
     let party = st::get(ctx, "party", "party", id).await?;
+    // a supplier's movements are what goods cost
+    if sarbast_posting::shop_roles::restricted(ctx)
+        && sarbast_posting::shop_roles::shop_edition(ctx).await?
+        && st::str_of(&party, "kind") != Some("customer")
+    {
+        return Err(Code::Forbidden.with("your role may not read a supplier's statement", &[]));
+    }
     let base = base_unit_code(ctx).await?;
     let unit = text(&input, "unit")
         .map(|u| u.trim().to_uppercase())

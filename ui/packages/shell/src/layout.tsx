@@ -86,6 +86,8 @@ function useWorkspaceModules() {
   useEffect(() => {
     if (roles) useStaffRoles.setState({ roles });
   }, [roles]);
+  const costHidden = hello.data?.edition_profile === "inventory" && hello.data.sees_cost === false;
+  useEffect(() => useStaffRoles.setState({ costHidden }), [costHidden]);
   const gold = hello.data?.gold_enabled;
   const profile = hello.data?.edition_profile ?? (gold === undefined ? undefined : gold ? "gold" : "general");
   useEffect(() => {

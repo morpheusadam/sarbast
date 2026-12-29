@@ -129,6 +129,22 @@ async fn a_seller_and_a_keeper_read_no_cost_anywhere() {
         invoice(&s, "sale", None),
     )
     .await;
+    // goods bought and paid for: the supplier's figures are cost too
+    let mut bought = invoice(&s, "purchase", Some("7919"));
+    bought["lines"][0]["unit_price_minor"] = json!("7919");
+    call(&h, &h.admin, "sb_trade.invoice.save", bought).await;
+    let supplier = json!({"id": s.supplier});
+    let statement = "sb_party.party.statement";
+    assert_eq!(status(&h, &seller, statement, supplier.clone()).await, 403);
+    call(&h, &seller, statement, json!({"id": s.customer})).await;
+    for input in [json!({}), json!({"party_id": s.supplier})] {
+        let cap = "sb_money.payment.list";
+        let paid = call(&h, &seller, cap, input).await;
+        assert_eq!(paid, json!([]), "{cap}");
+    }
+    let paid = call(&h, &h.admin, "sb_money.payment.list", json!({})).await;
+    assert!(paid.to_string().contains("7919"), "{paid}");
+    call(&h, &h.admin, statement, supplier).await;
 
     let both = [
         "sb_stock.item.list",
@@ -219,6 +235,28 @@ async fn the_desk_shows_figures_only_to_who_may_read_them() {
         assert_eq!(desk["recent"], json!([]), "{role}");
         assert_eq!(desk["tasks"], json!([]), "{role}");
     }
+
+    // the home dashboard follows the one cost rule
+    let readonly = [
+        "trade.viewer",
+        "stock.viewer",
+        "money.viewer",
+        "party.viewer",
+        "ledger.clerk",
+        "setup.viewer",
+    ];
+    let readonly = h.member(&h.admin, "readonly", &readonly).await;
+    let dash = "sb_setup.dashboard.shop";
+    let seen = call(&h, &readonly, dash, json!({})).await;
+    assert_eq!(seen["can"]["cost"], false, "{seen}");
+    assert!(seen.get("profit").is_none(), "{seen}");
+    assert!(!seen.to_string().contains(VALUE), "{seen}");
+    let manager = h.as_role("stock.manager").await;
+    let seen = call(&h, &manager, dash, json!({})).await;
+    assert!(seen["stock"]["total"].is_object(), "{seen}");
+    assert!(seen.get("profit").is_none(), "{seen}");
+    let seen = call(&h, &h.admin, dash, json!({})).await;
+    assert!(seen.get("profit").is_some(), "{seen}");
 }
 
 #[tokio::test]
