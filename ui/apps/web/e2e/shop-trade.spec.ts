@@ -47,4 +47,23 @@ test("freight paid to the seller is added to the purchase", async ({ page }) => 
   await page.getByTestId("invoice-post").click();
   await expect(page.getByTestId("invoice-moves")).toContainText("ورود");
   await expect(page.getByRole("cell", { name: "هزینه‌های جانبی" })).toBeVisible();
+  // on a phone the sums stand under the table, numbers and all
+  await page.setViewportSize({ width: 390, height: 800 });
+  const sums = page.getByTestId("invoice-totals-phone");
+  await expect(sums).toBeVisible();
+  await expect(sums).toContainText("هزینه‌های جانبی");
+  await expect(sums).toContainText("۷");
+});
+
+test("a quotation sold on credit is given a day to pay by", async ({ page }) => {
+  await open(page, "/sales/new");
+  await addRing(page);
+  await page.getByTestId("invoice-save-draft").click();
+  await page.getByTestId("invoice-make-final").click();
+  const dialog = page.getByTestId("shop-finalize");
+  await dialog.getByTestId("finalize-party").fill("کاوه");
+  await page.getByRole("option").first().click();
+  await dialog.getByTestId("settle-none").click();
+  const due = dialog.getByTestId("finalize-due");
+  await expect(due).not.toHaveValue(await dialog.getByTestId("finalize-date").inputValue());
 });

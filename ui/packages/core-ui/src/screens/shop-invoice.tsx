@@ -72,7 +72,15 @@ import { type LineErrors, ShopLineRow } from "./shop-line-row";
 import { priceWarnings } from "../shop-invoice-warnings";
 import { ShopExtra } from "./shop-invoice-extra";
 import { ItemThumb } from "./shop-common";
-import { type SettleMode, ShopSettle, shopTender, type ShopTender, sumTenders, tenderInput } from "./shop-settle";
+import {
+  type SettleMode,
+  ShopSettle,
+  shopTender,
+  type ShopTender,
+  sumTenders,
+  tenderInput,
+  useTenderRates,
+} from "./shop-settle";
 import { useAltT, useTemplateLabels } from "./template-hotkey";
 
 type Kind = "sale" | "purchase";
@@ -200,7 +208,9 @@ function ShopInvoiceForm({
   const [pending, setPending] = useDraftState("delivery_pending", old?.delivery_pending ?? false);
   const [warehouse, setWarehouse] = useDraftState("warehouse", source?.warehouse_id ?? "");
   const [lines, setLines] = useDraftState<ShopLine[]>("lines", () => (source ? linesOf(source) : []));
-  const [docUnit, setDocUnit] = useDraftState("unit", source?.owed_unit ?? home);
+  // "" = the company's own money, which may be known only after the first paint
+  const [chosenUnit, setDocUnit] = useDraftState("unit", source?.owed_unit ?? "");
+  const docUnit = chosenUnit || home;
   const [docFx, setDocFx] = useDraftState<FxState>("fx", () =>
     old?.owed_unit && old.rate ? { rate: old.rate, source: old.rate_source ?? "manual", at: old.rate_at ?? "" } : NO_FX,
   );
@@ -280,6 +290,7 @@ function ShopInvoiceForm({
     (unit === docUnit && docFx.rate) || (quoted.find((r) => r.code === unit)?.rate ?? "");
   const inDoc = (minor: bigint, unit: string) => convertMinor(minor, unit, docUnit, home, rateOf);
   const owed = docUnit !== home;
+  const tenderRate = useTenderRates(tenders, foreign, rateOf);
   const doc = (minor: bigint) => ({ unit: docUnit, minor: intStr(String(minor)) });
 
   const companyTax = settings?.profile.tax_rate_pct ?? "0";
@@ -343,7 +354,7 @@ function ShopInvoiceForm({
   const toPay = total - paidBefore;
   const payMode: SettleMode = named ? mode : "full";
   const paying =
-    payMode === "none" || toPay <= 0n ? [] : sumTenders(tenders, toPay, accounts.data ?? [], docUnit, rateOf);
+    payMode === "none" || toPay <= 0n ? [] : sumTenders(tenders, toPay, accounts.data ?? [], docUnit, tenderRate);
   const covered = paying.reduce((a, s) => a + s.covers, 0n);
   const open = toPay - covered;
   // every invoice has a day it is due: a month on while something stays owed, else its own day
@@ -521,7 +532,7 @@ function ShopInvoiceForm({
       return;
     }
     if (save.isPending) return;
-    const payments = post ? tenderInput(paying, docUnit, docFx, rateOf(docUnit)) : [];
+    const payments = post ? tenderInput(paying, docUnit, docFx, tenderRate) : [];
     const draft: InvoiceDraft = {
       kind,
       party_id: named ? partyId : "",
