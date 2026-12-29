@@ -490,7 +490,21 @@ async fn in_the_gold_edition_a_passed_cheque_is_valued_on_the_day_it_leaves() {
     let s = Shop::open(h).await;
     s.edition("gold").await;
     pass_a_dollar_cheque_on(&s).await;
-    assert_ne!(s.base(keys::CHEQUES_ON_HAND).await, 0);
+    // the account is made by the first cheque, so the fixture's list does not hold it
+    let ctx = s.h.ctx(&s.h.admin);
+    let filter = json!({ "system_key": keys::CHEQUES_ON_HAND });
+    let account = st::find_one(&ctx, "ledger", "account", filter)
+        .await
+        .expect("find")
+        .expect("cheques on hand");
+    let filter = json!({"account": st::id_of(&account).expect("id").to_string()});
+    let left: i128 = s
+        .lines_of(Some(filter))
+        .await
+        .iter()
+        .map(|l| st::minor_of(l, "base_debit_minor") - st::minor_of(l, "base_credit_minor"))
+        .sum();
+    assert_ne!(left, 0);
 }
 
 /// A dollar cheque comes in at 1400 and goes to the supplier when the day's rate is 1500.
@@ -914,8 +928,11 @@ async fn only_the_shop_books_what_a_voided_purchase_leaves_on_the_cost_account()
         s.save(json!({"kind": "sale", "party_id": s.customer, "lines": [line("10", "3000")]}))
             .await;
         let before = s.cost_entries().await;
-        s.must("sb_trade.invoice.void", json!({"id": typo["id"]}))
-            .await;
+        s.must(
+            "sb_trade.invoice.void",
+            json!({"id": typo["id"], "reason": "typo"}),
+        )
+        .await;
         assert_eq!(s.cost_entries().await > before, booked, "{profile}");
     }
 }
