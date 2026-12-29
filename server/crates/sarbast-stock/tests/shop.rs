@@ -81,14 +81,14 @@ async fn the_list_searches_and_pages_and_the_card_tells_who_bought() {
     assert_eq!(found["rows"][0]["on_hand"], "6");
     assert_eq!(found["low"], 1);
     assert_eq!(found["categories"], json!(["Glass"]));
-    let page = call(
-        &h,
-        "sb_stock.item.query",
-        json!({"page_size": 1, "page": 1, "sort": "code"}),
-    )
-    .await;
-    assert_eq!(page["total"], 2);
-    assert_eq!(page["rows"][0]["name"], "Plate");
+    // Pages count from 1: the goods page asks for page 1 first.
+    let first = json!({"page_size": 1, "page": 1, "sort": "code"});
+    let first = call(&h, "sb_stock.item.query", first).await;
+    let second = json!({"page_size": 1, "page": 2, "sort": "code"});
+    let second = call(&h, "sb_stock.item.query", second).await;
+    assert_eq!(second["total"], 2);
+    assert_ne!(first["rows"][0]["name"], "Plate");
+    assert_eq!(second["rows"][0]["name"], "Plate");
 
     let card = call(&h, "sb_stock.item.get", json!({"id": cup})).await;
     assert_eq!(card["last_buy"]["price"]["minor"], "600");
