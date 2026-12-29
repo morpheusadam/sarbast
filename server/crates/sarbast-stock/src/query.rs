@@ -200,7 +200,7 @@ pub async fn items(ctx: &Ctx, input: Value) -> Result<Value> {
         .fetch_all(tx.conn())
         .await?;
     let rows_only = input.get("rows_only").and_then(Value::as_bool) == Some(true);
-    let (mut low_count, mut names) = (0, Vec::<(String,)>::new());
+    let (mut low_count, mut names) = (0_i64, Vec::<(String,)>::new());
     if !rows_only {
         (low_count,) = sqlx::query_as(sqlx::AssertSqlSafe(low))
             .bind(None::<Uuid>)
