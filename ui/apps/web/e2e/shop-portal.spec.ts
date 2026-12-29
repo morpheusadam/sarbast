@@ -30,7 +30,7 @@ test("what customers sent is answered from the customer page", async ({ page }) 
 
 test("a customer's link is offered only once the shop has a web address", async ({ page }) => {
   await open(page, "/contacts");
-  await page.locator("tbody tr").first().click();
+  await page.locator("tbody tr", { hasText: "C-" }).first().getByRole("link").first().click();
   await page.getByTestId("portal-link").click();
   await expect(page.getByTestId("portal-unreachable")).toBeVisible();
 
@@ -41,7 +41,7 @@ test("a customer's link is offered only once the shop has a web address", async 
   await expect(page.getByTestId("portal-url")).toContainText("https://shop.example.test/c/join/");
 
   await page.locator('a[href="/contacts"]').first().click();
-  await page.locator("tbody tr").first().click();
+  await page.locator("tbody tr", { hasText: "C-" }).first().getByRole("link").first().click();
   await page.getByTestId("portal-link").click();
   await page.getByTestId("portal-link-dialog").getByRole("button", { name: "ساختن پیوند" }).click();
   await expect(page.getByTestId("portal-url")).toContainText("https://shop.example.test/c/");
