@@ -1940,8 +1940,8 @@ pub async fn set_receiver(ctx: &Ctx, input: Value) -> Result<Value> {
     Ok(json!({ "id": id.to_string(), "number": number }))
 }
 
-/// What `convert` may still set on a draft: the contact of one saved without a name, and the day
-/// of the sale (a quotation becomes a sale of that day).
+/// What `convert` may still set on a draft: the contact of one saved without a name, the day of
+/// the sale (a quotation becomes a sale of that day) and the day it is to be paid by.
 async fn name_draft(ctx: &Ctx, input: &Value, id: Uuid, inv: Record) -> Result<Record> {
     let mut patch = serde_json::Map::new();
     if let Some(p) = in_str(input, "party_id") {
@@ -1964,13 +1964,28 @@ async fn name_draft(ctx: &Ctx, input: &Value, id: Uuid, inv: Record) -> Result<R
             patch.insert("party".into(), json!(p));
         }
     }
+    let due = date_part(&inv, "due_date");
+    let mut sold_on = date_part(&inv, "date");
     if let Some(day) = in_str(input, "date") {
-        let day = sarbast_posting::posting::check_date(day)
+        sold_on = sarbast_posting::posting::check_date(day)
             .map_err(|_| field_err(Code::Validation, "date", "validation", "bad date"))?;
-        if date_part(&inv, "due_date") < day && !date_part(&inv, "due_date").is_empty() {
-            patch.insert("due_date".into(), json!(day));
+        if !due.is_empty() && due < sold_on {
+            patch.insert("due_date".into(), json!(sold_on));
         }
-        patch.insert("date".into(), json!(day));
+        patch.insert("date".into(), json!(sold_on));
+    }
+    if let Some(day) = in_str(input, "due_date") {
+        let day = sarbast_posting::posting::check_date(day)
+            .map_err(|_| field_err(Code::Validation, "due_date", "validation", "bad date"))?;
+        if day < sold_on {
+            return Err(field_err(
+                Code::Validation,
+                "due_date",
+                "validation",
+                "the due date cannot be before the invoice date",
+            ));
+        }
+        patch.insert("due_date".into(), json!(day));
     }
     if patch.is_empty() {
         return Ok(inv);
@@ -2059,7 +2074,11 @@ async fn convert_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
         ));
     }
     let inv = name_draft(ctx, &input, id, inv).await?;
-    let d = stored_draft(ctx, &inv, &rows).await?;
+    let mut d = stored_draft(ctx, &inv, &rows).await?;
+    // a foreign-currency draft sold on another day is booked at that day's rate
+    if d.doc.is_some() && (d.date != date || input.get("rate").is_some()) {
+        Box::pin(rerate(ctx, &input, id, &mut d, &rows)).await?;
+    }
     if d.total <= 0 {
         return Err(field_err(
             Code::Validation,
@@ -2113,6 +2132,71 @@ async fn convert_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
         ));
     }
     Ok(json!({ "id": id.to_string(), "number": number }))
+}
+
+/// Work the base amounts of a stored foreign-currency draft out again at the rate of `d.date`
+/// (typed in `input`, else the company's): the document amounts stand. Written back to the draft.
+async fn rerate(ctx: &Ctx, input: &Value, id: Uuid, d: &mut Draft, rows: &[Record]) -> Result<()> {
+    let Some(old) = d.doc.take() else {
+        return Ok(());
+    };
+    let owed = old.owed.is_some();
+    if owed {
+        for (l, r) in d.lines.iter_mut().zip(rows) {
+            l.price = st::minor_of(r, "doc_price_minor");
+            l.discount = st::minor_of(r, "doc_discount_minor");
+            l.total = st::minor_of(r, "doc_total_minor");
+            l.tax = line_tax_checked(l.total, l.tax_rate)?;
+        }
+        d.subtotal = d.lines.iter().map(|l| l.total + l.discount).sum();
+        d.discount = d.lines.iter().map(|l| l.discount).sum();
+        d.tax = d.lines.iter().map(|l| l.tax).sum();
+        d.total = d.subtotal - d.discount + d.tax;
+    }
+    let mut rated = input.clone();
+    rated["doc_unit"] = json!(old.rate.doc_unit);
+    let mut c = doc_currency(ctx, &rated, &d.date, d.total)
+        .await?
+        .ok_or_else(Error::internal)?;
+    if owed {
+        c = owe_in_doc(ctx, d, c).await?;
+    }
+    d.doc = Some(c);
+    if owed && let Some(mut e) = d.extra.take() {
+        e.owe_again(ctx, d).await?;
+        d.extra = Some(e);
+    }
+    let c = d.doc.as_ref().ok_or_else(Error::internal)?;
+    let mut head = json!({
+        "subtotal_minor": d.subtotal.to_string(),
+        "discount_minor": d.discount.to_string(),
+        "tax_minor": d.tax.to_string(),
+        "total_minor": d.total.to_string(),
+        "rate": c.rate.rate,
+        "rate_source": c.rate.source,
+        "rate_date": c.rate.date,
+        "rate_at": c.rate.at,
+        "doc_total_minor": c.total_minor.to_string(),
+    });
+    if let Some(e) = &d.extra {
+        e.store(&mut head);
+    }
+    records::modify(ctx, &INVOICE, id, |_| st::rec(head.clone())).await?;
+    if owed {
+        for (l, r) in d.lines.iter().zip(rows) {
+            let patch = json!({
+                "unit_price_minor": l.price.to_string(),
+                "discount_minor": l.discount.to_string(),
+                "tax_minor": l.tax.to_string(),
+                "line_total_minor": l.total.to_string(),
+            });
+            records::modify(ctx, &INVOICE_LINE, st::id_of(r)?, |_| {
+                st::rec(patch.clone())
+            })
+            .await?;
+        }
+    }
+    Ok(())
 }
 
 /// A stored line as `sb_trade.invoice.save` takes it, in the currency it was typed in. `back` is
@@ -2388,6 +2472,10 @@ pub async fn get(ctx: &Ctx, input: Value) -> Result<Value> {
                 "tax_rate": has_rate(l).then(|| dec_str(dec_of(l, "tax_rate"))),
                 "doc_total": owed_code.as_deref()
                     .map(|c| money(c, st::minor_of(l, "doc_total_minor"))),
+                "doc_unit_price": owed_code.as_deref()
+                    .map(|c| money(c, st::minor_of(l, "doc_price_minor"))),
+                "doc_discount": owed_code.as_deref()
+                    .map(|c| money(c, st::minor_of(l, "doc_discount_minor"))),
                 // the line as it was typed: what the edit form and a copy start from
                 "input": line_input(l, takes.get(n).copied().unwrap_or(0)),
             })

@@ -63,6 +63,21 @@ export function useQuotedRates(units: readonly string[], date: IsoDate) {
   return { rows, stale };
 }
 
+/** The table rate of a currency on each of several days; undefined while unknown. */
+export function useDayRates(units: readonly string[], days: readonly string[]) {
+  const client = useCoreClient();
+  const pairs = [...new Set(days.filter(Boolean))].flatMap((day) =>
+    [...new Set(units.filter(Boolean))].map((unit) => ({ unit, day })),
+  );
+  const results = useQueries({
+    queries: pairs.map((p) => ({ ...capQuery(client, "core.rate.quote", { unit: p.unit, date: isoDate(p.day) }) })),
+  });
+  return (unit: string, day: string): string | undefined => {
+    const hit = results[pairs.findIndex((p) => p.unit === unit && p.day === day)];
+    return (hit?.data as { rate: string | null } | undefined)?.rate ?? undefined;
+  };
+}
+
 /** The names a system account may carry in report rows: its raw key or the seeded English name. */
 export function seedNames(a: Account): string[] {
   const key = a.key ? `core.account.sys.${a.key}` : "";

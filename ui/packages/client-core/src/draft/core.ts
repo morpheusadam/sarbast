@@ -636,6 +636,8 @@ export interface InvoiceLine {
   tax_rate?: DecStr | null;
   /** The line in the currency the invoice is owed in. */
   doc_total?: Money | null;
+  doc_unit_price?: Money | null;
+  doc_discount?: Money | null;
   /** The line as it was typed: what the edit form and a copy start from. */
   input?: InvoiceDraftLine;
 }
@@ -2263,7 +2265,17 @@ export interface CoreCapabilityTable {
   /** Changes the notes of an invoice in any state (TP-094); no accounting effect. */
   "core.invoice.describe": CapabilitySpec<{ id: string; notes: string }, { ok: boolean }>;
   "core.invoice.convert": CapabilitySpec<
-    { id: string; over_limit_ok?: boolean; payments?: InvoiceTender[]; party_id?: string; date?: IsoDate },
+    {
+      id: string;
+      over_limit_ok?: boolean;
+      payments?: InvoiceTender[];
+      party_id?: string;
+      date?: IsoDate;
+      due_date?: IsoDate;
+      rate?: string;
+      rate_source?: string;
+      rate_at?: string;
+    },
     Done
   >;
   "core.money.accounts": CapabilitySpec<{ all?: boolean }, MoneyAccount[]>;

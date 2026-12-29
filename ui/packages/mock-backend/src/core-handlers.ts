@@ -2845,13 +2845,15 @@ export function coreHandlers(store: Store): CoreHandlers {
       inv.receiver_name = name.trim() || null;
       return { id: inv.id, number: inv.number };
     },
-    "core.invoice.convert": ({ id, party_id, date }) => {
+    "core.invoice.convert": ({ id, party_id, date, due_date, rate: dayRate }) => {
       const inv = store.invoices.find((i) => i.id === id);
       if (!inv) fail("invoice.not_found");
       if (inv.status === "draft") {
         const named = party_id ? store.parties.find((p) => p.id === party_id) : undefined;
         if (named) Object.assign(inv, { party_id: named.id, party_name: named.name });
         if (date) Object.assign(inv, { date, due_date: inv.due_date < date ? date : inv.due_date });
+        if (due_date) inv.due_date = due_date;
+        if (dayRate && inv.rate) inv.rate = dayRate;
       }
       const party = store.parties.find((p) => p.id === inv.party_id);
       const move = (sign: bigint) => {
