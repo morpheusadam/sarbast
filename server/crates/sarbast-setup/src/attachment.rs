@@ -123,20 +123,19 @@ fn owner_read_caps(kind: &str) -> &'static [&'static str] {
     }
 }
 
-/// A restricted shop role opens the papers of the sales side only: a purchase, a supplier or money
-/// paid out carries what goods cost, however the id was come by.
+/// A restricted shop role holds none of the models' read rights: it opens the papers of its own
+/// job, record by record. A purchase, a supplier or money paid out carries what goods cost, however
+/// the id was come by.
 async fn shop_may(ctx: &Ctx, kind: &str, owner: &str) -> Result<bool> {
-    if !sarbast_posting::shop_roles::restricted(ctx) {
-        return Ok(true);
-    }
     let (app, model) = match kind {
-        "item" | "portal_claim" => return Ok(true),
+        "item" => return Ok(true),
         "party" => ("party", "party"),
         "invoice" => ("trade", "invoice"),
         "payment" => ("money", "payment"),
         _ => return Ok(false),
     };
-    let Ok(id) = Uuid::parse_str(owner) else {
+    let seller = ctx.principal.has_role(sarbast_posting::shop_roles::SELLER);
+    let Some(id) = Uuid::parse_str(owner).ok().filter(|_| seller) else {
         return Ok(false);
     };
     let supplier = |r: &Record| st::str_of(r, "kind") == Some("supplier");
@@ -162,9 +161,11 @@ fn owner_forbidden() -> Error {
     )
 }
 
-/// [`can_read_owner`] for one record.
+/// Whether the caller may open the documents of this one record.
 async fn can_read_record(ctx: &Ctx, kind: &str, owner: &str) -> Result<()> {
-    can_read_owner(ctx, kind).await?;
+    if !sarbast_posting::shop_roles::restricted(ctx) {
+        return can_read_owner(ctx, kind).await;
+    }
     if !shop_may(ctx, kind, owner).await? {
         return Err(owner_forbidden());
     }
@@ -332,8 +333,8 @@ pub async fn add(ctx: &Ctx, input: &Value) -> Result<Value> {
         .as_object()
         .ok_or_else(|| invalid("input", "an object is required"))?;
     let (kind, owner) = owner_of(o)?;
-    if !shop_may(ctx, &kind, &owner).await? {
-        return Err(owner_forbidden());
+    if sarbast_posting::shop_roles::restricted(ctx) {
+        can_read_record(ctx, &kind, &owner).await?;
     }
     let role = {
         let r = util::text(o, "role");
@@ -647,18 +648,19 @@ pub async fn counts(ctx: &Ctx, input: &Value) -> Result<Value> {
             "a record kind such as `invoice` is needed",
         ));
     }
-    can_read_owner(ctx, kind).await?;
-    let mut ids: Vec<&str> = Vec::new();
-    for id in input["owner_ids"]
+    let ids: Vec<&str> = input["owner_ids"]
         .as_array()
         .into_iter()
         .flatten()
         .filter_map(Value::as_str)
         .take(200)
-    {
-        if shop_may(ctx, kind, id).await? {
-            ids.push(id);
+        .collect();
+    if sarbast_posting::shop_roles::restricted(ctx) {
+        for id in &ids {
+            can_read_record(ctx, kind, id).await?;
         }
+    } else {
+        can_read_owner(ctx, kind).await?;
     }
     let mut m = Map::new();
     if ids.is_empty() {
