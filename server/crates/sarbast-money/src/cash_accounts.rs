@@ -158,6 +158,9 @@ pub async fn delete(ctx: &Ctx, input: &Value) -> Result<Value> {
             "choose a cash box or bank",
         )
     })?;
+    // holding the books alone: a posting under way is seen by the check below, and a later one
+    // finds the account gone
+    sql::hold_books(ctx, true).await?;
     let current = st::get(ctx, APP, "cash_account", id).await?;
     let line = match st::uuid_of(&current, "account") {
         Some(ledger) => Some(st::get(ctx, "ledger", "account", ledger).await?),

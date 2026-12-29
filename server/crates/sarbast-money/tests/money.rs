@@ -2732,3 +2732,43 @@ async fn a_dollar_debt_paid_in_dollars_at_another_rate_books_the_difference() {
         "a gain is a credit"
     );
 }
+
+/// A receipt still being saved when its till is deleted: the delete waits for it and refuses.
+#[tokio::test]
+async fn a_till_cannot_be_deleted_under_a_receipt_being_saved() {
+    let Some(h) = harness!() else { return };
+    setup(&h).await;
+    let cust = party(&h, "C001", "customer").await;
+    let spare = exec(
+        &h,
+        &h.admin,
+        "sb_money.account.save",
+        json!({"name": "Spare till", "kind": "cash"}),
+    )
+    .await["id"]
+        .clone();
+    let ctx = h.ctx(&h.admin);
+    let written = tokio::sync::Notify::new();
+    let receipt = sotun_engine::unit(&ctx, async {
+        exec(
+            &h,
+            &h.admin,
+            "sb_money.payment.save",
+            json!({"kind": "receipt", "party_id": cust, "account_id": spare,
+                   "amount_minor": "500", "date": "2026-03-01"}),
+        )
+        .await;
+        written.notify_one();
+        tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+        Ok(())
+    });
+    let delete = async {
+        written.notified().await;
+        let seen = exec(&h, &h.admin, "sb_money.payment.list", json!({})).await;
+        assert_eq!(seen, json!([]), "the receipt is not committed yet");
+        err(&h, "sb_money.account.delete", json!({ "id": spare })).await
+    };
+    let (done, refused) = tokio::join!(receipt, delete);
+    done.expect("receipt");
+    assert_eq!(refused.errors[0].code, "account.used", "{refused}");
+}
