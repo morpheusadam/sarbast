@@ -78,6 +78,8 @@ fn stock_sql(sm: &str) -> String {
 }
 
 const TRACKED: &str = "(i.track_stock and i.kind::text <> 'service')";
+/// At or under its minimum; an item without a minimum is never low.
+const LOW: &str = "(i.reorder_level > 0 and coalesce(s.q, 0) <= i.reorder_level)";
 
 /// The items of the ids, in their order, as the UI `Item`, with `on_hand` and the thumbnail.
 async fn rows_of(ctx: &Ctx, ids: &[(Uuid, Decimal)], party: Option<Uuid>) -> Result<Vec<Value>> {
@@ -85,16 +87,12 @@ async fn rows_of(ctx: &Ctx, ids: &[(Uuid, Decimal)], party: Option<Uuid>) -> Res
         return Ok(Vec::new());
     }
     let unit = base_unit_code(ctx).await?;
-    let list: Vec<String> = ids.iter().map(|(id, _)| id.to_string()).collect();
-    let found = st::list(
-        ctx,
-        "stock",
-        "item",
-        Some(json!({ "id": { "in": list } })),
-        &[],
-        ids.len() as u32,
-    )
-    .await?;
+    let mut found = Vec::new();
+    for part in ids.chunks(200) {
+        let list: Vec<String> = part.iter().map(|(id, _)| id.to_string()).collect();
+        let filter = Some(json!({ "id": { "in": list } }));
+        found.extend(st::list(ctx, "stock", "item", filter, &[], 200).await?);
+    }
     let by_id: HashMap<Uuid, _> = found
         .into_iter()
         .filter_map(|r| Some((st::id_of(&r).ok()?, r)))
@@ -127,9 +125,19 @@ pub async fn items(ctx: &Ctx, input: Value) -> Result<Value> {
     let it = sql::table(ctx, "stock", "item")?;
     let sm = sql::table(ctx, "stock", "stock_move")?;
     let (size, skip) = page_of(&input, 50);
+    // the picked ones of a label run, all at once
+    let picked: Option<Vec<Uuid>> = input.get("ids").and_then(Value::as_array).map(|a| {
+        a.iter()
+            .filter_map(|v| v.as_str().and_then(|s| Uuid::parse_str(s).ok()))
+            .take(2000)
+            .collect()
+    });
+    let size = picked
+        .as_ref()
+        .map_or(size, |p| i64::try_from(p.len()).unwrap_or(size));
     let stock = text(&input, "stock").unwrap_or_default();
     let by_stock = match stock.as_str() {
-        "low" => format!("{TRACKED} and coalesce(s.q, 0) <= coalesce(i.reorder_level, 0)"),
+        "low" => format!("{TRACKED} and {LOW}"),
         "out" => format!("{TRACKED} and coalesce(s.q, 0) <= 0"),
         "in" => "coalesce(s.q, 0) > 0".to_string(),
         _ => "true".to_string(),
@@ -165,11 +173,12 @@ pub async fn items(ctx: &Ctx, input: Value) -> Result<Value> {
          and i.archived_at is null and {visible} and {by_stock} \
            and ($2::text is null or i.category = $2) \
            and not exists (select 1 from unnest($3::text[]) w where {hay} not like w) \
+           and ($6::uuid[] is null or i.id = any($6)) \
          order by {order}, i.id limit $4 offset $5"
     );
     let low = format!(
         "select count(*) from {it} i left join ({}) s on s.item = i.id \
-         where i.archived_at is null and i.active and {TRACKED} and coalesce(s.q, 0) <= coalesce(i.reorder_level, 0)",
+         where i.archived_at is null and i.active and {TRACKED} and {LOW}",
         stock_sql(&sm)
     );
     let categories = format!(
@@ -182,6 +191,7 @@ pub async fn items(ctx: &Ctx, input: Value) -> Result<Value> {
         .bind(words(&input, "search"))
         .bind(size)
         .bind(skip)
+        .bind(picked)
         .fetch_all(tx.conn())
         .await?;
     let rows_only = input.get("rows_only").and_then(Value::as_bool) == Some(true);

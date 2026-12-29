@@ -105,6 +105,15 @@ impl Extra {
         Ok(())
     }
 
+    /// A stored extra cost the seller is owed, at the invoice's new rate.
+    pub(crate) async fn owe_again(&mut self, ctx: &Ctx, d: &mut Draft) -> Result<()> {
+        if let (None, Some(typed)) = (self.account, self.doc_minor) {
+            self.minor = typed;
+            self.owe(ctx, d).await?;
+        }
+        Ok(())
+    }
+
     pub(crate) fn store(&self, head: &mut Value) {
         head["extra_minor"] = json!(self.minor.to_string());
         if let Some(a) = self.account {

@@ -16,6 +16,8 @@ export interface ItemQuery {
   party_id?: string;
   /** A search box: skip the low-stock count and the categories (they come back empty). */
   rows_only?: boolean;
+  /** Only these items, all of them at once. */
+  ids?: readonly string[];
 }
 
 export interface ItemTrade {

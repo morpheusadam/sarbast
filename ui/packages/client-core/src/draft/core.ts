@@ -93,6 +93,8 @@ export interface ShopExpenseRow extends ExpenseRow {
   item_id: string | null;
   item_name: string;
   repeat: boolean;
+  /** Frozen rate of a foreign cost. */
+  rate?: string | null;
 }
 
 export interface ShopExpenseQuery {
@@ -867,6 +869,8 @@ export interface InvoiceLine {
   tax_rate?: DecStr | null;
   /** The line in the currency the invoice is owed in. */
   doc_total?: Money | null;
+  doc_unit_price?: Money | null;
+  doc_discount?: Money | null;
   /** The line as it was typed: what the edit form and a copy start from. */
   input?: InvoiceDraftLine;
 }
@@ -1226,9 +1230,17 @@ export interface ShopPaymentDoc extends PaymentDoc {
   cheque_status?: ChequeStatus;
   cheque_due?: IsoDate;
   cheque_bank?: string;
-  /** Set when one amount was split over several invoices: the whole of it and the invoices. */
+  cheque_written?: IsoDate | "";
+  cheque_note?: string;
+  /** Set when one amount was split over several invoices: the whole of it. */
   batch_amount?: Money;
-  batch_invoice_ids?: string[];
+  /** The invoices it settles, each with what is open on it once the document is taken back. */
+  settles?: { id: string; number: string; date: IsoDate; open: Money }[];
+  /** Base units per one unit of the invoices' currency, when the money was another one. */
+  settle_rate?: string | null;
+  /** A transfer's fee and the account it went to. */
+  fee_minor?: string;
+  fee_account_id?: string;
 }
 
 export interface ShopMoneyQuery {
@@ -2733,7 +2745,14 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   "core.backup.mirror": CapabilitySpec<{ folder?: string }, { available: boolean; folder: string; error: string }>;
   "core.item.list": CapabilitySpec<Empty, Item[]>;
   "core.item.create": CapabilitySpec<ItemInput, Item>;
-  "core.item.update": CapabilitySpec<ItemInput & { id: string; active?: boolean; buy_price_minor?: IntStr }, Item>;
+  "core.item.update": CapabilitySpec<
+    Omit<ItemInput, "cost_rate" | "opening_qty" | "warehouse_id"> & {
+      id: string;
+      active?: boolean;
+      buy_price_minor?: IntStr;
+    },
+    Item
+  >;
   "core.stock.moves": CapabilitySpec<StockMoveQuery, StockMove[]>;
   "core.stock.levels": CapabilitySpec<Empty, StockLevel[]>;
   "core.warehouse.list": CapabilitySpec<Empty, Warehouse[]>;
@@ -2752,7 +2771,17 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   /** Changes the notes of an invoice in any state (TP-094); no accounting effect. */
   "core.invoice.describe": CapabilitySpec<{ id: string; notes: string }, { ok: boolean }>;
   "core.invoice.convert": CapabilitySpec<
-    { id: string; over_limit_ok?: boolean; payments?: InvoiceTender[]; party_id?: string; date?: IsoDate },
+    {
+      id: string;
+      over_limit_ok?: boolean;
+      payments?: InvoiceTender[];
+      party_id?: string;
+      date?: IsoDate;
+      due_date?: IsoDate;
+      rate?: string;
+      rate_source?: string;
+      rate_at?: string;
+    },
     Done
   >;
   "core.money.accounts": CapabilitySpec<{ all?: boolean }, MoneyAccount[]>;

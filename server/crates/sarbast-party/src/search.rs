@@ -172,6 +172,7 @@ pub async fn search(ctx: &Ctx, input: Value) -> Result<Value> {
     let ut = sql::table(ctx, "party", "party_use")?;
     // $1 = ids, $2 = role, $3.. = one `%word%` per word, then the prefix and exact keys
     let mut cond = vec!["p.archived_at is null".to_string(), kind_sql(&input)?];
+    cond.extend(shown(ctx));
     if !all && !by_ids {
         cond.push("coalesce(p.active, true)".into());
     }
@@ -262,9 +263,14 @@ async fn balances_of(ctx: &Ctx, ids: &[Uuid]) -> Result<std::collections::HashMa
     }
     crate::party::base_cells(
         ctx,
-        crate::party::balances_by_unit(ctx, Some(ids), None).await?,
+        crate::party::shown_balances(ctx, Some(ids), None).await?,
     )
     .await
+}
+
+/// A restricted shop role does not deal with suppliers: their names and balances are purchases.
+fn shown(ctx: &Ctx) -> Option<String> {
+    sarbast_posting::shop_roles::restricted(ctx).then(|| "p.kind <> 'supplier'".to_string())
 }
 
 /// `sb_party.party.count` `{kind?, staff?, all?, role?}` -> `{total}`: how many parties a picker
@@ -278,6 +284,7 @@ pub async fn count(ctx: &Ctx, input: Value) -> Result<Value> {
         .map(str::to_string);
     let pt = sql::table(ctx, "party", "party")?;
     let mut cond = vec!["p.archived_at is null".to_string(), kind_sql(&input)?];
+    cond.extend(shown(ctx));
     if !all {
         cond.push("coalesce(p.active, true)".into());
     }

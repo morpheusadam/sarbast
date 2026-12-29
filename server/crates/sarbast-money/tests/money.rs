@@ -803,6 +803,78 @@ async fn endorsed_cheque_pays_a_third_party_and_bounces_back() {
     assert_eq!(ledger(&h, &s.books, "bank").await, 0);
 }
 
+/// A held foreign cheque is endorsed after the rate moved: the shop passes it on at the value it
+/// came in at, every other edition values it at the rate of the day, as before.
+#[tokio::test]
+async fn endorsed_foreign_cheque_keeps_its_booked_value_in_the_shop_only() {
+    for (edition, base) in [("gold", 150_000_i128), ("inventory", 130_000)] {
+        let Some(h) = harness!() else { return };
+        let s = setup(&h).await;
+        let ctx = h.ctx(&h.admin);
+        let company = st::list(&ctx, "setup", "company", None, &[], 1)
+            .await
+            .expect("company")
+            .remove(0);
+        st::update(
+            &ctx,
+            "setup",
+            "company",
+            st::id_of(&company).expect("id"),
+            st::version_of(&company),
+            &st::rec(json!({ "edition_profile": edition })),
+            &[],
+        )
+        .await
+        .expect("edition");
+        let dollars = make(
+            &ctx,
+            "money",
+            "cash_account",
+            json!({"code": "B2", "name": "Dollar bank", "kind": "bank",
+                   "unit": s.books.usd.to_string(), "account": s.books.account("bank").to_string()}),
+        )
+        .await;
+        let cust = party(&h, "C001", "customer").await;
+        let supp = party(&h, "S001", "supplier").await;
+        for (date, rate) in [("2026-03-01", "1300"), ("2026-03-10", "1500")] {
+            exec(
+                &h,
+                &h.admin,
+                "sb_money.rate.set",
+                json!({"code": "USD", "rate": rate, "date": date}),
+            )
+            .await;
+        }
+        exec(
+            &h,
+            &h.admin,
+            "sb_money.payment.save",
+            json!({"kind": "receipt", "party_id": cust, "account_id": dollars,
+                   "date": "2026-03-01", "amount_minor": "10000", "method": "cheque",
+                   "cheque_number": "CH-8", "cheque_due_date": "2026-04-01"}),
+        )
+        .await;
+        let list = exec(&h, &h.admin, "sb_money.cheque.list", json!({})).await;
+        exec(
+            &h,
+            &h.admin,
+            "sb_money.cheque.endorse",
+            json!({"id": list[0]["id"], "party_id": supp, "date": "2026-03-10"}),
+        )
+        .await;
+        let cheque = st::list(&ctx, "money", "cheque", None, &[], 1)
+            .await
+            .expect("cheque")
+            .remove(0);
+        assert!(st::bool_of(&cheque, "held"), "{edition}: held cheque");
+        let paid = st::uuid_of(&cheque, "endorse_payment").expect("endorse payment");
+        let paid = records::get(&ctx, &sarbast_posting::records::PAYMENT, paid)
+            .await
+            .expect("payment");
+        assert_eq!(st::minor_of(&paid, "base_minor"), base, "{edition}");
+    }
+}
+
 #[tokio::test]
 async fn bank_reconciliation_matches_lines() {
     let Some(h) = harness!() else { return };
@@ -1034,7 +1106,7 @@ async fn cash_accounts_are_added_edited_and_hidden() {
 
 #[tokio::test]
 async fn only_an_account_nothing_ever_named_is_deleted() {
-    let Some(h) = Harness::new().await else {
+    let Some(h) = harness!() else {
         return;
     };
     let s = setup(&h).await;

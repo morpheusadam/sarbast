@@ -11,6 +11,8 @@ fields:
   amount_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Amount minor } }
   to_unit: { type: ref, to: ledger.unit, on_delete: restrict, label: { en: Received unit } }
   to_amount_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Received minor } }
+  fee_minor: { type: decimal, scale: 0, min: 0, label: { en: Fee minor } }
+  fee_account: { type: ref, to: ledger.account, on_delete: restrict, label: { en: Fee account } }
   memo: { type: text, label: { en: Memo } }
   state:
     {

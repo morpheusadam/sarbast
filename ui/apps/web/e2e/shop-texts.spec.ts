@@ -15,6 +15,7 @@ const panelReady = async (page: Page) => {
 test("the line, the phonebook and the pattern are picked from the panel, then tried", async ({ page }) => {
   await panelReady(page);
   await page.getByTestId("sms-fetch").click();
+  // the field turns into a list once the panel has answered
   await page.locator('select[data-testid="sms-sender"]').selectOption("+985000125");
   await page.getByTestId("sms-phonebook").selectOption("17");
   await page.getByTestId("sms-save").click();

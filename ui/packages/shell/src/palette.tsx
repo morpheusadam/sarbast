@@ -87,15 +87,17 @@ export function CommandPalette() {
           })),
         );
     const commands = registry.enabled.flatMap((m) =>
-      (m.commands ?? []).map((c) => ({
-        id: `cmd:${c.id}`,
-        label: t(c.labelKey as MessageKey),
-        section: t("shell.palette.section_actions"),
-        icon: c.icon,
-        shortcut: c.shortcut,
-        run: go(c.path),
-        entry: c.quickEntry,
-      })),
+      (m.commands ?? [])
+        .filter((c) => !c.profile || c.profile === registry.profile?.id)
+        .map((c) => ({
+          id: `cmd:${c.id}`,
+          label: t(c.labelKey as MessageKey),
+          section: t("shell.palette.section_actions"),
+          icon: c.icon,
+          shortcut: c.shortcut,
+          run: go(c.path),
+          entry: c.quickEntry,
+        })),
     );
     const tool = (
       id: "reference" | "calculator" | "assistant" | "help",

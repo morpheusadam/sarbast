@@ -1,9 +1,11 @@
-import type { Invoice, Item, Party, Result } from "@sarbast/client-core";
+import type { Invoice, Item, JournalDetail, Party, Result } from "@sarbast/client-core";
 import { setAppLocale, translate } from "@sarbast/i18n";
 import { MockTransport } from "@sarbast/mock-backend";
 import { App, usePrefs } from "@sarbast/shell";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { copyAsNewJournal } from "../../../packages/core-ui/src/screens/journal-copy";
+import { useOverlay } from "../../../packages/shell/src/overlays";
 import { modules } from "./composition";
 
 afterEach(() => {
@@ -11,6 +13,7 @@ afterEach(() => {
   act(() => {
     setAppLocale("fa");
     usePrefs.getState().setEditionProfile("");
+    useOverlay.getState().close();
   });
 });
 
@@ -101,5 +104,80 @@ describe.each(EDITIONS)("the $edition edition", ({ edition, shop }) => {
     fireEvent.click(await screen.findByTestId("setup-next"));
     fireEvent.click(await screen.findByTestId(`setup-edition-${edition}`));
     expect(screen.queryByTestId("setup-zhmeryar") !== null).toBe(shop);
+  });
+
+  it("copies a journal entry's clearing lines outside the shop only", async () => {
+    const money = (minor: string) => ({ unit: "IQD", minor });
+    const line = (debit: string, credit: string, clearing = false) => ({
+      account: "1100",
+      party: "",
+      debit: money(debit),
+      credit: money(credit),
+      memo: "",
+      clearing,
+    });
+    copyAsNewJournal({
+      id: "j1",
+      number: "J-1",
+      date: "2026-12-02",
+      memo: "copied",
+      state: "posted",
+      lines: [line("100", "0"), line("0", "100"), line("5", "0", true)],
+    } as JournalDetail);
+    mount(backend(edition), "/journal");
+    await waitFor(
+      () => {
+        fireEvent.keyDown(document.body, { code: "KeyN", key: "n", altKey: true });
+        expect(screen.queryByTestId("journal-account-1")).toBeTruthy();
+      },
+      { timeout: 15000 },
+    );
+    await waitFor(() => expect(screen.getByDisplayValue("copied")).toBeTruthy());
+    expect(screen.queryByTestId("journal-account-2") === null).toBe(shop);
+  });
+
+  it("lists the smart box and the counter in the palette in the shop only", async () => {
+    mount(backend(edition), "/");
+    fireEvent.click(await screen.findByTestId("palette-open", {}, { timeout: 15000 }));
+    const input = await screen.findByTestId("palette-input");
+    for (const key of ["core.smart.title", "core.counter.title"] as const) {
+      const title = translate(key, "fa");
+      fireEvent.change(input, { target: { value: title } });
+      // the gold menu has no such page, so only a palette command could have listed it
+      await waitFor(() =>
+        expect(screen.queryAllByRole("option").some((o) => o.textContent?.includes(title))).toBe(shop),
+      );
+    }
+  });
+
+  it("names the signed-in role on the user card in the shop only", async () => {
+    const mt = backend(edition);
+    const call = mt.call.bind(mt);
+    mt.call = (async (id: string, input: unknown) => {
+      const r = await call(id, input);
+      if (id !== "core.session.me" || !r.ok) return r;
+      return { ...r, value: { ...(r.value as object), display_name: "Sara Test", roles: ["shop.seller"] } };
+    }) as typeof mt.call;
+    mount(mt, "/");
+    const card = await screen.findByTestId("user-menu", {}, { timeout: 15000 });
+    const role = translate(shop ? "shell.user.role_seller" : "shell.user.role_owner", "fa");
+    await waitFor(() => expect(card.textContent).toContain(role));
+    expect(card.textContent?.includes("Sara Test")).toBe(shop);
+  });
+
+  it("answers in the old sentences outside the shop, which asks in its smart box", async () => {
+    mount(backend(edition), "/");
+    await screen.findByTestId("user-menu", {}, { timeout: 15000 });
+    fireEvent.keyDown(window, { key: "j", code: "KeyJ", ctrlKey: true });
+    if (shop) {
+      await screen.findByTestId("smart-text", {}, { timeout: 15000 });
+      return;
+    }
+    fireEvent.click(await screen.findByRole("button", { name: translate("shell.assistant.suggest.cash", "fa") }));
+    // the sentence around the amount, as it was before the shop edition
+    const [before = ""] = translate("core.assistant.classic.cash", "fa", { amount: "|" }).split("|");
+    expect(before.length).toBeGreaterThan(3);
+    await waitFor(() => expect(document.body.textContent).toContain(before));
+    expect(screen.queryByTestId("smart-text")).toBeNull();
   });
 });

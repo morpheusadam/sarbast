@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { newClient } from "./seed";
 
 /** A new shop on the real server: a quotation turns into a sale, and freight goes into a purchase. */
 test("a quotation becomes a sale and freight is added to a purchase", async ({ page, request, baseURL }) => {
   test.setTimeout(240_000);
   const tag = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-  const headers = { "x-sotun": "1" };
+  const headers = newClient();
   const signup = await request.post("/api/v1/auth/signup", {
     headers,
     data: { email: `tr-${tag}@example.test`, password: `Pw-${tag}-tr`, display_name: "Shop Owner" },
@@ -22,8 +23,12 @@ test("a quotation becomes a sale and freight is added to a purchase", async ({ p
 
   await page.goto("/setup");
   await page.getByTestId("setup-company").fill("Test Shop");
-  await page.getByTestId("setup-next").click();
-  await page.getByTestId("setup-edition-inventory").click();
+  const edition = page.getByTestId("setup-edition-inventory");
+  while (!(await edition.isVisible())) {
+    await page.getByTestId("setup-next").click();
+    await page.waitForTimeout(700);
+  }
+  await edition.click();
   const done = page.getByTestId("setup-open");
   while (!(await done.isVisible())) {
     await page.getByTestId("setup-next").click();
@@ -45,6 +50,9 @@ test("a quotation becomes a sale and freight is added to a purchase", async ({ p
     await page.getByTestId("goods-search").fill("چای");
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("line-0-qty")).toBeVisible();
+    // a toman shop: a freshly loaded form is in the company's money, not the app's starting one
+    await expect(page.getByTestId("invoice-summary")).toContainText("تومان");
+    await expect(page.getByTestId("invoice-summary")).not.toContainText("دینار");
   };
 
   await page.goto("/sales/new");

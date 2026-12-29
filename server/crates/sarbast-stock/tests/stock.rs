@@ -496,6 +496,22 @@ async fn warehouses_transfer_and_count_apart() {
     let a = &h.admin;
     let ctx = h.ctx(a);
     basic_books(&ctx).await;
+    // the count screen with its stock snapshot is the Sales & Inventory one
+    let company = st::list(&ctx, "setup", "company", None, &[], 1)
+        .await
+        .expect("company")
+        .remove(0);
+    st::update(
+        &ctx,
+        "setup",
+        "company",
+        st::id_of(&company).expect("id"),
+        st::version_of(&company),
+        &st::rec(json!({ "edition_profile": "inventory" })),
+        &[],
+    )
+    .await
+    .expect("edition");
     let shop = h
         .call(a, "sb_stock.warehouse.list", json!({}))
         .await
@@ -561,6 +577,22 @@ async fn warehouses_transfer_and_count_apart() {
         .expect_err("not empty");
     assert_eq!(field(&full.body).1, "warehouse.has_stock");
 
+    // the shop compares a count with the stock at the moment it was typed
+    let company = st::list(&ctx, "setup", "company", None, &[], 1)
+        .await
+        .expect("company")
+        .remove(0);
+    st::update(
+        &ctx,
+        "setup",
+        "company",
+        st::id_of(&company).expect("id"),
+        st::version_of(&company),
+        &st::rec(json!({ "edition_profile": "inventory" })),
+        &[],
+    )
+    .await
+    .expect("edition");
     // counted 5 of 6 in the shop, then 2 are sold there before the count is posted: 3 are left
     let count = json!({"warehouse_id": shop.to_string(),
                        "lines": [{"item_id": item.to_string(), "counted": "5"}]});

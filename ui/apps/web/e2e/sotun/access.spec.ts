@@ -34,9 +34,11 @@ test("a new account goes straight to the setup, locks with its password and sign
 
   await page.goto("/lock");
   await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page.locator("#login-email")).toBeVisible();
+  // both are full page loads, which the dev server serves module by module
+  const loaded = { timeout: 30_000 };
+  await expect(page.locator("#login-email")).toBeVisible(loaded);
   await page.reload();
-  await expect(page.locator("#login-email")).toBeVisible();
+  await expect(page.locator("#login-email")).toBeVisible(loaded);
   await ctx.close();
 });
 

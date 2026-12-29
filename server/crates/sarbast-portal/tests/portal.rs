@@ -74,8 +74,11 @@ impl Shop {
             invoice: String::new(),
             other_invoice: String::new(),
         };
-        s.invoice = s.sale(&s.customer.clone(), "Blue cup", "10000").await;
-        s.other_invoice = s.sale(&s.other.clone(), "Red plate", "7000").await;
+        // words-only sales belong to Sales & Inventory
+        if edition == "inventory" {
+            s.invoice = s.sale(&s.customer.clone(), "Blue cup", "10000").await;
+            s.other_invoice = s.sale(&s.other.clone(), "Red plate", "7000").await;
+        }
         s
     }
 

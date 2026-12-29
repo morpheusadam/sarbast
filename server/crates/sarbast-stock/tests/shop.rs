@@ -313,3 +313,50 @@ async fn bought_by_the_carton_sold_by_the_piece() {
     assert_eq!(card["last_buy"]["price"]["minor"], "1000");
     assert_eq!(card["pack"]["barcode"], "12");
 }
+
+#[tokio::test]
+async fn only_an_item_with_a_minimum_runs_low_and_picked_ones_come_alone() {
+    let Some(h) = harness!() else { return };
+    basic_books(&h.ctx(&h.admin)).await;
+    item(&h, json!({"name": "No minimum"})).await;
+    let plate = item(&h, json!({"name": "Plate", "reorder_level": "3"})).await;
+
+    let low = call(&h, "sb_stock.item.query", json!({"stock": "low"})).await;
+    assert_eq!(low["total"], 1);
+    assert_eq!(low["low"], 1);
+    assert_eq!(low["rows"][0]["name"], "Plate");
+
+    let picked = call(&h, "sb_stock.item.query", json!({"ids": [plate]})).await;
+    assert_eq!(picked["total"], 1);
+    assert_eq!(picked["rows"][0]["id"], json!(plate));
+}
+
+#[tokio::test]
+async fn a_rounding_step_in_the_shops_money_leaves_foreign_prices_exact() {
+    let Some(h) = harness!() else { return };
+    basic_books(&h.ctx(&h.admin)).await;
+    let cheap = item(
+        &h,
+        json!({"name": "A", "price_minor": "100", "price_unit": "USD"}),
+    )
+    .await;
+    item(
+        &h,
+        json!({"name": "B", "price_minor": "1200", "price_unit": "USD"}),
+    )
+    .await;
+    item(&h, json!({"name": "C", "price_minor": "1100"})).await;
+
+    let done = call(
+        &h,
+        "sb_stock.price.bulk",
+        json!({"list": "retail", "mode": "percent", "value": "10", "round": "250", "apply": true}),
+    )
+    .await;
+    assert_eq!(done["changed"], 3);
+    assert_eq!(done["rows"][0]["new"]["minor"], "110");
+    assert_eq!(done["rows"][1]["new"]["minor"], "1320");
+    assert_eq!(done["rows"][2]["new"]["minor"], "1250");
+    let card = call(&h, "sb_stock.item.get", json!({"id": cheap})).await;
+    assert_eq!(card["price"]["minor"], "110");
+}

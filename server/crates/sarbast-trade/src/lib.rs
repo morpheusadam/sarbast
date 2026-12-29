@@ -83,7 +83,7 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-        CapabilityDescriptor::command("sb_trade.invoice.convert", "Convert a proforma", Tier::Post, json!({"type":"object","additionalProperties":false,"required":["id"],"properties":{"id":{"type":"string"},"over_limit_ok":{"type":"boolean"},"payments":{"type":"array"},"party_id":{"type":"string"},"date":{"type":"string"}}}))
+        CapabilityDescriptor::command("sb_trade.invoice.convert", "Convert a proforma", Tier::Post, json!({"type":"object","additionalProperties":false,"required":["id"],"properties":{"id":{"type":"string"},"over_limit_ok":{"type":"boolean"},"payments":{"type":"array"},"party_id":{"type":"string"},"date":{"type":"string"},"due_date":{"type":"string"},"rate":{"type":"string"},"rate_source":{"type":"string"},"rate_at":{"type":"string"},"accept_stale":{"type":"boolean"}}}))
             .describe("Post a draft invoice, or return a posted unpaid one to a draft (core.invoice.convert)."),
         handler(|ctx: Ctx, input: Value| async move { invoice::convert(&ctx, input).await }),
     );

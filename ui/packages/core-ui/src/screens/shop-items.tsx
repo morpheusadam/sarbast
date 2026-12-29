@@ -22,6 +22,7 @@ import { Panel, Screen, SelectField } from "../ui";
 import { ItemPanel } from "./item-panel";
 import { Pager, Picture } from "./shop-common";
 import { ShopJournal } from "./shop-journal";
+import { useStaffReach } from "./staff";
 
 const PAGE = 50;
 type Stock = NonNullable<ItemQuery["stock"]> | "all" | "hidden";
@@ -60,6 +61,7 @@ export function ShopItemsScreen() {
     page_size: PAGE,
   });
   const rows = list.data?.rows ?? [];
+  const reach = useStaffReach();
   const close = () => {
     setCreating(false);
     if (address.new) navigate({ to: "/items", search: {}, replace: true });
@@ -86,22 +88,30 @@ export function ShopItemsScreen() {
       description={t("core.item.description")}
       actions={
         <>
-          <Button variant="outline" render={<Link to="/order" />}>
-            <Truck aria-hidden />
-            {t("core.order.title")}
-          </Button>
-          <Button variant="outline" render={<Link to="/prices" />}>
-            <Tags aria-hidden />
-            {t("core.price.title")}
-          </Button>
-          <Button variant="outline" onClick={labels} data-testid="item-labels">
-            <Printer aria-hidden />
-            {t("core.label.title")}
-          </Button>
-          <Button onClick={() => setCreating(true)} data-testid="item-new">
-            <PackagePlus aria-hidden />
-            {t("core.item.new")}
-          </Button>
+          {reach ? null : (
+            <>
+              <Button variant="outline" render={<Link to="/order" />}>
+                <Truck aria-hidden />
+                {t("core.order.title")}
+              </Button>
+              <Button variant="outline" render={<Link to="/prices" />}>
+                <Tags aria-hidden />
+                {t("core.price.title")}
+              </Button>
+            </>
+          )}
+          {!reach || reach.commands.has("barcode-manager") ? (
+            <Button variant="outline" onClick={labels} data-testid="item-labels">
+              <Printer aria-hidden />
+              {t("core.label.title")}
+            </Button>
+          ) : null}
+          {!reach || reach.commands.has("new-item") ? (
+            <Button onClick={() => setCreating(true)} data-testid="item-new">
+              <PackagePlus aria-hidden />
+              {t("core.item.new")}
+            </Button>
+          ) : null}
         </>
       }
     >

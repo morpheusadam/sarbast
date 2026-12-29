@@ -3,8 +3,10 @@ import { useFormat, useT } from "@sarbast/i18n";
 import { Button, cn } from "@sarbast/ui-kit";
 import { useMoney } from "../lib";
 
+type Owed = Pick<InvoiceSummary, "id" | "number" | "date" | "total" | "paid" | "doc_total" | "paid_doc">;
+
 /** What is still owed on an invoice, in the money it is owed in. */
-export function openOf(invoice: InvoiceSummary): Money {
+export function openOf(invoice: Owed): Money {
   const [total, paid] =
     invoice.doc_total && invoice.paid_doc ? [invoice.doc_total, invoice.paid_doc] : [invoice.total, invoice.paid];
   return { unit: total.unit, minor: String(BigInt(total.minor) - BigInt(paid.minor)) as Money["minor"] };
@@ -19,7 +21,7 @@ export function InvoicePicker({
   chosen,
   onChange,
 }: {
-  invoices: readonly InvoiceSummary[];
+  invoices: readonly Owed[];
   chosen: readonly string[];
   onChange: (ids: string[]) => void;
 }) {
@@ -30,7 +32,6 @@ export function InvoicePicker({
   const first = invoices.find((i) => chosen.includes(i.id));
   const unit = first ? openOf(first).unit : null;
   const sameUnit = invoices.filter((i) => openOf(i).unit === (unit ?? openOf(i).unit));
-  const corrected = chosen.filter((id) => !invoices.some((i) => i.id === id)).length;
 
   return (
     <fieldset className="flex flex-col gap-1 rounded-lg border p-3" data-testid="payment-invoices">
@@ -61,7 +62,6 @@ export function InvoicePicker({
           );
         })}
       </ul>
-      {corrected ? <p className="text-caption">{t("core.money.corrected_invoices", { n: corrected })}</p> : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-caption text-muted-foreground">
           {t(chosen.length ? "core.money.oldest_first" : "core.money.on_account")}

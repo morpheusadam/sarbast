@@ -197,6 +197,8 @@ impl Shop {
 async fn lines_in_words_by_the_pack_with_their_own_tax_and_warehouse() {
     let Some(h) = harness!() else { return };
     let s = Shop::open(h).await;
+    // lines in words are a Sales & Inventory feature
+    s.as_shop_edition().await;
     let inv = s
         .save(json!({"kind": "sale", "party_id": s.customer, "post": true,
         "discount_minor": "1000",
@@ -691,5 +693,70 @@ async fn a_quotation_without_a_name_becomes_a_sale_of_that_day() {
     assert_eq!(sale["party_id"], json!(s.customer));
     assert_eq!(sale["date"], "2026-03-09");
     assert_eq!(s.stock().await, 98);
+    s.books_balance().await;
+}
+
+#[tokio::test]
+async fn a_dollar_quotation_is_sold_at_the_rate_of_the_sale_day() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    s.as_shop_edition().await;
+    s.h.call(
+        s.admin(),
+        "sb_money.rate.set",
+        json!({"code": "USD", "rate": "1450", "date": "2026-04-01"}),
+    )
+    .await
+    .expect("rate");
+    let quote = s
+        .save(json!({"kind": "sale", "party_id": s.customer,
+            "doc_unit": "USD", "rate": "1300", "owed_in_doc": true,
+            "lines": [s.cups("2", "500")]}))
+        .await;
+    assert_eq!(quote["total"]["minor"], "13000");
+    let early =
+        s.h.call(
+            s.admin(),
+            "sb_trade.invoice.convert",
+            json!({"id": quote["id"], "date": "2026-04-01", "due_date": "2026-03-31"}),
+        )
+        .await
+        .expect_err("due before the sale");
+    assert_eq!(early.body["errors"][0]["path"], "due_date");
+    s.h.call(
+        s.admin(),
+        "sb_trade.invoice.convert",
+        json!({"id": quote["id"], "date": "2026-04-01", "due_date": "2026-05-01",
+               "payments": [{"account_id": s.till_usd, "amount_minor": "400", "method": "cash"}]}),
+    )
+    .await
+    .expect("sold");
+    let sale = s.get(&quote["id"]).await;
+    assert_eq!(sale["due_date"], "2026-05-01");
+    assert_eq!(sale["rate"], "1450");
+    assert_eq!(sale["total"]["minor"], "14500");
+    assert_eq!(sale["doc_total"]["minor"], "1000");
+    assert_eq!(sale["lines"][0]["total"]["minor"], "14500");
+    assert_eq!(sale["lines"][0]["doc_total"]["minor"], "1000");
+    assert_eq!(sale["paid_doc"]["minor"], "400");
+    s.books_balance().await;
+    // a kept purchase with freight owed to the seller moves to the day's rate as a whole
+    let kept = s
+        .save(json!({"kind": "purchase", "party_id": s.supplier,
+            "doc_unit": "USD", "rate": "1300", "owed_in_doc": true, "extra_minor": "100",
+            "lines": [s.cups("2", "500")]}))
+        .await;
+    let stock = s.bal("inventory").await;
+    s.h.call(
+        s.admin(),
+        "sb_trade.invoice.convert",
+        json!({"id": kept["id"], "date": "2026-04-01"}),
+    )
+    .await
+    .expect("bought");
+    let bought = s.get(&kept["id"]).await;
+    assert_eq!(bought["total"]["minor"], "15950");
+    assert_eq!(bought["extra"]["base_minor"], "1450");
+    assert_eq!(s.bal("inventory").await, stock + 15950);
     s.books_balance().await;
 }

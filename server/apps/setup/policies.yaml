@@ -8,7 +8,7 @@ permit:
   - roles: ["*"]
     capabilities: ["setup.list_item.list", "setup.list_item.get"]
 forbid:
-  # Review marks are an audit trail: appended over HTTP, never changed or removed. Settings go through
+  # Review marks are an audit trail: appended over HTTP, never changed or removed; an import run is written by the import alone. Settings go through
   # the sb_setup commands; the plain lists (list items, occasions, notebook) stay open to the manager.
   - roles: ["*"]
     capabilities:
@@ -16,6 +16,11 @@ forbid:
       - "setup.review_mark.delete"
       - "setup.review_mark.restore"
       - "setup.review_mark.import"
+      - "setup.import_run.create"
+      - "setup.import_run.update"
+      - "setup.import_run.delete"
+      - "setup.import_run.restore"
+      - "setup.import_run.import"
   # Attachments are written only by sb_setup.attachment.* (blob bytes are immutable, links are hidden, never removed).
   - roles: ["*"]
     capabilities:
@@ -29,6 +34,11 @@ forbid:
       - "setup.attachment_link.delete"
       - "setup.attachment_link.restore"
       - "setup.attachment_link.import"
+      - "setup.import_run.create"
+      - "setup.import_run.update"
+      - "setup.import_run.delete"
+      - "setup.import_run.restore"
+      - "setup.import_run.import"
       - "setup.company.create"
       - "setup.company.update"
       - "setup.company.delete"

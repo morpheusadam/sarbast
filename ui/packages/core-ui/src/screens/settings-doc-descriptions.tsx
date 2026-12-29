@@ -3,6 +3,7 @@ import { Input } from "@sarbast/ui-kit";
 import { useSearch } from "@tanstack/react-router";
 import { useEffect, useId, useRef } from "react";
 import { DESCRIBED_DOC_TYPES, useDocDescription } from "../doc-descriptions";
+import { useShop } from "../shop";
 import { Panel } from "../ui";
 
 function Row({ docType }: { docType: string }) {
@@ -28,6 +29,7 @@ function Row({ docType }: { docType: string }) {
 
 /** Settings > Numbering > Descriptions: the text each new document of a kind starts with (this device). */
 export function DocDescriptions() {
+  const shop = useShop();
   const t = useT();
   const view = (useSearch({ strict: false }) as { view?: string }).view;
   const ref = useRef<HTMLDivElement>(null);
@@ -40,7 +42,7 @@ export function DocDescriptions() {
     <div ref={ref} data-view="descriptions" data-testid="numbering-descriptions">
       <Panel title={t("core.settings.numbering.descriptions_title")}>
         <p className="text-small text-muted-foreground">{t("core.settings.numbering.descriptions_hint")}</p>
-        {DESCRIBED_DOC_TYPES.map((d) => (
+        {DESCRIBED_DOC_TYPES.filter((d) => !shop || d !== "gold_voucher").map((d) => (
           <Row key={d} docType={d} />
         ))}
       </Panel>

@@ -25,6 +25,11 @@ function demoRoles(): string[] {
   return [role || "owner"];
 }
 
+/** Like the server: a seller or storekeeper is shown receipts only, never what was paid out. */
+export function demoReceiptsOnly(): boolean {
+  return demoRoles().some((r) => r.startsWith("shop."));
+}
+
 export function accessHandlers(
   store: Store,
   lock: "password" | "pin",
