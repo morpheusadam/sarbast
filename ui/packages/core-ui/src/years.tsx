@@ -109,6 +109,12 @@ function useChooseYear() {
   );
 }
 
+/** The one word for a year's state. A day lock alone does not make an ended year closed. */
+export function yearState(year: FiscalYear, current: FiscalYear) {
+  if (year.closed) return year.closing_due ? "core.years.unfinished" : "core.years.closed";
+  return year.from === current.from ? "core.years.current" : "core.years.open";
+}
+
 export function YearSwitch() {
   const t = useT();
   const locale = useLocale();
@@ -146,13 +152,7 @@ export function YearSwitch() {
               data-testid={`year-${y.from}`}
             >
               <span className="tabular-nums">{name(y)}</span>
-              <span className="ms-auto ps-4 text-caption text-muted-foreground">
-                {y.closed
-                  ? t("core.years.closed")
-                  : y.from === years.current.from
-                    ? t("core.years.current")
-                    : t("core.years.open")}
-              </span>
+              <span className="ms-auto ps-4 text-caption text-muted-foreground">{t(yearState(y, years.current))}</span>
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

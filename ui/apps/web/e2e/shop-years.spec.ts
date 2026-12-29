@@ -38,6 +38,9 @@ test("a date outside the running year asks first; the header switches years and 
   await expect(page.locator("tbody tr")).toHaveCount(1);
 
   await page.locator('a[href="/close"]').click();
+  // closing a day of the running year locks the old one too, and still leaves its year close to do
+  await page.getByTestId("close-day").click();
+  await expect(page.getByTestId("close-years").getByText("هنوز بسته نشده").first()).toBeVisible();
   await page.getByTestId("close-years").locator('[data-testid^="year-close-"]').last().click();
   await page.getByTestId("year-close-confirm").click();
   await expect(page.getByTestId("year-banner")).toContainText("بسته");

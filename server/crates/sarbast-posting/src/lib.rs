@@ -40,5 +40,5 @@ pub use num::{Mode, allocate, div_round};
 pub use posting::{
     AccountRef, CLOSING, DocRate, EntryDraft, Leg, LineDraft, PostedEntry, PostedLine, approve,
     archived_error, closed_period_code, last_locked_day, locked_through, post, post_numbered,
-    reject, reverse, set_archived,
+    post_year_end, reject, reverse, set_archived,
 };

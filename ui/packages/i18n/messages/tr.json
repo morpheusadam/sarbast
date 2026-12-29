@@ -6789,10 +6789,13 @@
   "core.years.span": "{from} – {to}",
   "core.years.close": "Yılı kapat",
   "core.years.close_title": "{year} yılı kapatılsın mı?",
-  "core.years.close_text": "Yılın kârı sermaye hesabına aktarılır; sonrasında bu yıla tarihli hiçbir şey eklenemez veya değiştirilemez. Bakiyeler yeni yıla devreder. Gerekirse bu sayfadan yeniden açabilirsiniz.",
+  "core.years.close_text": "Le résultat de l’année passe au capital et plus rien daté de cette année ne peut être ajouté ni modifié. Les soldes passent à l’année suivante. Pour corriger plus tard, appuyez sur « Rouvrir le dernier jour » sur cette page une fois pour chaque jour clôturé depuis, corrigez puis clôturez de nouveau l’exercice. Un mois clôturé le reste.",
   "core.years.closed_toast": "{year} yılı kapatıldı",
-  "core.years.drafts": "Bu yılda {count} taslak var. Önce tamamlayın veya silin.",
+  "core.years.drafts": "{count} brouillons datent de cet exercice ou d’avant. Terminez-les ou supprimez-les d’abord.",
   "core.period.all_years": "Tüm yıllar",
   "core.years.option": "{year} mali yılı",
-  "core.years.start_hint": "Ay ve gün, örneğin 01-01. Fars yılı (1 Ferverdin) için 03-21 yazın."
+  "core.years.start_hint": "Ay ve gün, örneğin 01-01. Fars yılı (1 Ferverdin) için 03-21 yazın.",
+  "core.years.unfinished": "Pas encore clôturé",
+  "core.years.month_locked": "Le dernier mois de cet exercice est verrouillé : l’écriture de clôture ne peut pas être passée.",
+  "core.years.lock_after_close": "Clôturez d’abord l’exercice, puis ce mois pourra être verrouillé."
 }

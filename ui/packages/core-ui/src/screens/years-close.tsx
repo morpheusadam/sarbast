@@ -1,4 +1,4 @@
-import { type FiscalYear } from "@sarbast/client-core";
+import { CapabilityError, type FiscalYear } from "@sarbast/client-core";
 import { dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
   Button,
@@ -15,11 +15,11 @@ import { Lock } from "lucide-react";
 import { useState } from "react";
 import { useCoreMutation, useErrorText } from "../lib";
 import { Panel } from "../ui";
-import { useFiscalYears, useYearName } from "../years";
+import { useFiscalYears, useYearName, yearState } from "../years";
 
 /**
- * The shop's year close: one button per ended year. The server writes the closing entry and locks
- * the days up to the year's end; reopening uses the same step back as a closed day.
+ * The shop's year close: one button per ended year that has none yet. The server writes the closing
+ * entry and locks the days up to the year's end; reopening uses the same step back as a closed day.
  */
 export function ShopYearsPanel() {
   const t = useT();
@@ -39,7 +39,11 @@ export function ShopYearsPanel() {
       { date: year.to },
       {
         onSuccess: () => toast.add({ title: t("core.years.closed_toast", { year: name(year) }), type: "success" }),
-        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+        onError: (e) => {
+          // the only closed period that still refuses a year close is a locked month
+          const locked = e instanceof CapabilityError && e.envelope.issues.some((i) => i.code === "period_closed");
+          toast.add({ title: locked ? t("core.years.month_locked") : errorText(e), type: "error" });
+        },
       },
     );
   };
@@ -57,13 +61,9 @@ export function ShopYearsPanel() {
             <span className="ms-auto flex items-center gap-2">
               <StatusChip tone={y.closed ? "neutral" : "info"}>
                 {y.closed ? <Lock aria-hidden className="size-3" /> : null}
-                {y.closed
-                  ? t("core.years.closed")
-                  : y.from === years.current.from
-                    ? t("core.years.current")
-                    : t("core.years.open")}
+                {t(yearState(y, years.current))}
               </StatusChip>
-              {!y.closed && y.to < years.today ? (
+              {y.to < years.today && (!y.closed || y.closing_due) ? (
                 <Button
                   variant="outline"
                   size="sm"
@@ -76,7 +76,7 @@ export function ShopYearsPanel() {
                 </Button>
               ) : null}
             </span>
-            {!y.closed && y.to < years.today && y.drafts > 0 ? (
+            {y.to < years.today && (!y.closed || y.closing_due) && y.drafts > 0 ? (
               <p className="w-full text-small text-warning">
                 {t("core.years.drafts", { count: fmt.number(String(y.drafts)) })}
               </p>

@@ -6789,10 +6789,13 @@
   "core.years.span": "{from} to {to}",
   "core.years.close": "Close the year",
   "core.years.close_title": "Close year {year}?",
-  "core.years.close_text": "The year’s profit is moved to the owner’s account and nothing dated in it can be added or changed afterwards. Balances carry into the next year. If needed, you can reopen it on this page.",
+  "core.years.close_text": "The year’s profit is moved to the owner’s account and nothing dated in it can be added or changed afterwards. Balances carry into the next year. To change something later, press “Reopen last day” on this page once for each day closed since, make the change and close the year again. A month you closed stays closed.",
   "core.years.closed_toast": "Year {year} is closed",
-  "core.years.drafts": "{count} drafts are dated in this year. Finish or delete them first.",
+  "core.years.drafts": "{count} drafts are dated in this year or before it. Finish or delete them first.",
   "core.period.all_years": "All years",
   "core.years.option": "Year {year}",
-  "core.years.start_hint": "Month and day, for example 01-01. For a Persian year (1 Farvardin) enter 03-21."
+  "core.years.start_hint": "Month and day, for example 01-01. For a Persian year (1 Farvardin) enter 03-21.",
+  "core.years.unfinished": "Not closed yet",
+  "core.years.month_locked": "The last month of this year is locked, so the closing entry cannot be written.",
+  "core.years.lock_after_close": "Close the fiscal year first, then this month can be locked."
 }

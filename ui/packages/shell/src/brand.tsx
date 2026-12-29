@@ -20,6 +20,11 @@ export function BrandMark({ className }: { className?: string }) {
       />
     );
   }
+  return <BrandSymbol className={className} />;
+}
+
+/** The mark alone. The sign-in gate shows it before there is a server connection to ask for a logo. */
+export function BrandSymbol({ className }: { className?: string }) {
   return (
     <span
       aria-hidden

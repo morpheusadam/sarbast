@@ -6789,10 +6789,13 @@
   "core.years.span": "Du {from} au {to}",
   "core.years.close": "Clôturer l’exercice",
   "core.years.close_title": "Clôturer l’exercice {year} ?",
-  "core.years.close_text": "Le résultat de l’année passe au capital et plus rien daté de cette année ne peut être ajouté ni modifié. Les soldes passent à l’année suivante. Vous pouvez rouvrir depuis cette page.",
+  "core.years.close_text": "Yılın kârı sermaye hesabına aktarılır; sonrasında bu yıla tarihli hiçbir şey eklenemez veya değiştirilemez. Bakiyeler yeni yıla devreder. Sonradan bir şeyi değiştirmek için bu sayfada “Son günü yeniden aç” düğmesine sonradan kapatılan her gün için bir kez basın, değişikliği yapın ve yılı yeniden kapatın. Kapattığınız ay kapalı kalır.",
   "core.years.closed_toast": "Exercice {year} clôturé",
-  "core.years.drafts": "{count} brouillons datent de cet exercice. Terminez-les ou supprimez-les d’abord.",
+  "core.years.drafts": "Bu yıla veya öncesine tarihli {count} taslak var. Önce tamamlayın veya silin.",
   "core.period.all_years": "Tous les exercices",
   "core.years.option": "Exercice {year}",
-  "core.years.start_hint": "Mois et jour, par exemple 01-01. Pour une année persane (1er Farvardin), saisissez 03-21."
+  "core.years.start_hint": "Mois et jour, par exemple 01-01. Pour une année persane (1er Farvardin), saisissez 03-21.",
+  "core.years.unfinished": "Henüz kapatılmadı",
+  "core.years.month_locked": "Bu yılın son ayı kilitli olduğu için kapanış kaydı yazılamıyor.",
+  "core.years.lock_after_close": "Önce mali yılı kapatın, sonra bu ay kilitlenebilir."
 }

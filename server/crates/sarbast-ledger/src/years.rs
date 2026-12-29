@@ -2,8 +2,9 @@
 //! follow from the company's `fiscal_year_start` (MM-DD), so they can never overlap or leave a
 //! gap. A start of 03-20 or 03-21 means Nowruz, 1 Farvardin, whichever Gregorian day that is.
 //!
-//! A year is closed when nothing can be posted into it any more: the day lock reaches its last day
-//! or closed months cover it. `year.close` posts the closing entry and locks the days up to the
+//! A year is `closed` (read-only) when nothing can be posted into it any more: the day lock reaches
+//! its last day or closed months cover it. That is not yet a year close: `closing_due` says its
+//! profit has not been moved. `year.close` posts the closing entry and locks the days up to the
 //! year's end in one transaction; balances carry forward by themselves in a double-entry ledger.
 
 use serde_json::{Value, json};
@@ -119,23 +120,47 @@ async fn years(ctx: &Ctx) -> Result<Vec<(Date, Date)>> {
     Ok(ranges(&month_day(ctx).await?, first, last))
 }
 
-/// `sb_ledger.year.list`: `{today, years: [{from, to, closed, drafts}]}`, newest first.
+/// Drafts that closing the year ending on `to` would lock for good: every one dated up to then that
+/// the day lock does not hold yet, earlier years included.
+fn drafts_to_lose(drafts: &[String], lock: Option<&str>, to: &str) -> usize {
+    drafts
+        .iter()
+        .filter(|d| d.as_str() <= to && lock.is_none_or(|l| d.as_str() > l))
+        .count()
+}
+
+/// Whether the month starting at `month` holds the last day of a year that is still running or has
+/// no closing entry yet. Locking such a month would keep that entry out for good.
+pub(crate) async fn month_awaits_close(ctx: &Ctx, month: Date) -> Result<bool> {
+    let today = util::today(ctx).await?;
+    let end = util::month_end(month);
+    let closings = close::closing_dates(ctx).await?;
+    for (_, to) in ranges(&month_day(ctx).await?, month, end) {
+        if to <= end
+            && (to >= today || close::closing_due(ctx, &util::fmt_date(to), &closings).await?)
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// `sb_ledger.year.list`: `{today, years: [{from, to, closed, closing_due, drafts}]}`, newest first.
+/// `closing_due` is answered for ended years only.
 pub async fn list(ctx: &Ctx) -> Result<Value> {
     let today = util::today(ctx).await?;
     let lock = sarbast_posting::locked_through(ctx).await?;
     let spans = close::spans(ctx).await?;
     let drafts = draft_dates(ctx).await?;
-    let rows: Vec<Value> = years(ctx)
-        .await?
-        .into_iter()
-        .rev()
-        .map(|(from, to)| {
-            let (a, b) = (util::fmt_date(from), util::fmt_date(to));
-            let closed = lock.as_ref().is_some_and(|l| *l >= b) || covered(from, to, &spans);
-            let n = drafts.iter().filter(|d| **d >= a && **d <= b).count();
-            json!({ "from": a, "to": b, "closed": closed, "drafts": n })
-        })
-        .collect();
+    let closings = close::closing_dates(ctx).await?;
+    let mut rows = Vec::new();
+    for (from, to) in years(ctx).await?.into_iter().rev() {
+        let (a, b) = (util::fmt_date(from), util::fmt_date(to));
+        let closed = lock.as_ref().is_some_and(|l| *l >= b) || covered(from, to, &spans);
+        let due = to < today && close::closing_due(ctx, &b, &closings).await?;
+        let n = drafts_to_lose(&drafts, lock.as_deref(), &b);
+        rows.push(json!({ "from": a, "to": b, "closed": closed, "closing_due": due, "drafts": n }));
+    }
     Ok(json!({ "today": util::fmt_date(today), "years": rows }))
 }
 
@@ -149,20 +174,17 @@ async fn close_year_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
     sql::hold_books(ctx, true).await?;
     let date = util::date_field(input, "date")?;
     let bad = |m: &str| Code::Validation.with(m, &[("field", "date".into())]);
-    let Some((from, to)) = years(ctx).await?.into_iter().find(|y| y.1 == date) else {
+    let Some((_, to)) = years(ctx).await?.into_iter().find(|y| y.1 == date) else {
         return Err(bad("this is not the last day of a fiscal year"));
     };
     if to >= util::today(ctx).await? {
         return Err(bad("the year has not ended yet"));
     }
-    let (from, to) = (util::fmt_date(from), util::fmt_date(to));
-    if draft_dates(ctx)
-        .await?
-        .iter()
-        .any(|d| *d >= from && *d <= to)
-    {
+    let to = util::fmt_date(to);
+    let lock = sarbast_posting::locked_through(ctx).await?;
+    if drafts_to_lose(&draft_dates(ctx).await?, lock.as_deref(), &to) > 0 {
         return Err(Code::Validation.with(
-            "finish or delete the drafts of this year first",
+            "finish or delete the drafts dated up to the end of this year first",
             &[("field", "drafts".into())],
         ));
     }

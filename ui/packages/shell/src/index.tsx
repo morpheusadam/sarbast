@@ -12,7 +12,7 @@ export type { MenuEntry, MenuLeaf } from "./nav";
 export { activeMenu, menuLeaves, resolveMenu } from "./nav";
 export type { Density, Theme } from "./prefs";
 export { usePrefs } from "./prefs";
-export { BrandMark } from "./brand";
+export { BrandMark, BrandSymbol } from "./brand";
 // the sign-in gate of the web app draws with these; the app itself has no icon dependency
 export { Eye as EyeIcon, EyeOff as EyeOffIcon, Moon as MoonIcon, Sun as SunIcon } from "lucide-react";
 export type { HistoryKind };
