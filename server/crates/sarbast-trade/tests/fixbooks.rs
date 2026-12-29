@@ -519,6 +519,155 @@ async fn goods_sold_before_they_were_bought_are_costed_when_they_arrive() {
     s.inventory_matches_the_shelves().await;
 }
 
+#[tokio::test]
+async fn one_invoice_is_returned_once_even_when_two_people_try_together() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    s.buy("20", "100").await;
+    let back = |sold: &Value| {
+        json!({"kind": "sale_return", "party_id": s.customer, "return_of": sold["id"],
+               "post": true, "date": "2026-03-02",
+               "lines": [{"item_id": s.items[0], "qty": "2"}]})
+    };
+    for _ in 0..3 {
+        let sold = s.sell("2", "1000").await;
+        let (a, b) = tokio::join!(
+            s.call("sb_trade.invoice.save", back(&sold)),
+            s.call("sb_trade.invoice.save", back(&sold))
+        );
+        assert_eq!(usize::from(a.is_ok()) + usize::from(b.is_ok()), 1);
+
+        let sold = s.sell("2", "1000").await;
+        let (a, b) = tokio::join!(
+            s.call("sb_trade.invoice.save", back(&sold)),
+            s.call(
+                "sb_trade.invoice.void",
+                json!({"id": sold["id"], "reason": "wrong"})
+            )
+        );
+        assert_eq!(usize::from(a.is_ok()) + usize::from(b.is_ok()), 1);
+    }
+    s.inventory_matches_the_shelves().await;
+}
+
+#[tokio::test]
+async fn a_return_gives_back_the_line_it_names() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    let item = s.items[0].clone();
+    for place in [None, Some(&s.back)] {
+        let mut v = json!({"kind": "purchase", "party_id": s.supplier,
+                           "lines": [s.line("5", "100")]});
+        if let Some(w) = place {
+            v["warehouse_id"] = json!(w);
+        }
+        s.save(v).await;
+    }
+    let mut cheap = s.line("1", "100");
+    cheap["warehouse_id"] = json!(s.back);
+    let sold = s
+        .save(json!({"kind": "sale", "party_id": s.customer,
+                     "lines": [s.line("1", "1000"), cheap]}))
+        .await;
+    let back = |seq: u32| {
+        json!({"kind": "sale_return", "party_id": s.customer, "return_of": sold["id"],
+               "lines": [{"item_id": item, "qty": "1", "return_seq": seq}]})
+    };
+    let second = s.save(back(2)).await;
+    assert_eq!(second["total"]["minor"], "100", "{second}");
+    assert_eq!(s.on_hand_in(&item, &s.back).await, Decimal::from(5));
+    let now = s.get(&sold["id"]).await;
+    assert_eq!(now["lines"][0]["returnable_qty"], "1", "{now}");
+    assert_eq!(now["lines"][1]["returnable_qty"], "0", "{now}");
+    assert_eq!(s.refused(back(2)).await, "invoice.return.qty");
+    let first = s.save(back(1)).await;
+    assert_eq!(first["total"]["minor"], "1000", "{first}");
+    assert_eq!(s.owes(&s.customer, s.books.iqd).await, (0, 0));
+    s.inventory_matches_the_shelves().await;
+}
+
+#[tokio::test]
+async fn a_dollar_debt_paid_off_by_a_return_keeps_no_dinars() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    s.buy("10", "400").await;
+    let first = s.sell_usd("4", "500").await;
+    let second = s
+        .save(
+            json!({"kind": "sale", "party_id": s.customer, "doc_unit": "USD",
+                     "rate": "1500", "owed_in_doc": true, "lines": [s.line("4", "500")]}),
+        )
+        .await;
+    s.must(
+        "sb_money.payment.save",
+        json!({"kind": "receipt", "party_id": s.customer, "account_id": s.till_usd,
+               "amount_minor": "2000", "rate": "1400", "invoice_id": first["id"],
+               "date": "2026-03-02"}),
+    )
+    .await;
+    s.save(
+        json!({"kind": "sale_return", "party_id": s.customer, "return_of": second["id"],
+               "lines": [{"item_id": s.items[0], "qty": "4"}]}),
+    )
+    .await;
+    assert_eq!(s.owes(&s.customer, s.books.usd).await, (0, 0));
+}
+
+#[tokio::test]
+async fn a_payment_voided_while_its_invoice_is_edited_stays_voided() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    s.buy("20", "100").await;
+    for _ in 0..4 {
+        let sold = s.sell("1", "1000").await;
+        let paid = s
+            .must(
+                "sb_money.payment.save",
+                json!({"kind": "receipt", "party_id": s.customer, "account_id": s.till,
+                       "amount_minor": "400", "invoice_id": sold["id"], "date": "2026-03-02"}),
+            )
+            .await;
+        let edit = json!({"kind": "sale", "party_id": s.customer, "replaces": sold["id"],
+                          "post": true, "date": "2026-03-01", "lines": [s.line("1", "900")]});
+        let (new, voided) = tokio::join!(
+            s.call("sb_trade.invoice.save", edit),
+            s.call(
+                "sb_money.payment.void",
+                json!({"id": paid["id"], "reason": "wrong", "date": "2026-03-02"})
+            )
+        );
+        let new = new.expect("edit");
+        voided.expect("void");
+        assert_eq!(s.get(&new["id"]).await["paid"]["minor"], "0");
+    }
+}
+
+#[tokio::test]
+async fn work_on_thousands_of_items_takes_one_hold_not_thousands() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    let ctx = s.h.ctx(&s.h.admin);
+    let many: Vec<Uuid> = (0..2000).map(|_| Uuid::now_v7()).collect();
+    let held: i64 = sotun_engine::unit(&ctx, async {
+        sarbast_stock::moves::lock(&ctx, &many).await?;
+        // what comes after, one row at a time, takes nothing more
+        sarbast_stock::moves::lock(&ctx, &[Uuid::now_v7()]).await?;
+        let pool = ctx.resource::<sqlx::PgPool>()?;
+        let mut tx = sotun_db::begin(&pool, &ctx.principal).await?;
+        let held = sqlx::query_scalar(
+            "select count(*) from pg_locks \
+             where locktype = 'advisory' and pid = pg_backend_pid()",
+        )
+        .fetch_one(tx.conn())
+        .await?;
+        tx.commit().await?;
+        Ok(held)
+    })
+    .await
+    .expect("unit");
+    assert_eq!(held, 1);
+}
+
 /// A tiny repeatable random source: the same seed plays the same shop day.
 struct Dice(u64);
 

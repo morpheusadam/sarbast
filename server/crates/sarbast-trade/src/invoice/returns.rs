@@ -18,6 +18,10 @@ use super::{
     returns_of,
 };
 
+fn seq_of(line: &Record) -> Option<i64> {
+    line.get("seq").and_then(Value::as_i64)
+}
+
 /// The invoice being returned, with what earlier returns took of it.
 pub(super) struct Origin {
     head: Record,
@@ -66,12 +70,20 @@ impl Origin {
         st::uuid_of(&self.head, "warehouse")
     }
 
-    /// The warehouse of the line that moved this item, when the line had one of its own.
-    pub(super) fn warehouse_of(&self, item: Option<Uuid>, words: &str) -> Option<Uuid> {
+    /// The warehouse of the line given back (the one named, else the first of the item), when
+    /// that line had one of its own.
+    pub(super) fn warehouse_of(
+        &self,
+        item: Option<Uuid>,
+        words: &str,
+        named: Option<i64>,
+    ) -> Option<Uuid> {
         let key = line_key(item, words);
-        self.lines
-            .iter()
-            .find(|l| key_of(l) == key)
+        let mut of_item = self.lines.iter().filter(|l| key_of(l) == key);
+        of_item
+            .clone()
+            .find(|l| seq_of(l) == named)
+            .or_else(|| of_item.next())
             .and_then(|l| st::uuid_of(l, "warehouse"))
     }
 
@@ -95,14 +107,23 @@ impl Origin {
             ));
             return Ok(None);
         }
-        // how much of each original line earlier returns took, in line order
-        let mut used = vec![Decimal::ZERO; self.lines.len()];
-        for r in &self.earlier {
-            self.allocate(&key_of(r), dec_of(r, "qty"), &mut used);
-        }
+        let mut used = self.used();
         let (mut doc_net, mut doc_discount, mut doc_tax) = (0, 0, 0);
-        for (l, typed) in lines.iter_mut().zip(raw) {
-            let chunks = self.allocate(&line_key(l.item, &l.name), l.qty, &mut used);
+        for (i, (l, typed)) in lines.iter_mut().zip(raw).enumerate() {
+            let chunks = self.allocate(&line_key(l.item, &l.name), l.qty, l.return_seq, &mut used);
+            // the line it came from is kept, so a later return knows what is left of which line
+            let from = match chunks[..] {
+                [(at, _, take)] if take == l.qty => seq_of(&self.lines[at]),
+                _ => None,
+            };
+            if l.return_seq.is_some() && l.return_seq != from {
+                errs.push(FieldError::new(
+                    format!("lines.{i}.qty"),
+                    "invoice.return.qty",
+                    "more than what is left to return of this line",
+                ));
+            }
+            l.return_seq = from;
             let Some((first, _, _)) = chunks.first().copied() else {
                 continue;
             };
@@ -178,17 +199,41 @@ impl Origin {
         }))
     }
 
-    /// Take `qty` of the item from the original lines, after what `used` says is gone:
-    /// `(line, from, how many)`.
+    /// How much of each original line earlier returns took. Those that name their line go first.
+    fn used(&self) -> Vec<Decimal> {
+        let mut used = vec![Decimal::ZERO; self.lines.len()];
+        let named = |r: &&Record| r.get("return_seq").and_then(Value::as_i64);
+        let first = self.earlier.iter().filter(|r| named(r).is_some());
+        for r in first.chain(self.earlier.iter().filter(|r| named(r).is_none())) {
+            self.allocate(&key_of(r), dec_of(r, "qty"), named(&r), &mut used);
+        }
+        used
+    }
+
+    /// What is left to return of each line, in line order.
+    pub(super) fn left(&self) -> Vec<Decimal> {
+        let used = self.used();
+        self.lines
+            .iter()
+            .zip(used)
+            .map(|(l, gone)| dec_of(l, "qty") - gone)
+            .collect()
+    }
+
+    /// Take `qty` of the item from the original lines, the `named` one first and then in line
+    /// order, after what `used` says is gone: `(line, from, how many)`.
     fn allocate(
         &self,
         key: &str,
         qty: Decimal,
+        named: Option<i64>,
         used: &mut [Decimal],
     ) -> Vec<(usize, Decimal, Decimal)> {
         let mut need = qty;
         let mut out = Vec::new();
-        for (i, l) in self.lines.iter().enumerate() {
+        let mut order: Vec<(usize, &Record)> = self.lines.iter().enumerate().collect();
+        order.sort_by_key(|(_, l)| named.is_none() || seq_of(l) != named);
+        for (i, l) in order {
             let take = need.min(dec_of(l, "qty") - used[i]);
             if take > Decimal::ZERO && key_of(l) == key {
                 out.push((i, used[i], take));

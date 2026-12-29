@@ -17,6 +17,7 @@ fields:
   doc_discount_minor: { type: decimal, scale: 0, min: 0, label: { en: Discount in the document currency } }
   doc_total_minor: { type: decimal, scale: 0, label: { en: Line total in the document currency } }
   photo: { type: file, label: { en: Photo, fa: عکس } }
+  return_seq: { type: int, min: 1, label: { en: Returned line, fa: ردیف مرجوعی } }
   seq: { type: int, required: true, min: 1, label: { en: Seq } } # ANCHOR
   item: { type: ref, to: stock.item, on_delete: restrict, index: true, label: { en: Item } } # ANCHOR
   description: { type: string, max: 300, label: { en: Description } } # ANCHOR

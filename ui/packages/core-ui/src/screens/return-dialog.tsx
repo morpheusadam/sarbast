@@ -35,16 +35,12 @@ export function ReturnDialog({
   const toast = useToast();
   const errorText = useErrorText();
   const save = useCoreMutation("core.invoice.save");
-  // what is left per item is shared out over its lines, in order
-  const [rows] = useState(() => {
-    const left = new Map((invoice.returnable ?? []).map((r) => [r.item_id, Number(r.qty)]));
-    return invoice.lines.flatMap((line) => {
-      const max = Math.min(Number(line.qty), left.get(line.item_id) ?? 0);
-      if (max <= 0) return [];
-      left.set(line.item_id, (left.get(line.item_id) ?? 0) - max);
-      return [{ line, max: String(Number(max.toFixed(6))) }];
-    });
-  });
+  const [rows] = useState(() =>
+    invoice.lines.flatMap((line) => {
+      const max = line.returnable_qty ?? "0";
+      return Number(max) > 0 ? [{ line, max }] : [];
+    }),
+  );
   const [qty, setQty] = useState(() => rows.map((r) => r.max));
   const clean = qty.map((q) => latin(q).trim() || "0");
   const bad = clean.map((q, n) => !/^\d+(\.\d+)?$/.test(q) || decCmp(q, rows[n]?.max ?? "0") > 0);
@@ -70,6 +66,7 @@ export function ReturnDialog({
           return [
             {
               item_id: line.item_id,
+              return_seq: line.seq,
               ...(line.item_id ? {} : { description: line.description ?? line.item_name }),
               qty: decStr(q),
             },

@@ -157,6 +157,8 @@ pub(crate) struct Line {
     pack: Option<Pack>,
     /// The same line in the document currency, when the invoice is owed in it.
     doc: Option<DocLine>,
+    /// On a line of a return: the `seq` of the invoice line it gives back.
+    return_seq: Option<i64>,
 }
 
 struct Pack {
@@ -237,7 +239,7 @@ impl DocCur {
 /// Hold the invoice until the unit ends: an edit, a void, a conversion and a receipt of one
 /// invoice take turns. Read it only after this.
 pub(crate) async fn hold(ctx: &Ctx, id: Uuid) -> Result<()> {
-    sarbast_posting::sql::hold(ctx, &format!("invoice:{id}"), true).await
+    sarbast_posting::sql::hold_rows(ctx, &[format!("invoice:{id}")]).await
 }
 
 impl Draft {
@@ -702,7 +704,11 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
     let replaces = in_uuid(input, "replaces");
     // what a return brings back is priced, and put where, as the invoice it takes back told
     let origin = match in_uuid(input, "return_of").filter(|_| is_return(&kind)) {
-        Some(id) => returns::Origin::load(ctx, id, replaces).await?,
+        Some(id) => {
+            // two returns, or a return and a void, of one invoice take turns
+            hold(ctx, id).await?;
+            returns::Origin::load(ctx, id, replaces).await?
+        }
         None => None,
     };
     let warehouse = warehouse.or_else(|| origin.as_ref().and_then(|o| o.warehouse()));
@@ -945,10 +951,13 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
             .unwrap_or(0);
         }
         let item = item.map(|(id, _)| id);
+        let return_seq = origin
+            .as_ref()
+            .and_then(|_| l.get("return_seq").and_then(Value::as_i64));
         if place.is_none() && in_str(input, "warehouse_id").is_none() {
             place = origin
                 .as_ref()
-                .and_then(|o| o.warehouse_of(item, words.as_deref().unwrap_or("")));
+                .and_then(|o| o.warehouse_of(item, words.as_deref().unwrap_or(""), return_seq));
         }
         let name = rec
             .and_then(|r| st::str_of(r, "name"))
@@ -978,6 +987,7 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
             spread: 0,
             pack,
             doc: None,
+            return_seq,
         });
     }
     // a discount on the whole invoice is cut over the lines, so tax and returns stay exact
@@ -1452,6 +1462,7 @@ async fn save_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
         if let Some(e) = &edit {
             e.clear_residue(ctx, id, &d).await?;
         }
+        clear_return_residue(ctx, id, &d).await?;
         if d.kind == "sale"
             && !over_ok
             && settled_later
@@ -1570,6 +1581,9 @@ async fn store(ctx: &Ctx, d: &Draft, number: &str, replaces: Option<(Uuid, i64)>
         if let Some(s) = l.seller {
             line["seller"] = json!(s.to_string());
         }
+        if let Some(n) = l.return_seq {
+            line["return_seq"] = json!(n);
+        }
         if let Err(e) = records::create(ctx, &INVOICE_LINE, st::rec(line)).await {
             discard(ctx, id).await;
             return Err(e);
@@ -1655,6 +1669,18 @@ fn sold_cost(sold: &[Record], item: Uuid) -> Option<i128> {
         value = value.checked_add(q.checked_mul(cost)?)?;
     }
     sarbast_posting::num::div_round_decimal(value, qty, 0, Mode::HalfUp)?.to_i128()
+}
+
+/// A return comes off a foreign debt at its invoice's rate, not at the debt's average: when that
+/// pays the debt off, no base value stays behind.
+async fn clear_return_residue(ctx: &Ctx, id: Uuid, d: &Draft) -> Result<()> {
+    if d.return_of.is_some()
+        && let Some(c) = d.doc.as_ref().filter(|c| c.owed.is_some())
+    {
+        let source = format!("return:{id}");
+        sarbast_money::exchange::clear_residue(ctx, d.party, c.unit, &d.date, &source).await?;
+    }
+    Ok(())
 }
 
 /// Move the stock, post the journal entry and mark the invoice posted.
@@ -2195,6 +2221,7 @@ async fn convert_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
         ));
     }
     if let Some(original) = d.return_of {
+        hold(ctx, original).await?;
         let asked: Vec<(usize, String, Decimal)> = d
             .lines
             .iter()
@@ -2226,6 +2253,7 @@ async fn convert_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
     post_invoice(ctx, id, &number, &d).await?;
     club_after_post(ctx, id, &d).await;
     crate::invoice_edit::settle(ctx, id, &d, &payments).await?;
+    clear_return_residue(ctx, id, &d).await?;
     if d.kind == "sale"
         && !payments.is_empty()
         && input.get("over_limit_ok").and_then(Value::as_bool) != Some(true)
@@ -2261,6 +2289,7 @@ fn line_input(l: &Record, back: i128) -> Value {
         "settle_date": st::str_of(l, "settle_date"),
         "seller_id": st::uuid_of(l, "seller").map(|i| i.to_string()),
         "warehouse_id": st::uuid_of(l, "warehouse").map(|i| i.to_string()),
+        "return_seq": l.get("return_seq"),
     });
     if has_rate(l) {
         out["tax_rate"] = json!(dec_str(dec_of(l, "tax_rate")));
@@ -2311,6 +2340,7 @@ async fn stored_draft(ctx: &Ctx, inv: &Record, rows: &[Record]) -> Result<Draft>
             spread: st::minor_of(l, "spread_minor"),
             pack: None,
             doc: None,
+            return_seq: l.get("return_seq").and_then(Value::as_i64),
         });
     }
     let doc = match (st::uuid_of(inv, "doc_unit"), st::str_of(inv, "rate")) {
@@ -2498,6 +2528,7 @@ pub async fn get(ctx: &Ctx, input: Value) -> Result<Value> {
             let seller = st::uuid_of(l, "seller");
             json!({
                 "seq": l.get("seq").cloned().unwrap_or(Value::Null),
+                "return_seq": l.get("return_seq"),
                 "seller_id": seller.map(|i| i.to_string()),
                 "seller_name": seller
                     .and_then(|i| sellers.get(&i))
@@ -2699,6 +2730,14 @@ pub async fn get(ctx: &Ctx, input: Value) -> Result<Value> {
             })
             .collect();
     }
+    if !left.is_empty()
+        && let Some(origin) = returns::Origin::load(ctx, id, None).await?
+        && let Some(lines) = out["lines"].as_array_mut()
+    {
+        for (line, qty) in lines.iter_mut().zip(origin.left()) {
+            line["returnable_qty"] = json!(dec_str(qty));
+        }
+    }
     out["returns"] = Value::Array(returns);
     out["returnable"] = Value::Array(left);
     Ok(out)
@@ -2801,6 +2840,7 @@ pub async fn take_over(ctx: &Ctx, r: Ready) -> Result<Uuid> {
         tax_rate: l.tax_rate,
         spread: 0,
         pack: None,
+        return_seq: None,
         doc: l.doc.map(|(price, discount, total)| DocLine {
             price,
             discount,

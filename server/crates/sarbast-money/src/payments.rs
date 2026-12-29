@@ -251,7 +251,7 @@ async fn check_invoice(
     amount: i128,
 ) -> Result<Record> {
     // two receipts, or a receipt and an edit, of one invoice take turns
-    sarbast_posting::sql::hold(ctx, &format!("invoice:{id}"), true).await?;
+    sarbast_posting::sql::hold_rows(ctx, &[format!("invoice:{id}")]).await?;
     let inv = match records::get(ctx, &INVOICE, id).await {
         Ok(r) => r,
         Err(e) if is_code(&e, Code::NotFound) => {
@@ -831,7 +831,17 @@ fn boxed_void<'a>(
 }
 
 async fn void_payment_in_unit(ctx: &Ctx, id: Uuid, date: &str, reason: Option<&str>) -> Result<()> {
-    let r = records::get(ctx, &PAYMENT, id).await?;
+    let mut r = records::get(ctx, &PAYMENT, id).await?;
+    // a void and an edit of the invoice take turns; an edit that went first has moved the
+    // payment to the new version, which is then the one to hold
+    let mut held = None;
+    while let Some(inv) = st::uuid_of(&r, "invoice")
+        && held != Some(inv)
+    {
+        sarbast_posting::sql::hold_rows(ctx, &[format!("invoice:{inv}")]).await?;
+        held = Some(inv);
+        r = records::get(ctx, &PAYMENT, id).await?;
+    }
     let state = st::str_of(&r, "state").unwrap_or("");
     if !matches!(state, "posted" | "pending") {
         return Err(Code::BadTransition.with(

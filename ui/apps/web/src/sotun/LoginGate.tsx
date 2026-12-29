@@ -7,7 +7,7 @@ import { isLocked, setLocked } from "@sarbast/client-core";
 import { SotunTransport, type WorkspaceEntry } from "@sarbast/client-sotun";
 import { dirOf, isMessageKey, type Locale, locales, setAppLocale, useLocale, useT } from "@sarbast/i18n";
 import type { Transport } from "@sarbast/sdk";
-import { BrandMark, EyeIcon, EyeOffIcon, MoonIcon, SunIcon, usePrefs } from "@sarbast/shell";
+import { BrandGlyph, EyeIcon, EyeOffIcon, MoonIcon, SunIcon, usePrefs } from "@sarbast/shell";
 import { Button, FormField, Input, NativeSelect } from "@sarbast/ui-kit";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 
@@ -181,7 +181,7 @@ function Frame({ title, subtitle, children }: { title: string; subtitle?: string
     <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-muted/40 p-4 text-foreground">
       <div className="flex w-full max-w-sm flex-col gap-5 rounded-2xl border bg-card p-6 text-card-foreground shadow-sm md:p-8">
         <div className="flex flex-col items-center gap-2 text-center">
-          <BrandMark className="size-12" />
+          <BrandGlyph className="size-12" />
           <h1 className="text-h3 font-bold">{title}</h1>
           {subtitle ? <p className="text-small text-muted-foreground">{subtitle}</p> : null}
         </div>

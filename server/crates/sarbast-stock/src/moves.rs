@@ -157,10 +157,8 @@ pub async fn lock(ctx: &Ctx, items: &[Uuid]) -> Result<()> {
     let mut ids = items.to_vec();
     ids.sort_unstable();
     ids.dedup();
-    for id in ids {
-        sarbast_posting::sql::hold(ctx, &format!("item:{id}"), true).await?;
-    }
-    Ok(())
+    let rows: Vec<String> = ids.iter().map(|id| format!("item:{id}")).collect();
+    sarbast_posting::sql::hold_rows(ctx, &rows).await
 }
 
 fn whole(v: i128) -> Decimal {

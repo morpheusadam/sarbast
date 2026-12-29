@@ -20,6 +20,11 @@ export function BrandMark({ className }: { className?: string }) {
       />
     );
   }
+  return <BrandGlyph className={className} />;
+}
+
+/** The mark alone: for the screens before sign-in, where there is no server to ask for a logo. */
+export function BrandGlyph({ className }: { className?: string }) {
   return (
     <span
       aria-hidden

@@ -389,6 +389,8 @@ async fn book(
     b: &Booking<'_>,
     diffs: Vec<(Uuid, Decimal, i128)>,
 ) -> Result<Option<Uuid>> {
+    // all the items at once and in id order, before the entry of the count holds anything
+    crate::moves::lock(ctx, &diffs.iter().map(|d| d.0).collect::<Vec<_>>()).await?;
     // the journal first: a closed period stops the count before any stock moves
     check_open(ctx, b.date).await?;
     let net: i128 = diffs

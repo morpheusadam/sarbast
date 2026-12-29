@@ -829,6 +829,10 @@ export interface InvoiceLine {
   settle_date?: IsoDate | null;
   /** Position of the stored line, from 1. */
   seq?: number;
+  /** On a line of a return: the `seq` of the invoice line it gives back. */
+  return_seq?: number | null;
+  /** On a line of a posted invoice that can be returned: what returns have not taken of it. */
+  returnable_qty?: DecStr;
   seller_id?: string | null;
   seller_name?: string | null;
   has_photo?: boolean;
@@ -963,6 +967,8 @@ export interface Invoice extends InvoiceSummary {
 }
 
 export interface InvoiceDraftLine {
+  /** On a line of a return: the `seq` of the invoice line it gives back; else in item order. */
+  return_seq?: number;
   /** Empty when the line is only words (`description`). */
   item_id: string;
   description?: string;
