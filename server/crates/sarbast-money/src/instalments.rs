@@ -301,6 +301,9 @@ pub async fn pay(ctx: &Ctx, input: &Value) -> Result<Value> {
         (None, None) => computed,
         (f, d) => f.unwrap_or(0).max(0) - d.unwrap_or(0).max(0),
     };
+    if extra != computed && sarbast_posting::shop_roles::restricted(ctx) {
+        return Err(Code::Forbidden.with("your role cannot change the late fee or bonus", &[]));
+    }
     let charge = interest + extra;
     let total = principal + charge;
     if total <= 0 {

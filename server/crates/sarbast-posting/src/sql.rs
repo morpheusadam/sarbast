@@ -87,8 +87,8 @@ pub async fn hold(ctx: &Ctx, what: &str, alone: bool) -> Result<()> {
 }
 
 /// Every record of a model in the order of the column `by` (then id), for the lists that hand a
-/// whole master table to the screen. Paging the store by `by` walks the index from its start again
-/// for every page; paging by id is a plain range scan, and the order comes from one query.
+/// whole master table to the screen. The store's paging walks the index from its start again for
+/// every page, so the ids come in order from one query and the records are fetched by id.
 pub async fn all_in_order(
     ctx: &Ctx,
     app: &str,
@@ -96,7 +96,6 @@ pub async fn all_in_order(
     filter: Option<serde_json::Value>,
     by: &'static str,
 ) -> Result<Vec<sotun_store::Record>> {
-    let rows = crate::st::list_all(ctx, app, model, filter, &["id"]).await?;
     let t = table(ctx, app, model)?;
     let mut tx = read_tx(ctx).await?;
     let order: Vec<uuid::Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
@@ -105,14 +104,18 @@ pub async fn all_in_order(
     .fetch_all(tx.conn())
     .await?;
     tx.commit().await?;
-    let place: std::collections::HashMap<uuid::Uuid, usize> = order.into_iter().zip(0..).collect();
-    let mut rows = rows;
-    rows.sort_by_cached_key(|r| {
-        crate::st::id_of(r)
-            .ok()
-            .and_then(|id| place.get(&id).copied())
-    });
-    Ok(rows)
+    let mut out = Vec::with_capacity(order.len());
+    for chunk in order.chunks(sotun_store::MAX_LIMIT as usize) {
+        let mut f = filter.clone().unwrap_or_else(|| serde_json::json!({}));
+        f["id"] = serde_json::json!({ "in": chunk });
+        let found = crate::st::list(ctx, app, model, Some(f), &[], sotun_store::MAX_LIMIT).await?;
+        let mut found: std::collections::HashMap<uuid::Uuid, sotun_store::Record> = found
+            .into_iter()
+            .filter_map(|r| Some((crate::st::id_of(&r).ok()?, r)))
+            .collect();
+        out.extend(chunk.iter().filter_map(|id| found.remove(id)));
+    }
+    Ok(out)
 }
 
 /// The code the next record gets: `prefix` and one more than the highest number used with it, at

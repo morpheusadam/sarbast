@@ -220,6 +220,7 @@ fn call_ui(r: &Record) -> Value {
 /// `sb_party.party.calls` `{id}`: the contact log of one party, newest first.
 pub async fn calls(ctx: &Ctx, input: Value) -> Result<Value> {
     let party = id_input(&input, "id")?;
+    crate::party::customers_only(ctx, party).await?;
     let filter = json!({ "party": { "eq": party.to_string() } });
     let rows = st::list_all(
         ctx,
@@ -235,6 +236,7 @@ pub async fn calls(ctx: &Ctx, input: Value) -> Result<Value> {
 /// `sb_party.party.add_call` `{id, date?, request, result?, promised_on?}`.
 pub async fn add_call(ctx: &Ctx, input: Value) -> Result<Value> {
     let party = id_input(&input, "id")?;
+    crate::party::customers_only(ctx, party).await?;
     let request = text(&input, "request")
         .ok_or_else(|| field_err("request", "validation", "write what was asked"))?;
     let result = text(&input, "result");

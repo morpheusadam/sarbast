@@ -72,6 +72,10 @@ impl Extra {
             ),
             None => None,
         };
+        if account.is_some() {
+            // the cost leaves a cash box or bank: the same right as paying from the money screen
+            sarbast_posting::shop_roles::require_money(ctx, "sb_money.payment.save").await?;
+        }
         let ledger = match account {
             Some(a) => Some(ledger_of(ctx, a).await?),
             None => None,

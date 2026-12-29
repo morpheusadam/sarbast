@@ -1,5 +1,5 @@
 import { type MessageKey, setAppLocale, useLocale, useT } from "@sarbast/i18n";
-import { capQuery, useCoreClient } from "@sarbast/client-core";
+import { capQuery, staffReach, useCoreClient } from "@sarbast/client-core";
 import { type IconComponent, useModules } from "@sarbast/sdk";
 import {
   cn,
@@ -30,6 +30,7 @@ import { type ComponentType, type KeyboardEvent, useId, useMemo, useState } from
 import { activeMenu, menuLeaves } from "./nav";
 import { SHORTCUTS, useOverlay } from "./overlays";
 import { usePrefs } from "./prefs";
+import { useStaffRoles } from "./staff";
 
 interface PaletteEntry {
   id: string;
@@ -147,9 +148,12 @@ export function CommandPalette() {
   // searches: the whole catalogue and every contact are too much to fetch for a few rows.
   const client = useCoreClient();
   const searching = open && needle.length > 0;
+  // a storekeeper has no contacts, and neither job reads the list of every paper
+  const roles = useStaffRoles((s) => s.roles);
+  const reach = staffReach(roles);
   const parties = useQuery({
     ...capQuery(client, "core.party.search", { q: needle, limit: 20 }),
-    enabled: searching,
+    enabled: searching && (!reach || reach.paths.has("/contacts")),
     placeholderData: keepPreviousData,
   });
   const stock = useQuery({
@@ -158,15 +162,16 @@ export function CommandPalette() {
       page_size: 20,
       visibility: "all",
       sort: byCode ? "code" : "name",
+      rows_only: true,
     }),
     enabled: searching,
     placeholderData: keepPreviousData,
   });
   // TP-166: documents are found by number or party name; an exact number also asks the server (old documents).
-  const docs = useQuery({ ...capQuery(client, "core.document.list", {}), enabled: open && q.length > 0 });
+  const docs = useQuery({ ...capQuery(client, "core.document.list", {}), enabled: !reach && open && q.length > 0 });
   const docByNo = useQuery({
     ...capQuery(client, "core.document.list", { number: q }),
-    enabled: open && q.length > 1 && !q.startsWith("#"),
+    enabled: !reach && open && q.length > 1 && !q.startsWith("#"),
   });
   const found = useMemo<PaletteEntry[]>(() => {
     if (!needle) return [];

@@ -91,19 +91,14 @@ pub(crate) fn kind_sql(input: &Value) -> Result<String> {
 pub async fn ensure_norms(ctx: &Ctx) -> Result<()> {
     let t = sql::table(ctx, "party", "party")?;
     let mut tx = sql::read_tx(ctx).await?;
-    let missing: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "select count(*) from {t} where name_norm is null and archived_at is null"
+    let missing: Vec<Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "select id from {t} where name_norm is null and archived_at is null"
     )))
-    .fetch_one(tx.conn())
+    .fetch_all(tx.conn())
     .await?;
     tx.commit().await?;
-    if missing == 0 {
-        return Ok(());
-    }
-    for r in st::list_all(ctx, "party", "party", None, &["code"]).await? {
-        if r.get("name_norm").is_some_and(|v| !v.is_null()) {
-            continue;
-        }
+    for id in missing {
+        let r = st::get(ctx, "party", "party", id).await?;
         let s = |k: &str| st::str_of(&r, k).unwrap_or("").to_string();
         let (name, phones) = (
             s("name"),
@@ -274,7 +269,7 @@ async fn balances_of(ctx: &Ctx, ids: &[Uuid]) -> Result<std::collections::HashMa
 }
 
 /// A restricted shop role does not deal with suppliers: their names and balances are purchases.
-fn shown(ctx: &Ctx) -> Option<String> {
+pub(crate) fn shown(ctx: &Ctx) -> Option<String> {
     sarbast_posting::shop_roles::restricted(ctx).then(|| "p.kind <> 'supplier'".to_string())
 }
 

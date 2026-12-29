@@ -5,6 +5,7 @@ test("a new account goes straight to the setup, locks with its password and sign
   browser,
   baseURL,
 }) => {
+  test.setTimeout(180_000);
   const password = "first-run-pass-for-e2e-1";
   // same stored language as the other specs, without their session
   const ctx = await browser.newContext({ storageState: STORAGE_STATE, baseURL });
@@ -43,6 +44,8 @@ test("a new account goes straight to the setup, locks with its password and sign
 });
 
 test("a key is made, shown once and revoked", async ({ browser, baseURL }) => {
+  // several full page loads, which the dev server serves module by module
+  test.setTimeout(180_000);
   const page = await (await browser.newContext({ storageState: STORAGE_STATE, baseURL })).newPage();
   await page.goto("/settings/account");
   const panel = page.getByTestId("api-keys");

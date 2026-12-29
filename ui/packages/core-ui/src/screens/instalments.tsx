@@ -12,6 +12,7 @@ import { CreditCard, Plus } from "lucide-react";
 import { useState } from "react";
 import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
 import { useShop } from "../shop";
+import { useSeesCost } from "./staff";
 import { FormDialog, Panel, Screen, SelectField, TextField, toMinor } from "../ui";
 import { CreditPayDialog } from "./credit-pay";
 import { InstalmentTermDialog } from "./instalment-print";
@@ -235,6 +236,8 @@ function PayDialog({ plan, line, onClose }: { plan: InstalmentPlan; line: Instal
   const asOf = useCoreQuery("core.instalment.list", { date: isoDate(date || todayIso()) });
   const save = useCoreMutation("core.instalment.pay");
   const errors = useFieldErrors(save.error);
+  // a seller takes what is due; changing the late fee or giving a discount is the owner's
+  const mayAdjust = useSeesCost();
   const [account, setAccount] = useState("");
   const [fee, setFee] = useState("");
   const [discount, setDiscount] = useState("");
@@ -314,7 +317,7 @@ function PayDialog({ plan, line, onClose }: { plan: InstalmentPlan; line: Instal
         error={errors.amount_minor}
         testId="instalment-partial"
       />
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2" hidden={!mayAdjust}>
         <TextField
           label={t("core.instalment.fee")}
           value={fee}
@@ -482,6 +485,8 @@ export function InstalmentsScreen() {
   const [paying, setPaying] = useState<{ plan: InstalmentPlan; line: InstalmentLine } | null>(null);
   const [cancelling, setCancelling] = useState<InstalmentPlan | null>(null);
   const [termPlan, setTermPlan] = useState<InstalmentPlan | null>(null);
+  // reminders, the credit service and cancelling a plan are the owner's
+  const full = useSeesCost();
   const plans = list.data ?? [];
   const planned = new Set(plans.filter((p) => p.status === "active").map((p) => p.invoice_id));
 
@@ -491,10 +496,12 @@ export function InstalmentsScreen() {
       description={t("core.instalment.description")}
       actions={
         <>
-          <Button variant="outline" onClick={() => setCreditPay(true)} data-testid="credit-pay-open">
-            <CreditCard aria-hidden className="size-3.5" />
-            {t("gold.ppeople.credit.open")}
-          </Button>
+          {full ? (
+            <Button variant="outline" onClick={() => setCreditPay(true)} data-testid="credit-pay-open">
+              <CreditCard aria-hidden className="size-3.5" />
+              {t("gold.ppeople.credit.open")}
+            </Button>
+          ) : null}
           <Button onClick={() => setCreating(true)} data-testid="instalment-add">
             <Plus aria-hidden />
             {t("core.instalment.new")}
@@ -502,7 +509,7 @@ export function InstalmentsScreen() {
         </>
       }
     >
-      <ReminderPanel />
+      {full ? <ReminderPanel /> : null}
       <QueryState
         pending={list.isPending}
         error={list.error ? errorText(list.error) : null}
@@ -532,7 +539,7 @@ export function InstalmentsScreen() {
                     >
                       {t("core.instalment.term_doc")}
                     </Button>
-                    {plan.status === "active" && plan.lines.every((l) => l.status === "open") ? (
+                    {full && plan.status === "active" && plan.lines.every((l) => l.status === "open") ? (
                       <Button variant="ghost" size="sm" className="ms-auto" onClick={() => setCancelling(plan)}>
                         {t("core.instalment.cancel_plan")}
                       </Button>

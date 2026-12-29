@@ -111,7 +111,7 @@ function Card({ item }: { item: ItemCard }) {
                 </bdi>
               </Big>
             ) : null}
-            <Big label={t("core.item.last_buy")}>{day(item.last_buy)}</Big>
+            {reach ? null : <Big label={t("core.item.last_buy")}>{day(item.last_buy)}</Big>}
             <Big label={t("core.item.last_sale")}>{day(item.last_sale)}</Big>
           </div>
         </div>

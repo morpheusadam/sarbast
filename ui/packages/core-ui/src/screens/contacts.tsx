@@ -157,6 +157,8 @@ function ContactForm({ party, onClose }: { party?: Party; onClose: () => void })
   const errorText = useErrorText();
   const create = useCoreMutation("core.party.create");
   const shop = useShop();
+  // a seller adds customers only: no kind, credit limit, category or opening balance to choose
+  const full = useSeesCost();
   const update = useCoreMutation("core.party.update");
   const fxCurrencies = (useCoreQuery("core.currency.list", {}).data ?? []).filter((c) => c.active && !c.base);
   const currencyOptions = [{ value: "", label: "—" }, ...fxCurrencies.map((c) => ({ value: c.code, label: c.code }))];
@@ -184,7 +186,7 @@ function ContactForm({ party, onClose }: { party?: Party; onClose: () => void })
   const knownGroups = [...new Set((knownParties.data ?? []).map((p) => p.group).filter(Boolean))].sort();
   const [form, setForm] = useState({
     name: party?.name ?? "",
-    kind: party?.kind ?? (lastOr("contacts.kind", KINDS, "customer") as PartyKind),
+    kind: party?.kind ?? (full ? (lastOr("contacts.kind", KINDS, "customer") as PartyKind) : "customer"),
     phone: party?.phone ?? "",
     phone2: party?.phone2 ?? "",
     phone3: party?.phone3 ?? "",
@@ -406,16 +408,18 @@ function ContactForm({ party, onClose }: { party?: Party; onClose: () => void })
           suggestions={knownGroups}
           example={t("core.cua.ex.group")}
         />
-        <SelectField
-          label={t("core.profile.category")}
-          value={profile.category}
-          onChange={(v) => setProfileKey("category", v)}
-          options={[
-            { value: "", label: t("core.common.none") },
-            { value: "cash_buyer", label: t("core.profile.cash_buyer") },
-            ...(shop ? [] : [{ value: "stone_dealer", label: t("core.profile.stone_dealer") }]),
-          ]}
-        />
+        {full ? (
+          <SelectField
+            label={t("core.profile.category")}
+            value={profile.category}
+            onChange={(v) => setProfileKey("category", v)}
+            options={[
+              { value: "", label: t("core.common.none") },
+              { value: "cash_buyer", label: t("core.profile.cash_buyer") },
+              ...(shop ? [] : [{ value: "stone_dealer", label: t("core.profile.stone_dealer") }]),
+            ]}
+          />
+        ) : null}
         <div className="flex flex-col items-start gap-1">
           <TextField
             label={t("core.contact.city")}
@@ -425,24 +429,28 @@ function ContactForm({ party, onClose }: { party?: Party; onClose: () => void })
             example={t("core.example.city")}
             className="w-full"
           />
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => setCitiesOpen(true)}
-            data-testid="contact-cities"
-          >
-            <MapPin aria-hidden className="size-3.5" />
-            {t("gold.ppeople.city.manage")}
-          </Button>
+          {full ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setCitiesOpen(true)}
+              data-testid="contact-cities"
+            >
+              <MapPin aria-hidden className="size-3.5" />
+              {t("gold.ppeople.city.manage")}
+            </Button>
+          ) : null}
           {citiesOpen ? <CitiesDialog onClose={() => setCitiesOpen(false)} /> : null}
         </div>
-        <SelectField
-          label={t("core.contact.kind")}
-          value={form.kind}
-          onChange={(v) => set({ kind: v as PartyKind })}
-          options={KINDS.map((k) => ({ value: k, label: t(`core.party_kind.${k}`) }))}
-        />
+        {full ? (
+          <SelectField
+            label={t("core.contact.kind")}
+            value={form.kind}
+            onChange={(v) => set({ kind: v as PartyKind })}
+            options={KINDS.map((k) => ({ value: k, label: t(`core.party_kind.${k}`) }))}
+          />
+        ) : null}
         <TextField
           label={t("core.contact.phone")}
           type="tel"
@@ -490,7 +498,7 @@ function ContactForm({ party, onClose }: { party?: Party; onClose: () => void })
         {partyFields ? (
           <partyFields.Main profile={profile} onChange={(p) => setProfile((pr) => ({ ...pr, ...p }))} />
         ) : null}
-        {party ? null : (
+        {party || !full ? null : (
           <fieldset className="grid gap-3 md:col-span-2 md:grid-cols-2" data-testid="contact-opening">
             <legend className="text-small font-medium">{t("core.contact.opening")}</legend>
             <SelectField
@@ -603,17 +611,19 @@ function ContactForm({ party, onClose }: { party?: Party; onClose: () => void })
               onChange={(v) => set({ phone4: v })}
               example={t("core.example.phone")}
             />
-            <TextField
-              label={t("core.contact.credit_limit")}
-              value={form.credit}
-              onChange={(v) => set({ credit: v })}
-              inputMode="decimal"
-              entry="money"
-              dir="ltr"
-              example={t("core.cua.ex.amount")}
-              hint={t("core.contact.credit_limit_hint")}
-              error={errors.credit}
-            />
+            {full ? (
+              <TextField
+                label={t("core.contact.credit_limit")}
+                value={form.credit}
+                onChange={(v) => set({ credit: v })}
+                inputMode="decimal"
+                entry="money"
+                dir="ltr"
+                example={t("core.cua.ex.amount")}
+                hint={t("core.contact.credit_limit_hint")}
+                error={errors.credit}
+              />
+            ) : null}
             <TextField
               label={t("core.contact.tax_id")}
               value={form.tax_id}
@@ -803,7 +813,7 @@ function PartyList({ activeId }: { activeId?: string }) {
         >
           {t(showHidden ? "core.contact.hide_hidden" : "core.contact.show_hidden")}
         </Button>
-        {groups.length > 0 ? (
+        {full && groups.length > 0 ? (
           <Button
             variant="ghost"
             size="sm"
@@ -1097,16 +1107,22 @@ export function ContactsScreen() {
         <>
           {shop ? (
             <>
-              <Button variant="outline" render={<Link to="/contacts/debts" />}>
-                {t("core.people.debts.title")}
-              </Button>
-              <Button variant="outline" render={<Link to="/contacts/follow-ups" />} data-testid="follow-open">
-                {t("core.people.follow.title")}
-              </Button>
+              {full ? (
+                <>
+                  <Button variant="outline" render={<Link to="/contacts/debts" />}>
+                    {t("core.people.debts.title")}
+                  </Button>
+                  <Button variant="outline" render={<Link to="/contacts/follow-ups" />} data-testid="follow-open">
+                    {t("core.people.follow.title")}
+                  </Button>
+                </>
+              ) : null}
             </>
           ) : null}
           <ExportContactsButton />
-          <Button variant="outline" onClick={() => setPhonebook(true)} data-testid="phonebook-open">
+          {full ? (
+            <>
+              <Button variant="outline" onClick={() => setPhonebook(true)} data-testid="phonebook-open">
             <Phone aria-hidden className="size-3.5" />
             {t("gold.ppeople.phonebook.open")}
           </Button>
@@ -1118,10 +1134,10 @@ export function ContactsScreen() {
             <Layers aria-hidden className="size-3.5" />
             {t(shop ? "core.people.sections" : "gold.ppeople.section.open")}
           </Button>
-          {full ? (
-            <Button variant="outline" onClick={() => setTransferring(true)} data-testid="party-transfer-open">
-              {t("core.party.transfer")}
-            </Button>
+              <Button variant="outline" onClick={() => setTransferring(true)} data-testid="party-transfer-open">
+                {t("core.party.transfer")}
+              </Button>
+            </>
           ) : null}
           <NewContactButton onClick={() => setCreating(true)} />
         </>
@@ -1190,7 +1206,8 @@ function AccountStatus({ party }: { party: Party }) {
   const { rows } = usePartyDocuments(party.id, !shop);
   const newest = useCoreQuery("core.party.documents", { id: party.id, limit: 1 }, shop).data;
   const waiting = useCoreQuery("core.party.documents", { id: party.id, status: "draft", limit: 1 }, shop).data;
-  const cheques = useCoreQuery("core.cheque.list", {}).data ?? [];
+  const full = useSeesCost();
+  const cheques = useCoreQuery("core.cheque.list", {}, full).data ?? [];
   const plans = useCoreQuery("core.instalment.list", {}).data ?? [];
   const dueAll = useCoreQuery("core.instalment.due", {
     party_id: party.id,
@@ -1237,7 +1254,7 @@ function AccountStatus({ party }: { party: Party }) {
             ),
           },
           { label: t("core.contact.draft_documents"), value: fmt.number(drafts) },
-          { label: t("core.contact.open_cheques"), value: counted(pending.map((c) => c.amount)) },
+          ...(full ? [{ label: t("core.contact.open_cheques"), value: counted(pending.map((c) => c.amount)) }] : []),
           { label: t("core.contact.open_instalments"), value: counted(owed.map((l) => l.amount)) },
           ...(nextDue
             ? [
@@ -1450,7 +1467,7 @@ export function ContactScreen() {
               {t(p.kind === "supplier" ? "core.action.pay" : "core.action.receive")}
             </Button>
           ) : null}
-          {p && (p.kind === "customer" || p.kind === "both") ? <PortalLinkButton partyId={p.id} /> : null}
+          {full && p && (p.kind === "customer" || p.kind === "both") ? <PortalLinkButton partyId={p.id} /> : null}
           <NewContactButton onClick={() => setCreating(true)} />
         </>
       }
@@ -1549,8 +1566,12 @@ export function ContactScreen() {
                 <TabsContent value="info">
                   <Panel>
                     <PartyPhoto key={p.id} party={p} />
-                    <PartyCard key={`card-${p.id}`} party={p} />
-                    <SmsOptOut key={`sms-${p.id}`} partyId={p.id} />
+                    {full ? (
+                      <>
+                        <PartyCard key={`card-${p.id}`} party={p} />
+                        <SmsOptOut key={`sms-${p.id}`} partyId={p.id} />
+                      </>
+                    ) : null}
                     <Facts
                       items={[
                         { label: t("core.contact.code"), value: <bdi dir="ltr">{p.code}</bdi> },

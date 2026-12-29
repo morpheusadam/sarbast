@@ -171,6 +171,7 @@ async fn part(ctx: &Ctx, i: usize, input: &Value) -> Result<Value> {
 
 /// `sb_money.payment.record {...payment.save, invoice_ids?, replaces?}` -> `{id, number, ids}`.
 pub async fn record(ctx: &Ctx, input: &Value) -> Result<Value> {
+    payments::customer_money_only(ctx, input).await?;
     if let Some(key) = ctx.idempotency_key.as_deref()
         && let Some(r) = st::find_one(
             ctx,

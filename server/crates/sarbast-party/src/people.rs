@@ -55,8 +55,9 @@ fn party_lines(ctx: &Ctx, join: &str) -> Result<String> {
         "from {jl} l join {je} e on e.id = l.entry join {acc} a on a.id = l.account \
          join {un} u on u.id = l.unit {join} \
          where l.party is not null and l.archived_at is null and e.archived_at is null \
-           and e.state in {states} and a.system_key in ('ar', 'ap')",
-        states = sql::COUNTED_STATES
+           and e.state in {states} and a.system_key in {accounts}",
+        states = sql::COUNTED_STATES,
+        accounts = party::shown_accounts(ctx)
     ))
 }
 
@@ -97,6 +98,7 @@ pub async fn list_page(ctx: &Ctx, input: Value) -> Result<Value> {
         // a hidden person with money still open stays, so the totals match the debts report
         cond.push("(coalesce(p.active, true) or per.party is not null)".into());
     }
+    cond.extend(crate::search::shown(ctx));
     cond.push("($1::text is null or p.group_name = $1)".into());
     cond.push(
         "not exists (select 1 from unnest($2::text[]) w where not \
@@ -147,8 +149,9 @@ pub async fn list_page(ctx: &Ctx, input: Value) -> Result<Value> {
     .fetch_all(tx.conn())
     .await?;
     let groups: Vec<(String,)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "select distinct group_name::text from {pt} \
-         where archived_at is null and coalesce(group_name, '') <> '' order by 1"
+        "select distinct group_name::text from {pt} p \
+         where archived_at is null and coalesce(group_name, '') <> '' and {who} order by 1",
+        who = crate::search::shown(ctx).unwrap_or_else(|| "true".into())
     )))
     .fetch_all(tx.conn())
     .await?;
@@ -156,7 +159,7 @@ pub async fn list_page(ctx: &Ctx, input: Value) -> Result<Value> {
 
     let base = base_unit_code(ctx).await?;
     let ids: Vec<Uuid> = ids.into_iter().map(|r| r.0).collect();
-    let cells = party::balances_by_unit(ctx, Some(&ids), None).await?;
+    let cells = party::shown_balances(ctx, Some(&ids), None).await?;
     let mut rows = Vec::with_capacity(ids.len());
     for id in &ids {
         let r = st::get(ctx, "party", "party", *id).await?;
@@ -194,7 +197,12 @@ pub async fn list_page(ctx: &Ctx, input: Value) -> Result<Value> {
 /// `sb_party.party.next_code` `{kind?}` -> `{code}`: the code the next person of this kind gets.
 /// Nothing is reserved.
 pub async fn next_code(ctx: &Ctx, input: Value) -> Result<Value> {
-    let prefix = party::prefix_of(text(&input, "kind").as_deref().unwrap_or("customer"));
+    let kind = text(&input, "kind");
+    let kind = kind.as_deref().unwrap_or("customer");
+    if sarbast_posting::shop_roles::restricted(ctx) && kind == "supplier" {
+        return Err(party::customers_refusal());
+    }
+    let prefix = party::prefix_of(kind);
     let pt = sql::table(ctx, "party", "party")?;
     let mut tx = sql::read_tx(ctx).await?;
     let max: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
@@ -220,16 +228,28 @@ fn cells(base: &str, rows: impl Iterator<Item = (String, i128)>) -> Vec<Value> {
     party::cells_json(base, &map)
 }
 
+/// The invoices and the money a caller sees on a contact, as conditions on their `kind`: a
+/// restricted shop role gets the sales side only (a "both" contact also has purchases).
+fn shown_papers(ctx: &Ctx) -> (&'static str, &'static str) {
+    if sarbast_posting::shop_roles::restricted(ctx) {
+        ("kind in ('sale', 'sale_return')", "kind = 'receipt'")
+    } else {
+        ("true", "kind is not null")
+    }
+}
+
 /// `sb_party.party.card` `{id}` -> what the shop knows about one person at a glance.
 pub async fn card(ctx: &Ctx, input: Value) -> Result<Value> {
     let id = party_id(&input)?;
+    party::customers_only(ctx, id).await?;
+    let (sold, taken) = shown_papers(ctx);
     let inv = sql::table(ctx, "trade", "invoice")?;
     let pay = sql::table(ctx, "money", "payment")?;
     let un = sql::table(ctx, "ledger", "unit")?;
     let mut tx = sql::read_tx(ctx).await?;
     let counts: Vec<(String, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "select kind::text, count(*) from {inv} where party = $1 and archived_at is null \
-         and state = 'posted' and replaced_by is null group by kind"
+         and state = 'posted' and replaced_by is null and {sold} group by kind"
     )))
     .bind(id)
     .fetch_all(tx.conn())
@@ -237,7 +257,7 @@ pub async fn card(ctx: &Ctx, input: Value) -> Result<Value> {
     let paid: Vec<(String, String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "select p.kind::text, u.code::text, sum(p.amount_minor)::text \
          from {pay} p join {un} u on u.id = p.unit \
-         where p.party = $1 and p.archived_at is null and p.state = 'posted' \
+         where p.party = $1 and p.archived_at is null and p.state = 'posted' and p.{taken} \
          group by p.kind, u.code"
     )))
     .bind(id)
@@ -246,8 +266,10 @@ pub async fn card(ctx: &Ctx, input: Value) -> Result<Value> {
     let last: Option<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "select max(d)::text from ( \
            select date as d from {inv} where party = $1 and archived_at is null and state = 'posted' \
+             and {sold} \
            union all \
-           select date from {pay} where party = $1 and archived_at is null and state = 'posted') x"
+           select date from {pay} where party = $1 and archived_at is null and state = 'posted' \
+             and {taken}) x"
     )))
     .bind(id)
     .fetch_one(tx.conn())
@@ -334,6 +356,8 @@ async fn habits(ctx: &Ctx, as_of: &str, only: &[Uuid]) -> Result<HashMap<Uuid, H
 /// far a sale or purchase is paid: `unpaid`, `partial`, `paid`, `overdue`.
 pub async fn documents(ctx: &Ctx, input: Value) -> Result<Value> {
     let id = party_id(&input)?;
+    party::customers_only(ctx, id).await?;
+    let (sold, taken) = shown_papers(ctx);
     let kind = text(&input, "kind");
     let status = text(&input, "status");
     let from = date_input(&input, "from")?;
@@ -348,11 +372,11 @@ pub async fn documents(ctx: &Ctx, input: Value) -> Result<Value> {
         "with doc as ( \
            select id, number, kind::text as kind, date, total_minor as amount, $2::text as unit, \
                   state::text as state, created_at, paid_minor as paid, due_date as due from {inv} \
-           where party = $1 and archived_at is null and replaced_by is null \
+           where party = $1 and archived_at is null and replaced_by is null and {sold} \
            union all \
            select p.id, p.number, p.kind::text, p.date, p.amount_minor, u.code::text, \
                   p.state::text, p.created_at, null, null from {pay} p join {un} u on u.id = p.unit \
-           where p.party = $1 and p.archived_at is null), \
+           where p.party = $1 and p.archived_at is null and p.{taken}), \
          hit as (select * from doc where ($3::text is null or kind = $3) \
            and ($4::text is null or case when $4 in ('unpaid', 'partial', 'paid', 'overdue') \
              then state = 'posted' and kind in ('sale', 'purchase') and case $4 \

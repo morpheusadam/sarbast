@@ -78,7 +78,8 @@ export function ShopItemPanel({
   const seesCost = useSeesCost();
   const server = useFieldErrors(create.error ?? update.error);
   const itemList = useCoreQuery("core.item.list", {}).data ?? [];
-  const accounts = useCoreQuery("core.money.accounts", {}).data ?? [];
+  // the storekeeper has no money screens; the price is then in the shop's own currency or the item's
+  const accounts = useCoreQuery("core.money.accounts", {}, seesCost).data ?? [];
   const categories = [...new Set(itemList.map((i) => i.category).filter(Boolean))];
   const units = ITEM_UNITS.map((u) => ({ unit: u, name: t(`core.unit.${u}`) }));
   const ownUnits = [...new Set(itemList.map((i) => i.unit_label ?? "").filter(Boolean))];

@@ -81,6 +81,16 @@ async fn the_list_searches_and_pages_and_the_card_tells_who_bought() {
     assert_eq!(found["rows"][0]["on_hand"], "6");
     assert_eq!(found["low"], 1);
     assert_eq!(found["categories"], json!(["Glass"]));
+    // the search box asks for rows only: the same rows and stock, without the catalogue figures
+    let light = call(
+        &h,
+        "sb_stock.item.query",
+        json!({"search": "ليوان كوچک", "rows_only": true}),
+    )
+    .await;
+    assert_eq!(light["rows"], found["rows"]);
+    assert_eq!(light["total"], 1);
+    assert_eq!(light["categories"], json!([]));
     // Pages count from 1: the goods page asks for page 1 first.
     let first = json!({"page_size": 1, "page": 1, "sort": "code"});
     let first = call(&h, "sb_stock.item.query", first).await;
