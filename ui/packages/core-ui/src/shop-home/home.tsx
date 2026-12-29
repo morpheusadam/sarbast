@@ -1,4 +1,5 @@
 import { useCalendar, useFormat, useLocale, useT } from "@sarbast/i18n";
+import { useYearRange } from "../years";
 import { Button, Popover, PopoverContent, PopoverTrigger, QueryState, Skeleton } from "@sarbast/ui-kit";
 import { Link } from "@tanstack/react-router";
 import { Eye, EyeOff } from "lucide-react";
@@ -154,7 +155,7 @@ export function ShopHome({ shortcuts }: { shortcuts?: ReactNode }) {
   const shown = useShown(hidden);
   // Persian months only for a Persian reader who keeps the local calendar, as in the reports
   const persian = useCalendar() === "local" && locale === "fa";
-  const range = homeRange(workingDate(), period, locale, custom, persian);
+  const range = homeRange(workingDate(), period, locale, custom, persian, useYearRange()?.from);
   const dash = useCoreQuery("core.dashboard.shop", {
     ...range,
     calendar: persian ? "jalali" : "gregorian",

@@ -1,3 +1,4 @@
+import { useYearName, useYearRange } from "../years";
 import { intStr, type Money, type PartyStatement, type StatementLine } from "@sarbast/client-core";
 import { useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
@@ -71,7 +72,11 @@ export function StatementTab({
   const fmt = useFormat();
   const company = useCoreQuery("core.settings.get", {}).data?.company;
   const askPrint = useCompanyPrintGate();
-  const [period, setPeriod] = useState<PeriodChoice>("all");
+  // the shop starts on the fiscal year being looked at, with what was owed before it carried in
+  const year = useYearRange();
+  const yearName = useYearName();
+  const [pick, setPeriod] = useState<PeriodChoice | null>(null);
+  const period: PeriodChoice = pick ?? (year ? "year" : "all");
   const [custom, setCustom] = useState({ from: "", to: "" });
   const [printing, setPrinting] = useState(false);
   const fileName = `statement-${statement.party.code}-${workingDate()}`;
@@ -91,8 +96,16 @@ export function StatementTab({
     };
   }, [printing, fileName]);
 
-  const from = period === "custom" ? custom.from : period === "all" ? "" : periodStart(workingDate(), period, locale);
-  const to = period === "custom" ? custom.to : "";
+  const fiscal = period === "year" ? year : null;
+  const from =
+    period === "custom"
+      ? custom.from
+      : fiscal
+        ? fiscal.from
+        : period === "all"
+          ? ""
+          : periodStart(workingDate(), period, locale);
+  const to = period === "custom" ? custom.to : (fiscal?.to ?? "");
   const shop = useShop();
   const sliced = slice(statement, from, to);
   const view = { ...sliced, closing: sliced.lines.at(-1)?.balance ?? sliced.opening };
@@ -104,7 +117,7 @@ export function StatementTab({
   const label: Record<PeriodChoice, string> = {
     all: t("core.contact.period_all"),
     month: t("core.period.month"),
-    year: t("core.period.year"),
+    year: year ? t("core.years.option", { year: yearName(year) }) : t("core.period.year"),
     custom: t("core.contact.period_custom"),
   };
 

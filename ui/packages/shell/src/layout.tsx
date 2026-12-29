@@ -281,6 +281,7 @@ export function ShellLayout() {
         {showRail ? <TopMenuBar /> : null}
         <OfflineBanner />
         <UpdateBanner />
+        {modules.all.map((m) => (m.bannerSlot ? <m.bannerSlot key={m.id} /> : null))}
         {showRail ? <DraftTabs /> : null}
         <main
           id="main"

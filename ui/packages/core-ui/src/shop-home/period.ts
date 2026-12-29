@@ -24,6 +24,8 @@ export function homeRange(
   locale: string,
   custom: { from: string; to: string },
   persian = locale === "fa",
+  /** First day of the running fiscal year: what "year" counts from, in place of the calendar year. */
+  yearStart?: IsoDate,
 ): HomeRange {
   if (period === "custom") {
     const to = (custom.to || today) as IsoDate;
@@ -35,8 +37,11 @@ export function homeRange(
     const before = addDaysIso(today, -7);
     return { from: today, to: today, prev_from: before, prev_to: before };
   }
-  const from = periodStart(today, period, locale, persian) as IsoDate;
-  const prev_from = periodStart(addDaysIso(from, -1), period, locale, persian) as IsoDate;
+  const fiscal = period === "year" && yearStart && yearStart <= today ? yearStart : null;
+  const from = fiscal ?? (periodStart(today, period, locale, persian) as IsoDate);
+  const prev_from = fiscal
+    ? addDaysIso(fiscal, -365)
+    : (periodStart(addDaysIso(from, -1), period, locale, persian) as IsoDate);
   const same = addDaysIso(prev_from, days(from, today));
   const end = addDaysIso(from, -1);
   return { from, to: today, prev_from, prev_to: same < end ? same : end };

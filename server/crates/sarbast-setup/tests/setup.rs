@@ -25,6 +25,26 @@ fn profile() -> Value {
 }
 
 #[tokio::test]
+async fn a_solar_hijri_shop_starts_its_year_at_nowruz() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setupnowruz").await;
+    let mut profile = profile();
+    profile["calendar"] = json!("jalali");
+    h.call(
+        &a,
+        "sb_setup.setup.complete",
+        json!({ "company": { "name": "Nowruz Co" }, "profile": profile, "edition_profile": "inventory" }),
+    )
+    .await
+    .expect("complete");
+    let s = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("settings");
+    assert_eq!(s["company"]["fiscal_year_start"], "03-21");
+}
+
+#[tokio::test]
 async fn complete_sets_up_the_company() {
     let Some(h) = harness!() else { return };
     let a = h.actor("setupfirst").await;

@@ -429,6 +429,7 @@ function CompanySection({ settings }: { settings: Settings }) {
             onChange={set("fiscal_year_start")}
             dir="ltr"
             error={fiscalBad ? t("core.settings.company.fiscal_year_bad") : null}
+            hint={shop ? t("core.years.start_hint") : undefined}
             testId="company-fiscal-year-start"
             example="01-01"
           />

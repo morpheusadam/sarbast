@@ -5,6 +5,15 @@ import { change, dollarCents, homeRange, isBareShop } from "./period";
 const none = { from: "", to: "" };
 
 describe("the periods of the shop home", () => {
+  it("counts a year from the fiscal year's first day", () => {
+    expect(homeRange(isoDate("2026-05-01"), "year", "en", none, false, isoDate("2026-03-21"))).toEqual({
+      from: "2026-03-21",
+      to: "2026-05-01",
+      prev_from: "2025-03-21",
+      prev_to: "2025-05-01",
+    });
+  });
+
   it("compares today with the same weekday a week ago", () => {
     expect(homeRange(isoDate("2026-12-29"), "today", "fa", none)).toEqual({
       from: "2026-12-29",

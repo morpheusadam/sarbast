@@ -1,4 +1,5 @@
 import type { ModuleCommand, ModuleReport, ModuleRoute, NavGroup, NavItem, UiModule } from "@sarbast/sdk";
+import { YearBanner, YearSwitch } from "./years";
 import { useMetalPrice } from "./market/live";
 import {
   CalendarClock,
@@ -374,6 +375,8 @@ const commands: ModuleCommand[] = [
 export const coreModule: UiModule = {
   id: "core",
   overlay: SmartLayer,
+  headerSlot: YearSwitch,
+  bannerSlot: YearBanner,
   useMetalPrice,
   labelKey: "core.module.name",
   descriptionKey: "core.module.description",

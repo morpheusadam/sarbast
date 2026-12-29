@@ -1,4 +1,5 @@
 import { capCall, capQuery, decIsZero, type LedgerPage, useCoreClient } from "@sarbast/client-core";
+import { useYearRange } from "../years";
 import { useFormat, useT } from "@sarbast/i18n";
 import {
   Amount,
@@ -37,8 +38,12 @@ export function ShopLedger() {
   const leaves = (accounts.data ?? []).filter((a) => !a.is_group);
   const accountId = search.account ?? leaves[0]?.id ?? "";
   const account = leaves.find((a) => a.id === accountId);
-  const [from, setFrom] = useState(search.from ?? "");
-  const [to, setTo] = useState(search.to ?? "");
+  // untouched boxes follow the fiscal year being looked at
+  const year = useYearRange();
+  const [fromPick, setFrom] = useState<string | null>(search.from ?? (search.to ? "" : null));
+  const [toPick, setTo] = useState<string | null>(search.to ?? (search.from ? "" : null));
+  const from = fromPick ?? year?.from ?? "";
+  const to = toPick ?? year?.to ?? "";
   const [typed, setTyped] = useState("");
   const [word, setWord] = useState("");
   // pages counted back from the newest: the book opens at today

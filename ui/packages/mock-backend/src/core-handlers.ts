@@ -31,6 +31,7 @@ import type { smsHandlers } from "./sms-mock";
 import { aiHandlers } from "./ai-mock";
 import { artHandlers } from "./art-mock";
 import { excelImportHandlers } from "./excel-import-mock";
+import { yearHandlers } from "./years-mock";
 import { shopStockHandlers, stockMovement } from "./shop-stock-mock";
 import { portalHandlers, SLIP } from "./portal-mock";
 import { itemExtras, openItem, stockHandlers } from "./stock-mock";
@@ -1759,7 +1760,10 @@ export function coreHandlers(store: Store): CoreHandlers {
       store.accounts.sort((a, b) => a.code.localeCompare(b.code));
       store.editionProfile = edition_profile ?? (gold ? "gold" : "general");
       store.goldEnabled = store.editionProfile === "gold";
-      store.settings.company = company;
+      store.settings.company =
+        store.editionProfile === "inventory" && profile.calendar === "jalali" && !company.fiscal_year_start
+          ? { ...company, fiscal_year_start: "03-21" }
+          : company;
       store.settings.profile = profile;
       store.companyName = company.name;
       logAudit(store, "settings", "setup");
@@ -3495,6 +3499,7 @@ export function coreHandlers(store: Store): CoreHandlers {
     ...stockHandlers(store, fail),
     ...artHandlers(store, fail),
     ...shopStockHandlers(store, fail),
+    ...yearHandlers(store, fail),
     ...portalHandlers(store, fail),
     "core.excel.export": ({ as }) => ({
       export_id: "mock-export",

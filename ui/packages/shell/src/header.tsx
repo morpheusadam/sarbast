@@ -178,6 +178,7 @@ export function Header({ title, navMode, compact }: { title: string; navMode: Na
   const show = useOverlay((s) => s.show);
   const railExpanded = usePrefs((s) => s.railExpanded);
   const toggleRail = usePrefs((s) => s.toggleRail);
+  const modules = useModules();
   return (
     <header
       className="flex h-topbar shrink-0 items-center gap-1 border-b bg-background/95 px-2 md:gap-2 md:px-4"
@@ -203,6 +204,7 @@ export function Header({ title, navMode, compact }: { title: string; navMode: Na
       <span className="min-w-0 truncate px-1 text-body font-semibold">{title}</span>
 
       <div className="ms-auto flex items-center gap-0.5 md:gap-1">
+        {modules.all.map((m) => (m.headerSlot ? <m.headerSlot key={m.id} /> : null))}
         <Button
           variant="outline"
           className="relative hidden h-8 w-64 justify-start gap-2 text-muted-foreground lg:inline-flex"

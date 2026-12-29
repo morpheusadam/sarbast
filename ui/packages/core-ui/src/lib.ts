@@ -118,16 +118,28 @@ export function useCoreMutation<K extends CoreId>(id: K) {
   // clears it, so the next request of the same form gets a new key
   const attempt = useRef<Attempt | null>(null);
   return useMutation({
-    mutationFn: (input: CoreCapabilities[K]["input"]) =>
-      capCall(client, id, input, {
-        idempotencyKey: attemptKey(attempt, input, () => globalThis.crypto?.randomUUID?.()),
-      }),
+    mutationFn: (input: CoreCapabilities[K]["input"]) => {
+      const send = () =>
+        capCall(client, id, input, {
+          idempotencyKey: attemptKey(attempt, input, () => globalThis.crypto?.randomUUID?.()),
+        });
+      const asked = saveGuard?.(id, input);
+      return asked ? asked.then(send) : send();
+    },
     onSuccess: (result) => {
       attempt.current = null;
       insertPostedDocument(queryClient, result);
       return refreshAfter(queryClient, id);
     },
   });
+}
+
+type SaveGuard = (id: string, input: unknown) => Promise<void> | undefined;
+let saveGuard: SaveGuard | null = null;
+
+/** A check every save passes first: it may ask the user and reject (see `years.tsx`). */
+export function setSaveGuard(guard: SaveGuard | null): void {
+  saveGuard = guard;
 }
 
 /** Translate an error from a capability (or anything thrown) into a sentence. */

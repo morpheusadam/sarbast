@@ -1,3 +1,4 @@
+import { useYearRange, useYearName } from "../years";
 import { type IsoDate, type ShopExpenseQuery, type ShopExpenseRow } from "@sarbast/client-core";
 import { dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
@@ -143,6 +144,8 @@ export function ShopExpenses() {
   }, [text]);
 
   const at = months.indexOf(month);
+  const year = useYearRange();
+  const yearName = useYearName();
   const range = month
     ? {
         from: month,
@@ -151,7 +154,7 @@ export function ShopExpenses() {
             ? addDaysIso(months[at - 1] as string, -1)
             : addDaysIso(periodStart(addDaysIso(month, 32), "month", locale), -1),
       }
-    : null;
+    : year;
   const filters: ShopExpenseQuery = {
     ...(range ? { from: range.from as ShopExpenseQuery["from"], to: range.to as ShopExpenseQuery["to"] } : {}),
     ...(category ? { category_id: category } : {}),
@@ -221,7 +224,7 @@ export function ShopExpenses() {
           }}
           options={[
             ...months.map((m) => ({ value: m, label: fmt.month(m as IsoDate) })),
-            { value: "", label: t("core.money.any") },
+            { value: "", label: year ? t("core.years.option", { year: yearName(year) }) : t("core.money.any") },
           ]}
           testId="expense-month"
         />

@@ -224,6 +224,10 @@ export interface UiModule {
   commands?: readonly ModuleCommand[];
   /** Listeners and pop-ups of the module, mounted once over the whole app. Renders nothing for other editions. */
   overlay?: ComponentType;
+  /** A control at the start of the header's tools. Renders nothing for other editions. */
+  headerSlot?: ComponentType;
+  /** A notice over every screen with the sidebar. Renders nothing for other editions. */
+  bannerSlot?: ComponentType;
   /** Extra panels on the contact (party) page, e.g. the gold balance. */
   partyPanels?: readonly ComponentType<{ partyId: string }>[];
   /** Extra balance rows in the account hint dialog (مشخصات حساب), e.g. the gold balance per karat. */
