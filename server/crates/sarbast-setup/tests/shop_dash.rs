@@ -127,10 +127,15 @@ async fn figures_compare_like_with_like() {
     assert_eq!(out["flow"].as_array().unwrap().len(), 6);
     assert_eq!(minor(&out["flow"][5]["in"]), 0);
 
-    let accounts = h
-        .call(&h.admin, "sb_money.account.list", json!({}))
-        .await
-        .expect("accounts");
+    let books = &shop.books;
+    let till = make(
+        &h.ctx(&h.admin),
+        "money",
+        "cash_account",
+        json!({"code": "T", "name": "Till", "kind": "cash", "unit": books.iqd.to_string(),
+               "account": books.account("cash").to_string(), "active": true}),
+    )
+    .await;
     for (kind, party, amount) in [
         ("receipt", shop.customer, "3000"),
         ("payment", shop.supplier, "1000"),
@@ -138,7 +143,7 @@ async fn figures_compare_like_with_like() {
         h.call(
             &h.admin,
             "sb_money.payment.save",
-            json!({"kind": kind, "party_id": party, "account_id": accounts[0]["id"],
+            json!({"kind": kind, "party_id": party, "account_id": till,
                    "date": day(now), "amount_minor": amount}),
         )
         .await

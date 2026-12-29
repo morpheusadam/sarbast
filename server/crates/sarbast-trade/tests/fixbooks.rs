@@ -94,9 +94,12 @@ impl Shop {
         if shop.main.is_empty() {
             // the main warehouse is made by the first movement
             let inv = shop.buy("1", "1").await;
-            shop.call("sb_trade.invoice.void", json!({"id": inv["id"], "reason": "wrong"}))
-                .await
-                .expect("void");
+            shop.call(
+                "sb_trade.invoice.void",
+                json!({"id": inv["id"], "reason": "wrong"}),
+            )
+            .await
+            .expect("void");
             let back = shop.back.clone();
             shop.main = st::list_all(&ctx, "stock", "warehouse", None, &[])
                 .await
@@ -294,8 +297,12 @@ async fn a_purchase_corrected_after_goods_were_sold_keeps_the_average_and_the_bo
     // a price typed ten times too high, sold from, then voided
     let typo = s.buy("10", "2000").await;
     s.sell("5", "3000").await;
-    s.must("sb_trade.invoice.void", json!({"id": typo["id"], "reason": "wrong price"}))
-        .await;
+    // seven are left of the ten it brought: taking them back waits for more on the shelf
+    let void = json!({"id": typo["id"], "reason": "wrong price"});
+    let short = s.call("sb_trade.invoice.void", void.clone()).await;
+    assert_eq!(short.expect_err("gone out").code, "insufficient_stock");
+    s.buy("5", "200").await;
+    s.must("sb_trade.invoice.void", void).await;
     s.inventory_matches_the_shelves().await;
     assert!(s.cost(&s.items[0]).await >= 0);
 }
@@ -350,7 +357,8 @@ async fn a_corrected_sale_keeps_the_cost_it_was_sold_at() {
     let s = Shop::open(h).await;
     s.buy("10", "100").await;
     let sold = s.sell("5", "1000").await;
-    s.buy("10", "300").await;
+    // ten units worth 2000 afterwards: an average in whole money, so the shelf can match
+    s.buy("5", "400").await;
     s.save(
         json!({"kind": "sale", "party_id": s.customer, "replaces": sold["id"],
                   "lines": [s.line("5", "900")]}),
@@ -921,8 +929,11 @@ async fn only_the_shop_books_what_a_voided_purchase_leaves_on_the_cost_account()
         s.save(json!({"kind": "sale", "party_id": s.customer, "lines": [line("10", "3000")]}))
             .await;
         let before = s.cost_entries().await;
-        s.must("sb_trade.invoice.void", json!({"id": typo["id"], "reason": "wrong price"}))
-            .await;
+        s.must(
+            "sb_trade.invoice.void",
+            json!({"id": typo["id"], "reason": "wrong price"}),
+        )
+        .await;
         assert_eq!(s.cost_entries().await > before, booked, "{profile}");
     }
 }

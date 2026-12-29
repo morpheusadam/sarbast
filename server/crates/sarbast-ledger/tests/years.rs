@@ -1,5 +1,6 @@
 //! Fiscal years: listing, closing one, and what the next year starts with.
 
+use sarbast_posting::st;
 use sarbast_testkit::fixtures::basic_books;
 use sarbast_testkit::harness;
 use serde_json::{Value, json};
@@ -26,6 +27,22 @@ async fn a_closed_year_is_read_only_and_its_balances_carry_forward() {
     let a = h.actor("ledger").await;
     let books = basic_books(&h.ctx(&a)).await;
     let (cash, sales) = (books.account("cash"), books.account("sales"));
+    // the fixture ships 2025 as a closed period; here only the year close may shut a year
+    let ctx = h.ctx(&a);
+    let period = st::get(&ctx, "ledger", "period", books.closed_period)
+        .await
+        .expect("period");
+    st::update(
+        &ctx,
+        "ledger",
+        "period",
+        books.closed_period,
+        st::version_of(&period),
+        &st::rec(json!({ "state": "open" })),
+        &[],
+    )
+    .await
+    .expect("reopen");
     h.call(
         &a,
         "sb_ledger.journal.post",
