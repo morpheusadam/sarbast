@@ -9,6 +9,7 @@
 pub mod audit;
 pub mod draft;
 pub mod hosted;
+pub mod purchase_read;
 pub mod resolver;
 pub mod secrets;
 pub mod settings;
@@ -348,6 +349,23 @@ impl sotun_kernel::Plugin for Plugin {
             .describe("Makes ONE real call with a fixed prompt that holds no accounting data. Only the Test connection click runs it.")
             .expose(&[Door::Http]),
             handler(|ctx: Ctx, i: Value| async move { hosted::test(&ctx, &i).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_assist.purchase.read",
+                "Read a purchase invoice photo",
+                Tier::Draft,
+                json!({
+                    "type": "object", "additionalProperties": false, "required": ["image"],
+                    "properties": {
+                        "image": { "type": "string", "maxLength": purchase_read::MAX_IMAGE }
+                    }
+                }),
+            )
+            .describe("Sends one photo to the company's own AI model and returns the supplier and goods lines it read. Nothing is saved.")
+            .expose(&[Door::Http]),
+            handler(|ctx: Ctx, i: Value| async move { purchase_read::read(&ctx, &i).await }),
         );
         // the one `sb_assist` plugin also owns the chat capability (crate sarbast-agent)
         sarbast_agent::plugin::register_chat(r)?;

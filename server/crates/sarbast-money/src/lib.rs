@@ -19,6 +19,10 @@ pub mod rates;
 pub mod recon;
 pub mod reminders;
 pub mod revalue;
+pub mod shop_day;
+pub mod shop_expense;
+pub mod shop_list;
+pub mod shop_record;
 pub mod transfer_reading;
 
 use serde_json::{Value, json};
@@ -205,7 +209,7 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_money.account.save",
                 "Add or edit a cash box or bank account",
-                Tier::Post, json!({"type":"object","additionalProperties":false,"required":["name"],"properties":{"id":{"type":["string","null"]},"name":{"type":"string"},"kind":{"type":"string","enum":["cash","bank"]},"account_no":{"type":"string"},"branch":{"type":"string"},"bank":{"type":"string"},"open_date":{"type":["string","null"]},"hide_in_vouchers":{"type":"boolean"},"unit":{"type":["string","null"]},"unit_id":{"type":["string","null"]},"active":{"type":"boolean"}}}),
+                Tier::Post, json!({"type":"object","additionalProperties":false,"required":["name"],"properties":{"id":{"type":["string","null"]},"name":{"type":"string"},"kind":{"type":"string","enum":["cash","bank"]},"account_no":{"type":"string"},"branch":{"type":"string"},"bank":{"type":"string"},"open_date":{"type":["string","null"]},"hide_in_vouchers":{"type":"boolean"},"description":{"type":"string"},"unit":{"type":["string","null"]},"unit_id":{"type":["string","null"]},"active":{"type":"boolean"}}}),
             )
             .describe(
                 "Adds a cash box or bank (with its chart account), or edits one; answers {id}.",
@@ -214,6 +218,16 @@ impl sotun_kernel::Plugin for Plugin {
             handler(
                 |ctx: Ctx, input: Value| async move { cash_accounts::save(&ctx, &input).await },
             ),
+        );
+        sarbast_posting::strict::atomic(
+            r,
+            CapabilityDescriptor::command(
+                "sb_money.account.delete",
+                "Delete an unused cash box or bank account",
+                Tier::Post, json!({"type":"object","additionalProperties":false,"required":["id"],"properties":{"id":{"type":"string"}}}),
+            )
+            .describe("Removes a cash box or bank that no entry and no document ever named."),
+            handler(|ctx: Ctx, input: Value| async move { cash_accounts::delete(&ctx, &input).await }),
         );
         sarbast_posting::strict::capability(
             r,
@@ -295,7 +309,7 @@ impl sotun_kernel::Plugin for Plugin {
             ),
             handler(|ctx: Ctx, input: Value| async move { rates::set(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_money.payment.void",
@@ -324,6 +338,7 @@ impl sotun_kernel::Plugin for Plugin {
                         "fee_account_id": { "type": ["string", "null"] },
                         "date": { "type": "string" },
                         "memo": { "type": ["string", "null"] },
+                        "replaces": { "type": ["string", "null"] },
                         "base_minor": { "type": ["string", "integer"] },
                         "rate": { "type": ["string", "number"] },
                         "rate_source": { "type": "string" },
@@ -391,7 +406,7 @@ impl sotun_kernel::Plugin for Plugin {
                     "type": "object",
                     "required": ["kind", "reason", "amount_minor"],
                     "additionalProperties": false,
-                    "properties": {
+                    "properties": {"receipt_no":{"type":"string"},"item_id":{"type":["string","null"]},"repeat":{"type":"boolean"},"replaces":{"type":["string","null"]},"method":{"type":"string","enum":["cash","card","transfer","cheque"]},
                         "kind": { "type": "string", "enum": ["expense", "income"] },
                         "reason": { "type": "string" },
                         "account_id": { "type": ["string", "null"] },
@@ -490,7 +505,7 @@ impl sotun_kernel::Plugin for Plugin {
                 |ctx: Ctx, input: Value| async move { cheques::set_status(&ctx, &input).await },
             ),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_money.cheque.endorse",
@@ -709,6 +724,7 @@ impl sotun_kernel::Plugin for Plugin {
                 transfer_reading::void_entry(&ctx, &input).await
             }),
         );
+        shop_record::register(r);
         Ok(())
     }
 }

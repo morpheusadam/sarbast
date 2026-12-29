@@ -134,7 +134,7 @@ impl Harness {
             kernel: kernel.clone(),
             mcp,
         };
-        let app = sotun_server::router(state.clone());
+        let app = sarbast_server::router(state.clone(), sotun_server::Limits::from_env());
         let mut h = Self {
             state,
             app,

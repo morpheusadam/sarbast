@@ -9,12 +9,14 @@ use sotun_kernel::{CapabilityDescriptor, Ctx, Manifest, Registrar, Tier, handler
 use sotun_types::Result;
 
 pub mod einvoice;
+mod extra;
 pub mod invoice;
 mod invoice_edit;
 pub mod invoice_page;
 pub mod moadian;
 pub mod moadian_live;
 pub mod reports;
+pub mod shop_reports;
 
 /// The area key used in output of `health.ping`.
 pub const AREA: &str = "trade";
@@ -73,7 +75,7 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::command("sb_trade.invoice.save", "Save an invoice", Tier::Post, json!({"type":"object","additionalProperties":false,"properties":{"kind":{"type":"string"},"party_id":{"type":"string"},"date":{"type":"string"},"due_date":{"type":"string"},"return_of":{"type":"string"},"notes":{"type":"string"},"number":{"type":"string"},"doc_unit":{"type":"string"},"rate":{"type":"string"},"rate_source":{"type":"string"},"rate_at":{"type":"string"},"club_redeem_points":{"type":"string"},"lines":{"type":"array"},"post":{"type":"boolean"},"payments":{"type":"array"},"replaces":{"type":"string"},"walk_in":{"type":"boolean"},"warehouse_id":{"type":"string"},"discount_minor":{"type":["string","integer"]},"owed_in_doc":{"type":"boolean"},"tax_exempt":{"type":"boolean"},"delivery_pending":{"type":"boolean"},"over_limit_ok":{"type":"boolean"},"live_rate":{"type":"boolean"},"accept_stale":{"type":"boolean"},"rate_side":{"type":"string"}}}))
+            CapabilityDescriptor::command("sb_trade.invoice.save", "Save an invoice", Tier::Post, json!({"type":"object","additionalProperties":false,"properties":{"kind":{"type":"string"},"party_id":{"type":"string"},"date":{"type":"string"},"due_date":{"type":"string"},"return_of":{"type":"string"},"notes":{"type":"string"},"number":{"type":"string"},"doc_unit":{"type":"string"},"rate":{"type":"string"},"rate_source":{"type":"string"},"rate_at":{"type":"string"},"club_redeem_points":{"type":"string"},"lines":{"type":"array"},"post":{"type":"boolean"},"payments":{"type":"array"},"replaces":{"type":"string"},"walk_in":{"type":"boolean"},"warehouse_id":{"type":"string"},"discount_minor":{"type":["string","integer"]},"owed_in_doc":{"type":"boolean"},"tax_exempt":{"type":"boolean"},"delivery_pending":{"type":"boolean"},"over_limit_ok":{"type":"boolean"},"live_rate":{"type":"boolean"},"accept_stale":{"type":"boolean"},"rate_side":{"type":"string"},"extra_minor":{"type":["string","integer"]},"extra_account_id":{"type":"string"}}}))
                 .describe(
                     "Saves a new invoice as a draft, or posts it: stock moves and one journal entry                      (core.invoice.save).",
                 ),
@@ -81,7 +83,7 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-        CapabilityDescriptor::command("sb_trade.invoice.convert", "Convert a proforma", Tier::Post, json!({"type":"object","additionalProperties":false,"required":["id"],"properties":{"id":{"type":"string"},"over_limit_ok":{"type":"boolean"},"payments":{"type":"array"}}}))
+        CapabilityDescriptor::command("sb_trade.invoice.convert", "Convert a proforma", Tier::Post, json!({"type":"object","additionalProperties":false,"required":["id"],"properties":{"id":{"type":"string"},"over_limit_ok":{"type":"boolean"},"payments":{"type":"array"},"party_id":{"type":"string"},"date":{"type":"string"},"due_date":{"type":"string"},"rate":{"type":"string"},"rate_source":{"type":"string"},"rate_at":{"type":"string"},"accept_stale":{"type":"boolean"}}}))
             .describe("Post a draft invoice, or return a posted unpaid one to a draft (core.invoice.convert)."),
         handler(|ctx: Ctx, input: Value| async move { invoice::convert(&ctx, input).await }),
     );
@@ -274,6 +276,20 @@ impl sotun_kernel::Plugin for Plugin {
                 .describe("Trade report over {from, to} as a ReportResult."),
                 handler(move |ctx: Ctx, input: Value| async move {
                     reports::run(&ctx, key, &input).await
+                }),
+            );
+        }
+        for key in shop_reports::KEYS {
+            sarbast_posting::strict::capability(
+                r,
+                CapabilityDescriptor::query(
+                    format!("sb_trade.report.{key}").as_str(),
+                    &format!("Report {key}"),
+                    shop_reports::schema(),
+                )
+                .describe("Shop report over {from, to} as a ReportResult."),
+                handler(move |ctx: Ctx, input: Value| async move {
+                    shop_reports::run(&ctx, key, &input).await
                 }),
             );
         }

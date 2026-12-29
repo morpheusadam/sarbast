@@ -28,17 +28,30 @@ import {
   useT,
 } from "@sarbast/i18n";
 import { addDaysIso as addDaysCalendar, getWorkingDate, localToday, type Tone } from "@sarbast/ui-kit";
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  type QueryClient,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 type CoreId = keyof CoreCapabilities & string;
 
 /** Read a core capability through TanStack Query (key = ["cap", id, input]). */
-export function useCoreQuery<K extends CoreId>(id: K, input: CoreCapabilities[K]["input"], enabled = true) {
+export function useCoreQuery<K extends CoreId>(
+  id: K,
+  input: CoreCapabilities[K]["input"],
+  enabled = true,
+  /** Show the last answer while a changed input loads. */
+  keep = false,
+) {
   const t = useT();
   const base = capQuery(useCoreClient(), id, input);
   // seeded system accounts are stored under an English name or the raw key: show them translated
   const select = id === "core.account.list" ? (data: unknown) => localizeAccounts(data as Account[], t) : undefined;
-  return useQuery({ ...base, enabled, select: select as never });
+  return useQuery({ ...base, enabled, select: select as never, placeholderData: keep ? keepPreviousData : undefined });
 }
 
 /**
@@ -60,7 +73,22 @@ export function useQuotedRates(units: readonly string[], date: IsoDate) {
     rows.push({ code: uniq[i] ?? "", rate: q.rate, date: q.rate_date ?? undefined });
     if (q.stale) stale.push(uniq[i] ?? "");
   });
-  return { rows, stale };
+  return { rows, stale, pending: results.some((r) => r.isPending) };
+}
+
+/** The table rate of a currency on each of several days; undefined while unknown. */
+export function useDayRates(units: readonly string[], days: readonly string[]) {
+  const client = useCoreClient();
+  const pairs = [...new Set(days.filter(Boolean))].flatMap((day) =>
+    [...new Set(units.filter(Boolean))].map((unit) => ({ unit, day })),
+  );
+  const results = useQueries({
+    queries: pairs.map((p) => ({ ...capQuery(client, "core.rate.quote", { unit: p.unit, date: isoDate(p.day) }) })),
+  });
+  return (unit: string, day: string): string | undefined => {
+    const hit = results[pairs.findIndex((p) => p.unit === unit && p.day === day)];
+    return (hit?.data as { rate: string | null } | undefined)?.rate ?? undefined;
+  };
 }
 
 /** The names a system account may carry in report rows: its raw key or the seeded English name. */
@@ -84,6 +112,32 @@ export function useListNames(kind: ListKind): string[] {
   return (useCoreQuery("core.list.list", {}).data ?? []).filter((x) => x.kind === kind).map((x) => x.name);
 }
 
+/**
+ * Reads that carry a whole master list or add up the books (slow in a large shop), each with the
+ * changes that must see it fresh before they finish: the ones to its own records, so a new item or
+ * contact is in the picker when the call returns.
+ */
+const HEAVY_READS: Partial<Record<string, RegExp>> = {
+  "core.item.list": /^core\.(item|barcode|price|import)\./,
+  "core.party.list": /^core\.(party|import)\./,
+  "core.stock.levels": /^core\.(stock|warehouse)\./,
+  "core.warehouse.list": /^core\.warehouse\./,
+  "core.home.desk": /^$/,
+};
+
+/**
+ * Every cached read is stale after a change and is fetched again. The call stays pending only for
+ * those its screen reads next; an unrelated heavy read reloads behind it.
+ */
+function refreshAfter(queryClient: QueryClient, mutation: string): Promise<void> {
+  const behind = (key: readonly unknown[]) => {
+    const own = HEAVY_READS[String(key[1])];
+    return own !== undefined && !own.test(mutation);
+  };
+  void queryClient.invalidateQueries({ queryKey: ["cap"], predicate: (q) => behind(q.queryKey) });
+  return queryClient.invalidateQueries({ queryKey: ["cap"], predicate: (q) => !behind(q.queryKey) });
+}
+
 /** Mutating call; every success invalidates cached reads so lists refresh. */
 export function useCoreMutation<K extends CoreId>(id: K) {
   const client = useCoreClient();
@@ -92,16 +146,28 @@ export function useCoreMutation<K extends CoreId>(id: K) {
   // clears it, so the next request of the same form gets a new key
   const attempt = useRef<Attempt | null>(null);
   return useMutation({
-    mutationFn: (input: CoreCapabilities[K]["input"]) =>
-      capCall(client, id, input, {
-        idempotencyKey: attemptKey(attempt, input, () => globalThis.crypto?.randomUUID?.()),
-      }),
+    mutationFn: (input: CoreCapabilities[K]["input"]) => {
+      const send = () =>
+        capCall(client, id, input, {
+          idempotencyKey: attemptKey(attempt, input, () => globalThis.crypto?.randomUUID?.()),
+        });
+      const asked = saveGuard?.(id, input);
+      return asked ? asked.then(send) : send();
+    },
     onSuccess: (result) => {
       attempt.current = null;
       insertPostedDocument(queryClient, result);
-      return queryClient.invalidateQueries({ queryKey: ["cap"] });
+      return refreshAfter(queryClient, id);
     },
   });
+}
+
+type SaveGuard = (id: string, input: unknown) => Promise<void> | undefined;
+let saveGuard: SaveGuard | null = null;
+
+/** A check every save passes first: it may ask the user and reject (see `years.tsx`). */
+export function setSaveGuard(guard: SaveGuard | null): void {
+  saveGuard = guard;
 }
 
 /** Translate an error from a capability (or anything thrown) into a sentence. */
@@ -204,9 +270,9 @@ export type { Period };
  * First day of the period that holds `iso`. Persian uses Solar Hijri months and
  * years; the week starts on Saturday (Monday in English).
  */
-export function periodStart(iso: string, period: Period, locale: string): string {
+export function periodStart(iso: string, period: Period, locale: string, persian = locale === "fa"): string {
   return kitPeriodStart(iso, period, {
-    persian: locale === "fa",
+    persian,
     weekStartsOn: locale === "en" || locale === "tr" || locale === "fr" ? 1 : 6,
   });
 }

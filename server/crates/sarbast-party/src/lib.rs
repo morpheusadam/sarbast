@@ -5,6 +5,9 @@
 //! (`ui/packages/client-core/src/draft/core.ts`), so the TypeScript adapters pass them through.
 //! [`util`] holds small helpers the stock and trade areas reuse.
 
+use std::future::Future;
+use std::pin::Pin;
+
 use serde_json::{Value, json};
 use sotun_kernel::{CapabilityDescriptor, Ctx, Manifest, Registrar, Tier, handler};
 use sotun_types::Result;
@@ -12,9 +15,13 @@ use sotun_types::Result;
 pub mod club;
 mod import;
 pub mod party;
+pub mod people;
 mod profile;
 pub mod search;
 mod sms;
+mod sms_catalog;
+mod sms_config;
+pub mod sms_events;
 pub mod smsgw;
 pub mod smsgw_live;
 pub mod util;
@@ -68,7 +75,7 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::query(
                 "sb_party.party.list",
                 "List parties",
-                strict(&["kind", "all", "staff", "role"]),
+                strict(&["kind", "all", "staff", "role", "born"]),
             )
             .describe(
                 "Parties of a kind (customer, supplier, both, employee or all) with their balance.",
@@ -189,7 +196,7 @@ impl sotun_kernel::Plugin for Plugin {
                 "sb_party.party.add_call",
                 "Log a call",
                 Tier::Draft,
-                strict(&["id", "date", "request", "result"]),
+                strict(&["id", "date", "request", "result", "promised_on"]),
             )
             .describe("Write down a request of a party and its result."),
             handler(|ctx: Ctx, input: Value| async move { profile::add_call(&ctx, input).await }),
@@ -347,6 +354,139 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
+            CapabilityDescriptor::query("sb_party.sms.config", "SMS panel settings", strict(&[]))
+                .describe("The SMS panel settings without the key."),
+            handler(|ctx: Ctx, input: Value| async move { sms_config::get(&ctx, input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_party.sms.config_save",
+                "Save the SMS panel",
+                Tier::Draft,
+                strict(&[
+                    "enabled",
+                    "provider",
+                    "key",
+                    "clear_key",
+                    "username",
+                    "sender",
+                    "phonebook",
+                    "from_hour",
+                    "to_hour",
+                    "days_before",
+                ]),
+            )
+            .describe("Saves the panel, key, sender line and hours."),
+            handler(|ctx: Ctx, input: Value| async move { sms_config::save(&ctx, input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query(
+                "sb_party.sms.catalog",
+                "Lists of the SMS panel",
+                strict(&[]),
+            )
+            .describe("Sender lines, patterns and phonebooks, as far as the panel offers them."),
+            handler(|ctx: Ctx, input: Value| async move { sms_catalog::get(&ctx, input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query("sb_party.sms.events", "Automatic messages", strict(&[]))
+                .describe("Every event with its text and switch."),
+            handler(|ctx: Ctx, input: Value| async move { sms_events::events(&ctx, input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_party.sms.event_save",
+                "Save an automatic message",
+                Tier::Draft,
+                strict(&["key", "on", "body", "pattern", "slots"]),
+            )
+            .describe("Switches an event on or off and saves its text."),
+            handler(
+                |ctx: Ctx, input: Value| async move { sms_events::event_save(&ctx, input).await },
+            ),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query(
+                "sb_party.sms.preview",
+                "Preview a message",
+                strict(&["key", "body"]),
+            )
+            .describe("The text with a real example."),
+            handler(|ctx: Ctx, input: Value| async move { sms_events::preview(&ctx, input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query(
+                "sb_party.sms.log",
+                "Message log",
+                strict(&["status", "offset", "limit"]),
+            )
+            .describe("Messages with their state, a page at a time."),
+            handler(|ctx: Ctx, input: Value| async move { sms_events::log(&ctx, input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_party.sms.sweep",
+                "Send due messages",
+                Tier::Draft,
+                strict(&[]),
+            )
+            .describe("Writes the messages that are due and sends the waiting ones."),
+            handler(|ctx: Ctx, input: Value| async move { sms_events::sweep(&ctx, input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_party.sms.send",
+                "Send a message now",
+                Tier::Draft,
+                strict(&["id"]),
+            )
+            .describe("Hands a waiting or failed message to the SMS panel."),
+            handler(|ctx: Ctx, input: Value| async move { sms_events::send(&ctx, input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_party.sms.test",
+                "Send a test message",
+                Tier::Draft,
+                strict(&["phone", "key"]),
+            )
+            .describe("One message to a typed number."),
+            handler(|ctx: Ctx, input: Value| async move { sms_events::test(&ctx, input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query(
+                "sb_party.sms.opt_state",
+                "Messages to a contact stopped",
+                strict(&["party_id"]),
+            )
+            .describe("Whether this contact gets no messages."),
+            handler(
+                |ctx: Ctx, input: Value| async move { sms_events::opt_state(&ctx, input).await },
+            ),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_party.sms.opt_out",
+                "Stop messages to a contact",
+                Tier::Draft,
+                strict(&["party_id", "off"]),
+            )
+            .describe("Never, or again, send this contact a message."),
+            handler(|ctx: Ctx, input: Value| async move { sms_events::opt_out(&ctx, input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::query("sb_party.sms.list", "List messages", strict(&[]))
                 .describe("Queued and sent text messages."),
             handler(|ctx: Ctx, input: Value| async move { sms::list(&ctx, input).await }),
@@ -415,6 +555,64 @@ impl sotun_kernel::Plugin for Plugin {
             .describe("Create a customer for every pasted row without issues."),
             handler(|ctx: Ctx, input: Value| async move { import::commit(&ctx, input).await }),
         );
+        for (id, title, keys, run) in PEOPLE {
+            let run = *run;
+            sarbast_posting::strict::capability(
+                r,
+                CapabilityDescriptor::query(id, title, strict(keys)),
+                handler(move |ctx: Ctx, input: Value| run(ctx, input)),
+            );
+        }
         Ok(())
     }
 }
+
+type Run = fn(Ctx, Value) -> Pin<Box<dyn Future<Output = Result<Value>> + Send>>;
+
+macro_rules! run {
+    ($f:path) => {
+        |ctx: Ctx, input: Value| Box::pin(async move { $f(&ctx, input).await })
+    };
+}
+
+/// The read capabilities of [`people`].
+const PEOPLE: &[(&str, &str, &[&str], Run)] = &[
+    (
+        "sb_party.party.page",
+        "One page of the contact list",
+        &[
+            "q", "tab", "sort", "kind", "staff", "group", "hidden", "limit", "offset",
+        ],
+        run!(people::list_page),
+    ),
+    (
+        "sb_party.party.next_code",
+        "The next code",
+        &["kind"],
+        run!(people::next_code),
+    ),
+    (
+        "sb_party.party.card",
+        "Person card",
+        &["id"],
+        run!(people::card),
+    ),
+    (
+        "sb_party.party.documents",
+        "Papers of one party",
+        &["id", "kind", "status", "from", "to", "limit", "offset"],
+        run!(people::documents),
+    ),
+    (
+        "sb_party.party.debts",
+        "Debtors and creditors",
+        &["as_of"],
+        run!(people::debts),
+    ),
+    (
+        "sb_party.party.followups",
+        "Debts to chase",
+        &["as_of", "sort", "limit", "offset", "promised_only"],
+        run!(people::followups),
+    ),
+];

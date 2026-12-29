@@ -4,7 +4,10 @@
  * (Money.minor), quantities and weights are DecStr. User-facing texts that the
  * server produces travel as codes + params; screens translate them.
  */
+import type { PortalCapabilities } from "./portal";
 import type { CapabilitySpec, DecStr, IntStr, IsoDate, Money } from "./index";
+import type { ShopDashboard, ShopDashboardInput } from "./shop-dashboard";
+import type { ShopStockTable } from "./shop-stock";
 
 export type DocStatus = "draft" | "posted" | "void";
 export type PayStatus = "unpaid" | "partial" | "paid";
@@ -66,6 +69,53 @@ export interface ExpenseInput {
   base_minor?: IntStr;
   /** Currency owed when booked on credit (party_id); absent = the base currency. */
   unit?: string;
+  /** The number printed on the receipt or bill. */
+  receipt_no?: string;
+  /** How it was paid; left out, the box or bank says it. */
+  method?: PayMethod;
+  /** The goods this cost belongs to. */
+  item_id?: string;
+  /** Paid every month: offered again as one tap when the next month has none. */
+  repeat?: boolean;
+  /** The expense this one corrects; it is reversed in the same step. */
+  replaces?: string;
+}
+
+export interface ShopExpenseRow extends ExpenseRow {
+  category_id: string;
+  /** The cash box or bank that paid; null when booked on credit. */
+  cash_id: string | null;
+  party_id: string | null;
+  party_name: string;
+  receipt_no: string;
+  /** "" = booked on credit, nothing was paid yet. */
+  method: PayMethod | "";
+  item_id: string | null;
+  item_name: string;
+  repeat: boolean;
+  /** Frozen rate of a foreign cost. */
+  rate?: string | null;
+}
+
+export interface ShopExpenseQuery {
+  kind?: ExpenseKind;
+  from?: IsoDate;
+  to?: IsoDate;
+  category_id?: string;
+  search?: string;
+  /** Start of the current month: monthly costs not entered since then come back in `repeats`. */
+  month_from?: IsoDate;
+  limit?: number;
+  offset?: number;
+}
+
+export interface ShopExpensePage {
+  rows: ShopExpenseRow[];
+  count: number;
+  total: Money;
+  /** Totals by category of the period, the category filter left aside. */
+  categories: { id: string; name: string; count: number; total: Money }[];
+  repeats: ShopExpenseRow[];
 }
 
 export interface ListItem {
@@ -145,6 +195,8 @@ export interface Party {
   active: boolean;
   created_on: IsoDate;
   has_photo?: boolean;
+  /** One cell per currency the party holds, base first (the list only). */
+  balances?: Money[];
   /** Id of the contact's RFID card; empty or missing = none. */
   card_id?: string;
   /** Filled profile and CRM values only. */
@@ -198,6 +250,8 @@ export interface PartyCall {
   date: IsoDate;
   request: string;
   result: string;
+  /** The day the party said they will pay. */
+  promised_on?: IsoDate | null;
 }
 
 /** The club point balance of a contact with its moves, newest first (TP-025). */
@@ -331,13 +385,85 @@ export interface PayTxn {
 
 /** Which saved message text: the balance message or a greeting for a contact date. */
 export type SmsKind = "balance" | "birthday" | "wedding" | "special";
+export type SmsProviderCode = "kavenegar" | "ippanel" | "smsir" | "melipayamak";
+export type SmsEventKey =
+  | "invoice"
+  | "payment"
+  | "due_soon"
+  | "overdue"
+  | "cheque_due"
+  | "instalment_due"
+  | "approved"
+  | "rejected"
+  | "birthday"
+  | "otp";
+
+/** The values a message text can name. */
+export type SmsWord = "name" | "shop" | "amount" | "number" | "date" | "code";
+
+/** The shop's SMS panel. The key is never sent back, only a hint of it. */
+export interface SmsConfig {
+  enabled: boolean;
+  provider: SmsProviderCode;
+  username: string;
+  sender: string;
+  /** The provider's phonebook new recipients are added to; empty = none. */
+  phonebook: string;
+  key_hint: string;
+  from_hour: number;
+  to_hour: number;
+  days_before: number;
+  /** Switched on and filled in: messages can leave through the panel. */
+  ready: boolean;
+}
+
+export interface SmsEvent {
+  key: SmsEventKey;
+  on: boolean;
+  /** Empty = `default_body`. */
+  body: string;
+  default_body: string;
+  pattern: string;
+  /** The approved pattern's own variable name, pointing at our value. */
+  slots: Record<string, SmsWord>;
+}
+
+export type SmsOffer = "senders" | "patterns" | "phonebooks";
+
+/** What the shop's account at the provider holds; `offers` says what that provider can list. */
+export interface SmsCatalog {
+  offers: Record<SmsOffer, boolean>;
+  senders: string[];
+  patterns: { code: string; title: string; text: string; vars: string[] }[];
+  phonebooks: { id: string; name: string }[];
+  error: "" | "offline" | "no_answer" | "rejected";
+  answer: string;
+}
+
+export interface SmsLogRow {
+  id: string;
+  party_id: string;
+  party_name: string;
+  phone: string;
+  /** `+98…`, empty when the number is not a mobile. */
+  international: string;
+  body: string;
+  status: SmsMessage["status"];
+  event: SmsEventKey | "club" | "";
+  error: "" | "bad_phone" | "offline" | "no_answer" | "rejected";
+  answer: string;
+  created_at: string;
+  sent_on: string;
+  opted_out: boolean;
+}
+
 export interface SmsMessage {
   id: string;
   party_id: string;
   party_name: string;
   phone: string;
   body: string;
-  status: "queued" | "sent" | "cancelled";
+  status: "queued" | "sending" | "sent" | "failed" | "cancelled";
   created_on: IsoDate;
   sent_on: string;
 }
@@ -462,12 +588,108 @@ export interface ReviewMark {
   note: string;
 }
 
+export type PartyTab = "all" | "owes_us" | "we_owe" | "settled";
+
+export interface PartyPageInput {
+  q?: string;
+  tab?: PartyTab;
+  /** `debt` = largest balances first (ranked at book value). */
+  sort?: "debt" | "name" | "code";
+  kind?: PartyKind | "all";
+  staff?: boolean;
+  group?: string;
+  hidden?: boolean;
+  limit?: number;
+  offset?: number;
+}
+
+export interface PartyPage {
+  rows: Party[];
+  total: number;
+  counts: Record<PartyTab, number>;
+  /** What is owed to us and by us, per currency, never added together. */
+  owes_us: Money[];
+  we_owe: Money[];
+  groups: string[];
+}
+
+export interface PartyCardInfo {
+  invoices: { sale: number; purchase: number; sale_return: number; purchase_return: number };
+  received: Money[];
+  paid: Money[];
+  last_visit: IsoDate | null;
+  avg_pay_days: number | null;
+  payments: number;
+}
+
+export type PartyDocumentType = "sale" | "purchase" | "sale_return" | "purchase_return" | "receipt" | "payment";
+
+export interface PartyDocumentsInput {
+  id: string;
+  kind?: PartyDocumentType;
+  /** A document state, or how far a sale or purchase is paid. */
+  status?: "draft" | "posted" | "void" | "unpaid" | "partial" | "paid" | "overdue";
+  from?: IsoDate;
+  to?: IsoDate;
+  limit?: number;
+  offset?: number;
+}
+
+export interface PartyDocument {
+  id: string;
+  number: string;
+  type: PartyDocumentType;
+  date: IsoDate;
+  amount: Money;
+  status: "draft" | "pending" | "posted" | "void";
+}
+
+export interface DebtRow {
+  party_id: string;
+  code: string;
+  name: string;
+  phone: string;
+  amount: Money;
+}
+
+export interface DebtUnit {
+  unit: string;
+  owes_us: DebtRow[];
+  owes_us_total: Money;
+  we_owe: DebtRow[];
+  we_owe_total: Money;
+}
+
+export interface FollowUp {
+  party_id: string;
+  code: string;
+  name: string;
+  phone: string;
+  balance: Money;
+  overdue: Money;
+  days_late: number | null;
+  /** How long this person usually takes; null under three payments. */
+  usual_days: number | null;
+  later_than_usual: boolean;
+  promised_on: IsoDate | null;
+}
+
+export interface FollowUps {
+  as_of: IsoDate;
+  rows: FollowUp[];
+  total: number;
+  promised_due: number;
+  overdue: Money[];
+}
+
 export interface PartyStatement {
   party: Party;
   /** The unit this statement runs in (the base unit unless one was asked for). */
   unit?: string;
   /** The party's open balance in every unit it holds, base first. */
   balances?: Money[];
+  /** Every unit that ever had a movement, base first; one statement tab each. */
+  units?: string[];
   opening: Money;
   lines: StatementLine[];
   total_debit: Money;
@@ -484,6 +706,8 @@ export interface Item {
   unit: ItemUnit;
   price: Money;
   cost: Money;
+  /** The buy price as typed, when it was in another currency than the books. */
+  buy?: { price: Money; rate: DecStr } | null;
   on_hand: DecStr;
   reorder_level: DecStr;
   barcode: string;
@@ -497,6 +721,9 @@ export interface Item {
   /** A unit name of the shop's own ("roll"); empty = `unit`. */
   unit_label?: string;
   wholesale_price?: Money | null;
+  colleague_price?: Money | null;
+  /** It has a small picture (`core.item.picture`). */
+  has_picture?: boolean;
   /** The bigger unit it is also sold in: a carton of 12. */
   pack?: { label: string; size: DecStr; price: Money | null; barcode: string } | null;
 }
@@ -511,6 +738,8 @@ export interface ItemInput {
   /** Currency of `price_minor` / `cost_minor`; missing = the base currency. */
   price_unit?: string;
   cost_unit?: string;
+  /** Rate that turns a foreign `cost_minor` into base money; missing = the day's rate. */
+  cost_rate?: DecStr;
   reorder_level: DecStr;
   barcode: string;
   /** The rest is for the shop edition; a missing key leaves the field as it is, null clears it. */
@@ -524,6 +753,9 @@ export interface ItemInput {
   pack_size?: DecStr | null;
   pack_price_minor?: IntStr | null;
   pack_barcode?: string | null;
+  colleague_price_minor?: IntStr | null;
+  /** A small `data:image/` URL; empty or null takes the picture away. */
+  picture?: string | null;
   /** New items only: what is already on the shelf, booked against the opening balance. */
   opening_qty?: DecStr | null;
   warehouse_id?: string | null;
@@ -600,6 +832,8 @@ export interface StockMove {
   warehouse_name?: string;
   /** The invoice behind the move, when there is one. */
   invoice_id?: string;
+  /** What was typed on a manual receipt or issue. */
+  note?: string;
 }
 
 export interface StockMoveQuery {
@@ -611,6 +845,9 @@ export interface StockMoveQuery {
 }
 
 export interface InvoiceLine {
+  /** Read back only: the item's own code and unit name, for the printed paper. */
+  item_code?: string;
+  unit_label?: string;
   item_id: string;
   item_name: string;
   unit: ItemUnit;
@@ -632,6 +869,8 @@ export interface InvoiceLine {
   tax_rate?: DecStr | null;
   /** The line in the currency the invoice is owed in. */
   doc_total?: Money | null;
+  doc_unit_price?: Money | null;
+  doc_discount?: Money | null;
   /** The line as it was typed: what the edit form and a copy start from. */
   input?: InvoiceDraftLine;
 }
@@ -696,6 +935,10 @@ export interface InvoicePage {
 }
 
 export interface InvoicePayment {
+  /** The cheque behind a payment by cheque. */
+  cheque?: { id: string; status: ChequeStatus; direction: "received" | "issued" } | null;
+  /** What money of another currency than the debt paid off. */
+  settled?: Money | null;
   id: string;
   number: string;
   date: IsoDate;
@@ -705,6 +948,17 @@ export interface InvoicePayment {
 }
 
 export interface Invoice extends InvoiceSummary {
+  extra?: { base_minor: IntStr; doc_minor: IntStr | null; account_id: string | null } | null;
+  /** The stock movements this invoice made. */
+  moves?: {
+    date: IsoDate;
+    item_name: string;
+    warehouse_name: string;
+    direction: "in" | "out";
+    qty: DecStr;
+  }[];
+  /** The buyer as the printed paper shows them; `previous` is what they owed before this invoice. */
+  buyer?: { phone: string; address: string; city: string; previous: Money | null } | null;
   lines: InvoiceLine[];
   subtotal: Money;
   discount: Money;
@@ -731,6 +985,8 @@ export interface Invoice extends InvoiceSummary {
   replaced_by?: string | null;
   /** The invoice this return takes back. */
   return_of?: { id: string; number: string } | null;
+  /** The part of the discount bought with club points; an edit keeps it. */
+  club_discount?: Money;
   /** Returns of this invoice that are not void. */
   returns?: InvoiceSummary[];
   /** What is left to give back of each item of a posted invoice. */
@@ -748,8 +1004,9 @@ export interface InvoiceDraftLine {
   pack_size?: DecStr;
   pack_label?: string;
   qty: DecStr;
-  unit_price_minor: IntStr;
-  discount_minor: IntStr;
+  /** A line of a return may leave both out: it then takes its part of the line it gives back. */
+  unit_price_minor?: IntStr;
+  discount_minor?: IntStr;
   /** Settlement date of this line when it differs from the due date. */
   settle_date?: IsoDate;
   /** Who sold this line (sales only): an employee party. */
@@ -796,6 +1053,10 @@ export interface InvoiceDraft {
   replaces?: string;
   /** What is paid at the counter, saved together with the invoice. */
   payments?: InvoiceTender[];
+  /** Freight, duty and the like of a purchase, spread into the stock cost: in the lines' currency,
+   * or in the base currency when `extra_account_id` paid it instead of the seller being owed. */
+  extra_minor?: IntStr;
+  extra_account_id?: string;
 }
 
 /** A payment told on the invoice itself. */
@@ -820,6 +1081,7 @@ export interface MoneyAccount {
   open_date?: string;
   /** true: the account is left out of the pickers of the voucher screens. */
   hide_in_vouchers?: boolean;
+  description?: string;
 }
 
 /** A bank of the bank list (Tahesab TBANKHA). Hidden banks (`active: false`) are never deleted. */
@@ -854,6 +1116,8 @@ export interface TransferInput {
   fee_account_id?: string;
   date: IsoDate;
   memo: string;
+  /** The transfer this one corrects; it is reversed in the same step. */
+  replaces?: string;
 }
 
 /** Foreign money held on cash and bank accounts, at average cost in the base currency. */
@@ -900,6 +1164,7 @@ export interface CashAccountInput {
   hide_in_vouchers?: boolean;
   /** Currency of a new account; the base currency when left out. */
   unit_id?: string;
+  description?: string;
 }
 
 export interface AccountInput {
@@ -951,6 +1216,73 @@ export interface PaymentDoc {
   rate?: string | null;
   rate_source?: string | null;
   rate_at?: string | null;
+  memo?: string;
+  /** The invoice this receipt or payment settles. */
+  invoice_id?: string | null;
+  /** The receiving account of a transfer. */
+  to_account_id?: string;
+}
+
+/** A row of the shop's money list: with the invoice it settles and the state of its cheque. */
+export interface ShopPaymentDoc extends PaymentDoc {
+  invoice_number?: string;
+  invoice_kind?: InvoiceKind;
+  cheque_status?: ChequeStatus;
+  cheque_due?: IsoDate;
+  cheque_bank?: string;
+  cheque_written?: IsoDate | "";
+  cheque_note?: string;
+  /** Set when one amount was split over several invoices: the whole of it. */
+  batch_amount?: Money;
+  /** The invoices it settles, each with what is open on it once the document is taken back. */
+  settles?: { id: string; number: string; date: IsoDate; open: Money }[];
+  /** Base units per one unit of the invoices' currency, when the money was another one. */
+  settle_rate?: string | null;
+  /** A transfer's fee and the account it went to. */
+  fee_minor?: string;
+  fee_account_id?: string;
+}
+
+export interface ShopMoneyQuery {
+  from?: IsoDate;
+  to?: IsoDate;
+  kind?: PaymentDoc["kind"];
+  method?: PayMethod;
+  account_id?: string;
+  party_id?: string;
+  search?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export interface ShopMoneyPage {
+  rows: ShopPaymentDoc[];
+  count: number;
+  totals: { received: Money; paid: Money };
+}
+
+export interface ShopPaymentInput extends PaymentInput {
+  /** Invoices settled by this one amount, oldest first. */
+  invoice_ids?: string[];
+  /** The receipt or payment this one corrects; it is reversed in the same step. */
+  replaces?: string;
+}
+
+export interface CashBoxDay {
+  account_id: string;
+  name: string;
+  unit: string;
+  opening: Money;
+  received: Money;
+  paid: Money;
+  expected: Money;
+  last: { date: IsoDate; counted: Money; difference: Money } | null;
+  denominations: IntStr[];
+}
+
+export interface CashDay {
+  date: IsoDate;
+  boxes: CashBoxDay[];
 }
 
 /** Where a quoted rate came from. */
@@ -999,6 +1331,8 @@ export interface PaymentInput {
   /** Money taken in one currency for a debt kept in another, and the rate between them. */
   settle_unit?: string;
   settle_rate?: string;
+  /** Or how much of the debt this money settles, in the debt's own currency. */
+  settle_minor?: IntStr;
 }
 
 /** One posted entry with its lines, as the document detail shows it. */
@@ -1008,7 +1342,17 @@ export interface JournalDetail {
   date: IsoDate;
   memo: string;
   state: string;
-  lines: { account: string; party: string; debit: Money; credit: Money; memo: string }[];
+  lines: {
+    account: string;
+    party: string;
+    debit: Money;
+    credit: Money;
+    memo: string;
+    /** Base units per one of the line's currency; empty on a base-currency line. */
+    rate?: string;
+    /** A line the books added so that every currency balances by itself. */
+    clearing?: boolean;
+  }[];
 }
 
 export interface DocumentRow {
@@ -1057,10 +1401,44 @@ export interface LedgerLine {
   balance: Money;
 }
 
+export interface JournalLineInput {
+  account_id: string;
+  party_id?: string;
+  debit_minor: IntStr;
+  credit_minor: IntStr;
+  /** A foreign currency: the amounts are in it, with its rate and their value in the base unit. */
+  unit?: string;
+  rate?: string;
+  base_minor?: IntStr;
+}
+
 export interface JournalInput {
   date: IsoDate;
   memo: string;
-  lines: { account_id: string; party_id?: string; debit_minor: IntStr; credit_minor: IntStr }[];
+  lines: JournalLineInput[];
+}
+
+/** A saved, not yet posted journal entry: any line may still be incomplete. */
+export interface JournalDraft {
+  id: string;
+  version: number;
+  date: IsoDate;
+  memo: string;
+  lines: Partial<JournalLineInput>[];
+  /** Who saved it. */
+  by: string;
+}
+
+export interface LedgerPage {
+  rows: (LedgerLine & { id: string; doc_id: string; party: string })[];
+  /** Rows of the period that match the search. */
+  total: number;
+  opening: Money;
+  closing: Money;
+  debit: Money;
+  credit: Money;
+  /** What the account holds in other currencies at the end of the period. */
+  holdings: Money[];
 }
 
 /** One line of the opening document: a cash box or bank, or a party's balance. */
@@ -1172,6 +1550,14 @@ export interface ReportResult {
   rows: Record<string, ReportCell>[];
   totals: Record<string, ReportCell> | null;
   chart: { kind: "bar" | "line" | "donut"; label_key: string; value_key: string } | null;
+  /** Profit and loss of the shop: the period the "previous" column covers. */
+  compared?: { from: IsoDate; to: IsoDate };
+  /** A list of debts: everything up to `to`, however old; `from` does not limit it. */
+  as_of?: boolean;
+  /** Sale lines of goods with no known cost: the profit shown is too high. */
+  cost_missing?: number;
+  /** Some amounts had no exchange rate and are left out of the second currency. */
+  rate_missing?: boolean;
 }
 
 export interface Company {
@@ -1198,6 +1584,18 @@ export interface Company {
   default_doc_currency?: string;
   /** The company's live-rate list as the JSON text the Home strip reads; empty = use the device list. */
   live_rates?: string;
+  registration_number?: string;
+  email?: string;
+  website?: string;
+  /** `#rrggbb` accent of printed papers and the customer's page; empty = none. */
+  brand_color?: string;
+}
+
+/** The company's pictures as data URLs; "" = not set. */
+export interface CompanyArt {
+  logo: string;
+  signature: string;
+  stamp: string;
 }
 
 export interface CountryProfile {
@@ -1211,6 +1609,8 @@ export interface CountryProfile {
   tax_rate_pct: DecStr;
   /** IANA name; decides which calendar day it is in the shop. Older profiles have none: the preset's zone applies. */
   time_zone?: string;
+  /** A shop's base currency is fixed by its first journal entry (read only). */
+  currency_locked?: boolean;
 }
 
 export interface NumberingRule {
@@ -1365,6 +1765,15 @@ export interface BackupFile {
   sealed: boolean;
 }
 
+/** One line of who did what with backups. */
+export interface BackupEvent {
+  at: string;
+  action: "made" | "downloaded" | "restored" | "automatic";
+  file: string;
+  /** Empty for the automatic job. */
+  who: string;
+}
+
 /** What a restore wrote, with the records it replaced. */
 export interface RestoreResult {
   tables: number;
@@ -1456,6 +1865,19 @@ export interface PrintSettings {
   show_reference: boolean;
   show_signatures: boolean;
   show_tax_id: boolean;
+  // parts of the Sales & Inventory papers; left out = shown
+  show_logo?: boolean;
+  show_stamp?: boolean;
+  show_phone?: boolean;
+  show_address?: boolean;
+  show_buyer_contact?: boolean;
+  show_item_code?: boolean;
+  show_unit?: boolean;
+  show_discount?: boolean;
+  show_tax?: boolean;
+  show_words?: boolean;
+  show_payments?: boolean;
+  show_page_numbers?: boolean;
   header_note: string;
   footer_note: string;
   /** SHA-256 hex of the print password; empty = printing is not locked. */
@@ -1538,6 +1960,8 @@ export interface Settings {
   /** The company's edition profile; absent on a backend that predates profiles. */
   edition?: { profile: EditionProfileId };
   print: PrintSettings;
+  /** How tax is typed on invoices; absent = per line. */
+  sales?: { tax_mode: "line" | "invoice" };
   /** Hidden columns the company chose per list, by list name. */
   columns?: Record<string, string[]>;
   rates: CurrencyRate[];
@@ -1567,6 +1991,7 @@ export interface Settings {
 
 export type SettingsPatch =
   | { section: "company"; value: Company }
+  | { section: "sales"; value: NonNullable<Settings["sales"]> }
   | { section: "profile"; value: CountryProfile }
   | { section: "numbering"; value: NumberingRule[] }
   | { section: "backup"; value: Settings["backup"] }
@@ -1766,6 +2191,23 @@ export interface StockCount {
   lines: StockCountLine[];
 }
 
+/** One fiscal year, from the company's year start. A closed year takes no more bookings. */
+export interface FiscalYear {
+  from: IsoDate;
+  to: IsoDate;
+  /** Read-only: the day lock or closed months cover it. */
+  closed: boolean;
+  /** Ended, and its profit has not been moved by a year close yet. */
+  closing_due: boolean;
+  /** Drafts that closing it would lock: dated up to its end and not locked yet. */
+  drafts: number;
+}
+/** Newest first; never empty. */
+export interface FiscalYears {
+  today: IsoDate;
+  years: FiscalYear[];
+}
+
 export interface CloseState {
   business_date: IsoDate;
   /** The last closed day: nothing may be posted on or before it (null = no lock). */
@@ -1943,6 +2385,14 @@ export interface AssistantAnswer {
   params: Record<string, string>;
   /** Optional deep link the answer refers to. */
   link: string | null;
+  /** The records behind the answer, when it is about several. */
+  rows?: {
+    label: string;
+    amount?: string | null;
+    qty?: string | null;
+    date?: string | null;
+    link?: string | null;
+  }[];
 }
 
 export interface ImportPreview {
@@ -1962,16 +2412,56 @@ export interface SystemHello {
   gold_enabled?: boolean;
   /** The company's edition profile (general | inventory | gold); absent when the backend does not say. */
   edition_profile?: EditionProfileId;
+  /** May the signed-in person be told buy prices in warnings; absent = yes. */
+  sees_cost?: boolean;
+  /** First setup is finished. Absent when the backend does not say. */
+  setup_done?: boolean;
+}
+
+/** The signed-in person, and what the backend can do for their account. */
+export interface SessionMe {
+  display_name: string;
+  email: string;
+  roles: string[];
+  /** What opens the lock screen: the account's password, or a PIN set on this device's backend. */
+  lock: "password" | "pin";
+  can_edit_profile: boolean;
+  can_read_only_key: boolean;
+}
+
+/** A key another program uses to reach this company over `/api/v1`; the secret is shown once. */
+export interface ApiKey {
+  id: string;
+  name: string;
+  prefix: string;
+  read_only: boolean;
+  created_at: string;
+  last_used_at: string | null;
+  expires_at: string | null;
 }
 
 type Empty = Record<string, never>;
 type Done = { id: string; number: string };
 
 /** Core capabilities of the v0.1 web UI (mock backend implements all of them). */
-export interface CoreCapabilityTable {
+export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities {
   "core.system.hello": CapabilitySpec<Empty, SystemHello>;
   "core.system.update": CapabilitySpec<Empty, UpdateInfo>;
-  "core.session.unlock": CapabilitySpec<{ pin: string }, { ok: boolean }>;
+  "core.session.unlock": CapabilitySpec<{ secret: string }, { ok: boolean }>;
+  "core.session.me": CapabilitySpec<Empty, SessionMe>;
+  /** End this session on the server. */
+  "core.session.logout": CapabilitySpec<Empty, { ok: boolean }>;
+  "core.account.profile": CapabilitySpec<
+    { display_name: string; email: string; current_password: string },
+    { ok: boolean }
+  >;
+  "core.member.remove": CapabilitySpec<{ user_id: string }, { ok: boolean }>;
+  "core.token.list": CapabilitySpec<Empty, ApiKey[]>;
+  "core.token.create": CapabilitySpec<
+    { name: string; expires_in_days: number; read_only: boolean },
+    { id: string; token: string }
+  >;
+  "core.token.revoke": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "core.setup.complete": CapabilitySpec<
     {
       company: Company;
@@ -1995,10 +2485,11 @@ export interface CoreCapabilityTable {
   >;
   "core.home.desk": CapabilitySpec<Empty, HomeDesk>;
   "core.dashboard.get": CapabilitySpec<Empty, Dashboard>;
+  "core.dashboard.shop": CapabilitySpec<ShopDashboardInput, ShopDashboard>;
   /** `all` also returns hidden parties. */
   /** `all` adds hidden parties; `staff` adds employees to `kind: "all"`. */
   "core.party.list": CapabilitySpec<
-    { kind?: PartyKind | "all"; all?: boolean; staff?: boolean; role?: string },
+    { kind?: PartyKind | "all"; all?: boolean; staff?: boolean; role?: string; born?: boolean },
     Party[]
   >;
   /** Server-side person search, most recently used first. */
@@ -2071,6 +2562,15 @@ export interface CoreCapabilityTable {
   "core.occasion.save": CapabilitySpec<{ id?: string; name: string; day: IsoDate; yearly: boolean }, Occasion>;
   "core.occasion.delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "core.party.statement": CapabilitySpec<{ id: string; unit?: string }, PartyStatement>;
+  "core.party.page": CapabilitySpec<PartyPageInput, PartyPage>;
+  "core.party.next_code": CapabilitySpec<{ kind?: PartyKind }, { code: string }>;
+  "core.party.card": CapabilitySpec<{ id: string }, PartyCardInfo>;
+  "core.party.documents": CapabilitySpec<PartyDocumentsInput, { total: number; rows: PartyDocument[] }>;
+  "core.party.debts": CapabilitySpec<{ as_of?: IsoDate }, { as_of: IsoDate; units: DebtUnit[] }>;
+  "core.party.followups": CapabilitySpec<
+    { as_of?: IsoDate; sort?: "amount" | "days"; limit?: number; offset?: number; promised_only?: boolean },
+    FollowUps
+  >;
   /** Balances in currencies other than the base unit, one row per party that has any. */
   "core.party.foreign_balances": CapabilitySpec<Record<string, never>, { party_id: string; balance: Money[] }[]>;
   "core.party.value_dates": CapabilitySpec<{ as_of: IsoDate; id?: string }, PartyValueDates>;
@@ -2086,7 +2586,10 @@ export interface CoreCapabilityTable {
     { ok: boolean; has_photo: boolean }
   >;
   "core.party.calls": CapabilitySpec<{ id: string }, PartyCall[]>;
-  "core.party.add_call": CapabilitySpec<{ id: string; date: IsoDate; request: string; result: string }, PartyCall>;
+  "core.party.add_call": CapabilitySpec<
+    { id: string; date: IsoDate; request: string; result: string; promised_on?: IsoDate },
+    PartyCall
+  >;
   "core.party.delete_call": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "core.pos.terminals": CapabilitySpec<Empty, PosTerminalRow[]>;
   "core.pos.terminal_save": CapabilitySpec<
@@ -2212,16 +2715,55 @@ export interface CoreCapabilityTable {
   /** The saved message of one kind (default balance); empty = the built-in text. */
   "core.sms.template": CapabilitySpec<{ kind?: SmsKind }, { body: string }>;
   "core.sms.set_template": CapabilitySpec<{ kind?: SmsKind; body: string }, { ok: boolean }>;
+  "core.sms.config": CapabilitySpec<Empty, SmsConfig>;
+  /** An empty or missing `key` keeps the saved one. */
+  "core.sms.config_save": CapabilitySpec<
+    Partial<Omit<SmsConfig, "key_hint" | "ready">> & { key?: string; clear_key?: boolean },
+    SmsConfig
+  >;
+  "core.sms.events": CapabilitySpec<Empty, SmsEvent[]>;
+  "core.sms.event_save": CapabilitySpec<
+    { key: SmsEventKey; on: boolean; body: string; pattern: string; slots?: Record<string, SmsWord> },
+    { ok: boolean }
+  >;
+  "core.sms.preview": CapabilitySpec<{ key: SmsEventKey; body: string }, { text: string }>;
+  "core.sms.log": CapabilitySpec<
+    { status?: "waiting" | "sent" | "failed"; offset?: number; limit?: number },
+    { rows: SmsLogRow[]; total: number }
+  >;
+  /** Writes the messages that are due now and sends the waiting ones. */
+  "core.sms.sweep": CapabilitySpec<Empty, { created: number; sent: number; failed: number }>;
+  "core.sms.send": CapabilitySpec<{ id: string }, { status: SmsMessage["status"] }>;
+  /** With `key`, that event's own text or pattern is sent, filled with example values. */
+  "core.sms.test": CapabilitySpec<
+    { phone: string; key?: SmsEventKey },
+    { status: "sent" | "failed"; error: string; answer: string }
+  >;
+  "core.sms.catalog": CapabilitySpec<Empty, SmsCatalog>;
+  "core.sms.opt_state": CapabilitySpec<{ party_id: string }, { off: boolean }>;
+  "core.sms.opt_out": CapabilitySpec<{ party_id: string; off: boolean }, { ok: boolean }>;
+  /** A backup kept on the server or computer, next to the automatic ones. */
+  "core.backup.keep": CapabilitySpec<Empty, { written: boolean; file_name?: string }>;
+  "core.backup.history": CapabilitySpec<Empty, { rows: BackupEvent[] }>;
+  /** The second folder of the Windows program (a USB stick, a synced folder); empty = none. */
+  "core.backup.mirror": CapabilitySpec<{ folder?: string }, { available: boolean; folder: string; error: string }>;
   "core.item.list": CapabilitySpec<Empty, Item[]>;
   "core.item.create": CapabilitySpec<ItemInput, Item>;
-  "core.item.update": CapabilitySpec<ItemInput & { id: string; active?: boolean }, Item>;
+  "core.item.update": CapabilitySpec<
+    Omit<ItemInput, "cost_rate" | "opening_qty" | "warehouse_id"> & {
+      id: string;
+      active?: boolean;
+      buy_price_minor?: IntStr;
+    },
+    Item
+  >;
   "core.stock.moves": CapabilitySpec<StockMoveQuery, StockMove[]>;
   "core.stock.levels": CapabilitySpec<Empty, StockLevel[]>;
   "core.warehouse.list": CapabilitySpec<Empty, Warehouse[]>;
   "core.warehouse.save": CapabilitySpec<WarehouseInput, { id: string }>;
   "core.stocktransfer.list": CapabilitySpec<Empty, StockTransfer[]>;
   "core.stocktransfer.save": CapabilitySpec<StockTransferInput, { id: string; number: string }>;
-  "core.stocktransfer.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "core.stocktransfer.void": CapabilitySpec<{ id: string; reason: string }, { ok: boolean }>;
   "core.invoice.list": CapabilitySpec<{ kind: InvoiceKind }, InvoiceSummary[]>;
   "core.invoice.page": CapabilitySpec<InvoicePageQuery, InvoicePage>;
   "core.invoice.get": CapabilitySpec<{ id: string }, Invoice>;
@@ -2232,13 +2774,36 @@ export interface CoreCapabilityTable {
   "core.invoice.set_receiver": CapabilitySpec<{ id: string; name: string }, Done>;
   /** Changes the notes of an invoice in any state (TP-094); no accounting effect. */
   "core.invoice.describe": CapabilitySpec<{ id: string; notes: string }, { ok: boolean }>;
-  "core.invoice.convert": CapabilitySpec<{ id: string; over_limit_ok?: boolean; payments?: InvoiceTender[] }, Done>;
+  "core.invoice.convert": CapabilitySpec<
+    {
+      id: string;
+      over_limit_ok?: boolean;
+      payments?: InvoiceTender[];
+      party_id?: string;
+      date?: IsoDate;
+      due_date?: IsoDate;
+      rate?: string;
+      rate_source?: string;
+      rate_at?: string;
+    },
+    Done
+  >;
   "core.money.accounts": CapabilitySpec<{ all?: boolean }, MoneyAccount[]>;
   "core.money.account_save": CapabilitySpec<CashAccountInput, { id: string }>;
+  /** Only a box or bank that nothing ever named; anything else is switched off instead. */
+  "core.money.account_delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "core.bank.list": CapabilitySpec<{ all?: boolean }, Bank[]>;
   "core.bank.save": CapabilitySpec<BankInput, { id: string }>;
   "core.transfer.save": CapabilitySpec<TransferInput, Done>;
   "core.money.list": CapabilitySpec<Empty, PaymentDoc[]>;
+  "core.money.page": CapabilitySpec<ShopMoneyQuery, ShopMoneyPage>;
+  /** The documents that already carry a transfer reference, however it was punctuated. */
+  "core.money.by_reference": CapabilitySpec<{ reference: string }, { number: string; reference: string }[]>;
+  /** Receive or pay, settling invoices oldest first; `replaces` corrects a saved one. */
+  "core.money.record": CapabilitySpec<ShopPaymentInput, Done & { ids: string[] }>;
+  "core.transfer.void": CapabilitySpec<{ id: string; date: IsoDate; reason?: string }, { ok: boolean }>;
+  "core.expense.page": CapabilitySpec<ShopExpenseQuery, ShopExpensePage>;
+  "core.cashcount.day": CapabilitySpec<Empty, CashDay>;
   "core.exchange.position": CapabilitySpec<Empty, ExchangePosition>;
   "core.fx.revalue_preview": CapabilitySpec<RevalueInput, RevaluePreview>;
   /** Posts the unrealised exchange gain or loss as a reversible document. */
@@ -2250,6 +2815,26 @@ export interface CoreCapabilityTable {
   "core.currency.list": CapabilitySpec<Empty, Currency[]>;
   "core.currency.save": CapabilitySpec<CurrencyInput, { id: string }>;
   "core.ledger.get": CapabilitySpec<{ account_id: string }, LedgerLine[]>;
+  "core.journal.draft_list": CapabilitySpec<Empty, JournalDraft[]>;
+  "core.journal.draft_save": CapabilitySpec<
+    { id?: string; version?: number; date: IsoDate; memo: string; lines: Partial<JournalLineInput>[] },
+    { id: string; version: number }
+  >;
+  "core.journal.draft_post": CapabilitySpec<{ id: string }, Done>;
+  "core.journal.draft_delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "core.ledger.page": CapabilitySpec<
+    {
+      account_id: string;
+      from?: string;
+      to?: string;
+      search?: string;
+      offset?: number;
+      limit?: number;
+      /** `offset` counts back from the newest line; the rows still come oldest first. */
+      latest?: boolean;
+    },
+    LedgerPage
+  >;
   "core.journal.post": CapabilitySpec<JournalInput, Done>;
   "core.journal.approve": CapabilitySpec<
     { entry_ids?: string[]; all?: boolean },
@@ -2274,6 +2859,8 @@ export interface CoreCapabilityTable {
   >;
   "core.audit.list": CapabilitySpec<AuditQuery, AuditPage>;
   "core.settings.get": CapabilitySpec<Empty, Settings>;
+  "core.art.get": CapabilitySpec<Empty, CompanyArt>;
+  "core.art.save": CapabilitySpec<{ kind: keyof CompanyArt; data: string }, { ok: boolean }>;
   "core.settings.save": CapabilitySpec<SettingsPatch, { ok: boolean }>;
   /** Sign another device out: its session is revoked server-side. */
   "core.device.revoke": CapabilitySpec<{ id: string }, { ok: boolean }>;
@@ -2378,7 +2965,7 @@ export interface CoreCapabilityTable {
   "core.bankrec.get": CapabilitySpec<{ account_id: string }, BankRec>;
   "core.bankrec.match": CapabilitySpec<{ statement_id: string; book_id: string | null }, { ok: boolean }>;
   "core.cashcount.setup": CapabilitySpec<Empty, CashCountSetup>;
-  "core.cashcount.save": CapabilitySpec<{ counted_minor: IntStr; note: string }, Done>;
+  "core.cashcount.save": CapabilitySpec<{ counted_minor: IntStr; note: string; account_id?: string }, Done>;
   "core.stockcount.get": CapabilitySpec<{ warehouse_id?: string }, StockCount>;
   "core.stockcount.save": CapabilitySpec<
     { lines: { item_id: string; counted: DecStr | null }[]; post: boolean; warehouse_id?: string },
@@ -2387,7 +2974,15 @@ export interface CoreCapabilityTable {
   "core.stockcount.list": CapabilitySpec<Empty, StockCountSummary[]>;
   /** Correct the stock of one item (damage, a gift, a mistake) without a full count. */
   "core.stockcount.quick": CapabilitySpec<
-    { item_id: string; change?: DecStr; counted?: DecStr; warehouse_id?: string; reason?: string; date?: IsoDate },
+    {
+      item_id: string;
+      change?: DecStr;
+      counted?: DecStr;
+      warehouse_id?: string;
+      reason?: string;
+      date?: IsoDate;
+      unit_cost_minor?: IntStr;
+    },
     { ok: boolean }
   >;
   "core.close.get": CapabilitySpec<Empty, CloseState>;
@@ -2398,12 +2993,22 @@ export interface CoreCapabilityTable {
   "core.document.void": CapabilitySpec<{ id: string; reason?: string }, { ok: boolean }>;
   /** Posts the closing entry: income and expense up to `date` move to retained earnings. */
   "core.close.year": CapabilitySpec<{ date: IsoDate }, Done>;
+  "core.years.list": CapabilitySpec<Empty, FiscalYears>;
+  "core.years.close": CapabilitySpec<{ date: IsoDate }, { ok: boolean; number: string | null }>;
   "core.close.period": CapabilitySpec<{ month: IsoDate; status: "closed" | "locked" }, { ok: boolean }>;
   "core.import.preview": CapabilitySpec<{ target: "parties" | "items"; text: string }, ImportPreview>;
   "core.import.commit": CapabilitySpec<{ target: "parties" | "items"; text: string }, { imported: number }>;
   "core.assistant.ask": CapabilitySpec<{ question: string }, AssistantAnswer>;
   "core.ai.chat": CapabilitySpec<{ message: string; locale: string; history: AiChatTurn[] }, AiChatReply>;
   "core.ai.parse": CapabilitySpec<{ text: string; locale_hint?: string }, AiParse>;
+  "core.ai.purchase.read": CapabilitySpec<
+    { image: string },
+    {
+      supplier: string | null;
+      currency: "toman" | "rial" | null;
+      lines: { name: string; qty: string; price: string | null }[];
+    }
+  >;
   "core.ai.draft.list": CapabilitySpec<
     { state?: "open" | "confirmed" | "discarded" | "any" },
     { drafts: AiDraftRow[] }

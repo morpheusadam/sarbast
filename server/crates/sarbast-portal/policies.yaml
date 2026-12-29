@@ -1,0 +1,26 @@
+# Rules for the `sb_portal.*` capabilities; owners and admins pass every rule. The public page
+# itself runs no capability: it is served by `web.rs`, which checks the link on every request.
+permit:
+  - roles: ["*"]
+    capabilities: ["sb_portal.health.ping"]
+  - roles: [party.manager, portal.manager]
+    capabilities:
+      - "sb_portal.counts"
+      - "sb_portal.link.list"
+      - "sb_portal.link.create"
+      - "sb_portal.link.revoke"
+      - "sb_portal.registration.list"
+      - "sb_portal.registration.approve"
+      - "sb_portal.registration.reject"
+      - "sb_portal.setting.get"
+      - "sb_portal.setting.save"
+  - roles: [money.manager, portal.manager]
+    capabilities:
+      - "sb_portal.counts"
+      - "sb_portal.claim.list"
+      - "sb_portal.claim.approve"
+      - "sb_portal.claim.reject"
+  - roles: [party.viewer, portal.viewer]
+    capabilities: ["sb_portal.counts", "sb_portal.link.list", "sb_portal.registration.list", "sb_portal.setting.get"]
+  - roles: [money.viewer, portal.viewer]
+    capabilities: ["sb_portal.counts", "sb_portal.claim.list"]

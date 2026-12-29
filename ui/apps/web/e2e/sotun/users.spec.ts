@@ -24,19 +24,19 @@ test("invite a user, set their access, they change their password", async ({ bro
   await invitee.getByRole("button", { name: "New here? Create an account" }).click();
   await invitee.getByLabel("Your name").fill("Invitee");
   await invitee.getByLabel("Email").fill(email);
-  await invitee.getByLabel("Password").fill(first);
-  await invitee.getByRole("button", { name: "Create account" }).click();
+  await invitee.getByLabel("Password", { exact: true }).fill(first);
+  await invitee.getByTestId("invite-open").click();
   await invitee.getByLabel("Invite code").fill(code);
-  await invitee.getByRole("button", { name: "Join company" }).click();
+  await invitee.getByRole("button", { name: "Create account" }).click();
   await expect(invitee.getByText(account().company).first()).toBeVisible();
 
   await invitee.goto("/settings/account");
-  await invitee.getByLabel("Current password").fill("not-the-password");
+  await invitee.locator("#password-current").fill("not-the-password");
   await invitee.getByLabel("New password", { exact: true }).fill(second);
   await invitee.getByLabel("New password again").fill(second);
   await invitee.getByRole("button", { name: "Change password" }).click();
   await expect(invitee.getByText("The current password is not right.")).toBeVisible();
-  await invitee.getByLabel("Current password").fill(first);
+  await invitee.locator("#password-current").fill(first);
   await invitee.getByRole("button", { name: "Change password" }).click();
   await expect(invitee.getByText("Password changed.", { exact: false }).first()).toBeVisible();
 

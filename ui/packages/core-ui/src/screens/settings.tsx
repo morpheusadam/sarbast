@@ -1,3 +1,4 @@
+import { staffReach, staffRole } from "@sarbast/client-core";
 import type {
   Company,
   ListItem,
@@ -73,6 +74,7 @@ import {
   FileSpreadsheet,
   ScanBarcode,
   UserRound,
+  MessageSquare,
   ChevronDown,
   KeyRound,
   Laptop,
@@ -90,10 +92,16 @@ import {
   TrendingUp,
   Users,
 } from "lucide-react";
+import { badEmail, badWebsite } from "../papers/checks";
+import { ShopCompanyFields } from "../papers/company-fields";
+import { PapersSection } from "../papers/settings";
 import { ExcelExportPanel } from "./excel-export";
 import { ExcelImportPanel } from "./excel-import";
 import { AiSection } from "./settings-ai";
 import { MarketSection } from "./settings-market";
+import { SmsSection } from "./settings-sms";
+import { useAskDelete } from "./ask-delete";
+import { BackupExtras, BackupSafety } from "./backup-safety";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { clockDriftSeconds, useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useStamp } from "../lib";
 import { resetHomeLayout } from "../home/layout";
@@ -112,16 +120,20 @@ import {
   SheetPrefsSection,
 } from "./settings-prefs";
 import { EssentialsSection } from "./settings-essentials";
-import { ESSENTIALS_SECTION, SETTINGS_GROUPS, coreSearchRows } from "./settings-registry";
+import { ESSENTIALS_SECTION, SETTINGS_GROUPS, coreSearchRows, SHOP_HIDDEN } from "./settings-registry";
 import { CORE_SECTION_IDS, resolveSection } from "./settings-routes";
 import { Panel, Screen, SelectField, TextField } from "../ui";
 import { PAPERS } from "./print";
 import { CompaniesSection } from "./companies";
+import { ApiKeys } from "./api-keys";
+import { ProfileSection } from "./profile-section";
+import { RemoveStaff } from "./staff";
 import { AccountSection, InviteUser, ResetPassword, TotpSection, UserAccess } from "./users";
 import { type PickedBackup, RestoreDialog } from "./restore-dialog";
 import { WallpaperPanel } from "./settings-wallpaper";
 import { ZhmeryarImportCard } from "./zhmeryar-import";
-import { useShop } from "../shop";
+import { useShop, useExample } from "../shop";
+import { SalesSection } from "./settings-sales";
 import { DocDescriptions } from "./settings-doc-descriptions";
 
 type CoreSection =
@@ -150,7 +162,8 @@ type CoreSection =
   | "inputprefs"
   | "sheetprefs"
   | "scanprefs"
-  | "ownerprefs";
+  | "ownerprefs"
+  | "sms";
 
 const CORE_SECTIONS: readonly { id: CoreSection; icon: IconComponent }[] = [
   { id: "company", icon: Building2 },
@@ -179,10 +192,12 @@ const CORE_SECTIONS: readonly { id: CoreSection; icon: IconComponent }[] = [
   { id: "sheetprefs", icon: FileSpreadsheet },
   { id: "scanprefs", icon: ScanBarcode },
   { id: "ownerprefs", icon: UserRound },
+  { id: "sms", icon: MessageSquare },
 ];
 
 /** Labels inside each section, so the search box finds a setting and not only a section. */
 export const SEARCH_KEYS: Record<CoreSection, readonly string[]> = {
+  sms: ["core.sms.panel.title", "core.sms.panel.key", "core.sms.auto.title"],
   company: [
     "core.settings.company.name",
     "core.settings.company.legal_name",
@@ -337,7 +352,9 @@ function isMonthDay(s: string): boolean {
 }
 
 function CompanySection({ settings }: { settings: Settings }) {
+  const example = useExample();
   const t = useT();
+  const shop = useShop();
   const [v, setV] = useState<Company>(settings.company);
   const [tried, setTried] = useState(false);
   const [askNegative, setAskNegative] = useState(false);
@@ -368,13 +385,13 @@ function CompanySection({ settings }: { settings: Settings }) {
           required
           error={nameError}
           testId="company-name"
-          example={t("core.example.company")}
+          example={example("company")}
         />
         <TextField
           label={t("core.settings.company.legal_name")}
           value={v.legal_name}
           onChange={set("legal_name")}
-          example={t("core.example.company")}
+          example={example("company")}
         />
         <TextField
           label={t("core.contact.tax_id")}
@@ -400,9 +417,10 @@ function CompanySection({ settings }: { settings: Settings }) {
           label={t("core.contact.address")}
           value={v.address}
           onChange={set("address")}
-          example={t("core.example.address")}
+          example={example("address")}
         />
       </div>
+      {shop ? <ShopCompanyFields value={v} onChange={(patch) => setV((s) => ({ ...s, ...patch }))} /> : null}
       <div className="mt-4 grid gap-4 md:grid-cols-3">
         <div data-pref="company.fiscal_year_start">
           <TextField
@@ -411,6 +429,7 @@ function CompanySection({ settings }: { settings: Settings }) {
             onChange={set("fiscal_year_start")}
             dir="ltr"
             error={fiscalBad ? t("core.settings.company.fiscal_year_bad") : null}
+            hint={shop ? t("core.years.start_hint") : undefined}
             testId="company-fiscal-year-start"
             example="01-01"
           />
@@ -509,7 +528,8 @@ function CompanySection({ settings }: { settings: Settings }) {
         pending={save.pending}
         onSave={() => {
           setTried(true);
-          if (v.name.trim() && !fiscalBad) save.run({ section: "company", value: v });
+          const bad = fiscalBad || badEmail(v.email) || badWebsite(v.website);
+          if (v.name.trim() && !bad) save.run({ section: "company", value: v });
         }}
       />
     </Panel>
@@ -517,6 +537,9 @@ function CompanySection({ settings }: { settings: Settings }) {
 }
 
 function CountrySection({ settings }: { settings: Settings }) {
+  // Toman as a currency of its own belongs to the shop edition; the gold list stays as it was.
+  const shop = useShop();
+  const toman = shop ? ["IRT"] : [];
   const t = useT();
   const [v, setV] = useState<CountryProfile>(settings.profile);
   const save = useSave();
@@ -526,14 +549,18 @@ function CountrySection({ settings }: { settings: Settings }) {
   const roundBad = !/^\d+$/.test(v.rounding_minor);
   const zone = v.time_zone ?? (v.preset === "custom" ? "UTC" : PRESETS[v.preset].time_zone) ?? "UTC";
   const zoneBad = !isTimeZone(zone);
+  // a shop's books are in one currency from the first entry on, so no preset changes it either
+  const locked = settings.profile.currency_locked === true;
   const preset = (p: string) => {
-    if (p === "krg" || p === "iran") setV({ preset: p, ...PRESETS[p] });
+    if (p === "krg" || p === "iran") setV({ preset: p, ...PRESETS[p], ...(locked ? { currency: v.currency } : {}) });
     else setV((s) => ({ ...s, preset: "custom" }));
   };
   const custom = (patch: Partial<CountryProfile>) => setV((s) => ({ ...s, ...patch, preset: "custom" }));
   return (
     <Panel title={t("core.settings.section.country")}>
-      <p className="text-small text-muted-foreground">{t("core.settings.country.hint")}</p>
+      <p className="text-small text-muted-foreground">
+        {t(shop ? "core.shop.country_hint" : "core.settings.country.hint")}
+      </p>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <SelectField
           label={t("core.settings.country.preset")}
@@ -545,20 +572,31 @@ function CountrySection({ settings }: { settings: Settings }) {
           }))}
           testId="country-preset"
         />
-        <SelectField
-          label={t("core.settings.country.currency")}
-          value={v.currency}
-          onChange={(c) => custom({ currency: c })}
-          options={["IQD", "USD", "IRR", "IRT"].map((c) => ({
-            value: c,
-            label: t(`kit.currency.${c.toLowerCase() as "iqd" | "usd" | "irr" | "irt"}`),
-          }))}
-        />
+        {locked ? (
+          <TextField
+            label={t("core.settings.country.currency")}
+            hint={t("core.shop.currency_locked")}
+            value={t(`kit.currency.${v.currency.toLowerCase() as "iqd" | "usd" | "irr" | "irt"}`)}
+            onChange={() => {}}
+            disabled
+            testId="country-currency-locked"
+          />
+        ) : (
+          <SelectField
+            label={t("core.settings.country.currency")}
+            value={v.currency}
+            onChange={(c) => custom({ currency: c })}
+            options={["IQD", "USD", "IRR", ...toman].map((c) => ({
+              value: c,
+              label: t(`kit.currency.${c.toLowerCase() as "iqd" | "usd" | "irr" | "irt"}`),
+            }))}
+          />
+        )}
         <SelectField
           label={t("core.settings.country.second_currency")}
           value={v.second_currency}
           onChange={(c) => custom({ second_currency: c })}
-          options={["USD", "IQD", "IRR", "IRT"].map((c) => ({
+          options={["USD", "IQD", "IRR", ...toman].map((c) => ({
             value: c,
             label: t(`kit.currency.${c.toLowerCase() as "iqd" | "usd" | "irr" | "irt"}`),
           }))}
@@ -572,23 +610,27 @@ function CountrySection({ settings }: { settings: Settings }) {
             label: t(`core.settings.country.calendar_${c}`),
           }))}
         />
-        <SelectField
-          label={t("core.settings.country.weight_unit")}
-          value={v.weight_unit}
-          onChange={(c) => custom({ weight_unit: c as CountryProfile["weight_unit"] })}
-          options={(["gram", "mithqal"] as const).map((c) => ({
-            value: c,
-            label: t(`core.settings.country.weight_${c}`),
-          }))}
-        />
-        <TextField
-          label={t("core.settings.country.mithqal_grams")}
-          value={v.mithqal_grams}
-          onChange={(x) => custom({ mithqal_grams: x as CountryProfile["mithqal_grams"] })}
-          inputMode="decimal"
-          dir="ltr"
-          error={mithqalBad ? t("core.validation.number") : null}
-        />
+        {shop ? null : (
+          <>
+            <SelectField
+              label={t("core.settings.country.weight_unit")}
+              value={v.weight_unit}
+              onChange={(c) => custom({ weight_unit: c as CountryProfile["weight_unit"] })}
+              options={(["gram", "mithqal"] as const).map((c) => ({
+                value: c,
+                label: t(`core.settings.country.weight_${c}`),
+              }))}
+            />
+            <TextField
+              label={t("core.settings.country.mithqal_grams")}
+              value={v.mithqal_grams}
+              onChange={(x) => custom({ mithqal_grams: x as CountryProfile["mithqal_grams"] })}
+              inputMode="decimal"
+              dir="ltr"
+              error={mithqalBad ? t("core.validation.number") : null}
+            />
+          </>
+        )}
         <TextField
           label={t("core.settings.country.rounding")}
           hint={t("core.settings.country.rounding_hint")}
@@ -880,7 +922,9 @@ function UsersSection({ settings }: { settings: Settings }) {
     field?.scrollIntoView?.({ block: "center" });
     field?.focus();
   }, [createView]);
-  const roleName = (id: string) => dt(`core.settings.role.${id}`);
+  const shop = useShop();
+  const roleName = (u: User) =>
+    shop ? t(`shell.user.role_${staffRole(u.roles)}`) : dt(`core.settings.role.${u.role_id}`);
   const permissions = (roleId: string) => settings.roles.find((r) => r.id === roleId)?.permissions ?? [];
   const toggle = (u: User, active: boolean) => save.run({ section: "user", value: { ...u, active } });
   const activeSwitch = (u: User) => (
@@ -926,7 +970,7 @@ function UsersSection({ settings }: { settings: Settings }) {
                     <bdi dir="ltr">{u.username}</bdi>
                   </TableCell>
                   <TableCell>
-                    <Badge variant="secondary">{roleName(u.role_id)}</Badge>
+                    <Badge variant="secondary">{roleName(u)}</Badge>
                   </TableCell>
                   <TableCell className="hidden xl:table-cell">
                     {u.last_login ? stamp(u.last_login) : t("core.common.none")}
@@ -940,29 +984,32 @@ function UsersSection({ settings }: { settings: Settings }) {
         <p className="text-small text-muted-foreground">{t("core.settings.users.limits")}</p>
       </Panel>
       <InviteUser />
-      <Panel title={t("core.settings.users.roles")}>
-        <div className="grid gap-3 md:grid-cols-2">
-          {settings.roles.map((r) => (
-            <div key={r.id} className="flex flex-col gap-2 rounded-lg border p-3">
-              <span className="font-medium">{roleName(r.id)}</span>
-              {chips(r.id)}
-            </div>
-          ))}
-        </div>
-      </Panel>
+      {shop ? null : (
+        <Panel title={t("core.settings.users.roles")}>
+          <div className="grid gap-3 md:grid-cols-2">
+            {settings.roles.map((r) => (
+              <div key={r.id} className="flex flex-col gap-2 rounded-lg border p-3">
+                <span className="font-medium">{dt(`core.settings.role.${r.id}`)}</span>
+                {chips(r.id)}
+              </div>
+            ))}
+          </div>
+        </Panel>
+      )}
       {open ? (
         <SidePanel title={open.name} onClose={() => setOpenId(null)} testId="user-panel">
           <dl className="flex flex-col gap-2">
             <Fact label={t("core.settings.users.username")}>
               <bdi dir="ltr">{open.username}</bdi>
             </Fact>
-            <Fact label={t("core.settings.users.role")}>{roleName(open.role_id)}</Fact>
+            <Fact label={t("core.settings.users.role")}>{roleName(open)}</Fact>
             <Fact label={t("core.settings.users.last_login")}>
               {open.last_login ? stamp(open.last_login) : t("core.common.none")}
             </Fact>
             <Fact label={t("core.settings.users.active")}>{activeSwitch(open)}</Fact>
           </dl>
-          {chips(open.role_id)}
+          {shop ? null : chips(open.role_id)}
+          {shop && open.role_id !== "owner" ? <RemoveStaff user={open} onRemoved={() => setOpenId(null)} /> : null}
           {open.role_id === "owner" ? null : (
             <UserAccess
               key={`${open.id}:${open.roles.join()}`}
@@ -1297,10 +1344,15 @@ function BackupSection({ settings }: { settings: Settings }) {
     <>
       {shop ? <ZhmeryarImportCard /> : null}
       <Panel title={t("core.settings.section.backup")}>
+        {shop ? <BackupSafety backup={settings.backup} /> : null}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted/50 p-3">
           <div className="flex flex-col">
-            <span className="text-small text-muted-foreground">{t("core.settings.backup.last")}</span>
-            <span className="font-medium">{last ? stamp(last) : t("core.common.none")}</span>
+            {shop ? null : (
+              <>
+                <span className="text-small text-muted-foreground">{t("core.settings.backup.last")}</span>
+                <span className="font-medium">{last ? stamp(last) : t("core.common.none")}</span>
+              </>
+            )}
           </div>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -1311,7 +1363,7 @@ function BackupSection({ settings }: { settings: Settings }) {
               data-view="create"
             >
               <DatabaseBackup aria-hidden />
-              {t("core.settings.backup.now")}
+              {t(shop ? "core.sms.backup.copy" : "core.settings.backup.now")}
             </Button>
             <Button variant="outline" onClick={() => picker.current?.click()} data-view="restore">
               {t("core.settings.restore.open")}
@@ -1420,7 +1472,14 @@ function BackupSection({ settings }: { settings: Settings }) {
           )}
           {(settings.backup.files ?? []).map((file) => (
             <div key={file.name} className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 p-3">
-              <span className="flex-1">{stamp(file.at)}</span>
+              <span className="flex-1">
+                {stamp(file.at)}
+                {shop ? (
+                  <span className="ms-2 text-small text-muted-foreground">
+                    {t("core.sms.backup.size", { size: f.number(Math.max(1, Math.ceil(file.bytes / 1024))) })}
+                  </span>
+                ) : null}
+              </span>
               <Button
                 variant="outline"
                 size="sm"
@@ -1443,6 +1502,7 @@ function BackupSection({ settings }: { settings: Settings }) {
             </div>
           ))}
         </div>
+        {shop ? <BackupExtras /> : null}
         <RestoreDialog
           key={picked?.name ?? "none"}
           picked={picked}
@@ -1742,6 +1802,7 @@ function ListsSection() {
   const items = useCoreQuery("core.list.list", {});
   const save = useCoreMutation("core.list.save");
   const remove = useCoreMutation("core.list.delete");
+  const [ask, askDialog] = useAskDelete();
   const kinds = registry.isEnabled("gold") ? [...CORE_LISTS, ...GOLD_LISTS] : CORE_LISTS;
   const wanted = listKindOf((useSearch({ strict: false }) as { kind?: unknown }).kind, kinds);
   const [kind, setKind] = useState<ListKind>(wanted ?? "bank");
@@ -1838,7 +1899,7 @@ function ListsSection() {
                 variant="outline"
                 aria-label={t("core.lists.remove", { name: x.name })}
                 disabled={remove.isPending}
-                onClick={() => remove.mutate({ id: x.id }, { onSuccess: reset, onError: fail })}
+                onClick={() => ask(x.name, () => remove.mutate({ id: x.id }, { onSuccess: reset, onError: fail }))}
               >
                 <Trash2 aria-hidden />
               </Button>
@@ -1849,6 +1910,7 @@ function ListsSection() {
       {!items.isPending && rows.length === 0 ? (
         <p className="text-small text-muted-foreground">{t("core.lists.empty")}</p>
       ) : null}
+      {askDialog}
     </Panel>
   );
 }
@@ -1901,27 +1963,33 @@ interface Entry {
 const HIGHLIGHT = ["ring-2", "ring-primary", "rounded-lg", "transition-shadow", "motion-reduce:transition-none"];
 
 /** Settings: grouped list on the start side, one search box over all settings, one section at a time. */
+/** The settings that belong to the person, not to the shop. */
+const OWN_SECTIONS = ["account", "appearance", "lookprefs"];
+
 export function SettingsScreen() {
   const t = useT();
   const dt = useDynamicT();
   const navigate = useNavigate();
   const errorText = useErrorText();
-  const { enabled } = useModules();
+  const { enabled, profile } = useModules();
   const [uiMode] = useUiMode();
   const params = useParams({ strict: false }) as { section?: string };
   const settings = useCoreQuery("core.settings.get", {});
   /* Menu leaves link to ?view=<region>: outline that region once the section has rendered. */
   const { view } = useSearch({ strict: false }) as { view?: string };
   useViewFocus(view, Boolean(settings.data));
+  const shop = useShop();
   const [query, setQuery] = useState("");
   const [focus, setFocus] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const modulePages = enabled.flatMap((m) => m.settingsPages ?? []).sort((a, b) => a.order - b.order);
-  const rawSection = params.section ?? "company";
+  // a seller or a storekeeper only has their own settings
+  const restricted = staffReach(useCoreQuery("core.session.me", {}).data?.roles ?? []) !== null;
+  const rawSection = params.section ?? (restricted ? "account" : "company");
   const section =
     resolveSection(rawSection, (id) => CORE_SECTION_IDS.includes(id) || modulePages.some((p) => p.id === id)) ??
     rawSection;
-  const coreRows = coreSearchRows();
+  const coreRows = coreSearchRows(shop);
   const allEntries: Entry[] = [
     {
       id: ESSENTIALS_SECTION,
@@ -1932,19 +2000,27 @@ export function SettingsScreen() {
       fields: [],
     },
     ...SETTINGS_GROUPS.flatMap((g) =>
-      g.sections.map((id) => ({
-        id,
-        label: t(`core.settings.section.${id as CoreSection}`),
-        icon: CORE_SECTIONS.find((c) => c.id === id)?.icon ?? Puzzle,
-        group: t(`core.settings.group.${g.id}`),
-        advanced: g.id === "advanced",
-        fields: [
-          ...(SEARCH_KEYS[id as CoreSection] ?? []).map((k) => ({
-            text: dt(k),
-          })),
-          ...coreRows.filter((r) => r.section === id).map((r) => ({ text: dt(r.labelKey), anchor: r.anchor })),
-        ],
-      })),
+      // text messages with an SMS panel belong to the shop edition
+      g.sections
+        .filter((id) => id !== "sms" || shop)
+        .map((id) => ({
+          id,
+          label:
+            shop && id === "print"
+              ? t("core.papers.title")
+              : shop && id === "setupprefs"
+                ? t("core.shop.setup_section")
+                : t(`core.settings.section.${id as CoreSection}`),
+          icon: CORE_SECTIONS.find((c) => c.id === id)?.icon ?? Puzzle,
+          group: t(`core.settings.group.${g.id}`),
+          advanced: g.id === "advanced",
+          fields: [
+            ...(SEARCH_KEYS[id as CoreSection] ?? [])
+              .filter((k) => !shop || !SHOP_HIDDEN.has(k))
+              .map((k) => ({ text: dt(k) })),
+            ...coreRows.filter((r) => r.section === id).map((r) => ({ text: dt(r.labelKey), anchor: r.anchor })),
+          ],
+        })),
     ),
     ...modulePages.map((p) => ({
       id: p.id,
@@ -1959,7 +2035,9 @@ export function SettingsScreen() {
     })),
   ];
   // Simple mode leaves the Advanced group out of the list (and the search).
-  const entries = uiMode === "simple" ? allEntries.filter((e) => !e.advanced) : allEntries;
+  const entries = allEntries.filter(
+    (e) => (uiMode !== "simple" || !e.advanced) && (!restricted || OWN_SECTIONS.includes(e.id)),
+  );
   const searching = query.trim() !== "";
   const found = entries.flatMap((e) => {
     if (!searching || matchesText(e.label, query)) return [{ ...e, hit: undefined as Field | undefined }];
@@ -1971,8 +2049,9 @@ export function SettingsScreen() {
   const activeAdvanced = entries.find((e) => e.id === section)?.advanced === true;
 
   useEffect(() => {
-    if (!known && settings.data) navigate({ to: "/settings", replace: true });
-  }, [known, settings.data, navigate]);
+    // the text-messages section is listed only once the edition is known
+    if (!known && settings.data && !(section === "sms" && !profile)) navigate({ to: "/settings", replace: true });
+  }, [known, settings.data, section, profile, navigate]);
 
   useEffect(() => {
     if (rawSection !== section)
@@ -2029,7 +2108,10 @@ export function SettingsScreen() {
       ) : section === "company" ? (
         <CompanySection key={k(s.company)} settings={s} />
       ) : section === "country" ? (
-        <CountrySection key={k(s.profile)} settings={s} />
+        <>
+          <CountrySection key={k(s.profile)} settings={s} />
+          {shop ? <SalesSection settings={s} /> : null}
+        </>
       ) : section === "rates" ? (
         <RatesSection key={k(s.rates)} settings={s} />
       ) : section === "lists" ? (
@@ -2037,7 +2119,11 @@ export function SettingsScreen() {
       ) : section === "numbering" ? (
         <NumberingSection key={k(s.numbering)} settings={s} />
       ) : section === "print" ? (
-        <PrintSection key={k(s.print)} settings={s} />
+        shop ? (
+          <PapersSection key={k(s.print)} settings={s} />
+        ) : (
+          <PrintSection key={k(s.print)} settings={s} />
+        )
       ) : section === "users" ? (
         <UsersSection settings={s} />
       ) : section === "devices" ? (
@@ -2070,6 +2156,8 @@ export function SettingsScreen() {
         <ModulesSection />
       ) : section === "market" ? (
         <MarketSection />
+      ) : section === "sms" ? (
+        <SmsSection />
       ) : section === "ai" ? (
         <AiSection />
       ) : page ? (
@@ -2212,8 +2300,10 @@ export function SettingsScreen() {
         <div className="flex min-w-0 flex-col gap-4" data-testid={`settings-${section}`}>
           {section === "account" ? (
             <>
+              <ProfileSection />
               <AccountSection />
               <TotpSection />
+              {shop ? <ApiKeys /> : null}
             </>
           ) : null}
           {section === "companies" ? <CompaniesSection /> : null}

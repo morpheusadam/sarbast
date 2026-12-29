@@ -4,3 +4,9 @@ display: key
 fields:
   key: { type: string, max: 40, required: true, unique: true, label: { en: Key } }
   body: { type: string, max: 600, label: { en: Text } }
+  active: { type: bool, default: false, label: { en: Active } }
+  pattern: { type: string, max: 120, label: { en: Pattern code } }
+  # when the event was switched on: older documents are never messaged
+  since: { type: string, max: 40, label: { en: Since } }
+  # the pattern's own names, as JSON: { their name: our value }
+  slots: { type: string, max: 500, label: { en: Pattern names } }

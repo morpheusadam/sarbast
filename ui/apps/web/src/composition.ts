@@ -22,6 +22,8 @@ export async function createTransport(): Promise<Transport> {
     const edition = localStorage.getItem("sarbast.mock.edition");
     return new MockTransport({
       fresh: localStorage.getItem("sarbast.mock.fresh") === "1",
+      // the Sales & Inventory edition is shown with its own household goods shop
+      demo: localStorage.getItem("sarbast.mock.demo") === "classic" ? undefined : "shop",
       edition:
         edition === "general" || edition === "inventory" || edition === "gold" || edition === "unset"
           ? edition

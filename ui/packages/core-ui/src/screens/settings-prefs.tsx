@@ -13,6 +13,7 @@ import {
   SHEET_PREF,
   useSheetPrefs,
 } from "@sarbast/ui-kit";
+import { useShop, useExample } from "../shop";
 import { Panel } from "../ui";
 import { ExcelSyncStatus } from "./settings-excel";
 import { VOICE_PREF } from "../voice/voice-entry";
@@ -123,6 +124,7 @@ function SheetInputGroup() {
     <PrefGroup title={t("core.prefs.sheet.title")} hint={t("core.prefs.sheet.hint")}>
       <PrefCheck
         name={SHEET_PREF.enabled}
+        fallback
         label={t("core.prefs.sheet.enabled")}
         hint={t("core.prefs.sheet.enabled_hint")}
       />
@@ -183,10 +185,10 @@ type PrefSectionId =
   | "ownerprefs";
 
 /** One settings section: a titled panel with the per-device note and a two-column grid of pref groups. */
-function PrefPanel({ id, children }: { id: PrefSectionId; children: ReactNode }) {
+function PrefPanel({ id, title, children }: { id: PrefSectionId; title?: string; children: ReactNode }) {
   const t = useT();
   return (
-    <Panel title={t(`core.settings.section.${id}`)}>
+    <Panel title={title ?? t(`core.settings.section.${id}`)}>
       <p className="text-caption text-muted-foreground">{t("core.prefs.device_hint")}</p>
       <div className="grid gap-3 lg:grid-cols-2">{children}</div>
     </Panel>
@@ -235,8 +237,9 @@ export function PreferencesSection() {
 /** Sales and document: reports, VAT, weights, base fineness and costing (8 controls). */
 export function SetupPrefsSection() {
   const t = useT();
+  const shop = useShop();
   return (
-    <PrefPanel id="setupprefs">
+    <PrefPanel id="setupprefs" title={shop ? t("core.shop.setup_section") : undefined}>
       <PrefGroup title={t("core.prefs.setup.title")}>
         <PrefChoice
           name={PREF.reportRange}
@@ -248,49 +251,68 @@ export function SetupPrefsSection() {
             { value: "all", label: t("core.prefs.setup.range_all") },
           ]}
         />
-        <PrefChoice
-          name={PREF.vatMethod}
-          label={t("core.prefs.setup.vat_method")}
-          fallback="line"
-          options={[
-            { value: "line", label: t("core.prefs.setup.vat_line") },
-            { value: "total", label: t("core.prefs.setup.vat_total") },
-          ]}
-        />
-        <PrefNumber name={PREF.weightDigits} label={t("core.prefs.setup.weight_digits")} min={0} max={4} fallback={3} />
-        <PrefNumber name={PREF.baseGold} label={t("core.prefs.setup.base_gold")} min={1} max={1000} fallback={750} />
-        <PrefNumber
-          name={PREF.basePlatinum}
-          label={t("core.prefs.setup.base_platinum")}
-          min={1}
-          max={1000}
-          fallback={800}
-        />
-        <PrefNumber
-          name={PREF.baseSilver}
-          label={t("core.prefs.setup.base_silver")}
-          min={1}
-          max={1000}
-          fallback={925}
-        />
-        <PrefChoice
-          name={PREF.coinInBalance}
-          label={t("core.prefs.setup.coin_in_balance")}
-          fallback="count_value"
-          options={[
-            { value: "count_value", label: t("core.prefs.setup.coin_count_value") },
-            { value: "weight", label: t("core.prefs.setup.coin_weight") },
-          ]}
-        />
-        <PrefChoice
-          name={PREF.costMethod}
-          label={t("core.prefs.setup.cost_method")}
-          fallback="making_avg"
-          options={[
-            { value: "making_avg", label: t("core.prefs.setup.cost_making_avg") },
-            { value: "buy_avg", label: t("core.prefs.setup.cost_buy_avg") },
-          ]}
-        />
+        {/* a shop has the real tax setting under "sales" instead */}
+        {shop ? null : (
+          <PrefChoice
+            name={PREF.vatMethod}
+            label={t("core.prefs.setup.vat_method")}
+            fallback="line"
+            options={[
+              { value: "line", label: t("core.prefs.setup.vat_line") },
+              { value: "total", label: t("core.prefs.setup.vat_total") },
+            ]}
+          />
+        )}
+        {shop ? null : (
+          <>
+            <PrefNumber
+              name={PREF.weightDigits}
+              label={t("core.prefs.setup.weight_digits")}
+              min={0}
+              max={4}
+              fallback={3}
+            />
+            <PrefNumber
+              name={PREF.baseGold}
+              label={t("core.prefs.setup.base_gold")}
+              min={1}
+              max={1000}
+              fallback={750}
+            />
+            <PrefNumber
+              name={PREF.basePlatinum}
+              label={t("core.prefs.setup.base_platinum")}
+              min={1}
+              max={1000}
+              fallback={800}
+            />
+            <PrefNumber
+              name={PREF.baseSilver}
+              label={t("core.prefs.setup.base_silver")}
+              min={1}
+              max={1000}
+              fallback={925}
+            />
+            <PrefChoice
+              name={PREF.coinInBalance}
+              label={t("core.prefs.setup.coin_in_balance")}
+              fallback="count_value"
+              options={[
+                { value: "count_value", label: t("core.prefs.setup.coin_count_value") },
+                { value: "weight", label: t("core.prefs.setup.coin_weight") },
+              ]}
+            />
+            <PrefChoice
+              name={PREF.costMethod}
+              label={t("core.prefs.setup.cost_method")}
+              fallback="making_avg"
+              options={[
+                { value: "making_avg", label: t("core.prefs.setup.cost_making_avg") },
+                { value: "buy_avg", label: t("core.prefs.setup.cost_buy_avg") },
+              ]}
+            />
+          </>
+        )}
       </PrefGroup>
     </PrefPanel>
   );
@@ -299,6 +321,7 @@ export function SetupPrefsSection() {
 /** Sales and document: start-up alerts and the metal price source (7 controls). */
 export function AlertPrefsSection() {
   const t = useT();
+  const shop = useShop();
   return (
     <PrefPanel id="alertprefs">
       <PrefGroup title={t("core.prefs.alerts.title")}>
@@ -314,15 +337,17 @@ export function AlertPrefsSection() {
         <PrefCheck name={PREF.alertDrafts} label={t("core.prefs.alerts.drafts")} fallback />
       </PrefGroup>
       <PrefGroup title={t("core.prefs.setup.title_reports")}>
-        <PrefChoice
-          name={PREF.metalPriceSource}
-          label={t("core.prefs.setup.metal_price")}
-          fallback="online"
-          options={[
-            { value: "online", label: t("core.prefs.setup.price_online") },
-            { value: "manual", label: t("core.prefs.setup.price_manual") },
-          ]}
-        />
+        {shop ? null : (
+          <PrefChoice
+            name={PREF.metalPriceSource}
+            label={t("core.prefs.setup.metal_price")}
+            fallback="online"
+            options={[
+              { value: "online", label: t("core.prefs.setup.price_online") },
+              { value: "manual", label: t("core.prefs.setup.price_manual") },
+            ]}
+          />
+        )}
         <PrefCheck name={PREF.fullYear} label={t("core.prefs.setup.full_year")} fallback />
         <PrefCheck name={PREF.hideTransferNote} label={t("core.prefs.setup.hide_transfer_note")} />
       </PrefGroup>
@@ -520,6 +545,7 @@ export function ScanPrefsSection() {
 
 /** Company and business: owner details printed on documents. Address, city and phone live on the company record. */
 export function OwnerPrefsSection() {
+  const example = useExample();
   const t = useT();
   return (
     <PrefPanel id="ownerprefs">
@@ -531,7 +557,7 @@ export function OwnerPrefsSection() {
           dir="ltr"
           example={t("core.example.email")}
         />
-        <PrefText name={PREF.ownerTrade} label={t("core.prefs.owner.trade")} example={t("core.example.trade")} />
+        <PrefText name={PREF.ownerTrade} label={t("core.prefs.owner.trade")} example={example("trade")} />
         <PrefText
           name={PREF.ownerMobile}
           label={t("core.prefs.owner.mobile")}
@@ -544,7 +570,7 @@ export function OwnerPrefsSection() {
           dir="ltr"
           example={t("core.example.economic_no")}
         />
-        <PrefText name={PREF.ownerBrand} label={t("core.prefs.owner.brand")} example={t("core.example.brand")} />
+        <PrefText name={PREF.ownerBrand} label={t("core.prefs.owner.brand")} example={example("brand")} />
         <PrefText name={PREF.ownerLogo} label={t("core.prefs.owner.logo")} dir="ltr" example={t("core.example.logo")} />
       </PrefGroup>
     </PrefPanel>

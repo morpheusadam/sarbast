@@ -19,7 +19,7 @@ import {
 } from "@sarbast/ui-kit";
 import { Plus, Trash2 } from "lucide-react";
 import { FxRateBlock, type FxState, NO_FX } from "../fx";
-import { useListNames, useMoney } from "../lib";
+import { useDayRates, useListNames, useMoney } from "../lib";
 import { convertMinor, typedAmount } from "../shop-invoice-math";
 import { SelectField, TextField, toMinor } from "../ui";
 import { METHODS } from "./settle";
@@ -35,6 +35,8 @@ export interface ShopTender {
   /** null = whatever is left of the invoice. */
   amount: string | null;
   reference: string;
+  /** The day the money moved; "" = the day of the invoice. */
+  date: string;
   due: string;
   bank: string;
   fx: FxState;
@@ -46,6 +48,7 @@ export const shopTender = (key: number, amount: string | null, method: PayMethod
   account: "",
   amount,
   reference: "",
+  date: "",
   due: "",
   bank: "",
   fx: NO_FX,
@@ -70,13 +73,30 @@ export interface TenderSum {
   covers: bigint;
 }
 
+/**
+ * The rate of a currency for a payment: a payment dated another day than the invoice (`day` set)
+ * is converted at that day's rate, as the books will.
+ */
+export function useTenderRates(
+  rows: readonly ShopTender[],
+  units: readonly string[],
+  invoiceRate: (unit: string) => string,
+) {
+  const base = baseUnit();
+  const onDay = useDayRates(
+    units.filter((u) => u !== base),
+    rows.map((r) => r.date),
+  );
+  return (unit: string, day = "") => (day && onDay(unit, day)) || invoiceRate(unit);
+}
+
 /** Works out every row: which account, how much, and what it pays of the invoice. */
 export function sumTenders(
   rows: readonly ShopTender[],
   due: bigint,
   accounts: readonly MoneyAccount[],
   docUnit: string,
-  rateOf: (unit: string) => string,
+  rateOf: (unit: string, day?: string) => string,
 ): TenderSum[] {
   const base = baseUnit();
   const out = rows.map((row): TenderSum => {
@@ -91,19 +111,34 @@ export function sumTenders(
     const account = list.find((a) => a.id === wanted) ?? list.find((a) => a.balance.unit === docUnit) ?? list[0];
     return { row, account, unit: account?.balance.unit ?? base, minor: null, covers: 0n };
   });
-  const rate = (s: TenderSum) => (unit: string) => (unit === docUnit ? "" : s.row.fx.rate) || rateOf(unit);
+  const rate = (s: TenderSum) => (unit: string) => (unit === docUnit ? "" : s.row.fx.rate) || rateOf(unit, s.row.date);
   for (const s of out) {
     if (s.row.amount === null) continue;
     const typed = toMinor(s.row.amount, s.unit);
     if (typed === null) continue;
     s.minor = BigInt(typed);
     s.covers = convertMinor(s.minor, s.unit, docUnit, base, rate(s)) ?? 0n;
+    // money of another currency rarely lands exactly: less than its smallest coin over is the whole debt
+    const left = due - out.reduce((a, o) => a + (o === s ? 0n : o.covers), 0n);
+    if (
+      s.unit !== docUnit &&
+      s.covers > left &&
+      (convertMinor(s.minor - 1n, s.unit, docUnit, base, rate(s)) ?? 0n) < left
+    )
+      s.covers = left;
   }
   const rest = out.find((s) => s.row.amount === null);
   if (rest) {
     const left = due - out.reduce((a, s) => a + s.covers, 0n);
     rest.covers = left > 0n ? left : 0n;
     rest.minor = convertMinor(rest.covers, docUnit, rest.unit, base, rate(rest));
+    // rounded up, never down, so that nothing is left owing by a fraction of a coin
+    if (
+      rest.minor !== null &&
+      rest.unit !== docUnit &&
+      (convertMinor(rest.minor, rest.unit, docUnit, base, rate(rest)) ?? 0n) < rest.covers
+    )
+      rest.minor += 1n;
   }
   return out;
 }
@@ -113,23 +148,26 @@ export function tenderInput(
   sums: readonly TenderSum[],
   docUnit: string,
   docFx: FxState,
-  docRate: string,
+  rateOf: (unit: string, day?: string) => string,
 ): InvoiceTender[] {
   const base = baseUnit();
   return sums
     .filter((s) => s.account && s.minor !== null && s.minor > 0n)
     .map((s) => {
-      const fx = s.unit === docUnit ? docFx : s.row.fx;
+      const day = s.row.date;
+      const dayFx: FxState = day ? { rate: rateOf(s.unit, day), source: "table", at: "" } : NO_FX;
+      const fx = s.unit === docUnit ? (day ? dayFx : docFx) : s.row.fx.rate ? s.row.fx : dayFx;
       if (s.account) writeLast(lastKey(s.row.method), s.account.id);
       return {
         account_id: s.account?.id ?? "",
         amount_minor: intStr(String(s.minor)),
         method: s.row.method,
         reference: s.row.reference.trim(),
+        ...(s.row.date ? { date: isoDate(s.row.date) } : {}),
         ...(s.unit !== base && fx.rate
           ? { rate: fx.rate, rate_source: fx.source || "manual", ...(fx.at ? { rate_at: fx.at } : {}) }
           : {}),
-        ...(docUnit !== base && s.unit !== docUnit ? { settle_unit: docUnit, settle_rate: docRate } : {}),
+        ...(docUnit !== base && s.unit !== docUnit ? { settle_unit: docUnit, settle_rate: rateOf(docUnit, day) } : {}),
         ...(s.row.method === "cheque" && s.row.due
           ? { cheque_due_date: isoDate(s.row.due), value_date: isoDate(s.row.due) }
           : {}),
@@ -151,8 +189,6 @@ export function ShopSettle({
   open,
   docUnit,
   date,
-  due,
-  onDue,
   tried,
   errors,
 }: {
@@ -169,8 +205,6 @@ export function ShopSettle({
   open: bigint;
   docUnit: string;
   date: string;
-  due: string;
-  onDue: (due: string) => void;
   tried: boolean;
   errors: Record<string, string>;
 }) {
@@ -295,7 +329,7 @@ export function ShopSettle({
                 {s.unit !== baseUnit() && s.unit !== docUnit ? (
                   <FxRateBlock
                     unit={s.unit}
-                    date={isoDate(date)}
+                    date={isoDate(r.date || date)}
                     amount={typedAmount(s.minor ?? 0n, s.unit)}
                     value={r.fx}
                     onChange={(fx) => patch(r.key, { fx })}
@@ -312,6 +346,13 @@ export function ShopSettle({
                     testId={`tender-${n}-reference`}
                   />
                 )}
+                <TextField
+                  label={t("core.shop.paid_on")}
+                  type="date"
+                  value={r.date || date}
+                  onChange={(v) => patch(r.key, { date: v === date ? "" : v })}
+                  testId={`tender-${n}-date`}
+                />
                 {r.method === "cheque" ? (
                   <div className="grid grid-cols-2 gap-2">
                     <TextField
@@ -354,7 +395,6 @@ export function ShopSettle({
               className="font-semibold"
             />
           </div>
-          <TextField label={t("core.shop.pay_until")} type="date" value={due} onChange={onDue} testId="invoice-due" />
         </div>
       ) : null}
     </div>

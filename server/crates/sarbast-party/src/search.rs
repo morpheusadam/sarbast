@@ -58,7 +58,7 @@ pub fn norm_fields(name: &str, phones: &[&str]) -> [(&'static str, Value); 2] {
     [("name_norm", json!(a)), ("search_norm", json!(b))]
 }
 
-fn like_escape(w: &str) -> String {
+pub(crate) fn like_escape(w: &str) -> String {
     let mut o = String::with_capacity(w.len() + 2);
     for c in w.chars() {
         if matches!(c, '\\' | '%' | '_') {
@@ -70,7 +70,7 @@ fn like_escape(w: &str) -> String {
 }
 
 /// The kind condition of `core.party.list`, as SQL over alias `p`.
-fn kind_sql(input: &Value) -> Result<String> {
+pub(crate) fn kind_sql(input: &Value) -> Result<String> {
     let staff = input.get("staff").and_then(Value::as_bool).unwrap_or(false);
     Ok(match input.get("kind").and_then(Value::as_str) {
         None | Some("all") | Some("") => {
@@ -91,19 +91,14 @@ fn kind_sql(input: &Value) -> Result<String> {
 pub async fn ensure_norms(ctx: &Ctx) -> Result<()> {
     let t = sql::table(ctx, "party", "party")?;
     let mut tx = sql::read_tx(ctx).await?;
-    let missing: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "select count(*) from {t} where name_norm is null and archived_at is null"
+    let missing: Vec<Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "select id from {t} where name_norm is null and archived_at is null"
     )))
-    .fetch_one(tx.conn())
+    .fetch_all(tx.conn())
     .await?;
     tx.commit().await?;
-    if missing == 0 {
-        return Ok(());
-    }
-    for r in st::list_all(ctx, "party", "party", None, &["code"]).await? {
-        if r.get("name_norm").is_some_and(|v| !v.is_null()) {
-            continue;
-        }
+    for id in missing {
+        let r = st::get(ctx, "party", "party", id).await?;
         let s = |k: &str| st::str_of(&r, k).unwrap_or("").to_string();
         let (name, phones) = (
             s("name"),
@@ -114,7 +109,7 @@ pub async fn ensure_norms(ctx: &Ctx) -> Result<()> {
         for (k, v) in norm_fields(&name, &refs) {
             patch.insert(k.into(), v);
         }
-        st::update(
+        let filled = st::update(
             ctx,
             "party",
             "party",
@@ -123,7 +118,12 @@ pub async fn ensure_norms(ctx: &Ctx) -> Result<()> {
             &patch,
             NORM_ENGINE,
         )
-        .await?;
+        .await;
+        // two searches at once race to fill the same row: the other one's copy is as good
+        match filled {
+            Err(e) if e.code != "stale_version" => return Err(e),
+            _ => {}
+        }
     }
     Ok(())
 }
@@ -177,6 +177,7 @@ pub async fn search(ctx: &Ctx, input: Value) -> Result<Value> {
     let ut = sql::table(ctx, "party", "party_use")?;
     // $1 = ids, $2 = role, $3.. = one `%word%` per word, then the prefix and exact keys
     let mut cond = vec!["p.archived_at is null".to_string(), kind_sql(&input)?];
+    cond.extend(shown(ctx));
     if !all && !by_ids {
         cond.push("coalesce(p.active, true)".into());
     }
@@ -267,9 +268,14 @@ async fn balances_of(ctx: &Ctx, ids: &[Uuid]) -> Result<std::collections::HashMa
     }
     crate::party::base_cells(
         ctx,
-        crate::party::balances_by_unit(ctx, Some(ids), None).await?,
+        crate::party::shown_balances(ctx, Some(ids), None).await?,
     )
     .await
+}
+
+/// A restricted shop role does not deal with suppliers: their names and balances are purchases.
+pub(crate) fn shown(ctx: &Ctx) -> Option<String> {
+    sarbast_posting::shop_roles::restricted(ctx).then(|| "p.kind <> 'supplier'".to_string())
 }
 
 /// `sb_party.party.count` `{kind?, staff?, all?, role?}` -> `{total}`: how many parties a picker
@@ -283,6 +289,7 @@ pub async fn count(ctx: &Ctx, input: Value) -> Result<Value> {
         .map(str::to_string);
     let pt = sql::table(ctx, "party", "party")?;
     let mut cond = vec!["p.archived_at is null".to_string(), kind_sql(&input)?];
+    cond.extend(shown(ctx));
     if !all {
         cond.push("coalesce(p.active, true)".into());
     }

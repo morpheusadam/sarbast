@@ -13,6 +13,12 @@ permit:
       - "sb_party.party.count"
       - "sb_party.party.use_rebuild"
       - "sb_party.party.statement"
+      - "sb_party.party.page"
+      - "sb_party.party.next_code"
+      - "sb_party.party.card"
+      - "sb_party.party.documents"
+      - "sb_party.party.debts"
+      - "sb_party.party.followups"
       - "sb_party.party.value_dates"
       - "sb_party.party.create"
       - "sb_party.party.update"
@@ -30,6 +36,14 @@ permit:
       - "sb_party.sms.set_status"
       - "sb_party.sms.template"
       - "sb_party.sms.set_template"
+      - "sb_party.sms.config"
+      - "sb_party.sms.events"
+      - "sb_party.sms.preview"
+      - "sb_party.sms.log"
+      - "sb_party.sms.sweep"
+      - "sb_party.sms.send"
+      - "sb_party.sms.opt_state"
+      - "sb_party.sms.opt_out"
       - "sb_party.import.preview"
       - "sb_party.import.commit"
   - roles: [party.viewer]
@@ -39,8 +53,37 @@ permit:
         "sb_party.party.search",
         "sb_party.party.count",
         "sb_party.party.statement",
+        "sb_party.party.page",
+        "sb_party.party.next_code",
+        "sb_party.party.card",
+        "sb_party.party.documents",
+        "sb_party.party.debts",
+        "sb_party.party.followups",
         "sb_party.party.value_dates",
         "sb_party.party.photo",
         "sb_party.party.calls",
         "sb_party.club.points",
       ]
+  - roles: [shop.seller]
+    capabilities:
+      - "sb_party.party.page"
+      - "sb_party.party.card"
+      - "sb_party.party.documents"
+      - "sb_party.party.next_code"
+      - "sb_party.club.rules"
+      - "sb_party.party.list"
+      - "sb_party.party.search"
+      - "sb_party.party.count"
+      - "sb_party.party.create"
+      - "sb_party.party.update"
+      - "sb_party.party.statement"
+      - "sb_party.party.value_dates"
+      - "sb_party.party.photo"
+      - "sb_party.party.set_photo"
+      - "sb_party.party.calls"
+      - "sb_party.party.add_call"
+      - "sb_party.party.balances_by_unit"
+      - "sb_party.party.foreign_balances"
+      - "sb_party.club.status"
+      - "sb_party.club.points"
+      - "sb_party.club.members"

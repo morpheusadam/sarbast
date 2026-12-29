@@ -24,14 +24,24 @@ pub async fn hello(ctx: &Ctx) -> Result<Value> {
     let drafts = util::draft_count(ctx).await?;
     let unit = util::base_unit(ctx).await?;
     let edition = sarbast_posting::modules::edition_profile(ctx).await?;
+    let runs = ["owner", "admin", "trade.manager", "stock.manager"];
+    let runs = ctx
+        .principal
+        .roles
+        .iter()
+        .any(|r| runs.contains(&r.as_str()));
+    let sees_cost = sarbast_posting::shop_roles::sees_cost(ctx, runs).await?;
     Ok(json!({
         "company_name": name,
+        "setup_done": company.as_ref().is_some_and(|c| st::bool_of(c, "setup_done")),
         "business_date": util::fmt_date(date),
         "open_documents": drafts.to_string(),
         "sample_amount": util::money(&unit, 0),
         "server_version": VERSION,
         "gold_enabled": edition == "gold",
         "edition_profile": edition,
+        // warnings about buy prices quote the figure only to those who may see it
+        "sees_cost": sees_cost,
     }))
 }
 

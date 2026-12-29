@@ -19,6 +19,7 @@ const data: Record<string, unknown> = {
 };
 
 vi.mock("@sarbast/client-core", () => ({
+  staffReach: () => null,
   useCoreClient: () => ({}),
   capQuery: (_c: unknown, id: string) => ({ queryKey: [id], queryFn: async () => data[id] }),
 }));

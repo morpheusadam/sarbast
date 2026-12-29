@@ -4,16 +4,22 @@
 //! old one back (its entry reversed, its goods returned) and moves the payments over. Both stay in
 //! the books, linked by `replaces` and `replaced_by`. All of it runs inside the save's own unit.
 
+use rust_decimal::Decimal;
 use sarbast_money::payments;
+use sarbast_party::util::dec_of;
 use sarbast_posting::records::{self, INVOICE, PAYMENT};
 use sarbast_posting::{Code, st};
+use sarbast_stock::item::on_hand_in;
+use sarbast_stock::moves;
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use sotun_store::Record;
 use sotun_types::{FieldError, Result};
 use uuid::Uuid;
 
-use crate::invoice::{APP, Draft, WALK_IN, field_err, in_str, is_code, returns_of, void_in_unit};
+use crate::invoice::{
+    APP, Draft, SOURCE, WALK_IN, field_err, in_str, is_code, returns_of, void_in_unit,
+};
 
 /// More ways to pay one invoice at once than any till needs.
 const MAX_PAYMENTS: usize = 20;
@@ -26,11 +32,17 @@ pub(crate) struct Edit {
     date: String,
     /// Posted payments of the old version, moved to the new one at the end.
     paid: Vec<Record>,
+    /// The goods the old version brought in: item, warehouse, how many, and what was there.
+    came_in: Vec<(Uuid, Uuid, Decimal, Decimal)>,
+    /// The old version was owed in a foreign currency of this unit.
+    owed: Option<Uuid>,
 }
 
 /// Check that `old` may be changed into `d`.
 pub(crate) async fn start(ctx: &Ctx, old: Uuid, d: &Draft) -> Result<Edit> {
     let no = |issue: &str, why: &str| Err(field_err(Code::Validation, "replaces", issue, why));
+    // two edits, or an edit and a receipt, of one invoice take turns
+    crate::invoice::hold(ctx, old).await?;
     let inv = match st::get(ctx, APP, "invoice", old).await {
         Ok(r) => r,
         Err(e) if is_code(&e, Code::NotFound) => {
@@ -104,6 +116,39 @@ pub(crate) async fn start(ctx: &Ctx, old: Uuid, d: &Draft) -> Result<Edit> {
                 "this invoice has payments, so its currency cannot change",
             ));
         }
+        // the money received left the debt at the old rate
+        let rate = |r: &str| r.parse::<Decimal>().unwrap_or_default();
+        if let Some(c) = d.doc.as_ref().filter(|c| c.owed.is_some())
+            && rate(c.rate_text()) != rate(st::str_of(&inv, "rate").unwrap_or(""))
+        {
+            return Err(field_err(
+                Code::Validation,
+                "rate",
+                "invoice.edit.rate_paid",
+                "this invoice has payments, so its rate cannot change",
+            ));
+        }
+    }
+    let was = moves::moves_of(ctx, SOURCE, old).await?;
+    let mut items: Vec<Uuid> = was.iter().filter_map(|m| st::uuid_of(m, "item")).collect();
+    items.extend(d.items());
+    moves::lock(ctx, &items).await?;
+    let mut came_in: Vec<(Uuid, Uuid, Decimal, Decimal)> = Vec::new();
+    for m in was
+        .iter()
+        .filter(|m| st::str_of(m, "direction") == Some("in"))
+    {
+        let (Some(item), Some(place)) = (st::uuid_of(m, "item"), st::uuid_of(m, "warehouse"))
+        else {
+            continue;
+        };
+        match came_in.iter_mut().find(|c| (c.0, c.1) == (item, place)) {
+            Some(c) => c.2 += dec_of(m, "qty"),
+            None => {
+                let have = on_hand_in(ctx, item, place).await?;
+                came_in.push((item, place, dec_of(m, "qty"), have));
+            }
+        }
     }
     Ok(Edit {
         id: old,
@@ -111,6 +156,8 @@ pub(crate) async fn start(ctx: &Ctx, old: Uuid, d: &Draft) -> Result<Edit> {
         number: st::str_of(&inv, "number").unwrap_or("").to_string(),
         date: sarbast_party::util::date_part(&inv, "date"),
         paid,
+        came_in,
+        owed: st::uuid_of(&inv, "owed_unit"),
     })
 }
 
@@ -138,11 +185,11 @@ impl Edit {
     /// The new version `id` is saved: link both, and hand the payments over.
     pub(crate) async fn finish(&self, ctx: &Ctx, id: Uuid, d: &Draft) -> Result<()> {
         let old = records::get(ctx, &INVOICE, self.id).await?;
-        // goods that came in are taken back only now, when the new version has brought its own:
-        // some of them may be sold already
+        // a draft is taken back only now; a posted version went before the new one was posted
         if st::str_of(&old, "state") != Some("void") {
             self.release(ctx).await?;
         }
+        self.check_goods(ctx).await?;
         records::modify(ctx, &INVOICE, self.id, |_| {
             st::rec(json!({
                 "replaced_by": id.to_string(),
@@ -151,6 +198,9 @@ impl Edit {
             }))
         })
         .await?;
+        let new = records::get(ctx, &INVOICE, id).await?;
+        let number = st::str_of(&new, "number").unwrap_or("");
+        sarbast_money::instalments::move_plans(ctx, self.id, id, number).await?;
         let mut moved: i128 = 0;
         for p in &self.paid {
             moved += match st::minor_of(p, "settled_minor") {
@@ -195,6 +245,29 @@ impl Edit {
         }
         Ok(())
     }
+
+    /// Goods taken back that the new version did not bring again must still have been there: an
+    /// edit never leaves a warehouse further short than it was, unless short stock is allowed.
+    async fn check_goods(&self, ctx: &Ctx) -> Result<()> {
+        for (item, place, qty, before) in &self.came_in {
+            if on_hand_in(ctx, *item, *place).await? < (*before).min(Decimal::ZERO)
+                && !moves::negative_allowed(ctx).await?
+            {
+                let rec = st::get(ctx, "stock", "item", *item).await?;
+                return Err(moves::short_stock(&rec, *before, *qty));
+            }
+        }
+        Ok(())
+    }
+
+    /// A foreign debt that is now paid off keeps no base value behind.
+    pub(crate) async fn clear_residue(&self, ctx: &Ctx, id: Uuid, d: &Draft) -> Result<()> {
+        if let Some(unit) = self.owed {
+            let source = format!("edit:{id}");
+            sarbast_money::exchange::clear_residue(ctx, d.party, unit, &d.date, &source).await?;
+        }
+        Ok(())
+    }
 }
 
 /// `payments` of a save: how the invoice is settled there and then. Only for a posted one.
@@ -215,6 +288,39 @@ pub(crate) fn payments_input(input: &Value, post: bool) -> Result<Vec<Value>> {
     Ok(rows)
 }
 
+/// What goes back to a walk-in customer: the return's value, out of the money account (and the way)
+/// the sale was paid with. Empty for a named party, or when no money of that currency came in; a
+/// walk-in return is then refused as unpaid.
+pub(crate) async fn walk_in_refund(
+    ctx: &Ctx,
+    party: Uuid,
+    sale: Uuid,
+    unit: Option<Uuid>,
+    amount: i128,
+) -> Result<Vec<Value>> {
+    let who = st::get(ctx, "party", "party", party).await?;
+    if amount <= 0 || st::str_of(&who, "code") != Some(WALK_IN) {
+        return Ok(Vec::new());
+    }
+    let of = json!({ "invoice": sale.to_string(), "state": "posted" });
+    let paid = st::list_all(ctx, "money", "payment", Some(of), &["date"]).await?;
+    let from = paid.iter().find_map(|p| {
+        let method = st::str_of(p, "method").unwrap_or("cash");
+        (method != "cheque" && st::uuid_of(p, "unit") == unit)
+            .then(|| st::uuid_of(p, "cash_account").map(|a| (a, method.to_string())))
+            .flatten()
+    });
+    Ok(from
+        .map(|(account, method)| {
+            vec![json!({
+                "account_id": account.to_string(),
+                "amount_minor": amount.to_string(),
+                "method": method,
+            })]
+        })
+        .unwrap_or_default())
+}
+
 /// Record the payments given with the invoice, in the same transaction. Every one goes through the
 /// normal receipt or payment, so its entry, number and cheque are the same as if entered later.
 pub(crate) async fn settle(ctx: &Ctx, id: Uuid, d: &Draft, rows: &[Value]) -> Result<()> {
@@ -223,6 +329,10 @@ pub(crate) async fn settle(ctx: &Ctx, id: Uuid, d: &Draft, rows: &[Value]) -> Re
     } else {
         "payment"
     };
+    // taking money at the till is part of selling; paying it out is not
+    if kind == "payment" && !rows.is_empty() {
+        sarbast_posting::shop_roles::require_money(ctx, "sb_money.payment.save").await?;
+    }
     for (i, row) in rows.iter().enumerate() {
         let mut p = row.clone();
         let Some(o) = p.as_object_mut() else {

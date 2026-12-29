@@ -48,6 +48,14 @@ fn can_see_id(ctx: &Ctx) -> bool {
     p.is_tenant_admin() || p.has_role("setup.manager") || p.has_role("attachment.id_viewer")
 }
 
+fn id_restricted() -> Error {
+    err(
+        403,
+        "attachment.id_restricted",
+        "ID documents need extra permission",
+    )
+}
+
 fn is_manager(ctx: &Ctx) -> bool {
     ctx.principal.is_tenant_admin() || ctx.principal.has_role("setup.manager")
 }
@@ -110,8 +118,58 @@ fn owner_read_caps(kind: &str) -> &'static [&'static str] {
         "invoice" => &["trade.invoice.list"],
         "payment" => &["money.payment.list"],
         "journal" => &["ledger.journal_entry.list"],
+        "portal_claim" => &["portal.claim.list", "money.payment.list"],
         _ => &[],
     }
+}
+
+/// A restricted shop role holds none of the models' read rights: it opens the papers of its own
+/// job, record by record. A purchase, a supplier or money paid out carries what goods cost, however
+/// the id was come by.
+async fn shop_may(ctx: &Ctx, kind: &str, owner: &str) -> Result<bool> {
+    let (app, model) = match kind {
+        "item" => return Ok(true),
+        "party" => ("party", "party"),
+        "invoice" => ("trade", "invoice"),
+        "payment" => ("money", "payment"),
+        _ => return Ok(false),
+    };
+    let seller = ctx.principal.has_role(sarbast_posting::shop_roles::SELLER);
+    let Some(id) = Uuid::parse_str(owner).ok().filter(|_| seller) else {
+        return Ok(false);
+    };
+    let supplier = |r: &Record| st::str_of(r, "kind") == Some("supplier");
+    let r = st::get(ctx, app, model, id).await?;
+    Ok(match kind {
+        "party" => !supplier(&r),
+        "invoice" => matches!(st::str_of(&r, "kind"), Some("sale" | "sale_return")),
+        _ => {
+            st::str_of(&r, "kind") == Some("receipt")
+                && match st::uuid_of(&r, "party") {
+                    Some(p) => !supplier(&st::get(ctx, "party", "party", p).await?),
+                    None => true,
+                }
+        }
+    })
+}
+
+fn owner_forbidden() -> Error {
+    err(
+        403,
+        "attachment.owner_forbidden",
+        "you may not open the documents of this record",
+    )
+}
+
+/// Whether the caller may open the documents of this one record.
+async fn can_read_record(ctx: &Ctx, kind: &str, owner: &str) -> Result<()> {
+    if !sarbast_posting::shop_roles::restricted(ctx) {
+        return can_read_owner(ctx, kind).await;
+    }
+    if !shop_may(ctx, kind, owner).await? {
+        return Err(owner_forbidden());
+    }
+    Ok(())
 }
 
 /// A document is as private as the record it belongs to: the caller needs the read permission of
@@ -131,11 +189,7 @@ async fn can_read_owner(ctx: &Ctx, kind: &str) -> Result<()> {
             Err(e) => return Err(e),
         }
     }
-    Err(err(
-        403,
-        "attachment.owner_forbidden",
-        "you may not open the documents of this record",
-    ))
+    Err(owner_forbidden())
 }
 
 fn kind_ok(k: &str) -> bool {
@@ -279,6 +333,9 @@ pub async fn add(ctx: &Ctx, input: &Value) -> Result<Value> {
         .as_object()
         .ok_or_else(|| invalid("input", "an object is required"))?;
     let (kind, owner) = owner_of(o)?;
+    if sarbast_posting::shop_roles::restricted(ctx) {
+        can_read_record(ctx, &kind, &owner).await?;
+    }
     let role = {
         let r = util::text(o, "role");
         if r.is_empty() { "other".to_string() } else { r }
@@ -389,7 +446,7 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
         .as_object()
         .ok_or_else(|| invalid("input", "an object is required"))?;
     let (kind, owner) = owner_of(o)?;
-    can_read_owner(ctx, &kind).await?;
+    can_read_record(ctx, &kind, &owner).await?;
     let with_hidden = o
         .get("include_hidden")
         .and_then(Value::as_bool)
@@ -422,13 +479,11 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
 pub async fn get(ctx: &Ctx, input: &Value) -> Result<Value> {
     let id = parse_id(input, "link_id")?;
     let link = st::get(ctx, "setup", "attachment_link", id).await?;
-    can_read_owner(ctx, st::str_of(&link, "owner_kind").unwrap_or_default()).await?;
+    let owner_kind = st::str_of(&link, "owner_kind").unwrap_or_default();
+    let owner_id = st::str_of(&link, "owner_id").unwrap_or_default();
+    can_read_record(ctx, owner_kind, owner_id).await?;
     if st::str_of(&link, "role") == Some("id") && !can_see_id(ctx) {
-        return Err(err(
-            403,
-            "attachment.id_restricted",
-            "ID documents need extra permission",
-        ));
+        return Err(id_restricted());
     }
     let sha = st::str_of(&link, "blob_sha256")
         .unwrap_or_default()
@@ -462,6 +517,13 @@ pub async fn get(ctx: &Ctx, input: &Value) -> Result<Value> {
 
 async fn hide_link(ctx: &Ctx, id: Uuid, reason: &str) -> Result<Value> {
     let link = st::get(ctx, "setup", "attachment_link", id).await?;
+    // whoever may not open a document may not take it away or swap it either
+    let owner_kind = st::str_of(&link, "owner_kind").unwrap_or_default();
+    let owner_id = st::str_of(&link, "owner_id").unwrap_or_default();
+    can_read_record(ctx, owner_kind, owner_id).await?;
+    if st::str_of(&link, "role") == Some("id") && !can_see_id(ctx) {
+        return Err(id_restricted());
+    }
     if st::bool_of(&link, "hidden") {
         return Ok(link_json(&link, None, false));
     }
@@ -586,7 +648,6 @@ pub async fn counts(ctx: &Ctx, input: &Value) -> Result<Value> {
             "a record kind such as `invoice` is needed",
         ));
     }
-    can_read_owner(ctx, kind).await?;
     let ids: Vec<&str> = input["owner_ids"]
         .as_array()
         .into_iter()
@@ -594,6 +655,13 @@ pub async fn counts(ctx: &Ctx, input: &Value) -> Result<Value> {
         .filter_map(Value::as_str)
         .take(200)
         .collect();
+    if sarbast_posting::shop_roles::restricted(ctx) {
+        for id in &ids {
+            can_read_record(ctx, kind, id).await?;
+        }
+    } else {
+        can_read_owner(ctx, kind).await?;
+    }
     let mut m = Map::new();
     if ids.is_empty() {
         return Ok(json!({ "counts": m }));

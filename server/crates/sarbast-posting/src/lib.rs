@@ -29,6 +29,7 @@ pub mod party_use;
 pub mod posting;
 pub mod providers;
 pub mod records;
+pub mod shop_roles;
 pub mod sql;
 pub mod st;
 pub mod strict;
@@ -39,5 +40,5 @@ pub use num::{Mode, allocate, div_round};
 pub use posting::{
     AccountRef, CLOSING, DocRate, EntryDraft, Leg, LineDraft, PostedEntry, PostedLine, approve,
     archived_error, closed_period_code, last_locked_day, locked_through, post, post_numbered,
-    reject, reverse, set_archived,
+    post_year_end, reject, reversal_day, reverse, set_archived,
 };

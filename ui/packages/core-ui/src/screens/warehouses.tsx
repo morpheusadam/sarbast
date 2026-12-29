@@ -9,7 +9,7 @@ import {
   type StockTransfer,
   type Warehouse,
 } from "@sarbast/client-core";
-import { useFormat, useT } from "@sarbast/i18n";
+import { baseUnit, useFormat, useT } from "@sarbast/i18n";
 import {
   Amount,
   Button,
@@ -21,11 +21,14 @@ import {
   ToggleGroupItem,
   useToast,
 } from "@sarbast/ui-kit";
+import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowLeftRight, Pencil, Plus, Trash2, Warehouse as WarehouseIcon } from "lucide-react";
 import { useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
-import { useUnitName, warehouseName } from "../shop";
-import { FormDialog, Screen, SelectField, TextField } from "../ui";
+import { useCostHidden, useExample, useShop, useUnitName, warehouseName } from "../shop";
+import { amountError, DateBox, FormDialog, ReasonDialog, Screen, SelectField, TextField, toMinor } from "../ui";
+import { useAskDelete } from "./ask-delete";
+import { useSeesCost } from "./staff";
 
 /** The warehouses, and stock per item in each. */
 export function useWarehouses() {
@@ -76,6 +79,7 @@ export function WarehousePicker({
 }
 
 function WarehouseDialog({ warehouse, onClose }: { warehouse?: Warehouse; onClose: () => void }) {
+  const example = useExample();
   const t = useT();
   const toast = useToast();
   const errorText = useErrorText();
@@ -114,7 +118,7 @@ function WarehouseDialog({ warehouse, onClose }: { warehouse?: Warehouse; onClos
         label={t("core.warehouse.address")}
         value={address}
         onChange={setAddress}
-        example={t("core.example.address")}
+        example={example("address")}
       />
     </FormDialog>
   );
@@ -129,6 +133,12 @@ export function WarehousesScreen() {
   const errorText = useErrorText();
   const { query, all } = useWarehouses();
   const save = useCoreMutation("core.warehouse.save");
+  const remove = useCoreMutation("core.warehouse.delete");
+  const shop = useShop();
+  // the storekeeper keeps the goods: no worth of them, and removing a warehouse is the owner's
+  const full = useSeesCost();
+  const [askDelete, askDialog] = useAskDelete();
+  const costHidden = useCostHidden();
   const [editing, setEditing] = useState<Warehouse | "new" | null>(null);
   const patch = (w: Warehouse, change: { is_default?: boolean; active?: boolean }) =>
     save.mutate(
@@ -162,7 +172,17 @@ export function WarehousesScreen() {
                     <WarehouseIcon aria-hidden className="size-5" />
                   </span>
                   <span className="flex min-w-0 flex-col">
-                    <span className="truncate font-semibold">{w.name}</span>
+                    {shop ? (
+                      <Link
+                        to="/warehouses/$id"
+                        params={{ id: w.id }}
+                        className="inline-flex min-h-11 items-center truncate font-semibold underline-offset-4 hover:underline"
+                      >
+                        {w.name}
+                      </Link>
+                    ) : (
+                      <span className="truncate font-semibold">{w.name}</span>
+                    )}
                     <span className="truncate text-caption text-muted-foreground">
                       {w.address || <bdi dir="ltr">{w.code}</bdi>}
                     </span>
@@ -178,12 +198,14 @@ export function WarehousesScreen() {
                     <Amount value={fmt.number(w.items)} />
                   </dd>
                 </div>
-                <div>
-                  <dt className="text-caption text-muted-foreground">{t("core.warehouse.value")}</dt>
-                  <dd className="text-h3">
-                    <Amount value={money.amount(w.value)} />
-                  </dd>
-                </div>
+                {full && !costHidden ? (
+                  <div>
+                    <dt className="text-caption text-muted-foreground">{t("core.warehouse.value")}</dt>
+                    <dd className="text-h3">
+                      <Amount value={money.amount(w.value)} />
+                    </dd>
+                  </div>
+                ) : null}
               </dl>
               <div className="flex flex-wrap gap-1">
                 <Button variant="ghost" size="sm" onClick={() => setEditing(w)}>
@@ -200,6 +222,28 @@ export function WarehousesScreen() {
                     <Button variant="ghost" size="sm" onClick={() => patch(w, { active: !w.active })}>
                       {t(w.active ? "core.warehouse.turn_off" : "core.warehouse.turn_on")}
                     </Button>
+                    {shop && full ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        data-testid="warehouse-delete"
+                        disabled={remove.isPending}
+                        onClick={() =>
+                          askDelete(w.name, () =>
+                            remove.mutate(
+                              { id: w.id },
+                              {
+                                onSuccess: () => toast.add({ title: t("core.warehouse.deleted"), type: "success" }),
+                                onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+                              },
+                            ),
+                          )
+                        }
+                      >
+                        <Trash2 aria-hidden />
+                        {t("core.warehouse.delete")}
+                      </Button>
+                    ) : null}
                   </>
                 )}
               </div>
@@ -210,6 +254,7 @@ export function WarehousesScreen() {
       {editing ? (
         <WarehouseDialog warehouse={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />
       ) : null}
+      {askDialog}
     </Screen>
   );
 }
@@ -443,25 +488,23 @@ export function TransfersScreen() {
       </QueryState>
       {creating ? <TransferDialog onClose={() => setCreating(false)} /> : null}
       {undoing ? (
-        <FormDialog
-          open
-          onOpenChange={(o) => !o && setUndoing(null)}
+        <ReasonDialog
           title={t("core.transfer.undo")}
           description={t("core.transfer.undo_hint", { number: undoing.number })}
           submitLabel={t("core.transfer.undo")}
           pending={undo.isPending}
-          onSubmit={() =>
+          testId="transfer-undo"
+          onClose={() => setUndoing(null)}
+          onSubmit={(reason) =>
             undo.mutate(
-              { id: undoing.id },
+              { id: undoing.id, reason },
               {
                 onSuccess: () => setUndoing(null),
                 onError: (e) => toast.add({ title: errorText(e), type: "error" }),
               },
             )
           }
-        >
-          {null}
-        </FormDialog>
+        />
       ) : null}
     </Screen>
   );
@@ -482,12 +525,16 @@ export function AdjustDialog({ item, onClose }: { item: Item; onClose: () => voi
   const [way, setWay] = useState<"less" | "more">("less");
   const [qty, setQty] = useState("");
   const [reason, setReason] = useState("");
+  const [date, setDate] = useState<string>(workingDate());
+  const [cost, setCost] = useState("");
   const [tried, setTried] = useState(false);
   const place = warehouse || (main?.id ?? "");
   const amount = parseUserDecimal(qty);
   const bad = !amount || decCmp(amount, "0") <= 0;
   const have = onHand(place, item.id);
   const short = !bad && way === "less" && decCmp(amount as string, have) > 0;
+  const unitCost = way === "more" && cost.trim() ? toMinor(cost, baseUnit()) : null;
+  const badCost = way === "more" && cost.trim() ? amountError(cost, baseUnit(), true) : null;
   return (
     <FormDialog
       open
@@ -499,13 +546,15 @@ export function AdjustDialog({ item, onClose }: { item: Item; onClose: () => voi
       testId="adjust-dialog"
       onSubmit={() => {
         setTried(true);
-        if (bad || short || save.isPending) return;
+        if (bad || short || badCost || save.isPending) return;
         save.mutate(
           {
             item_id: item.id,
             warehouse_id: place,
             change: decStr(way === "less" ? decNeg(amount as string) : (amount as string)),
             reason: reason.trim(),
+            date: isoDate(date),
+            ...(unitCost ? { unit_cost_minor: unitCost } : {}),
           },
           {
             onSuccess: () => {
@@ -546,6 +595,22 @@ export function AdjustDialog({ item, onClose }: { item: Item; onClose: () => voi
         error={short ? t("core.transfer.short") : tried && bad ? t("core.validation.number") : null}
         example={t("core.example.qty")}
       />
+      {way === "more" ? (
+        <TextField
+          label={t("core.adjust.unit_cost")}
+          value={cost}
+          onChange={setCost}
+          inputMode="decimal"
+          entry="money"
+          hint={t("core.adjust.unit_cost_hint")}
+          error={badCost ? t(badCost) : null}
+          example={t("core.example.amount")}
+        />
+      ) : null}
+      <label className="flex flex-col gap-1.5 text-small font-medium">
+        {t("core.invoice.date")}
+        <DateBox value={date} onChange={setDate} />
+      </label>
       <TextField
         label={t("core.adjust.reason")}
         value={reason}

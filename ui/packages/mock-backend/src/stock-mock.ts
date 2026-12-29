@@ -9,6 +9,7 @@ import {
   decSub,
   type Item,
   type ItemInput,
+  type ShopItem,
   type StockLevel,
   type StockMove,
   type Warehouse,
@@ -31,6 +32,13 @@ export function itemExtras(input: Partial<ItemInput>, item?: Item): Partial<Item
   if (input.wholesale_price_minor !== undefined)
     out.wholesale_price =
       input.wholesale_price_minor === null ? null : { unit: iqd(0).unit, minor: input.wholesale_price_minor };
+  if (input.colleague_price_minor !== undefined)
+    out.colleague_price =
+      input.colleague_price_minor === null ? null : { unit: iqd(0).unit, minor: input.colleague_price_minor };
+  if (input.picture !== undefined) {
+    out.has_picture = Boolean(input.picture);
+    (out as Partial<ShopItem>).picture = input.picture ?? "";
+  }
   if (input.pack_size !== undefined)
     out.pack = input.pack_size
       ? {
@@ -47,21 +55,29 @@ const key = (warehouse: string, item: string) => `${warehouse}:${item}`;
 export const mainOf = (store: Store) => store.warehouses.find((w) => w.is_default) as Warehouse;
 
 /** Stock per warehouse: the default one holds whatever the others do not. */
-function at(store: Store, warehouse: string, item: Item): DecStr {
+export function stockAt(store: Store, warehouse: string, item: Item): DecStr {
   if (warehouse !== mainOf(store).id) return store.levels.get(key(warehouse, item.id)) ?? decStr("0");
   return store.warehouses
     .filter((w) => !w.is_default)
     .reduce<DecStr>((left, w) => decStr(decSub(left, store.levels.get(key(w.id, item.id)) ?? "0")), item.on_hand);
 }
 
-export function move(store: Store, item: Item, warehouse: string, kind: StockMove["kind"], by: string, doc: string) {
+export function move(
+  store: Store,
+  item: Item,
+  warehouse: string,
+  kind: StockMove["kind"],
+  by: string,
+  doc: string,
+  date = today(store),
+) {
   const qty = decStr(by);
   if (kind !== "transfer") item.on_hand = decStr(decAdd(item.on_hand, qty));
   if (warehouse !== mainOf(store).id)
-    store.levels.set(key(warehouse, item.id), decStr(decAdd(at(store, warehouse, item), qty)));
+    store.levels.set(key(warehouse, item.id), decStr(decAdd(stockAt(store, warehouse, item), qty)));
   store.moves.unshift({
     id: `m-${store.moves.length + 1}`,
-    date: today(store),
+    date,
     item_id: item.id,
     item_name: item.name,
     doc_no: doc,
@@ -116,12 +132,12 @@ export function stockHandlers(store: Store, fail: Fail) {
     "core.stock.levels": (): StockLevel[] =>
       store.warehouses.flatMap((w) =>
         store.items
-          .map((i) => ({ item_id: i.id, warehouse_id: w.id, on_hand: at(store, w.id, i) }))
+          .map((i) => ({ item_id: i.id, warehouse_id: w.id, on_hand: stockAt(store, w.id, i) }))
           .filter((l) => !decIsZero(l.on_hand)),
       ),
     "core.warehouse.list": () =>
       store.warehouses.map((w) => {
-        const held = store.items.map((i) => ({ i, qty: at(store, w.id, i) })).filter((x) => !decIsZero(x.qty));
+        const held = store.items.map((i) => ({ i, qty: stockAt(store, w.id, i) })).filter((x) => !decIsZero(x.qty));
         // mock stock is whole numbers
         const value = held.reduce((v, x) => v + BigInt(x.i.cost.minor) * BigInt(x.qty.split(".")[0] ?? "0"), 0n);
         return { ...w, items: held.length, value: iqd(value) };
@@ -146,14 +162,14 @@ export function stockHandlers(store: Store, fail: Fail) {
         store.warehouses.push(w);
       }
       if (input.active === false && w.is_default) fail("warehouse.default", "active");
-      if (input.active === false && store.items.some((i) => !decIsZero(at(store, w.id, i))))
+      if (input.active === false && store.items.some((i) => !decIsZero(stockAt(store, w.id, i))))
         fail("warehouse.has_stock", "active");
       Object.assign(w, { name, address: input.address ?? w.address, active: input.active ?? w.active });
       if (input.is_default && !w.is_default) {
         const old = mainOf(store);
         // `levels` never lists the default warehouse, so the two swap what is written down
         for (const i of store.items) {
-          const rest = at(store, old.id, i);
+          const rest = stockAt(store, old.id, i);
           store.levels.delete(key(w.id, i.id));
           store.levels.set(key(old.id, i.id), rest);
         }
@@ -168,7 +184,7 @@ export function stockHandlers(store: Store, fail: Fail) {
       const name = (id: string) => store.warehouses.find((w) => w.id === id)?.name ?? "";
       const lines = input.lines.map((l, i) => {
         const item = find(l.item_id, `lines.${i}.item_id`);
-        if (decCmp(at(store, input.from_id, item), l.qty) < 0) fail("insufficient_stock", `lines.${i}.qty`);
+        if (decCmp(stockAt(store, input.from_id, item), l.qty) < 0) fail("insufficient_stock", `lines.${i}.qty`);
         return { item, item_id: item.id, item_name: item.name, qty: l.qty };
       });
       const number = `TR-${String(store.transfers.length + 1).padStart(6, "0")}`;
@@ -214,7 +230,7 @@ export function stockHandlers(store: Store, fail: Fail) {
           code: i.code,
           name: i.name,
           unit: i.unit,
-          expected: at(store, warehouse, i),
+          expected: stockAt(store, warehouse, i),
           counted: store.counted.has(key(warehouse, i.id))
             ? decStr(store.counted.get(key(warehouse, i.id)) ?? "0")
             : null,
@@ -234,7 +250,7 @@ export function stockHandlers(store: Store, fail: Fail) {
         if (qty === undefined) continue;
         store.counted.delete(key(warehouse, item.id));
         items++;
-        const diff = decSub(qty, at(store, warehouse, item));
+        const diff = decSub(qty, stockAt(store, warehouse, item));
         if (!decIsZero(diff)) move(store, item, warehouse, "adjust", diff, `SC-${today(store)}`);
       }
       logCount(store, warehouse, "", items);
@@ -244,10 +260,14 @@ export function stockHandlers(store: Store, fail: Fail) {
     "core.stockcount.quick": (input: In<"core.stockcount.quick">) => {
       const item = find(input.item_id, "item_id");
       const warehouse = input.warehouse_id || mainOf(store).id;
-      const change = input.counted ? decSub(input.counted, at(store, warehouse, item)) : (input.change ?? decStr("0"));
+      const change = input.counted
+        ? decSub(input.counted, stockAt(store, warehouse, item))
+        : (input.change ?? decStr("0"));
       if (decIsZero(change)) fail("validation", "change");
-      if (decCmp(decAdd(at(store, warehouse, item), change), "0") < 0) fail("insufficient_stock", "change");
-      move(store, item, warehouse, "adjust", change, `SC-${today(store)}`);
+      if (decCmp(decAdd(stockAt(store, warehouse, item), change), "0") < 0) fail("insufficient_stock", "change");
+      move(store, item, warehouse, "adjust", change, `SC-${today(store)}`, input.date);
+      const made = store.moves[0];
+      if (made && input.reason) made.note = input.reason;
       logCount(store, warehouse, input.reason ?? "", 1);
       return { ok: true };
     },

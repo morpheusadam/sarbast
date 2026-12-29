@@ -10,6 +10,7 @@ use sotun_kernel::Ctx;
 use sotun_types::Result;
 use sqlx::Row;
 use time::Date;
+use uuid::Uuid;
 
 use sarbast_posting::{AccountRef, Code, EntryDraft, LineDraft, keys, post_numbered, sql, st};
 
@@ -91,7 +92,7 @@ pub fn month_status(month: Date, spans: &[Span]) -> &'static str {
     status
 }
 
-async fn spans(ctx: &Ctx) -> Result<Vec<Span>> {
+pub(crate) async fn spans(ctx: &Ctx) -> Result<Vec<Span>> {
     let rows = st::list_all(ctx, "ledger", "period", None, &["start_date"]).await?;
     Ok(rows
         .iter()
@@ -207,9 +208,43 @@ pub async fn year(ctx: &Ctx, input: &Value) -> Result<Value> {
 async fn year_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
     sql::hold_books(ctx, true).await?;
     let date = util::fmt_date(util::date_field(input, "date")?);
-    // A closing entry dated on or after `date` already moved this profit into retained earnings
-    // (its sums are cut at its own date); closing an earlier date would count the same profit a
-    // second time. Reverse that closing first if the year really must be closed again.
+    let bad = |m: &str| Code::Validation.with(m, &[("field", "date".into())]);
+    if covered_by_closing(ctx, &date).await? {
+        return Err(bad("a closing entry already covers this date"));
+    }
+    post_closing(ctx, &date, false)
+        .await?
+        .ok_or_else(|| bad("there is nothing to close up to this date"))
+}
+
+/// The closing entry of the fiscal year ending on `date`, or None when a later one already moved
+/// this profit or there is none to move. A year closed before, reopened and added to gets one more
+/// entry for the difference: the sums include the earlier closing of the same day.
+pub(crate) async fn closing_entry(ctx: &Ctx, date: &str) -> Result<Option<Value>> {
+    if closing_dates(ctx).await?.iter().any(|d| d.as_str() > date) {
+        return Ok(None);
+    }
+    post_closing(ctx, date, true).await
+}
+
+/// Whether closing the year ending on `date` would still write an entry. `closings` are the
+/// [`closing_dates`].
+pub(crate) async fn closing_due(ctx: &Ctx, date: &str, closings: &[String]) -> Result<bool> {
+    Ok(
+        !closings.iter().any(|d| d.as_str() > date)
+            && !result_balances(ctx, date).await?.is_empty(),
+    )
+}
+
+/// A closing entry dated on or after `date` already moved this profit into retained earnings
+/// (its sums are cut at its own date); closing an earlier date would count the same profit a
+/// second time. Reverse that closing first if the year really must be closed again.
+async fn covered_by_closing(ctx: &Ctx, date: &str) -> Result<bool> {
+    Ok(closing_dates(ctx).await?.iter().any(|d| d.as_str() >= date))
+}
+
+/// Dates of the posted year closing entries.
+pub(crate) async fn closing_dates(ctx: &Ctx) -> Result<Vec<String>> {
     let closings = st::list_all(
         ctx,
         "ledger",
@@ -218,29 +253,31 @@ async fn year_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
         &[],
     )
     .await?;
-    if closings
+    Ok(closings
         .iter()
-        .any(|e| st::str_of(e, "date").is_some_and(|d| d >= date.as_str()))
-    {
-        return Err(Code::Validation.with(
-            "a closing entry already covers this date",
-            &[("field", "date".into())],
-        ));
-    }
+        .filter_map(|e| st::str_of(e, "date").map(str::to_string))
+        .collect())
+}
+
+/// Debit minus credit of every income and expense account that still carries a balance on `date`.
+async fn result_balances(ctx: &Ctx, date: &str) -> Result<Vec<(Uuid, i128)>> {
+    Ok(crate::accounts::sums(ctx, None, Some(date))
+        .await?
+        .iter()
+        .filter(|a| !a.is_group && matches!(a.kind.as_str(), "income" | "expense"))
+        .filter(|a| a.debit != a.credit)
+        .map(|a| (a.id, a.debit - a.credit))
+        .collect())
+}
+
+/// `year_end`: the fiscal year close, which a closed (not locked) month lets through.
+async fn post_closing(ctx: &Ctx, date: &str, year_end: bool) -> Result<Option<Value>> {
     let unit = util::base_unit(ctx).await?;
-    let rows = crate::accounts::sums(ctx, None, Some(&date)).await?;
     let mut lines = Vec::new();
     // debit minus credit the income and expense accounts still carry
     let mut net = 0i128;
-    for a in rows
-        .iter()
-        .filter(|a| !a.is_group && matches!(a.kind.as_str(), "income" | "expense"))
-    {
-        let balance = a.debit - a.credit;
-        if balance == 0 {
-            continue;
-        }
-        let account = AccountRef::Id(a.id);
+    for (id, balance) in result_balances(ctx, date).await? {
+        let account = AccountRef::Id(id);
         lines.push(if balance > 0 {
             LineDraft::cr(account, &unit, balance)
         } else {
@@ -249,10 +286,7 @@ async fn year_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
         net += balance;
     }
     if lines.is_empty() {
-        return Err(Code::Validation.with(
-            "there is nothing to close up to this date",
-            &[("field", "date".into())],
-        ));
+        return Ok(None);
     }
     let earnings = AccountRef::key(keys::RETAINED_EARNINGS);
     if net > 0 {
@@ -266,22 +300,24 @@ async fn year_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
     } else {
         ("ledger.closing".to_string(), key)
     };
-    let entry = post_numbered(
-        ctx,
-        EntryDraft {
-            date,
-            memo: "Year closing".into(),
-            source_kind,
-            source_id,
-            purpose: sarbast_posting::CLOSING.into(),
-            number: None,
-            lines,
-            ..Default::default()
-        },
-        "journal",
-    )
-    .await?;
-    Ok(json!({ "id": entry.id, "number": entry.number.unwrap_or_default() }))
+    let draft = EntryDraft {
+        date: date.to_string(),
+        memo: "Year closing".into(),
+        source_kind,
+        source_id,
+        purpose: sarbast_posting::CLOSING.into(),
+        number: None,
+        lines,
+        ..Default::default()
+    };
+    let entry = if year_end {
+        sarbast_posting::post_year_end(ctx, draft, "journal").await?
+    } else {
+        post_numbered(ctx, draft, "journal").await?
+    };
+    Ok(Some(
+        json!({ "id": entry.id, "number": entry.number.unwrap_or_default() }),
+    ))
 }
 
 /// `sb_ledger.close.period {month, status}`: close (or lock) the month starting at `month`.
@@ -299,6 +335,13 @@ pub async fn period(ctx: &Ctx, input: &Value) -> Result<Value> {
             ));
         }
     };
+    // a locked month lets nothing in, the closing entry of a year ending in it included
+    if lock && crate::shop::on(ctx).await? && crate::years::month_awaits_close(ctx, month).await? {
+        return Err(Code::Validation.with(
+            "close the fiscal year that ends in this month before locking it",
+            &[("field", "month".into())],
+        ));
+    }
     let code = format!("{:04}-{:02}", month.year(), u8::from(month.month()));
     let existing = st::find_one(ctx, "ledger", "period", json!({ "code": code })).await?;
     match existing {

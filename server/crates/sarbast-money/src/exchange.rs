@@ -4,7 +4,7 @@
 
 use std::collections::HashSet;
 
-use sarbast_posting::{AccountRef, Code, LineDraft, keys, st};
+use sarbast_posting::{AccountRef, Code, EntryDraft, LineDraft, keys, post, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use sotun_types::{Error, Result};
@@ -215,6 +215,10 @@ pub async fn lines(
 /// What `party` carries on its receivable and payable lines in `unit`: the unit balance and the
 /// base value riding on it (debit positive).
 pub async fn party_carried(ctx: &Ctx, party: Uuid, unit: Uuid) -> Result<(i128, i128)> {
+    carried_on(ctx, party, unit, &[keys::AR, keys::AP]).await
+}
+
+async fn carried_on(ctx: &Ctx, party: Uuid, unit: Uuid, on: &[&str]) -> Result<(i128, i128)> {
     use sarbast_posting::sql;
     let mut tx = sql::read_tx(ctx).await?;
     let l = sql::table(ctx, "ledger", "journal_line")?;
@@ -224,7 +228,8 @@ pub async fn party_carried(ctx: &Ctx, party: Uuid, unit: Uuid) -> Result<(i128, 
         "select coalesce(sum(l.debit_minor - l.credit_minor), 0)::text as u, \
                 coalesce(sum(l.base_debit_minor - l.base_credit_minor), 0)::text as b \
          from {l} l join {e} e on e.id = l.entry join {a} a on a.id = l.account \
-         where l.party = $1 and l.unit = $2 and a.system_key in ('ar', 'ap') and e.state in {}",
+         where l.party = $1 and l.unit = $2 and a.system_key in ('{}') and e.state in {}",
+        on.join("', '"),
         sql::COUNTED_STATES
     )))
     .bind(party)
@@ -235,6 +240,58 @@ pub async fn party_carried(ctx: &Ctx, party: Uuid, unit: Uuid) -> Result<(i128, 
     let b: String = sqlx::Row::try_get(&row, "b")?;
     tx.commit().await?;
     Ok((parse_minor(&u)?, parse_minor(&b)?))
+}
+
+/// A foreign debt that is paid off must be worth nothing: what a void or an edit left of the base
+/// value on a party account with no units goes to the exchange gain or loss. `source` names the
+/// change that left it.
+pub async fn clear_residue(
+    ctx: &Ctx,
+    party: Uuid,
+    unit: Uuid,
+    date: &str,
+    source: &str,
+) -> Result<()> {
+    let mut units = Units::default();
+    let code = units.code(ctx, unit).await?;
+    let Some(base) = base_unit(ctx).await?.filter(|b| *b != unit) else {
+        return Ok(());
+    };
+    let base_code = units.code(ctx, base).await?;
+    for key in [keys::AR, keys::AP] {
+        let (held, value) = carried_on(ctx, party, unit, &[key]).await?;
+        if held != 0 || value == 0 {
+            continue;
+        }
+        let clearing = fx_clearing(ctx).await?;
+        let cl = || AccountRef::Id(clearing);
+        let on = || AccountRef::key(key);
+        // one minor unit out and back, at two base values that differ by what is left
+        let new = (1 - value).max(1);
+        let old = value + new;
+        let mut lines = vec![
+            LineDraft::dr(on(), &code, 1).with_base(new).party(party),
+            LineDraft::cr(cl(), &code, 1).with_base(new),
+            LineDraft::cr(on(), &code, 1).with_base(old).party(party),
+            LineDraft::dr(cl(), &code, 1).with_base(old),
+        ];
+        lines.extend(gain_lines(ctx, clearing, -value, &base_code).await?);
+        post(
+            ctx,
+            EntryDraft {
+                date: date.to_string(),
+                memo: format!("exchange difference of a settled {code} balance"),
+                source_kind: "money.fx_residue".into(),
+                source_id: source.to_string(),
+                purpose: key.into(),
+                number: None,
+                lines,
+                rate: None,
+            },
+        )
+        .await?;
+    }
+    Ok(())
 }
 
 /// `value` base minor units (`bs` decimals) told in a unit (`us` decimals) at `rate` base per
@@ -286,15 +343,8 @@ pub async fn settle_target(
         return Ok(Some((id, code, value)));
     }
     let base_id = base.ok_or_else(|| bad("the company has no base unit"))?;
-    let q = json!({
-        "date": date,
-        "rate": input.get("settle_rate"),
-        "rate_source": input.get("settle_rate_source"),
-        "rate_at": input.get("settle_rate_at"),
-        "accept_stale": input.get("accept_stale"),
-    });
     let one = 10i128.pow(us);
-    let f = crate::rates::resolve(ctx, &q, id, &code, base, one).await?;
+    let f = crate::rates::resolve(ctx, &settle_query(input, date), id, &code, base, one).await?;
     let bs = crate::rates::scale_of(ctx, base_id).await?;
     let s = f
         .rate
@@ -308,6 +358,39 @@ pub async fn settle_target(
             )
         })?;
     Ok(Some((id, code, s)))
+}
+
+/// The rate inputs of the settled unit, as [`crate::rates::resolve`] reads them.
+fn settle_query(input: &Value, date: &str) -> Value {
+    json!({
+        "date": date,
+        "rate": input.get("settle_rate"),
+        "rate_source": input.get("settle_rate_source"),
+        "rate_at": input.get("settle_rate_at"),
+        "accept_stale": input.get("accept_stale"),
+    })
+}
+
+/// The rate of a settled foreign unit: the typed one, else the company table. None for the base
+/// unit, or when a told amount needed no rate and there is none.
+pub async fn settle_rate(
+    ctx: &Ctx,
+    input: &Value,
+    date: &str,
+    id: Uuid,
+    code: &str,
+    base: Option<Uuid>,
+) -> Result<Option<String>> {
+    if Some(id) == base {
+        return Ok(None);
+    }
+    let one = 10i128.pow(crate::rates::scale_of(ctx, id).await?);
+    let q = settle_query(input, date);
+    match crate::rates::resolve(ctx, &q, id, code, base, one).await {
+        Ok(f) => Ok(f.rate.map(sarbast_posting::fx::rate_text)),
+        Err(e) if crate::common::is_code(&e, Code::RateMissing) => Ok(None),
+        Err(e) => Err(e),
+    }
 }
 
 /// A payment or receipt in one unit that settles a party's balance in another (D7).

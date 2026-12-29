@@ -33,7 +33,11 @@ fields:
   invoice: { type: ref, to: trade.invoice, on_delete: set_null, index: true, label: { en: Invoice } }
   # how much of the invoice this settled, in the currency the invoice is owed in
   settled_minor: { type: decimal, scale: 0, min: 0, label: { en: Settled on the invoice } }
+  # base units per one unit of the invoice's currency, when the money was another one
+  settle_rate: { type: string, max: 40, label: { en: Settled rate } }
   memo: { type: text, label: { en: Memo } }
+  # the parts of one amount split over several invoices share the id of the first
+  batch: { type: string, max: 40, index: true, label: { en: Batch } }
   destination_account: { type: string, max: 120, label: { en: Destination account } }
   destination_name: { type: string, max: 120, label: { en: Destination holder } }
   base_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Base amount minor } }

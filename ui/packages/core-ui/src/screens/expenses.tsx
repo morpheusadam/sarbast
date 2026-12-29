@@ -15,6 +15,8 @@ import {
 } from "@sarbast/ui-kit";
 import { ListPlus, ListTree, Plus } from "lucide-react";
 import { useState } from "react";
+import { useShop } from "../shop";
+import { ShopExpenses } from "./shop-expenses";
 import {
   todayIso,
   useCoreMutation,
@@ -404,6 +406,10 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
 
 /** Costs and other income by reason: entry, totals and the list; a mistake is reversed, never edited. */
 export function ExpensesScreen() {
+  return useShop() ? <ShopExpenses /> : <ExpenseBook />;
+}
+
+function ExpenseBook() {
   const money = useMoney();
   const t = useT();
   const fmt = useFormat();

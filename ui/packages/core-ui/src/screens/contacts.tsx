@@ -56,16 +56,23 @@ import {
   todayIso,
   workingDate,
 } from "../lib";
+import { useShop, useExample } from "../shop";
 import { amountError, Facts, FormDialog, Panel, Screen, SelectField, plainAmount, TextField, toMinor } from "../ui";
 import { FxRateBlock, NO_FX, type FxState, useTypedBase } from "../fx";
+import { PersonCard, PersonDocuments } from "./person-card";
+import { PeopleList } from "./people-list";
 import { MasterDialog } from "./master-lists";
+import { PortalLinkButton } from "./portal-link";
+import { PortalWaiting } from "./portal-waiting";
 import { useAltT, useTemplateLabels } from "./template-hotkey";
 import { MessageDialog } from "./messages";
 import { AccountHintDialog } from "./party-hint";
 import { PhonebookDialog } from "./phonebook";
 import { CallLog, ClubPoints, profileForm, profileInput, ProfileFields, useProfileFacts } from "./party-profile";
+import { SmsOptOut } from "./sms-optout";
 import { foreignRows, statementUnits } from "./foreign-rows";
 import { StatementTab } from "./statement";
+import { useSeesCost } from "./staff";
 
 const KINDS: readonly PartyKind[] = ["customer", "supplier", "both", "employee", "other"];
 
@@ -103,10 +110,11 @@ function inputOf(p: Party) {
 /** «شهر ها» (TCITIES): the cities the contact form offers while typing. */
 function CitiesDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
+  const shop = useShop();
   return (
     <MasterDialog
       kind="city"
-      title={t("gold.ppeople.city.title")}
+      title={t(shop ? "core.people.cities" : "gold.ppeople.city.title")}
       addTitle={t("gold.ppeople.city.add")}
       nameLabel={t("gold.ppeople.city.name")}
       deleteKey="F2"
@@ -132,8 +140,15 @@ function SectionsDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** The opening-balance slot brings its own hook, and who fills it is only known once the profile has loaded. */
+export function ContactDialog(props: { party?: Party; onClose: () => void }) {
+  const slot = useModules().enabled.some((m) => m.partyOpening);
+  return <ContactForm key={String(slot)} {...props} />;
+}
+
 /** New or edited contact, with client-side and server-side validation. */
-export function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void }) {
+function ContactForm({ party, onClose }: { party?: Party; onClose: () => void }) {
+  const example = useExample();
   const t = useT();
   const cities = useListNames("city");
   const [citiesOpen, setCitiesOpen] = useState(false);
@@ -141,6 +156,9 @@ export function ContactDialog({ party, onClose }: { party?: Party; onClose: () =
   const navigate = useNavigate();
   const errorText = useErrorText();
   const create = useCoreMutation("core.party.create");
+  const shop = useShop();
+  // a seller adds customers only: no kind, credit limit, category or opening balance to choose
+  const full = useSeesCost();
   const update = useCoreMutation("core.party.update");
   const fxCurrencies = (useCoreQuery("core.currency.list", {}).data ?? []).filter((c) => c.active && !c.base);
   const currencyOptions = [{ value: "", label: "—" }, ...fxCurrencies.map((c) => ({ value: c.code, label: c.code }))];
@@ -168,7 +186,8 @@ export function ContactDialog({ party, onClose }: { party?: Party; onClose: () =
   const knownGroups = [...new Set((knownParties.data ?? []).map((p) => p.group).filter(Boolean))].sort();
   const [form, setForm] = useState({
     name: party?.name ?? "",
-    kind: party?.kind ?? (lastOr("contacts.kind", KINDS, "customer") as PartyKind),
+    // a shop mostly adds customers: one supplier added must not turn the next person into one
+    kind: party?.kind ?? (shop ? "customer" : (lastOr("contacts.kind", KINDS, "customer") as PartyKind)),
     phone: party?.phone ?? "",
     phone2: party?.phone2 ?? "",
     phone3: party?.phone3 ?? "",
@@ -181,6 +200,7 @@ export function ContactDialog({ party, onClose }: { party?: Party; onClose: () =
     address: party?.address ?? "",
     notes: party?.notes ?? "",
   });
+  const nextCode = useCoreQuery("core.party.next_code", { kind: form.kind }, shop && !party).data?.code;
   const [profile, setProfile] = useState(() => profileForm(party));
   type ContactTemplate = Pick<typeof form, "kind" | "group" | "roles" | "city" | "credit" | "tax_id">;
   const tpl = useFormTemplates<ContactTemplate>("contact");
@@ -376,7 +396,7 @@ export function ContactDialog({ party, onClose }: { party?: Party; onClose: () =
         />
         <TextField
           label={t("core.contact.code")}
-          value={party?.code ?? t("core.contact.code_auto")}
+          value={party?.code ?? nextCode ?? t("core.contact.code_auto")}
           onChange={() => undefined}
           disabled
           dir="ltr"
@@ -389,16 +409,18 @@ export function ContactDialog({ party, onClose }: { party?: Party; onClose: () =
           suggestions={knownGroups}
           example={t("core.cua.ex.group")}
         />
-        <SelectField
-          label={t("core.profile.category")}
-          value={profile.category}
-          onChange={(v) => setProfileKey("category", v)}
-          options={[
-            { value: "", label: t("core.common.none") },
-            { value: "cash_buyer", label: t("core.profile.cash_buyer") },
-            { value: "stone_dealer", label: t("core.profile.stone_dealer") },
-          ]}
-        />
+        {full ? (
+          <SelectField
+            label={t("core.profile.category")}
+            value={profile.category}
+            onChange={(v) => setProfileKey("category", v)}
+            options={[
+              { value: "", label: t("core.common.none") },
+              { value: "cash_buyer", label: t("core.profile.cash_buyer") },
+              ...(shop ? [] : [{ value: "stone_dealer", label: t("core.profile.stone_dealer") }]),
+            ]}
+          />
+        ) : null}
         <div className="flex flex-col items-start gap-1">
           <TextField
             label={t("core.contact.city")}
@@ -408,24 +430,28 @@ export function ContactDialog({ party, onClose }: { party?: Party; onClose: () =
             example={t("core.example.city")}
             className="w-full"
           />
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => setCitiesOpen(true)}
-            data-testid="contact-cities"
-          >
-            <MapPin aria-hidden className="size-3.5" />
-            {t("gold.ppeople.city.manage")}
-          </Button>
+          {full ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setCitiesOpen(true)}
+              data-testid="contact-cities"
+            >
+              <MapPin aria-hidden className="size-3.5" />
+              {t("gold.ppeople.city.manage")}
+            </Button>
+          ) : null}
           {citiesOpen ? <CitiesDialog onClose={() => setCitiesOpen(false)} /> : null}
         </div>
-        <SelectField
-          label={t("core.contact.kind")}
-          value={form.kind}
-          onChange={(v) => set({ kind: v as PartyKind })}
-          options={KINDS.map((k) => ({ value: k, label: t(`core.party_kind.${k}`) }))}
-        />
+        {full ? (
+          <SelectField
+            label={t("core.contact.kind")}
+            value={form.kind}
+            onChange={(v) => set({ kind: v as PartyKind })}
+            options={KINDS.map((k) => ({ value: k, label: t(`core.party_kind.${k}`) }))}
+          />
+        ) : null}
         <TextField
           label={t("core.contact.phone")}
           type="tel"
@@ -461,7 +487,7 @@ export function ContactDialog({ party, onClose }: { party?: Party; onClose: () =
           label={t("core.contact.address")}
           value={form.address}
           onChange={(v) => set({ address: v })}
-          example={t("core.example.address")}
+          example={example("address")}
         />
         <SelectField
           label={t("core.profile.currency2")}
@@ -473,7 +499,7 @@ export function ContactDialog({ party, onClose }: { party?: Party; onClose: () =
         {partyFields ? (
           <partyFields.Main profile={profile} onChange={(p) => setProfile((pr) => ({ ...pr, ...p }))} />
         ) : null}
-        {party ? null : (
+        {party || !full ? null : (
           <fieldset className="grid gap-3 md:col-span-2 md:grid-cols-2" data-testid="contact-opening">
             <legend className="text-small font-medium">{t("core.contact.opening")}</legend>
             <SelectField
@@ -586,17 +612,19 @@ export function ContactDialog({ party, onClose }: { party?: Party; onClose: () =
               onChange={(v) => set({ phone4: v })}
               example={t("core.example.phone")}
             />
-            <TextField
-              label={t("core.contact.credit_limit")}
-              value={form.credit}
-              onChange={(v) => set({ credit: v })}
-              inputMode="decimal"
-              entry="money"
-              dir="ltr"
-              example={t("core.cua.ex.amount")}
-              hint={t("core.contact.credit_limit_hint")}
-              error={errors.credit}
-            />
+            {full ? (
+              <TextField
+                label={t("core.contact.credit_limit")}
+                value={form.credit}
+                onChange={(v) => set({ credit: v })}
+                inputMode="decimal"
+                entry="money"
+                dir="ltr"
+                example={t("core.cua.ex.amount")}
+                hint={t("core.contact.credit_limit_hint")}
+                error={errors.credit}
+              />
+            ) : null}
             <TextField
               label={t("core.contact.tax_id")}
               value={form.tax_id}
@@ -703,6 +731,7 @@ function GroupsDialog({ parties, onClose }: { parties: readonly Party[]; onClose
 
 /** The list pane: search, kind and balance filters, one compact row per party. */
 function PartyList({ activeId }: { activeId?: string }) {
+  const full = useSeesCost();
   const t = useT();
   const money = useMoney();
   const navigate = useNavigate();
@@ -786,7 +815,7 @@ function PartyList({ activeId }: { activeId?: string }) {
         >
           {t(showHidden ? "core.contact.hide_hidden" : "core.contact.show_hidden")}
         </Button>
-        {groups.length > 0 ? (
+        {full && groups.length > 0 ? (
           <Button
             variant="ghost"
             size="sm"
@@ -886,6 +915,8 @@ function PartyList({ activeId }: { activeId?: string }) {
 
 /** List and detail side by side; narrow screens show one of the two. */
 function PartySplit({ activeId, children }: { activeId?: string; children: ReactNode }) {
+  // the shop has its own full-width list, so a person's page is not split
+  if (useShop()) return <div className="flex min-w-0 flex-col gap-4">{children}</div>;
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
       <div className={activeId ? "hidden lg:block" : undefined}>
@@ -1053,7 +1084,9 @@ function PartyTransferDialog({ onClose }: { onClose: () => void }) {
 }
 /** Customers and suppliers: the list, with the detail pane waiting for a pick. */
 export function ContactsScreen() {
+  const full = useSeesCost();
   const t = useT();
+  const shop = useShop();
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as { new?: string; open?: string };
   const [creatingState, setCreating] = useState(false);
@@ -1074,31 +1107,54 @@ export function ContactsScreen() {
       description={t("core.contact.description")}
       actions={
         <>
+          {shop ? (
+            <>
+              {full ? (
+                <>
+                  <Button variant="outline" render={<Link to="/contacts/debts" />}>
+                    {t("core.people.debts.title")}
+                  </Button>
+                  <Button variant="outline" render={<Link to="/contacts/follow-ups" />} data-testid="follow-open">
+                    {t("core.people.follow.title")}
+                  </Button>
+                </>
+              ) : null}
+            </>
+          ) : null}
           <ExportContactsButton />
-          <Button variant="outline" onClick={() => setPhonebook(true)} data-testid="phonebook-open">
-            <Phone aria-hidden className="size-3.5" />
-            {t("gold.ppeople.phonebook.open")}
-          </Button>
-          <Button variant="outline" onClick={() => setCityList(true)} data-testid="cities-open">
-            <MapPin aria-hidden className="size-3.5" />
-            {t("gold.ppeople.city.title")}
-          </Button>
-          <Button variant="outline" onClick={() => setSectionList(true)} data-testid="sections-open">
-            <Layers aria-hidden className="size-3.5" />
-            {t("gold.ppeople.section.open")}
-          </Button>
-          <Button variant="outline" onClick={() => setTransferring(true)} data-testid="party-transfer-open">
-            {t("core.party.transfer")}
-          </Button>
+          {full ? (
+            <>
+              <Button variant="outline" onClick={() => setPhonebook(true)} data-testid="phonebook-open">
+                <Phone aria-hidden className="size-3.5" />
+                {t("gold.ppeople.phonebook.open")}
+              </Button>
+              <Button variant="outline" onClick={() => setCityList(true)} data-testid="cities-open">
+                <MapPin aria-hidden className="size-3.5" />
+                {t(shop ? "core.people.cities" : "gold.ppeople.city.title")}
+              </Button>
+              <Button variant="outline" onClick={() => setSectionList(true)} data-testid="sections-open">
+                <Layers aria-hidden className="size-3.5" />
+                {t(shop ? "core.people.sections" : "gold.ppeople.section.open")}
+              </Button>
+              <Button variant="outline" onClick={() => setTransferring(true)} data-testid="party-transfer-open">
+                {t("core.party.transfer")}
+              </Button>
+            </>
+          ) : null}
           <NewContactButton onClick={() => setCreating(true)} />
         </>
       }
     >
-      <PartySplit>
-        <p className="rounded-xl border border-dashed p-8 text-center text-muted-foreground">
-          {t("core.contact.pick")}
-        </p>
-      </PartySplit>
+      <PortalWaiting />
+      {shop ? (
+        <PeopleList />
+      ) : (
+        <PartySplit>
+          <p className="rounded-xl border border-dashed p-8 text-center text-muted-foreground">
+            {t("core.contact.pick")}
+          </p>
+        </PartySplit>
+      )}
       {creating ? <ContactDialog onClose={close} /> : null}
       {transferring ? <PartyTransferDialog onClose={() => setTransferring(false)} /> : null}
       {phonebook ? (
@@ -1116,11 +1172,12 @@ export function ContactsScreen() {
 }
 
 /** Invoices, receipts and payments of one party. */
-function usePartyDocuments(partyId: string) {
-  const sales = useCoreQuery("core.invoice.list", { kind: "sale" });
-  const purchases = useCoreQuery("core.invoice.list", { kind: "purchase" });
-  const payments = useCoreQuery("core.money.list", {});
-  const queries = [sales, purchases, payments];
+function usePartyDocuments(partyId: string, enabled = true) {
+  const buys = useSeesCost();
+  const sales = useCoreQuery("core.invoice.list", { kind: "sale" }, enabled);
+  const purchases = useCoreQuery("core.invoice.list", { kind: "purchase" }, enabled && buys);
+  const payments = useCoreQuery("core.money.list", {}, enabled);
+  const queries = buys ? [sales, purchases, payments] : [sales, payments];
   const failed = queries.find((q) => q.error)?.error;
 
   const rows = [
@@ -1146,8 +1203,13 @@ function AccountStatus({ party }: { party: Party }) {
   const t = useT();
   const fmt = useFormat();
   const money = useMoney();
-  const { rows } = usePartyDocuments(party.id);
-  const cheques = useCoreQuery("core.cheque.list", {}).data ?? [];
+  // the shop asks the server for the two figures; the other editions count their whole lists
+  const shop = useShop();
+  const { rows } = usePartyDocuments(party.id, !shop);
+  const newest = useCoreQuery("core.party.documents", { id: party.id, limit: 1 }, shop).data;
+  const waiting = useCoreQuery("core.party.documents", { id: party.id, status: "draft", limit: 1 }, shop).data;
+  const full = useSeesCost();
+  const cheques = useCoreQuery("core.cheque.list", {}, full).data ?? [];
   const plans = useCoreQuery("core.instalment.list", {}).data ?? [];
   const dueAll = useCoreQuery("core.instalment.due", {
     party_id: party.id,
@@ -1156,8 +1218,10 @@ function AccountStatus({ party }: { party: Party }) {
   }).data;
   const nextDue = [...(dueAll?.overdue ?? []), ...(dueAll?.upcoming ?? [])][0];
 
-  const last = rows.reduce<(typeof rows)[number] | null>((a, b) => (!a || b.date > a.date ? b : a), null);
-  const drafts = rows.filter((r) => r.status === "draft").length;
+  const last = shop
+    ? (newest?.rows[0] ?? null)
+    : rows.reduce<(typeof rows)[number] | null>((a, b) => (!a || b.date > a.date ? b : a), null);
+  const drafts = shop ? (waiting?.total ?? 0) : rows.filter((r) => r.status === "draft").length;
   // The cheque list carries the party by name only.
   const pending = cheques.filter(
     (c) => c.party_name === party.name && ["on_hand", "deposited", "issued"].includes(c.status),
@@ -1192,7 +1256,7 @@ function AccountStatus({ party }: { party: Party }) {
             ),
           },
           { label: t("core.contact.draft_documents"), value: fmt.number(drafts) },
-          { label: t("core.contact.open_cheques"), value: counted(pending.map((c) => c.amount)) },
+          ...(full ? [{ label: t("core.contact.open_cheques"), value: counted(pending.map((c) => c.amount)) }] : []),
           { label: t("core.contact.open_instalments"), value: counted(owed.map((l) => l.amount)) },
           ...(nextDue
             ? [
@@ -1293,7 +1357,9 @@ function SettlementDates({ partyId }: { partyId: string }) {
 
 /** One party: balance in words, actions, module panels and the statement, documents and info tabs. */
 export function ContactScreen() {
+  const full = useSeesCost();
   const t = useT();
+  const shop = useShop();
   const fmt = useFormat();
   const money = useMoney();
   const navigate = useNavigate();
@@ -1403,12 +1469,18 @@ export function ContactScreen() {
               {t(p.kind === "supplier" ? "core.action.pay" : "core.action.receive")}
             </Button>
           ) : null}
+          {full && p && (p.kind === "customer" || p.kind === "both") ? <PortalLinkButton partyId={p.id} /> : null}
           <NewContactButton onClick={() => setCreating(true)} />
         </>
       }
     >
       <PartySplit activeId={id}>
-        <Button variant="ghost" size="sm" className="self-start lg:hidden" render={<Link to="/contacts" />}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className={shop ? "self-start" : "self-start lg:hidden"}
+          render={<Link to="/contacts" />}
+        >
           <ArrowLeft aria-hidden className="rtl:rotate-180" />
           {t("core.contact.back")}
         </Button>
@@ -1456,6 +1528,7 @@ export function ContactScreen() {
                   </Button>
                 </div>
                 <SettlementDates partyId={p.id} />
+                {shop ? <PersonCard partyId={p.id} /> : null}
                 <AccountStatus party={p} />
               </Panel>
               {panels.length > 0 ? (
@@ -1478,14 +1551,14 @@ export function ContactScreen() {
                       <StatementTab
                         key={p.id}
                         statement={d}
-                        units={statementUnits(baseUnit(), d.balances)}
+                        units={(shop ? d.units : undefined) ?? statementUnits(baseUnit(), d.balances)}
                         onUnit={(u) => setPick({ id, unit: u === baseUnit() ? "" : u })}
                       />
                     </Panel>
                   </div>
                 </TabsContent>
                 <TabsContent value="documents">
-                  <PartyDocuments partyId={p.id} />
+                  {shop ? <PersonDocuments partyId={p.id} /> : <PartyDocuments partyId={p.id} />}
                   <AttachmentsPanel key={`att-${p.id}`} ownerKind="party" ownerId={p.id} />
                 </TabsContent>
                 <TabsContent value="calls">
@@ -1495,7 +1568,12 @@ export function ContactScreen() {
                 <TabsContent value="info">
                   <Panel>
                     <PartyPhoto key={p.id} party={p} />
-                    <PartyCard key={`card-${p.id}`} party={p} />
+                    {full ? (
+                      <>
+                        <PartyCard key={`card-${p.id}`} party={p} />
+                        <SmsOptOut key={`sms-${p.id}`} partyId={p.id} />
+                      </>
+                    ) : null}
                     <Facts
                       items={[
                         { label: t("core.contact.code"), value: <bdi dir="ltr">{p.code}</bdi> },
@@ -1538,9 +1616,11 @@ export function ContactScreen() {
                       <Button variant="outline" disabled={update.isPending} onClick={() => toggleHidden(p)}>
                         {t(p.active ? "core.contact.hide" : "core.contact.unhide")}
                       </Button>
-                      <Button variant="ghost" onClick={() => setDeleting(true)}>
-                        {t("core.contact.delete")}
-                      </Button>
+                      {full ? (
+                        <Button variant="ghost" onClick={() => setDeleting(true)}>
+                          {t("core.contact.delete")}
+                        </Button>
+                      ) : null}
                     </div>
                   </Panel>
                 </TabsContent>

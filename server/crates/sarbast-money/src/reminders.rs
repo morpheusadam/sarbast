@@ -104,6 +104,26 @@ pub async fn send(ctx: &Ctx, input: &Value) -> Result<Value> {
             no_phone += 1;
             continue;
         };
+        // the shop edition only queues it, in the shop's own words: nothing is "sent" until a
+        // panel or the user sends it
+        if sarbast_party::sms_events::shop(ctx).await? {
+            let number = item["invoice_number"].as_str().unwrap_or("");
+            let minor = item["payable"]["minor"]
+                .as_str()
+                .and_then(|m| m.parse().ok())
+                .unwrap_or(0);
+            let unit = item["payable"]["unit"].as_str().unwrap_or("");
+            if sarbast_party::sms_events::instalment(
+                ctx, line, party, &due_date, number, minor, unit,
+            )
+            .await?
+            {
+                sent += 1;
+            } else {
+                already += 1;
+            }
+            continue;
+        }
         let body = format!(
             "Reminder: instalment {} of invoice {} is due on {}: {} {}.",
             item["seq"].as_str().unwrap_or(""),

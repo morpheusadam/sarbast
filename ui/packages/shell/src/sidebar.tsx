@@ -1,4 +1,4 @@
-import { capQuery, useCoreClient } from "@sarbast/client-core";
+import { capQuery, setLocked, staffReach, staffRole, useCoreClient, useTransport } from "@sarbast/client-core";
 import { type MessageKey, useFormat, useT } from "@sarbast/i18n";
 import { type MenuOverlay, type NavItem, useModules } from "@sarbast/sdk";
 import {
@@ -18,17 +18,23 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@sarbast/ui-kit";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Building2, ChevronDown, ChevronsUpDown, Keyboard, Lock, LogOut, Settings, UserRound } from "lucide-react";
-import { BrandMark } from "./brand";
+import { CompanyMark } from "./brand";
 import { activeMenu, activeQuickMenu, groupedNav, type MenuEntry, type MenuLeaf, type QuickEntry } from "./nav";
 import { usePrefs } from "./prefs";
 import { SHORTCUTS, useOverlay } from "./overlays";
 
 /** Open inbox items, shown as a badge on the Inbox destination. */
 export function useInboxCount(): number {
-  const inbox = useQuery(capQuery(useCoreClient(), "core.inbox.list", {}));
+  const client = useCoreClient();
+  // a seller or a storekeeper has no inbox: ask who is signed in before asking for it
+  const roles = useQuery(capQuery(client, "core.session.me", {}));
+  const inbox = useQuery({
+    ...capQuery(client, "core.inbox.list", {}),
+    enabled: !roles.isPending && !staffReach(roles.data?.roles ?? []),
+  });
   return inbox.data?.filter((i) => i.status === "open").length ?? 0;
 }
 
@@ -298,6 +304,7 @@ function GroupedSections({ expanded, onNavigate }: { expanded: boolean; onNaviga
 
 export function BrandBlock({ expanded }: { expanded: boolean }) {
   const t = useT();
+  const shop = useModules().profile?.id === "inventory";
   const hello = useQuery(capQuery(useCoreClient(), "core.system.hello", {}));
   return (
     <Link
@@ -309,12 +316,12 @@ export function BrandBlock({ expanded }: { expanded: boolean }) {
       aria-label={expanded ? undefined : t("shell.app.name")}
       data-geo="brand"
     >
-      <BrandMark />
+      <CompanyMark />
       {expanded ? (
         <span className="flex min-w-0 flex-col leading-tight">
           <span className="text-body font-bold text-foreground">{t("shell.app.name")}</span>
           <span className="truncate text-caption text-muted-foreground">
-            {hello.data?.company_name ?? t("shell.app.tagline")}
+            {hello.data?.company_name ?? t(shop ? "core.shop.tagline" : "shell.app.tagline")}
           </span>
         </span>
       ) : null}
@@ -336,8 +343,32 @@ export function UserMenu({ expanded }: { expanded: boolean }) {
   const t = useT();
   const navigate = useNavigate();
   const show = useOverlay((s) => s.show);
-  const desk = useQuery(capQuery(useCoreClient(), "core.home.desk", {}));
-  const name = desk.data?.user_name ?? "";
+  const client = useCoreClient();
+  // Sales & Inventory shows who is signed in; the other editions show the desk's name and "owner"
+  const shop = useModules().profile?.id === "inventory";
+  const session = useQuery({ ...capQuery(client, "core.session.me", {}), enabled: shop });
+  const me = shop ? session.data : undefined;
+  // the desk adds up the whole books: the shop asks it only when the session has no name to show
+  const desk = useQuery({
+    ...capQuery(client, "core.home.desk", {}),
+    enabled: !shop || (!session.isPending && !me?.display_name),
+  });
+  const transport = useTransport();
+  const lock = () => {
+    setLocked(true);
+    void navigate({ to: "/lock" });
+  };
+  // a real backend ends the session and the sign-in page comes back; a demo only locks
+  const signOut = useMutation({
+    mutationFn: () => client.call("core.session.logout", {}),
+    onSettled: (result) => {
+      setLocked(false);
+      if (result?.ok && transport.kind !== "mock") window.location.assign("/");
+      else lock();
+    },
+  });
+  const name = me?.display_name || desk.data?.user_name || "";
+  const role = staffRole(me?.roles ?? ["owner"]);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -355,7 +386,7 @@ export function UserMenu({ expanded }: { expanded: boolean }) {
           <>
             <span className="flex min-w-0 flex-1 flex-col leading-tight">
               <span className="truncate text-small font-semibold">{name}</span>
-              <span className="truncate text-caption text-muted-foreground">{t("shell.user.role_owner")}</span>
+              <span className="truncate text-caption text-muted-foreground">{t(`shell.user.role_${role}`)}</span>
             </span>
             <ChevronsUpDown aria-hidden className="size-4 text-muted-foreground" />
             <span className="sr-only">{t("shell.user.menu")}</span>
@@ -368,7 +399,9 @@ export function UserMenu({ expanded }: { expanded: boolean }) {
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuItem onClick={() => void navigate({ to: "/settings/$section", params: { section: "users" } })}>
+          <DropdownMenuItem
+            onClick={() => void navigate({ to: "/settings/$section", params: { section: shop ? "account" : "users" } })}
+          >
             <UserRound aria-hidden />
             {t("shell.user.profile")}
           </DropdownMenuItem>
@@ -387,11 +420,11 @@ export function UserMenu({ expanded }: { expanded: boolean }) {
           <Building2 aria-hidden />
           {t("shell.user.companies")}
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => void navigate({ to: "/lock" })}>
+        <DropdownMenuItem onClick={lock}>
           <Lock aria-hidden />
           {t("shell.user.lock")}
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => void navigate({ to: "/lock" })}>
+        <DropdownMenuItem onClick={() => signOut.mutate()}>
           <LogOut aria-hidden />
           {t("shell.user.sign_out")}
         </DropdownMenuItem>

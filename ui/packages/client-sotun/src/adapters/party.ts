@@ -6,6 +6,12 @@
  *   - core.party.search
  *   - core.party.count
  *   - core.party.statement
+ *   - core.party.page
+ *   - core.party.next_code
+ *   - core.party.card
+ *   - core.party.documents
+ *   - core.party.debts
+ *   - core.party.followups
  *   - core.party.value_dates
  *   - core.party.create
  *   - core.party.update
@@ -29,6 +35,18 @@
  *   - core.sms.set_status
  *   - core.sms.template
  *   - core.sms.set_template
+ *   - core.sms.config
+ *   - core.sms.config_save
+ *   - core.sms.events
+ *   - core.sms.event_save
+ *   - core.sms.preview
+ *   - core.sms.log
+ *   - core.sms.sweep
+ *   - core.sms.send
+ *   - core.sms.test
+ *   - core.sms.catalog
+ *   - core.sms.opt_state
+ *   - core.sms.opt_out
  *
  * The `sb_party.*` capabilities already answer in the UI contract's shapes (`Party`,
  * `PartyStatement`), so each adapter only forwards to its backend capability.
@@ -41,6 +59,12 @@ export const adapters: AdapterMap = {
   "core.party.count": (input, api) => api.cap("sb_party.party.count", input ?? {}),
   "core.party.foreign_balances": (_input, api) => api.cap("sb_party.party.foreign_balances", {}),
   "core.party.statement": (input, api) => api.cap("sb_party.party.statement", input),
+  "core.party.page": (input, api) => api.cap("sb_party.party.page", input),
+  "core.party.next_code": (input, api) => api.cap("sb_party.party.next_code", input),
+  "core.party.card": (input, api) => api.cap("sb_party.party.card", input),
+  "core.party.documents": (input, api) => api.cap("sb_party.party.documents", input),
+  "core.party.debts": (input, api) => api.cap("sb_party.party.debts", input),
+  "core.party.followups": (input, api) => api.cap("sb_party.party.followups", input),
   "core.party.value_dates": (input, api) => api.cap("sb_party.party.value_dates", input),
   "core.party.create": (input, api) => api.cap("sb_party.party.create", input),
   "core.party.photo": (input, api) => api.cap("sb_party.party.photo", input),
@@ -61,6 +85,18 @@ export const adapters: AdapterMap = {
   "core.sms.set_status": (input, api) => api.cap("sb_party.sms.set_status", input),
   "core.sms.template": (input, api) => api.cap("sb_party.sms.template", input ?? {}),
   "core.sms.set_template": (input, api) => api.cap("sb_party.sms.set_template", input),
+  "core.sms.config": (input, api) => api.cap("sb_party.sms.config", input ?? {}),
+  "core.sms.config_save": (input, api) => api.cap("sb_party.sms.config_save", input),
+  "core.sms.events": (input, api) => api.cap("sb_party.sms.events", input ?? {}),
+  "core.sms.event_save": (input, api) => api.cap("sb_party.sms.event_save", input),
+  "core.sms.preview": (input, api) => api.cap("sb_party.sms.preview", input),
+  "core.sms.log": (input, api) => api.cap("sb_party.sms.log", input ?? {}),
+  "core.sms.sweep": (input, api) => api.cap("sb_party.sms.sweep", input ?? {}),
+  "core.sms.send": (input, api) => api.cap("sb_party.sms.send", input),
+  "core.sms.test": (input, api) => api.cap("sb_party.sms.test", input),
+  "core.sms.catalog": (input, api) => api.cap("sb_party.sms.catalog", input ?? {}),
+  "core.sms.opt_state": (input, api) => api.cap("sb_party.sms.opt_state", input),
+  "core.sms.opt_out": (input, api) => api.cap("sb_party.sms.opt_out", input),
   "core.party.update": (input, api) => api.cap("sb_party.party.update", input),
   "core.party.delete": (input, api) => api.cap("sb_party.party.delete", input),
   "core.party.rename_group": (input, api) => api.cap("sb_party.party.rename_group", input),

@@ -19,6 +19,7 @@ import {
   useLiveRates,
 } from "../home/live-rates";
 import { useCoreQuery, useDynamicT } from "../lib";
+import { useShop } from "../shop";
 
 /** Settings > Price sources: the ordered list of live rates shown on Home and offered as document currencies. */
 export function LiveRatesPanel() {
@@ -30,16 +31,23 @@ export function LiveRatesPanel() {
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const searchId = useId();
   const nameOf = (e: Pick<CatalogEntry, "nameKey">) => dt(e.nameKey);
-  const results = searchCatalog(query, (e) => nameOf(e)).filter((e) => !hasLiveRate(items, e.kind, e.code));
+  const shop = useShop();
+  const offered = (kind: LiveRateItem["kind"]) => !shop || kind === "fiat";
+  const results = searchCatalog(query, (e) => nameOf(e)).filter(
+    (e) => offered(e.kind) && !hasLiveRate(items, e.kind, e.code),
+  );
   const label = (i: LiveRateItem) => {
     const e = catalogEntry(i.kind, i.code);
     return e ? nameOf(e) : i.code;
   };
-  const isDefault = serializeLiveRates(items) === serializeLiveRates(defaultLiveRates(profile));
+  const isDefault =
+    serializeLiveRates(items) === serializeLiveRates(defaultLiveRates(profile).filter((i) => offered(i.kind)));
   return (
     <div className="flex flex-col gap-3 rounded-lg border p-3" data-testid="live-rates">
       <h3 className="text-small font-semibold">{t("core.settings.live_rates.title")}</h3>
-      <p className="text-caption text-muted-foreground">{t("core.settings.live_rates.hint")}</p>
+      <p className="text-caption text-muted-foreground">
+        {t(shop ? "core.shop.live_rates_hint" : "core.settings.live_rates.hint")}
+      </p>
       <ol
         className="flex flex-col divide-y rounded-md border"
         data-testid="live-rates-list"
@@ -51,7 +59,7 @@ export function LiveRatesPanel() {
         {items.map((i, idx) => (
           <li
             key={`${i.kind}:${i.code}`}
-            className="flex items-center gap-2 p-1.5"
+            className={`flex items-center gap-2 p-1.5${shop ? " flex-wrap md:flex-nowrap" : ""}`}
             draggable
             data-testid={`live-rate-${i.kind}-${i.code}`}
             onDragStart={() => setDragFrom(idx)}
@@ -70,11 +78,13 @@ export function LiveRatesPanel() {
               {i.code}
             </span>
             <span className="min-w-0 flex-1 truncate text-body">{label(i)}</span>
-            <span className="text-caption text-muted-foreground">
-              {t(`core.settings.live_rates.kind.${i.kind}` as MessageKey)}
-            </span>
+            {shop ? null : (
+              <span className="text-caption text-muted-foreground">
+                {t(`core.settings.live_rates.kind.${i.kind}` as MessageKey)}
+              </span>
+            )}
             {i.kind === "fiat" ? (
-              <div className="w-36">
+              <div className={shop ? "order-last w-full md:order-none md:w-36" : "w-36"}>
                 <NativeSelect
                   aria-label={t("core.settings.live_rates.source")}
                   data-testid={`live-rate-source-${i.kind}-${i.code}`}
@@ -91,22 +101,25 @@ export function LiveRatesPanel() {
                 </NativeSelect>
               </div>
             ) : null}
-            <Input
-              aria-label={t("core.settings.live_rates.decimals")}
-              data-testid={`live-rate-decimals-${i.kind}-${i.code}`}
-              type="number"
-              min={0}
-              max={8}
-              dir="ltr"
-              className="h-8 w-16 text-end"
-              value={i.decimals ?? catalogEntry(i.kind, i.code)?.decimals ?? 2}
-              onChange={(e) => {
-                const n = Number(e.target.value);
-                setItems(
-                  setLiveRateDecimals(items, i.kind, i.code, Number.isInteger(n) && n >= 0 && n <= 8 ? n : undefined),
-                );
-              }}
-            />
+            {/* the decimals only shape the prices on the home page, which a shop does not show */}
+            {shop ? null : (
+              <Input
+                aria-label={t("core.settings.live_rates.decimals")}
+                data-testid={`live-rate-decimals-${i.kind}-${i.code}`}
+                type="number"
+                min={0}
+                max={8}
+                dir="ltr"
+                className="h-8 w-16 text-end"
+                value={i.decimals ?? catalogEntry(i.kind, i.code)?.decimals ?? 2}
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  setItems(
+                    setLiveRateDecimals(items, i.kind, i.code, Number.isInteger(n) && n >= 0 && n <= 8 ? n : undefined),
+                  );
+                }}
+              />
+            )}
             <Button
               type="button"
               variant="ghost"
@@ -149,7 +162,7 @@ export function LiveRatesPanel() {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          example={t("core.settings.live_rates.search_example")}
+          example={t(shop ? "core.shop.live_rates_search" : "core.settings.live_rates.search_example")}
           data-testid="live-rates-search"
         />
         <ul
@@ -168,9 +181,11 @@ export function LiveRatesPanel() {
                 {e.code}
               </span>
               <span className="min-w-0 flex-1 truncate text-body">{nameOf(e)}</span>
-              <span className="text-caption text-muted-foreground">
-                {t(`core.settings.live_rates.kind.${e.kind}` as MessageKey)}
-              </span>
+              {shop ? null : (
+                <span className="text-caption text-muted-foreground">
+                  {t(`core.settings.live_rates.kind.${e.kind}` as MessageKey)}
+                </span>
+              )}
               <Button
                 type="button"
                 variant="outline"

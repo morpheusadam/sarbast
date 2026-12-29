@@ -17,6 +17,7 @@ sarbast-ledger = { workspace = true }
 sarbast-stock = { workspace = true }
 sarbast-money = { workspace = true }
 sarbast-trade = { workspace = true }
+sarbast-setup = { workspace = true }
 sotun-sqldump = { workspace = true }
 base64 = { workspace = true }
 flate2 = { workspace = true }

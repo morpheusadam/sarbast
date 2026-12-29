@@ -6,7 +6,7 @@ use rust_decimal::Decimal;
 use sarbast_party::util::{date_input, dec_input, dec_str, field_err, text};
 use sarbast_posting::errors::map_store;
 use sarbast_posting::posting::check_open;
-use sarbast_posting::{numbering, st};
+use sarbast_posting::{numbering, sql, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use sotun_store::Record;
@@ -15,15 +15,20 @@ use uuid::Uuid;
 
 use crate::item::{on_hand_in, tracked};
 use crate::moves::{
-    Move, TRANSFER_SOURCE, TRANSFER_VOID_SOURCE, id_input, names, negative_allowed, short_stock,
-    write,
+    Move, TRANSFER_SOURCE, TRANSFER_VOID_SOURCE, id_input, lock, names, negative_allowed,
+    short_stock, write,
 };
 
 /// `sb_stock.transfer.list` -> `StockTransfer[]`, newest first.
 pub async fn list(ctx: &Ctx, _input: Value) -> Result<Value> {
     let sort = ["-date", "-number"];
     let rows = st::list_all(ctx, "stock", "stock_transfer", None, &sort).await?;
-    let (places, items) = (names(ctx, "warehouse").await?, names(ctx, "item").await?);
+    let moved: Vec<Uuid> = rows
+        .iter()
+        .flat_map(|r| lines_of(r).into_iter().map(|l| l.0))
+        .collect();
+    let items = sql::column_of(ctx, "stock", "item", "name", &moved).await?;
+    let places = names(ctx, "warehouse").await?;
     rows.iter()
         .map(|r| {
             let place = |k: &str| st::uuid_of(r, k).unwrap_or_default();
@@ -150,6 +155,7 @@ async fn save_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
 
 /// `sb_stock.transfer.void` `{id}` -> `{ok: true}`: bring the goods back.
 pub async fn void(ctx: &Ctx, input: Value) -> Result<Value> {
+    sarbast_posting::limits::check_reversal(ctx).await?;
     sotun_engine::unit(ctx, Box::pin(void_in_unit(ctx, input))).await
 }
 
@@ -185,6 +191,11 @@ async fn carry(
 ) -> Result<()> {
     let id = st::id_of(doc)?;
     let negative = negative_allowed(ctx).await?;
+    let ids = lines
+        .iter()
+        .map(|(item, _)| st::id_of(item))
+        .collect::<Result<Vec<_>>>()?;
+    lock(ctx, &ids).await?;
     for (i, (item, qty)) in lines.iter().enumerate() {
         let item_id = st::id_of(item)?;
         let have = on_hand_in(ctx, item_id, from).await?;

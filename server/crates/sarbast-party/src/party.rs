@@ -8,7 +8,7 @@ use sarbast_posting::{Code, sql, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use sotun_store::Record;
-use sotun_types::Result;
+use sotun_types::{Error, Result};
 use uuid::Uuid;
 
 use crate::profile;
@@ -22,6 +22,40 @@ pub const STAFF_KIND: &str = "employee";
 /// Phonebook contacts that are neither customers nor suppliers (TP-171).
 pub const OTHER_KIND: &str = "other";
 
+/// A restricted shop role sees what customers owe for sales, never the payable side: that is what
+/// the shop bought, and so what goods cost.
+pub(crate) fn shown_accounts(ctx: &Ctx) -> &'static str {
+    if sarbast_posting::shop_roles::restricted(ctx) {
+        "('ar')"
+    } else {
+        "('ar', 'ap')"
+    }
+}
+
+/// A restricted shop role deals with customers: a supplier's card, papers and record are refused.
+pub(crate) async fn customers_only(ctx: &Ctx, id: Uuid) -> Result<()> {
+    if sarbast_posting::shop_roles::restricted(ctx) {
+        let party = st::get(ctx, "party", "party", id).await?;
+        if st::str_of(&party, "kind") == Some("supplier") {
+            return Err(customers_refusal());
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn customers_refusal() -> Error {
+    Error::new(403, "forbidden").detail("your role works with customers only")
+}
+
+/// [`balances_by_unit`] as the caller may see it (see [`shown_accounts`]).
+pub(crate) async fn shown_balances(
+    ctx: &Ctx,
+    ids: Option<&[Uuid]>,
+    as_of: Option<&str>,
+) -> Result<HashMap<Uuid, HashMap<String, i128>>> {
+    cells_of(ctx, ids, as_of, shown_accounts(ctx)).await
+}
+
 /// Every party's receivable minus payable in each unit it holds (D6, D17): the one query behind
 /// every balance screen and report. Cells are the unit's own minor amounts (positive = the party
 /// owes us); a zero cell is left out. `ids` narrows to some parties, `as_of` (YYYY-MM-DD) counts
@@ -30,6 +64,15 @@ pub async fn balances_by_unit(
     ctx: &Ctx,
     ids: Option<&[Uuid]>,
     as_of: Option<&str>,
+) -> Result<HashMap<Uuid, HashMap<String, i128>>> {
+    cells_of(ctx, ids, as_of, "('ar', 'ap')").await
+}
+
+async fn cells_of(
+    ctx: &Ctx,
+    ids: Option<&[Uuid]>,
+    as_of: Option<&str>,
+    accounts: &str,
 ) -> Result<HashMap<Uuid, HashMap<String, i128>>> {
     let jl = sql::table(ctx, "ledger", "journal_line")?;
     let je = sql::table(ctx, "ledger", "journal_entry")?;
@@ -40,7 +83,7 @@ pub async fn balances_by_unit(
          from {jl} l join {je} e on e.id = l.entry join {acc} a on a.id = l.account \
          join {un} u on u.id = l.unit \
          where l.party is not null and l.archived_at is null and e.archived_at is null \
-           and e.state in {states} and a.system_key in ('ar', 'ap') \
+           and e.state in {states} and a.system_key in {accounts} \
            and ($1::uuid[] is null or l.party = any($1)) \
            and ($2::date is null or e.date <= $2::date) \
          group by l.party, u.code",
@@ -62,6 +105,45 @@ pub async fn balances_by_unit(
         }
     }
     Ok(out)
+}
+
+/// What one party owed in one unit just before `entry`, in the order a statement lists entries
+/// (date, then time posted), or now without an entry. Only live entries count (a reversed one and
+/// its reversal are left out together); `skip` names sources that do not count (the payments of the
+/// document the entry belongs to).
+pub async fn balance_before(
+    ctx: &Ctx,
+    party: Uuid,
+    unit: &str,
+    entry: Option<Uuid>,
+    skip: &[String],
+) -> Result<i128> {
+    let jl = sql::table(ctx, "ledger", "journal_line")?;
+    let je = sql::table(ctx, "ledger", "journal_entry")?;
+    let acc = sql::table(ctx, "ledger", "account")?;
+    let un = sql::table(ctx, "ledger", "unit")?;
+    let q = format!(
+        "select coalesce(sum(l.debit_minor - l.credit_minor), 0)::text \
+         from {jl} l join {je} e on e.id = l.entry join {acc} a on a.id = l.account \
+         join {un} u on u.id = l.unit \
+         where l.party = $1 and u.code::text = $2 and l.archived_at is null \
+           and e.archived_at is null and e.state = 'posted' and e.reverses is null \
+           and a.system_key in {accounts} \
+           and ($3::uuid is null or (e.date, e.created_at, e.id) < \
+                (select x.date, x.created_at, x.id from {je} x where x.id = $3)) \
+           and not (split_part(coalesce(e.source_id, ''), ':', 1) = any($4))",
+        accounts = shown_accounts(ctx)
+    );
+    let mut tx = sql::read_tx(ctx).await?;
+    let n: String = sqlx::query_scalar(sqlx::AssertSqlSafe(q))
+        .bind(party)
+        .bind(unit)
+        .bind(entry)
+        .bind(skip.to_vec())
+        .fetch_one(tx.conn())
+        .await?;
+    tx.commit().await?;
+    Ok(n.parse().unwrap_or(0))
 }
 
 /// The base-unit cell of each party (receivable minus payable, base minor units; positive means
@@ -113,7 +195,7 @@ pub async fn balances_by_unit_cmd(ctx: &Ctx, input: Value) -> Result<Value> {
         None => None,
     };
     let base = base_unit_code(ctx).await?;
-    let m = balances_by_unit(ctx, ids.as_deref(), as_of.as_deref()).await?;
+    let m = shown_balances(ctx, ids.as_deref(), as_of.as_deref()).await?;
     let mut rows: Vec<(Uuid, Vec<Value>)> =
         m.iter().map(|(p, c)| (*p, cells_json(&base, c))).collect();
     rows.sort_by_key(|(p, _)| *p);
@@ -129,7 +211,7 @@ pub async fn balances_by_unit_cmd(ctx: &Ctx, input: Value) -> Result<Value> {
 /// [`balances_by_unit`] without the base cell.
 pub async fn foreign_balances(ctx: &Ctx) -> Result<Value> {
     let base = base_unit_code(ctx).await?;
-    let m = balances_by_unit(ctx, None, None).await?;
+    let m = shown_balances(ctx, None, None).await?;
     let mut rows: Vec<(Uuid, Vec<Value>)> = m
         .iter()
         .filter_map(|(p, c)| {
@@ -228,9 +310,9 @@ pub fn to_ui(r: &Record, unit: &str, balance: i128) -> Value {
     })
 }
 
-/// Filter of the party list for a UI kind (`all` or missing = every trading kind; `staff`
+/// The party kinds listed for a UI kind (`all` or missing = every trading kind; `staff`
 /// adds the employees to it).
-fn kind_filter(kind: Option<&str>, staff: bool) -> Result<Value> {
+fn kinds_of(kind: Option<&str>, staff: bool) -> Result<Vec<&'static str>> {
     let kinds: Vec<&str> = match kind.unwrap_or("all") {
         "all" | "" if staff => UI_KINDS
             .iter()
@@ -251,25 +333,36 @@ fn kind_filter(kind: Option<&str>, staff: bool) -> Result<Value> {
             ));
         }
     };
-    Ok(json!({ "kind": { "in": kinds } }))
+    Ok(kinds)
 }
 
 /// `sb_party.party.list` `{kind?, all?, staff?}` -> `Party[]`. Hidden parties (TP-273) are left
 /// out unless `all` is true; employees come with `kind: "employee"` or `staff: true`.
 pub async fn list(ctx: &Ctx, input: Value) -> Result<Value> {
     let staff = input.get("staff").and_then(Value::as_bool).unwrap_or(false);
-    let f = kind_filter(input.get("kind").and_then(Value::as_str), staff)?;
-    let rows = st::list_all(ctx, "party", "party", Some(f), &["code"]).await?;
+    let kinds = kinds_of(input.get("kind").and_then(Value::as_str), staff)?;
+    // fixed words of `kinds_of`, so they may stand in the query as they are
+    let mut only = format!("kind::text in ('{}')", kinds.join("', '"));
+    // only the people with a birth date, for the birthday notice of the home screen
+    let born = input.get("born").and_then(Value::as_bool).unwrap_or(false);
+    if born {
+        only.push_str(" and birth_date is not null");
+    }
+    let rows = sql::all_in_order(ctx, "party", "party", &only, "code").await?;
     let role = input
         .get("role")
         .and_then(Value::as_str)
         .filter(|t| !t.is_empty());
     let all = input.get("all").and_then(Value::as_bool).unwrap_or(false);
     let unit = base_unit_code(ctx).await?;
-    let cells = balances_by_unit(ctx, None, None).await?;
+    let few: Option<Vec<Uuid>> =
+        born.then(|| rows.iter().filter_map(|r| st::id_of(r).ok()).collect());
+    let cells = shown_balances(ctx, few.as_deref(), None).await?;
+    let restricted = sarbast_posting::shop_roles::restricted(ctx);
     let out: Vec<Value> = rows
         .iter()
         .filter(|r| all || r.get("active").and_then(Value::as_bool) != Some(false))
+        .filter(|r| !restricted || st::str_of(r, "kind") != Some("supplier"))
         .filter(|r| role.is_none_or(|t| roles_of(r).iter().any(|x| x == t)))
         .map(|r| {
             let mine = st::id_of(r).ok().and_then(|id| cells.get(&id));
@@ -445,12 +538,19 @@ fn phone_field(input: &Value, key: &str) -> Result<Option<String>> {
 }
 
 /// Whether another party already has this name (any case).
-fn name_used(rows: &[Record], name: &str, except: Option<Uuid>) -> bool {
-    let wanted = name.to_lowercase();
-    rows.iter().any(|r| {
-        st::id_of(r).ok() != except
-            && st::str_of(r, "name").is_some_and(|n| n.to_lowercase() == wanted)
-    })
+async fn name_used(ctx: &Ctx, name: &str, except: Option<Uuid>) -> Result<bool> {
+    let t = sql::table(ctx, "party", "party")?;
+    let mut tx = sql::read_tx(ctx).await?;
+    let used: bool = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "select exists (select 1 from {t} where archived_at is null and lower(name) = lower($1) \
+         and ($2::uuid is null or id <> $2))"
+    )))
+    .bind(name)
+    .bind(except)
+    .fetch_one(tx.conn())
+    .await?;
+    tx.commit().await?;
+    Ok(used)
 }
 
 fn name_taken() -> sotun_types::Error {
@@ -461,24 +561,27 @@ fn name_taken() -> sotun_types::Error {
     )
 }
 
-/// Store a checked party: refuse a name already in use (any case), give it the next code of its
-/// kind (`C-0001` customers and both, `S-0001` suppliers, `E-0001` employees) and retry when a parallel create took
-/// the same code.
-pub async fn insert(ctx: &Ctx, p: &NewParty) -> Result<Record> {
-    let prefix = match p.kind.as_str() {
+/// The code prefix of a party kind.
+pub fn prefix_of(kind: &str) -> &'static str {
+    match kind {
         "supplier" => "S-",
         STAFF_KIND => "E-",
         OTHER_KIND => "O-",
         _ => "C-",
-    };
+    }
+}
+
+/// Store a checked party: refuse a name already in use (any case), give it the next code of its
+/// kind (`C-0001` customers and both, `S-0001` suppliers, `E-0001` employees) and retry when a parallel create took
+/// the same code.
+pub async fn insert(ctx: &Ctx, p: &NewParty) -> Result<Record> {
+    let prefix = prefix_of(&p.kind);
     let mut last = None;
     for _ in 0..5 {
-        let all = st::list_all(ctx, "party", "party", None, &["code"]).await?;
-        if name_used(&all, &p.name, None) {
+        if name_used(ctx, &p.name, None).await? {
             return Err(name_taken());
         }
-        let code =
-            crate::util::next_code(prefix, 4, all.iter().filter_map(|r| st::str_of(r, "code")));
+        let code = sql::next_code(ctx, "party", "party", prefix, 4).await?;
         match st::create(
             ctx,
             "party",
@@ -498,7 +601,14 @@ pub async fn insert(ctx: &Ctx, p: &NewParty) -> Result<Record> {
 
 /// `sb_party.party.create` -> `Party`.
 pub async fn create(ctx: &Ctx, input: Value) -> Result<Value> {
-    let p = NewParty::parse(&input)?;
+    let mut p = NewParty::parse(&input)?;
+    if sarbast_posting::shop_roles::restricted(ctx) {
+        // a seller adds customers and phonebook contacts; suppliers and credit are the owner's
+        if !matches!(p.kind.as_str(), "customer" | OTHER_KIND) {
+            return Err(customers_refusal());
+        }
+        p.credit_limit_minor = None;
+    }
     let r = insert(ctx, &p).await?;
     let unit = base_unit_code(ctx).await?;
     Ok(to_ui(&r, &unit, 0))
@@ -582,11 +692,23 @@ pub async fn update(ctx: &Ctx, input: Value) -> Result<Value> {
     let id = party_id(&input)?;
     let p = NewParty::parse(&input)?;
     let current = st::get(ctx, "party", "party", id).await?;
-    let all = st::list_all(ctx, "party", "party", None, &["code"]).await?;
-    if name_used(&all, &p.name, Some(id)) {
+    let restricted = sarbast_posting::shop_roles::restricted(ctx);
+    if restricted {
+        customers_only(ctx, id).await?;
+        // what a contact is to the shop is the owner's to say
+        if st::str_of(&current, "kind") != Some(p.kind.as_str()) {
+            return Err(customers_refusal());
+        }
+    }
+    if name_used(ctx, &p.name, Some(id)).await? {
         return Err(name_taken());
     }
     let mut patch = p.patch();
+    if restricted {
+        // the credit a customer gets stays as the owner set it
+        patch.remove("credit_limit_minor");
+        patch.remove("category");
+    }
     if let Some(active) = input.get("active").and_then(Value::as_bool) {
         if !active && has_balance(ctx, id).await? {
             return Err(field_err(
@@ -608,7 +730,8 @@ pub async fn update(ctx: &Ctx, input: Value) -> Result<Value> {
     )
     .await?;
     let unit = base_unit_code(ctx).await?;
-    let balance = balances(ctx).await?.get(&id).copied().unwrap_or(0);
+    let cells = shown_balances(ctx, Some(&[id]), None).await?;
+    let balance = base_cells(ctx, cells).await?.get(&id).copied().unwrap_or(0);
     Ok(to_ui(&r, &unit, balance))
 }
 
@@ -659,8 +782,35 @@ async fn passes_limit(ctx: &Ctx, party: Uuid, added: i128) -> Result<bool> {
     } else {
         st::minor_of(&r, "credit_limit_minor")
     };
-    let balance = balances(ctx).await?.get(&party).copied().unwrap_or(0);
+    // Sales & Inventory counts every currency at the rate frozen on its documents; gold keeps the
+    // base-currency cell only.
+    let balance = if sarbast_posting::modules::edition_profile(ctx).await? == "inventory" {
+        book_value(ctx, party).await?
+    } else {
+        balances(ctx).await?.get(&party).copied().unwrap_or(0)
+    };
     Ok(balance + added > limit)
+}
+
+/// Receivable minus payable of one party in every currency, in base minor units at the frozen rates.
+async fn book_value(ctx: &Ctx, party: Uuid) -> Result<i128> {
+    let jl = sql::table(ctx, "ledger", "journal_line")?;
+    let je = sql::table(ctx, "ledger", "journal_entry")?;
+    let acc = sql::table(ctx, "ledger", "account")?;
+    let q = format!(
+        "select coalesce(sum(l.base_debit_minor - l.base_credit_minor), 0)::text \
+         from {jl} l join {je} e on e.id = l.entry join {acc} a on a.id = l.account \
+         where l.party = $1 and l.archived_at is null and e.archived_at is null \
+           and e.state in {states} and a.system_key in ('ar', 'ap')",
+        states = sql::COUNTED_STATES
+    );
+    let mut tx = sql::read_tx(ctx).await?;
+    let n: String = sqlx::query_scalar(sqlx::AssertSqlSafe(q))
+        .bind(party)
+        .fetch_one(tx.conn())
+        .await?;
+    tx.commit().await?;
+    Ok(n.parse().unwrap_or(0))
 }
 
 fn doc_type(inv_kind: &str, pay_kind: &str, source_kind: &str) -> &'static str {
@@ -738,11 +888,13 @@ pub async fn set_card(ctx: &Ctx, input: Value) -> Result<Value> {
 
 /// `sb_party.party.set_photo` `{id, photo}`.
 pub async fn set_photo(ctx: &Ctx, input: Value) -> Result<Value> {
+    customers_only(ctx, party_id(&input)?).await?;
     crate::util::set_photo(ctx, "party", "party", party_id(&input)?, &input).await
 }
 
 /// `sb_party.party.photo` `{id}` -> `{data_url}`.
 pub async fn photo(ctx: &Ctx, input: Value) -> Result<Value> {
+    customers_only(ctx, party_id(&input)?).await?;
     crate::util::photo(ctx, "party", "party", party_id(&input)?).await
 }
 
@@ -772,15 +924,17 @@ pub async fn value_dates(ctx: &Ctx, input: Value) -> Result<Value> {
                 coalesce(sum({net}) filter (where {day} = $1::date + 1), 0)::text, \
                 coalesce(sum({net}) filter (where {day} > $1::date + 1), 0)::text \
          from {jl} l join {je} e on e.id = l.entry join {acc} a on a.id = l.account \
-         left join {inv} i on i.id::text = split_part(e.source_id, ':', 1) \
+         left join {inv} i on i.id = {source} \
          join {un} u on u.id = l.unit \
          left join {pt} p on p.id = l.party \
          where l.party is not null and l.archived_at is null and e.archived_at is null \
-           and e.state in {states} and a.system_key in ('ar', 'ap') and u.code::text = $3 \
+           and e.state in {states} and a.system_key in {accounts} and u.code::text = $3 \
            and ($2::uuid is null or l.party = $2) \
          group by l.party \
          order by 2",
-        states = sql::COUNTED_STATES
+        source = SOURCE_UUID,
+        states = sql::COUNTED_STATES,
+        accounts = shown_accounts(ctx)
     );
     let mut tx = sql::read_tx(ctx).await?;
     let rows: Vec<(Uuid, String, String, String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(q))
@@ -818,12 +972,18 @@ pub async fn value_dates(ctx: &Ctx, input: Value) -> Result<Value> {
     }))
 }
 
+/// The document an entry `e` came from, as a uuid (null when the source is not one).
+const SOURCE_UUID: &str = "case when split_part(e.source_id, ':', 1) ~ \
+    '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' \
+    then split_part(e.source_id, ':', 1)::uuid end";
+
 /// `sb_party.party.statement` `{id, unit?}` -> `PartyStatement`: every receivable or payable
 /// movement of the party in one unit (default: the base unit) in date order, with a running
 /// balance in that unit, plus `balances`: the party's cell in every unit (D6, D17).
 pub async fn statement(ctx: &Ctx, input: Value) -> Result<Value> {
     let id = party_id(&input)?;
     let party = st::get(ctx, "party", "party", id).await?;
+    customers_only(ctx, id).await?;
     let base = base_unit_code(ctx).await?;
     let unit = text(&input, "unit")
         .map(|u| u.trim().to_uppercase())
@@ -843,14 +1003,16 @@ pub async fn statement(ctx: &Ctx, input: Value) -> Result<Value> {
                 sum(l.debit_minor)::text, sum(l.credit_minor)::text \
          from {jl} l join {je} e on e.id = l.entry join {acc} a on a.id = l.account \
          join {un} u on u.id = l.unit \
-         left join {inv} i on i.id::text = split_part(e.source_id, ':', 1) \
-         left join {pay} p on p.id::text = split_part(e.source_id, ':', 1) \
+         left join {inv} i on i.id = {source} \
+         left join {pay} p on p.id = {source} \
          where l.party = $1 and l.archived_at is null and e.archived_at is null \
-           and e.state in {states} and a.system_key in ('ar', 'ap') and u.code::text = $2 \
+           and e.state in {states} and a.system_key in {accounts} and u.code::text = $2 \
          group by e.id, e.date, e.number, e.source_kind, e.created_at, \
                   i.id, i.number, i.kind, p.id, p.number, p.kind \
          order by e.date, e.created_at, e.id",
-        states = sql::COUNTED_STATES
+        source = SOURCE_UUID,
+        states = sql::COUNTED_STATES,
+        accounts = shown_accounts(ctx)
     );
     type Row = (
         String,
@@ -869,10 +1031,26 @@ pub async fn statement(ctx: &Ctx, input: Value) -> Result<Value> {
         .fetch_all(tx.conn())
         .await?;
     tx.commit().await?;
-    let cells = balances_by_unit(ctx, Some(&[id]), None)
+    let cells = shown_balances(ctx, Some(&[id]), None)
         .await?
         .remove(&id)
         .unwrap_or_default();
+    // every currency that ever had a movement, also when it is zero now
+    let mut tx = sql::read_tx(ctx).await?;
+    let used: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "select distinct u.code::text from {jl} l join {je} e on e.id = l.entry \
+         join {acc} a on a.id = l.account join {un} u on u.id = l.unit \
+         where l.party = $1 and l.archived_at is null and e.archived_at is null \
+           and e.state in {states} and a.system_key in ('ar', 'ap')",
+        states = sql::COUNTED_STATES
+    )))
+    .bind(id)
+    .fetch_all(tx.conn())
+    .await?;
+    tx.commit().await?;
+    let mut units: Vec<&String> = used.iter().filter(|u| **u != base).collect();
+    units.sort();
+    units.insert(0, &base);
 
     let (mut run, mut td, mut tc) = (0i128, 0i128, 0i128);
     let lines: Vec<Value> = rows
@@ -898,6 +1076,7 @@ pub async fn statement(ctx: &Ctx, input: Value) -> Result<Value> {
         "party": to_ui(&party, &unit, run),
         "unit": unit,
         "balances": cells_json(&base, &cells),
+        "units": units,
         "opening": money(&unit, 0),
         "lines": lines,
         "total_debit": money(&unit, td),
@@ -936,6 +1115,6 @@ mod tests {
         assert!(NewParty::parse(&json!({"name": "A", "kind": "nobody"})).is_err());
         assert!(NewParty::parse(&json!({"name": "A", "phone": "12"})).is_err());
         assert!(NewParty::parse(&json!({"name": "A", "credit_limit_minor": "-1"})).is_err());
-        assert!(kind_filter(Some("nope"), false).is_err());
+        assert!(kinds_of(Some("nope"), false).is_err());
     }
 }

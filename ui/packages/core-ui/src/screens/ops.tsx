@@ -1,3 +1,4 @@
+import { ShopYearsPanel } from "./years-close";
 import {
   type BankLine,
   type Cheque,
@@ -34,7 +35,6 @@ import {
   StatCard,
   StatusChip,
   Textarea,
-  type Tone,
   useToast,
   SearchSelect,
 } from "@sarbast/ui-kit";
@@ -66,17 +66,11 @@ import {
 import { Panel, Screen, SelectField, TextField } from "../ui";
 import { AverageDialog, ChequePrintDialog, EndorseDialog } from "./cheque-dialogs";
 import { DaySheetButton } from "./day-sheet";
-
-const CHEQUE_TONE: Record<ChequeStatus, Tone> = {
-  on_hand: "info",
-  deposited: "warning",
-  cleared: "profit",
-  bounced: "loss",
-  issued: "info",
-  paid: "profit",
-  endorsed: "neutral",
-  returned: "neutral",
-};
+import { CHEQUE_TONE } from "./cheque-tone";
+import { ShopCheques } from "./cheque-shop";
+import { CashDayScreen } from "./cash-day";
+import { useShop } from "../shop";
+import { useFiscalYears } from "../years";
 
 /** Next statuses a cheque may move to. */
 const CHEQUE_NEXT: Record<ChequeStatus, ChequeStatus[]> = {
@@ -97,6 +91,10 @@ const iqd = (minor: string): Money => ({ unit: baseUnit(), minor: intStr(minor) 
 
 /** Received and issued cheques with due dates and status changes. */
 export function ChequesScreen() {
+  return useShop() ? <ShopCheques /> : <ChequeRegister />;
+}
+
+function ChequeRegister() {
   const t = useT();
   const fmt = useFormat();
   const money = useMoney();
@@ -530,6 +528,10 @@ export function BankRecScreen() {
 
 /** Count the drawer by denomination; the difference to the expected cash is saved with a note. */
 export function CashCountScreen() {
+  return useShop() ? <CashDayScreen /> : <CashCount />;
+}
+
+function CashCount() {
   const t = useT();
   const fmt = useFormat();
   const money = useMoney();
@@ -646,10 +648,15 @@ export function CloseScreen() {
   const toast = useToast();
   const navigate = useNavigate();
   const errorText = useErrorText();
+  const shop = useShop();
   const state = useCoreQuery("core.close.get", {});
   const day = useCoreMutation("core.close.day");
   const period = useCoreMutation("core.close.period");
   const unlock = useCoreMutation("core.close.unlock");
+  const years = useFiscalYears();
+  // a locked month lets nothing in: its year's closing entry has to be written first
+  const awaitsClose = (month: string) =>
+    years?.years.some((y) => y.to.startsWith(month.slice(0, 7)) && (y.to >= years.today || y.closing_due)) ?? false;
   const d = state.data;
   const blocking = d ? d.checks.filter((c) => !c.ok).length : 0;
   const CHECK_LINK: Record<string, string> = {
@@ -787,7 +794,7 @@ export function CloseScreen() {
                         <Button
                           variant="outline"
                           size="sm"
-                          disabled={period.isPending}
+                          disabled={period.isPending || awaitsClose(p.month)}
                           onClick={() =>
                             period.mutate(
                               { month: p.month, status: "locked" },
@@ -807,12 +814,15 @@ export function CloseScreen() {
                         </Button>
                       ) : null}
                     </span>
+                    {p.status === "closed" && awaitsClose(p.month) ? (
+                      <p className="w-full text-small text-muted-foreground">{t("core.years.lock_after_close")}</p>
+                    ) : null}
                   </li>
                 ))}
               </ul>
               <p className="text-caption text-muted-foreground">{t("core.close.lock_hint")}</p>
             </Panel>
-            <YearClosePanel />
+            {shop ? <ShopYearsPanel /> : <YearClosePanel />}
           </div>
         ) : null}
       </QueryState>

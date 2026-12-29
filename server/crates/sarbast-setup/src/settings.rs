@@ -58,7 +58,7 @@ const COMPANY_FIELDS: [(&str, usize); 6] = [
 /// Paper layouts of invoices and receipts; `80mm` is a thermal roll.
 const PAPERS: [&str; 3] = ["A4", "A5", "80mm"];
 /// Print switches and their defaults.
-const PRINT_FLAGS: [(&str, bool); 8] = [
+const PRINT_FLAGS: [(&str, bool); 20] = [
     ("auto_print", false),
     ("auto_print_invoices", true),
     ("auto_print_receipts", true),
@@ -67,11 +67,24 @@ const PRINT_FLAGS: [(&str, bool); 8] = [
     ("show_reference", true),
     ("show_signatures", true),
     ("show_tax_id", true),
+    // the parts of the Sales & Inventory papers
+    ("show_logo", true),
+    ("show_stamp", true),
+    ("show_phone", true),
+    ("show_address", true),
+    ("show_buyer_contact", true),
+    ("show_item_code", true),
+    ("show_unit", true),
+    ("show_discount", true),
+    ("show_tax", true),
+    ("show_words", true),
+    ("show_payments", true),
+    ("show_page_numbers", true),
 ];
 /// Free text printed on every page, with its maximum length.
-const PRINT_TEXTS: [(&str, usize); 3] = [("header_note", 200), ("footer_note", 300), ("lock", 64)];
+const PRINT_TEXTS: [(&str, usize); 3] = [("header_note", 200), ("footer_note", 2000), ("lock", 64)];
 /// Currencies with two decimal places; every other new currency unit gets scale 0.
-const SCALE_2: [&str; 5] = ["USD", "EUR", "GBP", "TRY", "AED"];
+pub(crate) const SCALE_2: [&str; 5] = ["USD", "EUR", "GBP", "TRY", "AED"];
 
 /// Find the row matching `filter` and patch it, or create it from `filter` + `fields`.
 async fn upsert(ctx: &Ctx, app: &str, m: &str, filter: Value, fields: Value) -> Result<Record> {
@@ -156,6 +169,10 @@ fn optional_company_texts(c: &Map<String, Value>, out: &mut Map<String, Value>) 
     for (key, max) in [
         ("fiscal_year_start", 5),
         ("default_cash_box", 60),
+        ("registration_number", 60),
+        ("email", 200),
+        ("website", 200),
+        ("brand_color", 7),
         ("default_doc_currency", 20),
         ("live_rates", 8000),
     ] {
@@ -175,6 +192,15 @@ fn optional_company_texts(c: &Map<String, Value>, out: &mut Map<String, Value>) 
                 "the fiscal year start must be a month and day as MM-DD",
             ));
         }
+        if key == "email" && !valid_email(&v) {
+            return Err(invalid(key, "this is not an e-mail address"));
+        }
+        if key == "website" && !valid_website(&v) {
+            return Err(invalid(key, "this is not a web address"));
+        }
+        if key == "brand_color" && !valid_color(&v) {
+            return Err(invalid(key, "the colour is written as #rrggbb"));
+        }
         if key == "default_doc_currency" && !v.chars().all(|ch| ch.is_ascii_alphanumeric()) {
             return Err(invalid(key, "a currency code is letters and digits only"));
         }
@@ -187,6 +213,41 @@ fn optional_company_texts(c: &Map<String, Value>, out: &mut Map<String, Value>) 
         out.insert(key.into(), Value::String(v));
     }
     Ok(())
+}
+
+/// Empty, or `name@domain.tld` without spaces.
+pub fn valid_email(s: &str) -> bool {
+    s.is_empty()
+        || (!s.contains(char::is_whitespace)
+            && s.split_once('@')
+                .is_some_and(|(name, host)| !name.is_empty() && valid_host(host)))
+}
+
+/// Empty, or a web address with a dotted host; `http(s)://` may be left out.
+pub fn valid_website(s: &str) -> bool {
+    if s.is_empty() {
+        return true;
+    }
+    let rest = match s.split_once("://") {
+        Some((scheme, rest)) if ["http", "https"].contains(&scheme) => rest,
+        Some(_) => return false,
+        None => s,
+    };
+    !s.contains(char::is_whitespace) && valid_host(rest.split(['/', '?', '#']).next().unwrap_or(""))
+}
+
+fn valid_host(h: &str) -> bool {
+    let h = h.split_once(':').map_or(h, |(host, _)| host);
+    h.contains('.')
+        && h.split('.')
+            .all(|p| !p.is_empty() && p.chars().all(|c| c.is_alphanumeric() || c == '-'))
+}
+
+/// Empty, or `#rrggbb`.
+pub fn valid_color(s: &str) -> bool {
+    s.is_empty()
+        || s.strip_prefix('#')
+            .is_some_and(|h| h.len() == 6 && h.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
 /// `MM-DD` naming a real day of a leap year (29 February is allowed).
@@ -350,6 +411,17 @@ fn one_of(p: &Map<String, Value>, key: &str, allowed: &[&str], default: &str) ->
 
 /// Validate and store a country profile; returns the company fields it sets (base unit,
 /// country profile code, cash rounding step).
+/// A shop's base currency is fixed by its first journal entry: every base amount of the books is
+/// told in it and nothing is ever converted.
+async fn base_currency_locked(ctx: &Ctx) -> Result<bool> {
+    Ok(
+        sarbast_posting::modules::edition_profile(ctx).await? == "inventory"
+            && !st::list(ctx, "ledger", "journal_entry", None, &[], 1)
+                .await?
+                .is_empty(),
+    )
+}
+
 async fn apply_profile(ctx: &Ctx, p: &Map<String, Value>) -> Result<Map<String, Value>> {
     let preset = one_of(p, "preset", &PRESETS, "")?;
     let currency = text(p, "currency").to_uppercase();
@@ -405,6 +477,16 @@ async fn apply_profile(ctx: &Ctx, p: &Map<String, Value>) -> Result<Map<String, 
         }
     };
 
+    if base_currency_locked(ctx).await? && currency != util::base_unit(ctx).await? {
+        let why = "the base currency cannot change once something is in the books";
+        let mut e = Code::Validation.with(why, &[]);
+        e.errors = vec![sotun_types::FieldError::new(
+            "currency",
+            "profile.currency_locked",
+            why,
+        )];
+        return Err(e);
+    }
     let unit = ensure_currency(ctx, &currency).await?;
     if !second.is_empty() && second != currency {
         ensure_currency(ctx, &second).await?;
@@ -455,6 +537,12 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
     }
     fields.insert("setup_done".into(), Value::Bool(true));
     fields.insert("edition_profile".into(), json!(edition));
+    // a Solar Hijri shop's books run from Nowruz unless it says otherwise
+    if edition == "inventory" && text(profile, "calendar") == "jalali" {
+        fields
+            .entry("fiscal_year_start")
+            .or_insert_with(|| json!("03-21"));
+    }
     upsert_company(ctx, fields).await?;
     sync_gold_flag(ctx, edition).await?;
     seed_cash_box(ctx, input).await?;
@@ -639,13 +727,14 @@ pub fn permissions(role: &str) -> Vec<&'static str> {
         "ledger.clerk" => vec!["reports"],
         "trade.manager" => vec!["sell", "buy"],
         "money.manager" => vec!["money"],
-        "stock.manager" => vec!["stock"],
+        "stock.manager" | "shop.keeper" => vec!["stock"],
+        "shop.seller" => vec!["sell", "money"],
         _ => vec![],
     }
 }
 
 /// Roles the settings page lists before any member-only roles.
-const KNOWN_ROLES: [&str; 17] = [
+const KNOWN_ROLES: [&str; 19] = [
     "gold.manager",
     "gold.viewer",
     "owner",
@@ -663,6 +752,8 @@ const KNOWN_ROLES: [&str; 17] = [
     "trade.viewer",
     "money.manager",
     "money.viewer",
+    "shop.seller",
+    "shop.keeper",
 ];
 
 /// The role shown for a member: owner, then admin, then the first app role, else member.
@@ -742,17 +833,26 @@ async fn devices(ctx: &Ctx) -> Vec<Value> {
         .collect()
 }
 
-/// Turn a member on or off. A change of role is refused: this screen cannot express the several
-/// roles a member may hold.
+/// The roles that can be given out here: a shop is never offered a role of the gold trade, and
+/// the shop roles exist in Sales & Inventory only.
+async fn offered_roles(ctx: &Ctx) -> Result<Vec<&'static str>> {
+    let shop = sarbast_posting::shop_roles::shop_edition(ctx).await?;
+    Ok(KNOWN_ROLES
+        .into_iter()
+        .filter(|r| !r.starts_with(if shop { "gold." } else { "shop." }))
+        .collect())
+}
+
 /// Replaces a member's roles. Sotun allows it to owners and admins only; the owner role is
 /// never given or taken away here.
 async fn set_roles(ctx: &Ctx, id: &str, held: &[String], wanted: &[Value]) -> Result<()> {
+    let offered = offered_roles(ctx).await?;
     let mut roles: Vec<&str> = Vec::new();
     for v in wanted {
         let Some(role) = v.as_str() else {
             return Err(invalid("roles", "`roles` must be a list of role names"));
         };
-        if !KNOWN_ROLES.contains(&role) && !held.iter().any(|h| h == role) {
+        if !offered.contains(&role) && !held.iter().any(|h| h == role) {
             return Err(invalid("roles", "unknown role"));
         }
         if !roles.contains(&role) {
@@ -954,7 +1054,15 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
         "archived".into(),
         Value::Bool(company.as_ref().is_some_and(|c| st::bool_of(c, "archived"))),
     );
-    for key in ["default_cash_box", "default_doc_currency", "live_rates"] {
+    for key in [
+        "default_cash_box",
+        "default_doc_currency",
+        "live_rates",
+        "registration_number",
+        "email",
+        "website",
+        "brand_color",
+    ] {
         company_json.insert(key.into(), Value::String(field(key)));
     }
     let fiscal = field("fiscal_year_start");
@@ -1004,6 +1112,7 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
         profile["preset"] = json!(preset_code);
     }
     profile["currency"] = json!(util::base_unit(ctx).await?);
+    profile["currency_locked"] = json!(base_currency_locked(ctx).await?);
     let rounding = company
         .as_ref()
         .map(|c| st::minor_of(c, "cash_rounding_step_minor"))
@@ -1044,7 +1153,11 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
             })
         })
         .collect();
-    let mut role_ids: Vec<String> = KNOWN_ROLES.iter().map(|r| r.to_string()).collect();
+    let mut role_ids: Vec<String> = offered_roles(ctx)
+        .await?
+        .into_iter()
+        .map(String::from)
+        .collect();
     for m in &members {
         for r in &m.roles {
             if !role_ids.contains(r) {
@@ -1089,10 +1202,36 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
         "folder": backup_dir(ctx).map(|d| d.display().to_string()).unwrap_or_default(),
     });
 
+    // a restricted shop role needs the company's settings, not its people, devices or backups
+    let restricted = sarbast_posting::shop_roles::restricted(ctx);
+    let (users, roles) = if restricted {
+        (vec![], vec![])
+    } else {
+        (users, roles)
+    };
+    let devices = if restricted {
+        vec![]
+    } else {
+        devices(ctx).await
+    };
+    let backup = if restricted {
+        json!({ "files": [], "last_backup": null, "auto": false, "keep_days": DEFAULT_KEEP_DAYS,
+                "keep_count": DEFAULT_KEEP_COUNT, "interval_hours": DEFAULT_INTERVAL_HOURS,
+                "last_auto": null, "last_error": null, "folder": "" })
+    } else {
+        backup
+    };
+
     Ok(json!({
         "company": company_json,
         "profile": profile,
         "print": print_settings(company.as_ref().and_then(|c| c.get("print_settings"))),
+        "sales": {
+            "tax_mode": company
+                .as_ref()
+                .and_then(|c| st::str_of(c, "tax_mode"))
+                .unwrap_or("line"),
+        },
         "columns": company
             .as_ref()
             .and_then(|c| c.get("column_sets"))
@@ -1108,7 +1247,7 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
         "numbering": numbering,
         "users": users,
         "roles": roles,
-        "devices": devices(ctx).await,
+        "devices": devices,
         "backup": backup,
         "attachments": {
             "max_mb": company
@@ -1245,6 +1384,7 @@ pub async fn restore(ctx: &Ctx, input: &Value) -> Result<Value> {
     } else {
         previous
     };
+    crate::backup_log::record(ctx, "restored", "");
     Ok(json!({
         "previous_sealed": sealed,
         "tables": done.tables,
@@ -1257,6 +1397,16 @@ pub async fn restore(ctx: &Ctx, input: &Value) -> Result<Value> {
 
 /// `sb_setup.backup.run`: every record of the workspace as one file, and the time it was taken.
 pub async fn backup(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let out = build_backup(ctx, input).await?;
+    crate::backup_log::record(
+        ctx,
+        "downloaded",
+        out["file_name"].as_str().unwrap_or_default(),
+    );
+    Ok(out)
+}
+
+async fn build_backup(ctx: &Ctx, input: &Value) -> Result<Value> {
     let tenant = ctx.principal.tenant_id.ok_or_else(|| {
         sotun_types::Error::bad_request("tenant.required")
             .detail("this call needs an active workspace")
@@ -1464,9 +1614,11 @@ async fn auto_write(ctx: &Ctx, company: &Record, force: bool) -> Result<Value> {
         return Ok(json!({ "written": false }));
     }
     let days = st::int_of(company, "backup_keep_days").unwrap_or(DEFAULT_KEEP_DAYS);
-    let out = backup(ctx, &json!({})).await?;
-    sotun_backup::keep::write(&dir, &name, out["content"].as_str().unwrap_or_default())
-        .map_err(failed)?;
+    let out = build_backup(ctx, &json!({})).await?;
+    let content = out["content"].as_str().unwrap_or_default();
+    sotun_backup::keep::write(&dir, &name, content).map_err(failed)?;
+    crate::backup_log::record(ctx, if force { "made" } else { "automatic" }, &name);
+    crate::backup_log::mirror(ctx, &name, content);
     sotun_backup::keep::prune(&dir, u32::try_from(days).unwrap_or(1), now.into())
         .map_err(failed)?;
     // keep the newest `count`; the list holds only backup files in this workspace's own folder
@@ -1483,6 +1635,7 @@ pub async fn kept(ctx: &Ctx, input: &Value) -> Result<Value> {
     let name = input["name"].as_str().unwrap_or_default();
     let content = sotun_backup::keep::read(&backup_dir(ctx)?, name)
         .map_err(|_| sotun_types::Error::not_found("backup.not_found"))?;
+    crate::backup_log::record(ctx, "downloaded", name);
     Ok(json!({ "file_name": name, "content": content }))
 }
 
@@ -1524,6 +1677,11 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
             upsert_company(ctx, fields).await?;
         }
         "numbering" => save_numbering(ctx, value).await?,
+        "sales" => {
+            let v = util::object(&wrap, "value")?;
+            let tax_mode = one_of(v, "tax_mode", &["line", "invoice"], "line")?;
+            upsert_company(ctx, st::rec(json!({ "tax_mode": tax_mode }))).await?;
+        }
         "print" => {
             let settings = valid_print_settings(util::object(&wrap, "value")?)?;
             upsert_company(ctx, st::rec(json!({ "print_settings": settings }))).await?;

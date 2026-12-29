@@ -65,6 +65,25 @@ describe("PartyPicker", () => {
     expect(onSelect.mock.calls[0]?.[0]).toBe("p2");
   });
 
+  it("Enter right after typing waits for that text, not the rows of the text before", async () => {
+    const api = {
+      search: async ({ q }: { q: string }) => ({ items: [q ? hit(2, "Omar") : hit(1, "Ali")], total_matches: 1 }),
+      count: async () => ({ total: 50 }),
+    } as unknown as PartyPickerApi<PartyPickerHit, object>;
+    const onSelect = vi.fn();
+    render(<PartyPicker api={api} filter={{}} texts={texts} value="" label="C" testId="pp" onSelect={onSelect} />);
+    await flush();
+    const input = screen.getByTestId("pp");
+    fireEvent.focus(input);
+    fireEvent.click(input);
+    await flush();
+    fireEvent.change(input, { target: { value: "Oma" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onSelect).not.toHaveBeenCalled();
+    await flush();
+    expect(onSelect.mock.calls.map((c) => c[0])).toEqual(["p2"]);
+  });
+
   it("Tab picks the highlighted row and moves on", async () => {
     const { input, onSelect } = setup(50, [hit(1, "Ali")]);
     await flush();

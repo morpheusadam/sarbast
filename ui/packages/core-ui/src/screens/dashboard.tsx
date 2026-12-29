@@ -17,6 +17,8 @@ import {
   useDueCheques,
   useStartCard,
 } from "./desk-parts";
+import { useShop } from "../shop";
+import { ShopHome } from "../shop-home/home";
 
 const span = { sm: "", md: "xl:col-span-2", lg: "md:col-span-2 xl:col-span-4" } as const;
 const PERIODS: readonly Period[] = ["today", "week", "month", "year"];
@@ -38,6 +40,10 @@ function Drill({ to, search = {}, children }: { to: string; search?: Record<stri
 
 /** Owner dashboard: four numbers for the period, then what needs a decision. */
 export function DashboardScreen() {
+  return useShop() ? <ShopHome /> : <GeneralDashboard />;
+}
+
+function GeneralDashboard() {
   const t = useT();
   const locale = useLocale();
   const fmt = useFormat();

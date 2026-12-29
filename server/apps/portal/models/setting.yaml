@@ -1,0 +1,9 @@
+title: { en: Customer page settings, fa: تنظیمات صفحه مشتری }
+audit_values: true
+display: public_url
+sort: [created_at]
+fields:
+  # the address customers reach this server at, without a trailing slash
+  public_url: { type: string, max: 200 }
+  # the secret half of the shop's sign-up link; empty means sign-up is closed
+  register_code: { type: string, max: 64 }

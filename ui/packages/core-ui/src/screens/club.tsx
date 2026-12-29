@@ -2,6 +2,7 @@ import type { ClubLevel } from "@sarbast/client-core";
 import { useT } from "@sarbast/i18n";
 import { Button, useToast } from "@sarbast/ui-kit";
 import { useState } from "react";
+import { useExample, useShop } from "../shop";
 import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
 import { Panel, Screen, TextField } from "../ui";
 
@@ -18,6 +19,8 @@ const parseLevels = (s: string): ClubLevel[] =>
 
 /** Customer club (TP-025): the earning rule and levels, and every member with balance and level. */
 export function ClubScreen() {
+  const example = useExample();
+  const shop = useShop();
   const t = useT();
   const toast = useToast();
   const errorText = useErrorText();
@@ -43,75 +46,78 @@ export function ClubScreen() {
   return (
     <Screen title={t("core.club.title")} description={t("core.club.hint")} testId="club-screen">
       <Panel>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={enabled}
-            onChange={(e) => setEnabled(e.target.checked)}
-            data-testid="club-enabled"
-          />
-          {t("core.club.enabled")}
-        </label>
-        <div className="mt-2 grid gap-2 sm:grid-cols-2">
-          <TextField
-            label={t("core.club.earn_per")}
-            value={earnPer}
-            onChange={setEarnPer}
-            inputMode="numeric"
-            dir="ltr"
-            example={t("core.example.club_earn")}
-            testId="club-earn-per"
-          />
-          <TextField
-            label={t("core.club.redeem_per")}
-            value={redeemPer}
-            onChange={setRedeemPer}
-            inputMode="numeric"
-            dir="ltr"
-            example={t("core.example.club_redeem")}
-            testId="club-redeem-per"
-          />
-          <TextField
-            label={t("core.club.levels")}
-            value={levels}
-            onChange={setLevels}
-            dir="ltr"
-            example={t("core.example.club_levels")}
-            testId="club-levels"
-          />
-        </div>
-        <label className="mt-2 flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={notify}
-            onChange={(e) => setNotify(e.target.checked)}
-            data-testid="club-notify"
-          />
-          {t("core.club.notify")}
-        </label>
-        <div className="mt-2">
-          <Button
-            disabled={save.isPending || !earnPer.trim()}
-            data-testid="club-save"
-            onClick={() =>
-              save.mutate(
-                {
-                  enabled,
-                  earn_per: earnPer.trim(),
-                  redeem_per: redeemPer.trim() || "0",
-                  notify,
-                  levels: parseLevels(levels),
-                },
-                {
-                  onSuccess: () => toast.add({ title: t("core.club.saved"), type: "success" }),
-                  onError: (e) => toast.add({ title: errorText(e), type: "error" }),
-                },
-              )
-            }
-          >
-            {t("core.common.save")}
-          </Button>
-        </div>
+        {/* the saved rules fill the fields when they arrive, over anything typed before that */}
+        <fieldset disabled={!rules.data} className="contents">
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={enabled}
+              onChange={(e) => setEnabled(e.target.checked)}
+              data-testid="club-enabled"
+            />
+            {t("core.club.enabled")}
+          </label>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <TextField
+              label={t("core.club.earn_per")}
+              value={earnPer}
+              onChange={setEarnPer}
+              inputMode="numeric"
+              dir="ltr"
+              example={t("core.example.club_earn")}
+              testId="club-earn-per"
+            />
+            <TextField
+              label={t("core.club.redeem_per")}
+              value={redeemPer}
+              onChange={setRedeemPer}
+              inputMode="numeric"
+              dir="ltr"
+              example={t("core.example.club_redeem")}
+              testId="club-redeem-per"
+            />
+            <TextField
+              label={t(shop ? "core.shop.club_levels" : "core.club.levels")}
+              value={levels}
+              onChange={setLevels}
+              dir="ltr"
+              example={example("club_levels")}
+              testId="club-levels"
+            />
+          </div>
+          <label className="mt-2 flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={notify}
+              onChange={(e) => setNotify(e.target.checked)}
+              data-testid="club-notify"
+            />
+            {t("core.club.notify")}
+          </label>
+          <div className="mt-2">
+            <Button
+              disabled={save.isPending || !earnPer.trim()}
+              data-testid="club-save"
+              onClick={() =>
+                save.mutate(
+                  {
+                    enabled,
+                    earn_per: earnPer.trim(),
+                    redeem_per: redeemPer.trim() || "0",
+                    notify,
+                    levels: parseLevels(levels),
+                  },
+                  {
+                    onSuccess: () => toast.add({ title: t("core.club.saved"), type: "success" }),
+                    onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+                  },
+                )
+              }
+            >
+              {t("core.common.save")}
+            </Button>
+          </div>
+        </fieldset>
       </Panel>
       <Panel title={t("core.club.members")}>
         <table className="w-full text-sm" data-testid="club-members">

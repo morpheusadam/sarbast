@@ -24,6 +24,7 @@ import { Link } from "@tanstack/react-router";
 import { BookOpen, CircleCheck, FileUp, Keyboard, TriangleAlert } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useStamp } from "../lib";
+import { useShop } from "../shop";
 import { DateBox, Panel, Screen, SelectField, TextField } from "../ui";
 
 const ACTION_TONE: Record<AuditEvent["action"], Tone> = {
@@ -447,12 +448,13 @@ const KEYS = [
 /** Help centre: short task guides and the keyboard shortcuts. */
 export function HelpScreen() {
   const t = useT();
+  const shop = useShop();
   return (
     <Screen title={t("core.help.title")} description={t("core.help.description")}>
       <div className="grid gap-4 xl:grid-cols-3">
         <Panel title={t("core.help.guides")} className="xl:col-span-2">
           <div className="grid gap-3 md:grid-cols-2">
-            {TOPICS.map((id) => (
+            {TOPICS.filter((id) => !shop || id !== "gold_counter").map((id) => (
               <article key={id} className="flex flex-col gap-2 rounded-lg border p-4">
                 <h3 className="flex items-center gap-2 font-medium">
                   <BookOpen aria-hidden className="size-4 text-brand-text" />

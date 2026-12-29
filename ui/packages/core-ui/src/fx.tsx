@@ -1,5 +1,6 @@
+import { useShop } from "./shop";
 import type { IsoDate, MoneyAccount } from "@sarbast/client-core";
-import { baseUnit, useT } from "@sarbast/i18n";
+import { baseUnit, useFormat, useT } from "@sarbast/i18n";
 import { Input, NativeSelect, useDevicePref } from "@sarbast/ui-kit";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { baseEquivalent, loadRecent, recentFirst, rememberCurrency } from "./fx-math";
@@ -42,6 +43,9 @@ export function CurrencyChip({
   label: string;
   always?: boolean;
 }) {
+  // a shop reads «تومان», not «IRT»
+  const shop = useShop();
+  const fmt = useFormat();
   // `always`: foreign currencies are enabled, so the picker stays even when only the base unit is on offer.
   if (units.length < 2 && !always) return null;
   return (
@@ -58,7 +62,7 @@ export function CurrencyChip({
       >
         {units.map((u) => (
           <option key={u} value={u}>
-            {u}
+            {shop ? fmt.currency(u) : u}
           </option>
         ))}
       </NativeSelect>
@@ -108,7 +112,9 @@ export function rateAge(at: string, now: number = Date.now()): { unit: "min" | "
 /** The two rate preferences of Settings (rate_stale_days, default rate mode). */
 export function useRatePrefs(): { maxAgeMs: number; defaultLive: boolean } {
   const [days] = useDevicePref<number>(FX_PREF_STALE_DAYS, 1);
-  const [mode] = useDevicePref<string>(FX_PREF_DEFAULT_MODE, "live");
+  // A shop keeps the rate its owner typed: nothing is asked from the internet unless they tick "market rate".
+  const shop = useShop();
+  const [mode] = useDevicePref<string>(FX_PREF_DEFAULT_MODE, shop ? "manual" : "live");
   return { maxAgeMs: staleMsFromDays(Number(days)), defaultLive: mode !== "manual" };
 }
 
@@ -134,8 +140,8 @@ export function isStaleMarketRate(
  * A base amount typed by hand is kept: the rate block fills that field only while the user has not typed in it,
  * or after the user sets a rate. `field` names the input, for forms where either side can be the base one.
  */
-export function useTypedBase(fx: FxState, setFx: (next: FxState) => void) {
-  const typed = useRef(new Set<string>());
+export function useTypedBase(fx: FxState, setFx: (next: FxState) => void, kept: string[] = []) {
+  const typed = useRef(new Set<string>(kept));
   return {
     typedBase: (text: string, field = "base") => {
       if (text.trim() === "") typed.current.delete(field);
@@ -152,7 +158,7 @@ export function useTypedBase(fx: FxState, setFx: (next: FxState) => void) {
 
 /**
  * Rate line of a foreign-currency document row (generic R2/R3 block): the "market rate" tick is ON by default
- * and fetches today's rate from the feed chosen in Settings (live-rate list); while ticked the rate field is
+ * (OFF in a shop, or as Settings say) and fetches today's rate from the feed chosen in Settings (live-rate list); while ticked the rate field is
  * read-only and shows source, time and a stale warning. Unticking (or a failed fetch) leaves the field for a
  * manual rate, pre-filled from the rate table of the document date. A typed rate always wins.
  * Set `defaultLive={false}` to start unticked.
@@ -174,8 +180,8 @@ export function FxRateBlock({
   onChange: (next: FxState) => void;
   /** Feed id; left out = the source chosen for this currency in the live-rate list. */
   liveSource?: string;
-  /** Called with the base-currency equivalent whenever it changes (null when unknown). */
-  onBase?: (baseMinor: bigint | null) => void;
+  /** Called with the base-currency equivalent and the rate behind it whenever they change (null when unknown). */
+  onBase?: (baseMinor: bigint | null, rate: string) => void;
   defaultLive?: boolean;
 }) {
   const t = useT();
@@ -244,9 +250,9 @@ export function FxRateBlock({
   }, [amount, unit, shown, base]);
 
   useEffect(() => {
-    onBase?.(equivalent);
+    onBase?.(equivalent, shown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [equivalent]);
+  }, [equivalent, shown]);
 
   const sourceKey = value.rate ? value.source || "manual" : table ? "table" : "";
 

@@ -30,6 +30,15 @@ pub struct Message {
     pub tool_call_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tool_name: Option<String>,
+    /// A picture sent with a user message (a photo of a paper); only vision models read it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image: Option<Image>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Image {
+    pub mime: String,
+    pub base64: String,
 }
 
 impl Message {
@@ -40,6 +49,7 @@ impl Message {
             tool_calls: Vec::new(),
             tool_call_id: None,
             tool_name: None,
+            image: None,
         }
     }
     pub fn system(content: impl Into<String>) -> Self {

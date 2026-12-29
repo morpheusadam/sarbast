@@ -1,3 +1,4 @@
+import { useYearRange } from "../years";
 import { serialQuery } from "@sotun/kit";
 import { decSum, type DocType, type DocumentRow } from "@sarbast/client-core";
 import { dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
@@ -20,6 +21,7 @@ import {
 import { Paperclip } from "lucide-react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useShop } from "../shop";
 import {
   docPath,
   docStatusTone,
@@ -46,6 +48,9 @@ const DOC_TYPES: readonly DocType[] = [
   "gold_voucher",
   "gold",
 ];
+
+/** The papers a shop can have: none of the gold trade's. */
+const SHOP_DOC_TYPES = DOC_TYPES.filter((d) => !d.startsWith("gold"));
 
 /** Entries (hand-made journals and gold papers) have no screen of their own: a detail view opens instead. */
 const hasEntry = (r: DocumentRow) =>
@@ -127,26 +132,32 @@ function EntryDetail({ doc, onClose }: { doc: DocumentRow; onClose: () => void }
 
 /** Every document in one list: date, number, type, party, amount, status and author. */
 export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
+  const docTypes = useShop() ? SHOP_DOC_TYPES : DOC_TYPES;
   const t = useT();
   const fmt = useFormat();
   const money = useMoney();
   const navigate = useNavigate();
   const errorText = useErrorText();
   const list = useCoreQuery("core.document.list", {});
-  const [serial, setSerial] = useState("");
-  // an old number is outside the newest rows the list carries, so the server looks it up
-  const found = useCoreQuery("core.document.list", serial ? { number: serial } : {});
   const search = useSearch({ strict: false }) as {
     status?: string;
     type?: string;
     from?: string;
     to?: string;
     find?: string;
+    number?: string;
   };
+  const [serial, setSerial] = useState(search.number ?? "");
+  // an old number is outside the newest rows the list carries, so the server looks it up
+  const found = useCoreQuery("core.document.list", serial ? { number: serial } : {});
   const { status } = search;
   const type = onlyType ?? search.type;
-  const [from, setFrom] = useState(search.from ?? "");
-  const [to, setTo] = useState(search.to ?? "");
+  // untouched boxes follow the fiscal year being looked at (the shop); a serial search looks everywhere
+  const year = useYearRange();
+  const [fromPick, setFrom] = useState<string | null>(search.from ?? (search.to ? "" : null));
+  const [toPick, setTo] = useState<string | null>(search.to ?? (search.from ? "" : null));
+  const from = fromPick ?? (serial ? "" : (year?.from ?? ""));
+  const to = toPick ?? (serial ? "" : (year?.to ?? ""));
   const rows = (found.data ?? list.data ?? []).filter(
     (r) => (!from || r.date >= from) && (!to || r.date <= to) && (!onlyType || r.type === onlyType),
   );
@@ -200,10 +211,12 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
   const sum = (of: readonly DocumentRow[]) => money.amount(iqdOf(decSum(of.map((r) => r.amount.minor))));
 
   // Drafts and cancelled papers move no money, so only posted ones are summed.
-  const summary = DOC_TYPES.map((d) => {
-    const of = rows.filter((r) => r.type === d && r.status === "posted");
-    return { type: d, count: of.length, total: sum(of) };
-  }).filter((s) => s.count > 0);
+  const summary = docTypes
+    .map((d) => {
+      const of = rows.filter((r) => r.type === d && r.status === "posted");
+      return { type: d, count: of.length, total: sum(of) };
+    })
+    .filter((s) => s.count > 0);
 
   const columns: DataColumn<DocumentRow>[] = [
     {
@@ -382,7 +395,7 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
               id: "type",
               label: t("core.money.kind"),
               value: (r) => r.type,
-              options: DOC_TYPES.map((d) => ({ value: d, label: t(docTypeKey(d)) })),
+              options: docTypes.map((d) => ({ value: d, label: t(docTypeKey(d)) })),
             },
             {
               id: "status",

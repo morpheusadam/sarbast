@@ -426,6 +426,7 @@ pub async fn charge(ctx: &Ctx, input: &Value) -> Result<Value> {
     let party =
         in_uuid(input, "party_id").ok_or_else(|| bad("party_id", "choose the party who pays"))?;
     st::get(ctx, "party", "party", party).await?;
+    payments::customer_money_only(ctx, input).await?;
     let date = in_date(ctx, input, "date").await?;
     let acc = cash_acc(ctx, st::uuid_of(&terminal, "cash_account"), "terminal_id").await?;
     check_unit(input, &acc, "unit")?;

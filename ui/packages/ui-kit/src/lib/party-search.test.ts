@@ -67,6 +67,15 @@ describe("SearchRunner", () => {
     await vi.advanceTimersByTimeAsync(500);
     expect(search).not.toHaveBeenCalled();
   });
+  // React runs a mount effect twice in development: query, cancel, query again
+  it("asks for the recent people again after a cancel", async () => {
+    const { r } = make(1);
+    r.query("");
+    r.cancel();
+    r.query("");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(r.state.status).toBe("ready");
+  });
   it("reports an error", async () => {
     const { r } = make(
       1,

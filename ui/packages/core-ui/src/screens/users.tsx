@@ -1,10 +1,12 @@
-import type { User } from "@sarbast/client-core";
+import { STAFF_ROLES, type User } from "@sarbast/client-core";
 import { useT } from "@sarbast/i18n";
 import { useModules } from "@sarbast/sdk";
 import { Button, FormField, Input, NativeSelect, NumberInput, Switch, useToast } from "@sarbast/ui-kit";
 import { type FormEvent, useEffect, useState } from "react";
 import { useCoreMutation, useCoreQuery, useDynamicT, useErrorText } from "../lib";
+import { useShop } from "../shop";
 import { Panel } from "../ui";
+import { StaffRolePicker } from "./staff";
 
 /** Areas with a view role and a manage role in the backend policies. */
 const AREAS = ["ledger", "party", "stock", "trade", "money", "setup", "gold"] as const;
@@ -30,6 +32,8 @@ export function RoleEditor({
 }) {
   const t = useT();
   const { enabled } = useModules();
+  const shop = useShop();
+  if (shop) return <StaffRolePicker roles={roles} onChange={onChange} idPrefix={idPrefix} />;
   const areas = AREAS.filter((a) => a !== "gold" || enabled.some((m) => m.id === "gold"));
   const admin = roles.includes("admin");
   const set = (area: Area, role: string) => {
@@ -178,7 +182,10 @@ export function InviteUser() {
   const errorText = useErrorText();
   const invite = useCoreMutation("core.member.invite");
   const [email, setEmail] = useState("");
-  const [roles, setRoles] = useState(["member"]);
+  const shop = useShop();
+  // until the user picks, the default follows the edition, which may load after this form
+  const [picked, setRoles] = useState<string[] | null>(null);
+  const roles = picked ?? (shop ? [...STAFF_ROLES.seller] : ["member"]);
   const [code, setCode] = useState<string | null>(null);
   const submit = (e: FormEvent) => {
     e.preventDefault();

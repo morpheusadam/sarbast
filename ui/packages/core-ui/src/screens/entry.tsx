@@ -1,17 +1,19 @@
-import { type Company, type CountryProfile, type EditionProfileId, intStr, decStr } from "@sarbast/client-core";
+import { type Company, type CountryProfile, decStr, intStr, setLocked, useCoreClient } from "@sarbast/client-core";
 import { dirOf, type Locale, locales, setAppLocale, useFormat, useLocale, useT } from "@sarbast/i18n";
 import { useModules } from "@sarbast/sdk";
-import { Button, cn, DirectionalIcon, PinPad, setUiMode, Stepper, useToast } from "@sarbast/ui-kit";
+import { Button, cn, DirectionalIcon, FormField, Input, PinPad, setUiMode, Stepper, useToast } from "@sarbast/ui-kit";
+import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowLeftRight, ArrowRight, Check, LockKeyhole } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useCoreMutation, useCoreQuery, useDynamicT, useErrorText } from "../lib";
 import { SelectField, TextField } from "../ui";
-import { CORE_COA_TEMPLATES, defaultTemplate, resolveCoa, templatesFor } from "./coa-templates";
+import { CORE_COA_TEMPLATES, defaultTemplate, templatesFor } from "./coa-templates";
 import { type PickedBackup, RestoreDialog } from "./restore-dialog";
 import { backupRows, MAX_RESTORE_BYTES, PRESETS, saveFile } from "./settings";
-import { ZhmeryarImport } from "./zhmeryar-import";
-import { coreSystemNames, effectiveProfile, goldSystemNames, profileForLocale } from "./setup-defaults";
+import { effectiveProfile, profileForLocale } from "./setup-defaults";
+import { setupInput } from "./setup-input";
+import { pendingImport, ZhmeryarImport } from "./zhmeryar-import";
 
 function EntryFrame({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
   const locale = useLocale();
@@ -146,7 +148,8 @@ export function SetupScreen() {
   const registry = useModules();
   const complete = useCoreMutation("core.setup.complete");
   const [step, setStep] = useState(0);
-  const [moving, setMoving] = useState(false);
+  // a reload during the transfer comes back to it
+  const [moving, setMoving] = useState(() => pendingImport() !== null);
   const [tried, setTried] = useState(false);
   const [company, setCompany] = useState<Company>({
     name: "",
@@ -182,27 +185,8 @@ export function SetupScreen() {
       onError: (e) => toast.add({ title: errorText(e), type: "error" }),
     });
 
-  const setupOf = (id: string, of: Company, country: CountryProfile) => ({
-    company: of,
-    profile: effectiveProfile(country, id),
-    gold: false,
-    edition_profile: id as EditionProfileId,
-    cash_box_name: t("core.setup.cash_box_name"),
-    system_names: {
-      ...coreSystemNames(t),
-      fx_clearing: t("core.setup.sys.fx_clearing"),
-      cheques_on_hand: t("core.setup.sys.cheques_on_hand"),
-      cheques_payable: t("core.setup.sys.cheques_payable"),
-      general_expense: t("core.setup.sys.general_expense"),
-      other_income: t("core.setup.sys.other_income"),
-      fx_gain_loss: t("core.setup.sys.fx_gain_loss"),
-      ...(id === "gold" ? goldSystemNames(t) : {}),
-    },
-    coa: resolveCoa(
-      templatesFor(coaAll, id).includes(coaTemplate as never) ? coaTemplate : defaultTemplate(coaAll, id),
-      (k) => dt(k),
-    ),
-  });
+  const setupOf = (id: string, of: Company, country: CountryProfile) =>
+    setupInput(t, dt, id, of, effectiveProfile(country, id), coaAll, coaTemplate);
   const opened = (id: string) => {
     registry.setProfile(id);
     // D12: a new company starts in Simple mode; the owner can switch in Settings.
@@ -252,9 +236,9 @@ export function SetupScreen() {
               setupOf("inventory", { ...company, name: company.name.trim() || shop.name }, country),
             );
           }}
-          onDone={() => {
+          onDone={(section) => {
             opened("inventory");
-            void navigate({ to: "/" });
+            void (section ? navigate({ to: "/settings/$section", params: { section } }) : navigate({ to: "/" }));
           }}
         />
         <Button type="button" variant="link" onClick={() => setMoving(false)}>
@@ -284,11 +268,7 @@ export function SetupScreen() {
         <StepList current={step} onPick={setStep} />
         <div className="flex min-w-0 flex-1 flex-col gap-6">
           {step === 0 ? (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Button type="button" variant="outline" onClick={() => setMoving(true)} data-testid="setup-zhmeryar">
-                <ArrowLeftRight aria-hidden className="size-4" />
-                {t("core.zhmeryar.from_setup")}
-              </Button>
+            <div className="flex justify-end">
               <RestoreLink />
             </div>
           ) : null}
@@ -303,7 +283,7 @@ export function SetupScreen() {
                   required
                   error={nameError}
                   autoFocus
-                  example={t("core.example.company")}
+                  example={t(edition === "inventory" ? "core.shop.example.company" : "core.example.company")}
                   testId="setup-company"
                 />
                 <TextField
@@ -391,6 +371,18 @@ export function SetupScreen() {
                   })}
                 </div>
                 <p className="text-caption text-muted-foreground">{t("core.setup.edition_later")}</p>
+                {edition === "inventory" ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="self-start"
+                    onClick={() => setMoving(true)}
+                    data-testid="setup-zhmeryar"
+                  >
+                    <ArrowLeftRight aria-hidden className="size-4" />
+                    {t("core.zhmeryar.from_setup")}
+                  </Button>
+                ) : null}
                 <div className="flex flex-col gap-2" data-testid="setup-coa">
                   <p className="font-semibold">{t("core.setup.coa.title")}</p>
                   <p className="text-small text-muted-foreground">{t("core.setup.coa.hint")}</p>
@@ -473,6 +465,32 @@ export function LockScreen() {
   const unlock = useCoreMutation("core.session.unlock");
   const settings = useCoreQuery("core.settings.get", {});
   const users = (settings.data?.users ?? []).filter((u) => u.active);
+  const me = useCoreQuery("core.session.me", {});
+  const client = useCoreClient();
+  // not useCoreMutation: that refetches every query first, which the ended session only refuses, slowly
+  const signOut = useMutation({
+    mutationFn: () => client.call("core.session.logout", {}),
+    onSuccess: (r) => {
+      if (!r.ok) return;
+      setLocked(false);
+      window.location.assign("/");
+    },
+  });
+  const byPassword = me.data?.lock === "password";
+  const [password, setPassword] = useState("");
+  useEffect(() => setLocked(true), []);
+  const enter = () => {
+    setLocked(false);
+    navigate({ to: "/" });
+  };
+  const submitPassword = (e: React.FormEvent) => {
+    e.preventDefault();
+    setWrong(false);
+    unlock.mutate(
+      { secret: password },
+      { onSuccess: (r) => (r.ok ? enter() : setWrong(true)), onError: () => setWrong(true) },
+    );
+  };
   // The PIN belongs to this session: its user is the one who signed in last.
   const currentId = users.reduce<(typeof users)[number] | undefined>(
     (best, u) => (!best || u.last_login > best.last_login ? u : best),
@@ -484,10 +502,10 @@ export function LockScreen() {
   useEffect(() => {
     if (pin.length !== 4) return;
     unlock.mutate(
-      { pin },
+      { secret: pin },
       {
         onSuccess: (r) => {
-          if (r.ok) navigate({ to: "/" });
+          if (r.ok) enter();
           else {
             setWrong(true);
             setPin("");
@@ -503,6 +521,7 @@ export function LockScreen() {
   }, [pin]);
 
   useEffect(() => {
+    if (byPassword) return;
     const onKey = (e: KeyboardEvent) => {
       // By physical key, so the Persian and Kurdish keyboard layouts type digits too.
       const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1];
@@ -511,7 +530,7 @@ export function LockScreen() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [byPassword]);
 
   return (
     <EntryFrame>
@@ -520,62 +539,94 @@ export function LockScreen() {
           <LockKeyhole aria-hidden className="size-6" />
         </span>
         <h1 className="text-h3 font-bold">{hello.data?.company_name ?? t("shell.app.name")}</h1>
-        <p className="text-small text-muted-foreground">{t("core.lock.prompt")}</p>
+        <p className="text-small text-muted-foreground">
+          {byPassword ? t("core.access.lock.prompt") : t("core.lock.prompt")}
+        </p>
       </div>
-      {users.length > 1 ? (
-        <div className="flex flex-col gap-1">
-          <ul className="flex flex-wrap justify-center gap-2" data-testid="lock-users">
-            {users.map((u) => (
-              <li key={u.id}>
-                <button
-                  type="button"
-                  disabled={u.id !== currentId}
-                  aria-pressed={u.id === currentId}
-                  className={cn(
-                    "flex w-20 flex-col items-center gap-1 rounded-xl border-2 p-2",
-                    u.id === currentId ? "border-primary bg-accent" : "border-border opacity-50",
-                  )}
-                >
-                  <span aria-hidden className="grid size-9 place-items-center rounded-full bg-muted font-semibold">
-                    {[...u.name][0]}
-                  </span>
-                  <span className="w-full truncate text-caption">{u.name}</span>
-                </button>
-              </li>
+      {byPassword ? (
+        <form className="flex flex-col gap-3" onSubmit={submitPassword}>
+          <p className="text-center font-semibold">{me.data?.display_name}</p>
+          <FormField label={t("core.access.lock.password")} htmlFor="lock-password" required>
+            <Input
+              id="lock-password"
+              type="password"
+              dir="ltr"
+              className="min-h-11"
+              autoComplete="current-password"
+              autoFocus
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </FormField>
+          <p role="alert" className="min-h-5 text-center text-small text-destructive">
+            {wrong ? t("core.access.lock.wrong") : ""}
+          </p>
+          <Button type="submit" className="min-h-11" data-testid="lock-submit" disabled={unlock.isPending}>
+            {t("core.access.lock.open")}
+          </Button>
+          <Button type="button" variant="link" className="min-h-11" onClick={() => signOut.mutate()}>
+            {t("shell.user.sign_out")}
+          </Button>
+        </form>
+      ) : (
+        <>
+          {users.length > 1 ? (
+            <div className="flex flex-col gap-1">
+              <ul className="flex flex-wrap justify-center gap-2" data-testid="lock-users">
+                {users.map((u) => (
+                  <li key={u.id}>
+                    <button
+                      type="button"
+                      disabled={u.id !== currentId}
+                      aria-pressed={u.id === currentId}
+                      className={cn(
+                        "flex w-20 flex-col items-center gap-1 rounded-xl border-2 p-2",
+                        u.id === currentId ? "border-primary bg-accent" : "border-border opacity-50",
+                      )}
+                    >
+                      <span aria-hidden className="grid size-9 place-items-center rounded-full bg-muted font-semibold">
+                        {[...u.name][0]}
+                      </span>
+                      <span className="w-full truncate text-caption">{u.name}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-center text-caption text-muted-foreground">{t("core.lock.switch_hint")}</p>
+            </div>
+          ) : null}
+          <div
+            className="flex justify-center gap-3"
+            aria-live="polite"
+            aria-label={t("core.lock.entered", { count: fmt.number(String(pin.length)) })}
+          >
+            {[0, 1, 2, 3].map((n) => (
+              <span
+                key={n}
+                className={cn(
+                  "size-3.5 rounded-full border-2",
+                  n < pin.length ? "border-primary bg-primary" : "border-muted-foreground/40",
+                  wrong && "border-destructive",
+                )}
+              />
             ))}
-          </ul>
-          <p className="text-center text-caption text-muted-foreground">{t("core.lock.switch_hint")}</p>
-        </div>
-      ) : null}
-      <div
-        className="flex justify-center gap-3"
-        aria-live="polite"
-        aria-label={t("core.lock.entered", { count: fmt.number(String(pin.length)) })}
-      >
-        {[0, 1, 2, 3].map((n) => (
-          <span
-            key={n}
-            className={cn(
-              "size-3.5 rounded-full border-2",
-              n < pin.length ? "border-primary bg-primary" : "border-muted-foreground/40",
-              wrong && "border-destructive",
-            )}
+          </div>
+          <p role="alert" className="min-h-5 text-center text-small text-destructive">
+            {wrong ? t("core.lock.wrong") : ""}
+          </p>
+          <PinPad
+            onDigit={(d) => {
+              setWrong(false);
+              setPin((p) => (p.length < 4 ? p + d : p));
+            }}
+            onBackspace={() => setPin((p) => p.slice(0, -1))}
+            backspaceLabel={t("core.lock.backspace")}
+            disabled={unlock.isPending}
           />
-        ))}
-      </div>
-      <p role="alert" className="min-h-5 text-center text-small text-destructive">
-        {wrong ? t("core.lock.wrong") : ""}
-      </p>
-      <PinPad
-        onDigit={(d) => {
-          setWrong(false);
-          setPin((p) => (p.length < 4 ? p + d : p));
-        }}
-        onBackspace={() => setPin((p) => p.slice(0, -1))}
-        backspaceLabel={t("core.lock.backspace")}
-        disabled={unlock.isPending}
-      />
-      <p className="text-center text-caption text-muted-foreground">{t("core.lock.demo_hint")}</p>
+          <p className="text-center text-caption text-muted-foreground">{t("core.lock.demo_hint")}</p>
+        </>
+      )}
     </EntryFrame>
   );
 }

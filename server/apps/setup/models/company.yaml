@@ -42,9 +42,14 @@ fields:
   phone: { type: string, max: 40, label: { en: Phone } }
   address: { type: string, max: 300, label: { en: Address } }
   city: { type: string, max: 100, label: { en: City } }
+  registration_number: { type: string, max: 60, label: { en: Registration number } }
+  email: { type: string, max: 200, label: { en: E-mail } }
+  website: { type: string, max: 200, label: { en: Website } }
+  brand_color: { type: string, max: 7, label: { en: Colour on printed papers } }
   backup_auto: { type: bool, default: false, label: { en: Automatic backup } }
   backup_keep_days: { type: int, min: 1, max: 365, default: 30, label: { en: Backup keep days } }
   user_limits: { type: json, label: { en: Per-user limits } }
+  tax_mode: { type: enum, values: [line, invoice], label: { en: Tax is set } }
   print_settings: { type: json, label: { en: Print settings } }
   column_sets: { type: json, label: { en: Company column sets } }
   currency_rates: { type: json, label: { en: Currency rates } }

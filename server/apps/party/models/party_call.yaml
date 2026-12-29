@@ -6,3 +6,5 @@ fields:
   date: { type: date, required: true, index: true, label: { en: Date } }
   request: { type: string, max: 500, required: true, label: { en: Request } }
   result: { type: string, max: 500, label: { en: Result } }
+  # the day the party said they will pay
+  promised_on: { type: date, label: { en: Promised to pay on, fa: قول پرداخت } }

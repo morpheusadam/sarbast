@@ -3,7 +3,6 @@
  * inbox and the desk assistant. Each core id maps to one `sb_setup.*` capability with the same
  * input and output shape (docs/decisions/setup-desk.md).
  *
- * `core.session.unlock` keeps the builtin fallback in ../registry.ts: the backend has no PIN lock.
  * `core.system.hello` falls back to the builtin when there is no workspace or no setup app answer.
  */
 import { type AdapterMap, type Api, builtinAdapters, localToday } from "../registry";
@@ -90,6 +89,7 @@ export const adapters: AdapterMap = {
   "core.setup.complete": cap("sb_setup.setup.complete"),
   "core.home.desk": cap("sb_setup.home.desk"),
   "core.dashboard.get": cap("sb_setup.dashboard.get"),
+  "core.dashboard.shop": cap("sb_setup.dashboard.shop"),
   "core.list.list": async (_input: never, api: Api) => {
     const { items } = await api.crud("setup", "list_item").list({ limit: 500, sort: "name" });
     return items.map(listItem);
@@ -164,6 +164,8 @@ export const adapters: AdapterMap = {
     return { ok: true };
   },
   "core.settings.get": cap("sb_setup.settings.get"),
+  "core.art.get": cap("sb_setup.art.get"),
+  "core.art.save": cap("sb_setup.art.save"),
   "core.settings.save": cap("sb_setup.settings.save"),
   "core.device.revoke": cap("sb_setup.device.revoke"),
   "core.backup.run": cap("sb_setup.backup.run"),
@@ -175,6 +177,9 @@ export const adapters: AdapterMap = {
   "core.excel.undo": cap("sb_excel.undo"),
   "core.rates.fetch": cap("sb_setup.rates.fetch"),
   "core.backup.get": cap("sb_setup.backup.get"),
+  "core.backup.keep": async (_input: never, api: Api) => api.cap("sb_setup.backup.auto", { force: true }),
+  "core.backup.history": cap("sb_setup.backup.history"),
+  "core.backup.mirror": cap("sb_setup.backup.mirror"),
   "core.backup.check": cap("sb_setup.backup.check"),
   "core.backup.restore": cap("sb_setup.backup.restore"),
   "core.zhmeryar.read": cap("sb_import.file.read"),
@@ -241,6 +246,7 @@ export const adapters: AdapterMap = {
   "core.assistant.ask": cap("sb_setup.assistant.ask"),
   "core.ai.chat": cap("sb_assist.chat.send"),
   "core.ai.parse": cap("sb_assist.text.parse"),
+  "core.ai.purchase.read": cap("sb_assist.purchase.read"),
   "core.ai.draft.list": cap("sb_assist.draft.list"),
   "core.ai.draft.preview": cap("sb_assist.draft.preview"),
   "core.ai.draft.confirm": cap("sb_assist.draft.confirm"),

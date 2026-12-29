@@ -10,6 +10,12 @@ permit:
     capabilities:
       [
         "sb_stock.item.list",
+        "sb_stock.item.query",
+        "sb_stock.item.get",
+        "sb_stock.item.picture",
+        "sb_stock.price.settings_get",
+        "sb_stock.price.levels",
+        "sb_stock.reorder.*",
         "sb_stock.stock.*",
         "sb_stock.warehouse.list",
         "sb_stock.transfer.list",
@@ -17,3 +23,36 @@ permit:
         "sb_stock.count.list",
         "sb_stock.report.*",
       ]
+  - roles: [shop.seller]
+    capabilities:
+      - "sb_stock.item.list"
+      - "sb_stock.item.query"
+      - "sb_stock.item.get"
+      - "sb_stock.item.picture"
+      - "sb_stock.price.settings_get"
+      - "sb_stock.price.levels"
+      - "sb_stock.stock.levels"
+      - "sb_stock.warehouse.list"
+  - roles: [shop.keeper]
+    capabilities:
+      - "sb_stock.item.list"
+      - "sb_stock.item.query"
+      - "sb_stock.item.create"
+      - "sb_stock.item.update"
+      - "sb_stock.item.get"
+      - "sb_stock.item.picture"
+      - "sb_stock.price.settings_get"
+      - "sb_stock.barcode.assign"
+      - "sb_stock.stock.journal"
+      - "sb_stock.warehouse.goods"
+      - "sb_stock.stock.levels"
+      - "sb_stock.stock.moves"
+      - "sb_stock.warehouse.list"
+      - "sb_stock.warehouse.save"
+      - "sb_stock.transfer.list"
+      - "sb_stock.transfer.save"
+      - "sb_stock.transfer.void"
+      - "sb_stock.count.get"
+      - "sb_stock.count.list"
+      - "sb_stock.count.save"
+      - "sb_stock.count.quick"

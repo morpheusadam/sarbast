@@ -17,7 +17,7 @@ export interface DateInputLabels {
   invalid?: string;
 }
 
-type InputProps = Omit<ComponentProps<"input">, "value" | "onChange" | "type" | "dir">;
+type InputProps = Omit<ComponentProps<typeof Input>, "value" | "onChange" | "type" | "dir">;
 
 /**
  * One date field for the whole app. The value is always ISO `YYYY-MM-DD`;
@@ -39,6 +39,8 @@ export function DateInput({
   calendar: DateCalendar;
   digits: DateDigits;
   labels: DateInputLabels;
+  /** Replaces the example date; empty for an optional field that must not look filled. */
+  example?: string;
 }) {
   const shown = value ? isoToDisplay(value, calendar, digits) : "";
   const [draft, setDraft] = useState<string | null>(null);

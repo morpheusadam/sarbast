@@ -1,4 +1,5 @@
 import type { ModuleCommand, ModuleReport, ModuleRoute, NavGroup, NavItem, UiModule } from "@sarbast/sdk";
+import { YearBanner, YearSwitch } from "./years";
 import { useMetalPrice } from "./market/live";
 import {
   CalendarClock,
@@ -20,6 +21,7 @@ import {
   FileSpreadsheet,
   FileText,
   FolderTree,
+  Globe,
   HandCoins,
   House,
   Inbox,
@@ -44,6 +46,8 @@ import {
   UserPlus,
   Users,
   Wallet,
+  ShoppingBasket,
+  Wand2,
 } from "lucide-react";
 import { AccountsScreen } from "./screens/accounting";
 import { MessagesScreen } from "./screens/messages";
@@ -53,7 +57,12 @@ import { JournalScreen } from "./screens/journal";
 import { OpeningScreen } from "./screens/opening";
 import { ImportWizardScreen } from "./screens/import-wizard";
 import { LedgerScreen } from "./screens/ledger";
+import { DebtsScreen, FollowUpsScreen } from "./screens/people-reports";
 import { ContactScreen, ContactsScreen } from "./screens/contacts";
+import { ShopLabelsScreen } from "./screens/shop-labels";
+import { ShopOrderScreen } from "./screens/shop-order";
+import { ShopPricesScreen } from "./screens/shop-prices";
+import { WarehouseGoodsScreen } from "./screens/warehouse-goods";
 import { DashboardScreen } from "./screens/dashboard";
 import { LockScreen, SetupScreen } from "./screens/entry";
 import { HomeScreen } from "./screens/home";
@@ -84,6 +93,7 @@ import { StockCountScreen } from "./screens/stock-count";
 import { TransfersScreen, WarehousesScreen } from "./screens/warehouses";
 import { ZhmeryarImportScreen } from "./screens/zhmeryar-import";
 import { MoneyScreen } from "./screens/money";
+import { PortalScreen } from "./screens/portal";
 import { QuickContact, QuickItem, QuickJournal, QuickPayment, QuickReceipt } from "./screens/quick-entry";
 import { InstalmentsScreen } from "./screens/instalments";
 import { ExpensesScreen } from "./screens/expenses";
@@ -93,6 +103,10 @@ import { PrintScreen } from "./screens/print";
 import { ReportsHubScreen, ReportViewScreen } from "./screens/reports";
 import { SettingsScreen } from "./screens/settings";
 import { AssistantScreen } from "./assistant/ai-panel";
+import { CounterScreen } from "./smart/counter";
+import { ShopImportScreen } from "./smart/shop-import";
+import { SmartBoxScreen } from "./smart/smart-box";
+import { SmartLayer } from "./smart/smart-layer";
 import { DeveloperScreen } from "./screens/developer";
 import { AuditScreen, HelpScreen, ImportScreen } from "./screens/system";
 import { generalProfile } from "./profile/general";
@@ -130,6 +144,7 @@ const nav: NavItem[] = [
     },
     { id: "purchases", path: "/purchases", icon: ShoppingBag, order: 11 },
     { id: "contacts", path: "/contacts", icon: Users, placement: "primary", order: 12, bottomBar: true },
+    { id: "portal", path: "/portal", icon: Globe, order: 12.3 },
     { id: "messages", path: "/messages", icon: MessageSquare, order: 12.5 },
   ]),
   ...navIn(money, [
@@ -166,10 +181,13 @@ const nav: NavItem[] = [
   ...navIn(system, [
     { id: "settings", path: "/settings", icon: Settings, order: 90 },
     { id: "audit", path: "/audit", icon: FileClock, order: 91, advancedOnly: true },
+    { id: "shop-import", path: "/shop-import", icon: Upload, order: 91, advancedOnly: true },
     { id: "import", path: "/import", icon: Upload, order: 92, advancedOnly: true },
     { id: "import-wizard", path: "/import-wizard", icon: Upload, order: 93, advancedOnly: true },
     { id: "developer", path: "/developer", icon: Code2, order: 92.5, advancedOnly: true },
     { id: "assistant", path: "/assistant", icon: Sparkles, order: 92.7 },
+    { id: "smart", path: "/smart", icon: Wand2, order: 1.5 },
+    { id: "counter", path: "/counter", icon: ShoppingBasket, order: 4.5 },
     { id: "help", path: "/help", icon: LifeBuoy, order: 93 },
   ]),
 ];
@@ -202,7 +220,10 @@ const routes: ModuleRoute[] = [
     create: "/purchases/new",
   },
   { path: "/purchases/$id/edit", component: PurchaseEditScreen, titleKey: "core.shop.edit", draft: true },
+  { path: "/portal", component: PortalScreen, titleKey: "core.nav.portal" },
   { path: "/contacts", component: ContactsScreen, titleKey: "core.nav.contacts", create: "/contacts?new=1" },
+  { path: "/contacts/debts", component: DebtsScreen, titleKey: "core.people.debts.title" },
+  { path: "/contacts/follow-ups", component: FollowUpsScreen, titleKey: "core.people.follow.title" },
   { path: "/contacts/$id", component: ContactScreen, titleKey: "core.nav.contacts" },
   { path: "/messages", component: MessagesScreen, titleKey: "core.nav.messages" },
   { path: "/tax-portal", component: TaxPortalScreen, titleKey: "core.einvoice.title" },
@@ -213,6 +234,10 @@ const routes: ModuleRoute[] = [
   { path: "/stock/count", component: StockCountScreen, titleKey: "core.nav.stock_count" },
   { path: "/import/zhmeryar", component: ZhmeryarImportScreen, titleKey: "core.zhmeryar.title" },
   { path: "/warehouses", component: WarehousesScreen, titleKey: "core.nav.warehouses" },
+  { path: "/warehouses/$id", component: WarehouseGoodsScreen, titleKey: "core.nav.warehouses" },
+  { path: "/prices", component: ShopPricesScreen, titleKey: "core.price.title" },
+  { path: "/labels", component: ShopLabelsScreen, titleKey: "core.label.title" },
+  { path: "/order", component: ShopOrderScreen, titleKey: "core.order.title" },
   { path: "/stock/transfers", component: TransfersScreen, titleKey: "core.nav.transfers" },
   { path: "/documents", component: DocumentsScreen, titleKey: "core.nav.documents", create: "/journal/new" },
   { path: "/accounts", component: AccountsScreen, titleKey: "core.nav.accounts" },
@@ -233,9 +258,12 @@ const routes: ModuleRoute[] = [
   { path: "/settings", component: SettingsScreen, titleKey: "core.nav.settings" },
   { path: "/settings/$section", component: SettingsScreen, titleKey: "core.nav.settings" },
   { path: "/audit", component: AuditScreen, titleKey: "core.nav.audit" },
+  { path: "/shop-import", component: ShopImportScreen, titleKey: "core.shop_import.title" },
   { path: "/import", component: ImportScreen, titleKey: "core.nav.import" },
   { path: "/developer", component: DeveloperScreen, titleKey: "core.nav.developer" },
   { path: "/assistant", component: AssistantScreen, titleKey: "core.nav.assistant" },
+  { path: "/smart", component: SmartBoxScreen, titleKey: "core.smart.title" },
+  { path: "/counter", component: CounterScreen, titleKey: "core.counter.title" },
   { path: "/help", component: HelpScreen, titleKey: "core.nav.help" },
   { path: "/setup", component: SetupScreen, titleKey: "core.setup.title", layout: "bare" },
   { path: "/lock", component: LockScreen, titleKey: "core.lock.title", layout: "bare" },
@@ -270,9 +298,24 @@ const reports: ModuleReport[] = [
   report("currency_split", "financial", Coins),
   report("value_dates", "financial", HandCoins),
   report("stock_valuation", "stock", PackageSearch),
+  report("account_balances", "accountant", Wallet),
+  report("expenses_by_category", "my_money", Coins),
+  report("purchases_by_supplier", "my_goods", Users),
+  report("purchases_by_item", "my_goods", PackageSearch),
+  report("sales_by_category", "my_sales", PieChart),
+  report("sales_by_seller", "my_sales", Users),
+  report("sales_by_hour", "my_sales", BarChart3),
+  report("sales_by_weekday", "my_sales", BarChart3),
+  report("unpaid_invoices", "my_people", HandCoins),
+  report("discounts_given", "my_sales", Percent),
+  report("returns", "my_sales", ScrollText),
+  report("sold_without_cost", "my_goods", PackageSearch),
+  report("stock_movement", "stock", ArrowLeftRight),
 ];
 
 const commands: ModuleCommand[] = [
+  { id: "smart", labelKey: "core.smart.title", path: "/smart", icon: Wand2, profile: "inventory" },
+  { id: "counter", labelKey: "core.counter.title", path: "/counter", icon: ShoppingBasket, profile: "inventory" },
   { id: "new-sale", labelKey: "core.action.new_sale", path: "/sales/new", icon: ShoppingCart, quick: true },
   { id: "new-purchase", labelKey: "core.action.new_purchase", path: "/purchases/new", icon: ShoppingBag, quick: true },
   {
@@ -333,6 +376,9 @@ const commands: ModuleCommand[] = [
 /** Edition 1, general accounting: always on. */
 export const coreModule: UiModule = {
   id: "core",
+  overlay: SmartLayer,
+  headerSlot: YearSwitch,
+  bannerSlot: YearBanner,
   useMetalPrice,
   labelKey: "core.module.name",
   descriptionKey: "core.module.description",

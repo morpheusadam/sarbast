@@ -1,4 +1,5 @@
-import { type ExchangePosition, type MoneyAccount, type PaymentDoc } from "@sarbast/client-core";
+import { PortalWaiting } from "./portal-waiting";
+import { type ExchangePosition, type MoneyAccount, type PaymentDoc, type ShopPaymentDoc } from "@sarbast/client-core";
 import { baseUnit, useFormat, useT } from "@sarbast/i18n";
 import { Amount, Button, cn, type DataColumn, DataTable, QueryState, StatusChip } from "@sarbast/ui-kit";
 import { useNavigate, useSearch } from "@tanstack/react-router";
@@ -14,12 +15,15 @@ import {
   Wallet,
 } from "lucide-react";
 import { useState } from "react";
+import { useShop } from "../shop";
+import { ShopMoneyList } from "./money-list";
 import { docStatusTone, workingDate, useCoreMutation, useCoreQuery, useErrorText, useMoney } from "../lib";
 import { ReceiptSheet } from "./print";
 import { ReasonDialog, Screen } from "../ui";
 import { BanksDialog, CashAccountDialog, RevalueDialog, TransferDialog } from "./money-forms";
 import { METHODS, type Prefill, SettlePanel } from "./settle";
 import { VoiceLauncher } from "../voice/voice-entry";
+import { useSeesCost } from "./staff";
 
 /** Cash and bank: balances, every receipt/payment/transfer, and new money in or out. */
 export function MoneyScreen() {
@@ -29,7 +33,10 @@ export function MoneyScreen() {
   const errorText = useErrorText();
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as Partial<
-    Record<"new" | "party" | "invoice" | "amount" | "slip_amount" | "slip_date" | "slip_ref", string>
+    Record<
+      "new" | "party" | "invoice" | "amount" | "slip_amount" | "slip_date" | "slip_ref" | "from" | "to" | "kind",
+      string
+    >
   >;
   const accounts = useCoreQuery("core.money.accounts", { all: true });
   const [editing, setEditing] = useState<{ account: MoneyAccount | null } | null>(null);
@@ -38,12 +45,19 @@ export function MoneyScreen() {
   const [banks, setBanks] = useState(false);
   const [printing, setPrinting] = useState<PaymentDoc | null>(null);
   const [voiding, setVoiding] = useState<PaymentDoc | null>(null);
+  const shop = useShop();
   const voidPayment = useCoreMutation("core.payment.void");
-  const list = useCoreQuery("core.money.list", {});
-  const exchange = useCoreQuery("core.exchange.position", {});
+  const voidTransfer = useCoreMutation("core.transfer.void");
+  const voidError = voidPayment.error ?? voidTransfer.error;
+  const [correcting, setCorrecting] = useState<ShopPaymentDoc | null>(null);
+  const voided: ShopPaymentDoc | null = voiding;
+  const list = useCoreQuery("core.money.list", {}, !shop);
+  // a seller takes money in; paying, moving and correcting it is for whoever keeps the books
+  const full = useSeesCost();
+  const exchange = useCoreQuery("core.exchange.position", {}, full);
   const [picked, setDialog] = useState<Prefill | null>(null);
   const fromSearch: Prefill | null =
-    search.new === "receipt" || search.new === "payment"
+    search.new === "receipt" || (full && search.new === "payment")
       ? {
           kind: search.new,
           party: search.party,
@@ -58,6 +72,12 @@ export function MoneyScreen() {
   // The account card in use narrows the movements below; "" shows every account.
   const [account, setAccount] = useState("");
   const rows = (list.data ?? []).filter((r) => !account || r.account_id === account);
+
+  /** Open the form again with what was saved; nothing changes until it is saved. */
+  const correct = (r: ShopPaymentDoc) => {
+    if (r.kind === "transfer") return setCorrecting(r);
+    setDialog({ kind: r.kind, party: r.party_id ?? undefined, replaces: r });
+  };
 
   const close = () => {
     setDialog(null);
@@ -187,15 +207,17 @@ export function MoneyScreen() {
             <ArrowDownLeft aria-hidden />
             {t("core.action.receive")}
           </Button>
-          <Button variant="outline" onClick={() => setDialog({ kind: "payment" })} data-testid="money-pay">
-            <ArrowUpRight aria-hidden />
-            {t("core.action.pay")}
-          </Button>
+          {full ? (
+            <Button variant="outline" onClick={() => setDialog({ kind: "payment" })} data-testid="money-pay">
+              <ArrowUpRight aria-hidden />
+              {t("core.action.pay")}
+            </Button>
+          ) : null}
           <VoiceLauncher
-            kinds={["receipt", "payment"]}
+            kinds={full ? ["receipt", "payment"] : ["receipt"]}
             testId="money-voice"
             onApply={(v) => {
-              if (v.kind !== "receipt" && v.kind !== "payment") return;
+              if (v.kind !== "receipt" && !(full && v.kind === "payment")) return;
               setDialog({
                 kind: v.kind,
                 party: v.partyId || undefined,
@@ -209,21 +231,26 @@ export function MoneyScreen() {
               });
             }}
           />
-          <Button variant="outline" onClick={() => setTransfer(true)} data-testid="money-transfer">
-            <ArrowLeftRight aria-hidden />
-            {t("core.money.transfer")}
-          </Button>
-          <Button variant="ghost" onClick={() => setEditing({ account: null })} data-testid="money-account-add">
-            <Plus aria-hidden />
-            {t("core.money.account_new")}
-          </Button>
-          <Button variant="ghost" onClick={() => setBanks(true)} data-testid="money-banks">
-            <Landmark aria-hidden />
-            {t("gold.pmoney.bank.title")}
-          </Button>
+          {full ? (
+            <>
+              <Button variant="outline" onClick={() => setTransfer(true)} data-testid="money-transfer">
+                <ArrowLeftRight aria-hidden />
+                {t("core.money.transfer")}
+              </Button>
+              <Button variant="ghost" onClick={() => setEditing({ account: null })} data-testid="money-account-add">
+                <Plus aria-hidden />
+                {t("core.money.account_new")}
+              </Button>
+              <Button variant="ghost" onClick={() => setBanks(true)} data-testid="money-banks">
+                <Landmark aria-hidden />
+                {t(shop ? "core.money.banks" : "gold.pmoney.bank.title")}
+              </Button>
+            </>
+          ) : null}
         </>
       }
     >
+      <PortalWaiting />
       <QueryState
         pending={accounts.isPending}
         error={accounts.error ? errorText(accounts.error) : null}
@@ -249,11 +276,13 @@ export function MoneyScreen() {
                     <span className="text-small text-muted-foreground">{a.name}</span>
                     <Icon aria-hidden className="size-4 text-muted-foreground" />
                   </span>
-                  <Amount
-                    value={money.amount(a.balance)}
-                    unit={fmt.currency(a.balance.unit)}
-                    className="text-h3 font-bold"
-                  />
+                  {full ? (
+                    <Amount
+                      value={money.amount(a.balance)}
+                      unit={fmt.currency(a.balance.unit)}
+                      className="text-h3 font-bold"
+                    />
+                  ) : null}
                   {a.account_no || a.branch ? (
                     <span className="text-caption text-muted-foreground">
                       {a.branch ? <span>{a.branch}</span> : null}
@@ -262,15 +291,17 @@ export function MoneyScreen() {
                     </span>
                   ) : null}
                 </button>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="absolute end-1 bottom-1"
-                  aria-label={`${t("core.money.account_edit")}: ${a.name}`}
-                  onClick={() => setEditing({ account: a })}
-                >
-                  <Pencil aria-hidden />
-                </Button>
+                {full ? (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="absolute end-1 bottom-1"
+                    aria-label={`${t("core.money.account_edit")}: ${a.name}`}
+                    onClick={() => setEditing({ account: a })}
+                  >
+                    <Pencil aria-hidden />
+                  </Button>
+                ) : null}
               </div>
             );
           })}
@@ -297,51 +328,69 @@ export function MoneyScreen() {
           </p>
         </section>
       ) : null}
-      <QueryState
-        pending={list.isPending}
-        error={list.error ? errorText(list.error) : null}
-        onRetry={() => list.refetch()}
-        rows={8}
-      >
-        <DataTable
-          viewKey="money"
-          testId="money-table"
-          caption={t("core.money.title")}
-          columns={columns}
-          rows={rows}
-          rowId={(r) => r.id}
-          searchText={(r) => `${r.number} ${r.party_name} ${r.reference}`}
-          filters={[
-            {
-              id: "kind",
-              label: t("core.money.kind"),
-              value: (r) => r.kind,
-              options: (["receipt", "payment", "transfer"] as const).map((k) => ({
-                value: k,
-                label: t(`core.doc_type.${k}`),
-              })),
-            },
-            {
-              id: "method",
-              label: t("core.money.method"),
-              value: (r) => r.method,
-              options: METHODS.map((m) => ({ value: m, label: t(`core.method.${m}`) })),
-            },
-          ]}
-          initialSort={{ id: "date", desc: true }}
-          emptyText={t("core.money.empty")}
+      {shop ? (
+        <ShopMoneyList
+          key={`${search.from}|${search.to}|${search.kind}`}
+          asked={search}
+          account={account}
+          onPrint={setPrinting}
+          onVoid={setVoiding}
+          onCorrect={correct}
         />
-      </QueryState>
+      ) : (
+        <QueryState
+          pending={list.isPending}
+          error={list.error ? errorText(list.error) : null}
+          onRetry={() => list.refetch()}
+          rows={8}
+        >
+          <DataTable
+            viewKey="money"
+            testId="money-table"
+            caption={t("core.money.title")}
+            columns={columns}
+            rows={rows}
+            rowId={(r) => r.id}
+            searchText={(r) => `${r.number} ${r.party_name} ${r.reference}`}
+            filters={[
+              {
+                id: "kind",
+                label: t("core.money.kind"),
+                value: (r) => r.kind,
+                options: (["receipt", "payment", "transfer"] as const).map((k) => ({
+                  value: k,
+                  label: t(`core.doc_type.${k}`),
+                })),
+              },
+              {
+                id: "method",
+                label: t("core.money.method"),
+                value: (r) => r.method,
+                options: METHODS.map((m) => ({ value: m, label: t(`core.method.${m}`) })),
+              },
+            ]}
+            initialSort={{ id: "date", desc: true }}
+            emptyText={t("core.money.empty")}
+          />
+        </QueryState>
+      )}
       {voiding ? (
         <ReasonDialog
           title={t("core.document.void_title", { number: voiding.number })}
-          description={t("core.document.cancel_body")}
+          description={
+            voided?.batch_amount && voided.batch_amount.minor !== voided.amount.minor
+              ? t("core.money.void_batch_body", { amount: money.full(voided.batch_amount) })
+              : t("core.document.cancel_body")
+          }
           submitLabel={t("core.invoice.void")}
-          pending={voidPayment.isPending}
-          error={voidPayment.error ? errorText(voidPayment.error) : null}
+          pending={voidPayment.isPending || voidTransfer.isPending}
+          error={voidError ? errorText(voidError) : null}
           onClose={() => setVoiding(null)}
           onSubmit={(reason) =>
-            voidPayment.mutate({ id: voiding.id, date: workingDate(), reason }, { onSuccess: () => setVoiding(null) })
+            (voiding.kind === "transfer" ? voidTransfer : voidPayment).mutate(
+              { id: voiding.id, date: workingDate(), reason },
+              { onSuccess: () => setVoiding(null) },
+            )
           }
           testId="money-void-dialog"
         />
@@ -356,7 +405,20 @@ export function MoneyScreen() {
           onClose={() => setTransfer(false)}
         />
       ) : null}
-      {dialog ? <SettlePanel key={`${dialog.kind}-${dialog.invoice ?? ""}`} prefill={dialog} onClose={close} /> : null}
+      {correcting ? (
+        <TransferDialog
+          accounts={(accounts.data ?? []).filter((a) => a.active !== false)}
+          replaces={correcting}
+          onClose={() => setCorrecting(null)}
+        />
+      ) : null}
+      {dialog ? (
+        <SettlePanel
+          key={`${dialog.kind}-${dialog.invoice ?? ""}-${dialog.replaces?.id ?? ""}`}
+          prefill={dialog}
+          onClose={close}
+        />
+      ) : null}
     </Screen>
   );
 }

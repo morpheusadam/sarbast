@@ -13,7 +13,12 @@ pub mod count;
 mod import;
 pub mod item;
 pub mod moves;
+mod prices;
+mod query;
+mod remove;
+mod reorder;
 pub mod reports;
+mod shop;
 pub mod transfer;
 pub mod warehouse;
 
@@ -82,6 +87,7 @@ impl sotun_kernel::Plugin for Plugin {
                         "price_minor": { "type": ["string", "integer"] },
                         "cost_minor": { "type": ["string", "integer"] },
                         "price_unit": { "type": ["string", "null"] },
+                        "cost_rate": { "type": ["string", "number", "null"] },
                         "cost_unit": { "type": ["string", "null"] },
                         "reorder_level": { "type": ["string", "number"] },
                         "barcode": { "type": ["string", "null"] },
@@ -91,6 +97,8 @@ impl sotun_kernel::Plugin for Plugin {
                         "tax_rate": { "type": ["string", "number", "null"] },
                         "unit_label": { "type": ["string", "null"] },
                         "wholesale_price_minor": { "type": ["string", "integer", "null"] },
+                        "colleague_price_minor": { "type": ["string", "integer", "null"] },
+                        "picture": { "type": ["string", "null"] },
                         "pack_label": { "type": ["string", "null"] },
                         "pack_size": { "type": ["string", "number", "null"] },
                         "pack_price_minor": { "type": ["string", "integer", "null"] },
@@ -120,6 +128,7 @@ impl sotun_kernel::Plugin for Plugin {
                         "category": { "type": ["string", "null"] },
                         "unit": { "type": "string" },
                         "price_minor": { "type": ["string", "integer"] },
+                        "buy_price_minor": { "type": "string" },
                         "cost_minor": { "type": ["string", "integer"] },
                         "price_unit": { "type": ["string", "null"] },
                         "cost_unit": { "type": ["string", "null"] },
@@ -130,6 +139,8 @@ impl sotun_kernel::Plugin for Plugin {
                         "tax_rate": { "type": ["string", "number", "null"] },
                         "unit_label": { "type": ["string", "null"] },
                         "wholesale_price_minor": { "type": ["string", "integer", "null"] },
+                        "colleague_price_minor": { "type": ["string", "integer", "null"] },
+                        "picture": { "type": ["string", "null"] },
                         "pack_label": { "type": ["string", "null"] },
                         "pack_size": { "type": ["string", "number", "null"] },
                         "pack_price_minor": { "type": ["string", "integer", "null"] },
@@ -218,7 +229,7 @@ impl sotun_kernel::Plugin for Plugin {
                 "sb_stock.transfer.void",
                 "Undo a transfer",
                 Tier::Post,
-                json!({ "type": "object", "required": ["id"], "additionalProperties": false, "properties": {"id": { "type": "string" }} }),
+                json!({ "type": "object", "required": ["id"], "additionalProperties": false, "properties": {"id": { "type": "string" }, "reason": { "type": ["string", "null"] }} }),
             )
             .describe("Bring the goods of a transfer back."),
             handler(|ctx: Ctx, input: Value| async move { transfer::void(&ctx, input).await }),
@@ -239,7 +250,7 @@ impl sotun_kernel::Plugin for Plugin {
                 "sb_stock.count.quick",
                 "Correct the stock of one item",
                 Tier::Post,
-                json!({ "type": "object", "required": ["item_id"], "additionalProperties": false, "properties": {"item_id": { "type": "string" }, "warehouse_id": { "type": ["string", "null"] }, "change": { "type": ["string", "number", "null"] }, "counted": { "type": ["string", "number", "null"] }, "reason": { "type": ["string", "null"] }, "date": { "type": ["string", "null"] }} }),
+                json!({ "type": "object", "required": ["item_id"], "additionalProperties": false, "properties": {"item_id": { "type": "string" }, "warehouse_id": { "type": ["string", "null"] }, "change": { "type": ["string", "number", "null"] }, "counted": { "type": ["string", "number", "null"] }, "reason": { "type": ["string", "null"] }, "date": { "type": ["string", "null"] }, "unit_cost_minor": { "type": ["string", "integer", "null"] }} }),
             )
             .describe("Change the stock of one item (damage, a gift, a mistake) and book the difference."),
             handler(|ctx: Ctx, input: Value| async move { count::quick(&ctx, input).await }),
@@ -318,6 +329,7 @@ impl sotun_kernel::Plugin for Plugin {
             .describe("Stock on hand and its value as of `to`, as a ReportResult."),
             handler(|ctx: Ctx, input: Value| async move { reports::valuation(&ctx, &input).await }),
         );
+        crate::shop::register(r);
         Ok(())
     }
 }

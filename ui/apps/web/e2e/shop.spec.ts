@@ -6,6 +6,8 @@ const open = (page: Page, path: string) => openApp(page, "fa", path, "light", "i
 
 test("a new item gets its stock, moves to the back store and is corrected", async ({ page }) => {
   await open(page, "/items");
+  // the shop list, not the books list shown until the edition is known
+  await expect(page.getByTestId("item-table")).toBeVisible();
   await page.getByTestId("item-new").first().click();
   const panel = page.getByTestId("item-dialog");
   await panel.getByLabel("نام", { exact: false }).first().fill("چای لاهیجان");
@@ -25,6 +27,13 @@ test("a new item gets its stock, moves to the back store and is corrected", asyn
   await move.getByRole("button", { name: "ثبت انتقال" }).click();
   await expect(move).toHaveCount(0);
   await expect(page.getByText("انجام شد").first()).toBeVisible();
+
+  // Undoing asks why: the server refuses an undo without a reason.
+  await page.locator("tbody tr").first().click({ button: "right" });
+  await page.getByRole("menuitem", { name: "برگرداندن انتقال" }).click();
+  await page.getByTestId("transfer-undo-reason").fill("اشتباه ثبت شد");
+  await page.getByTestId("transfer-undo").getByRole("button", { name: "برگرداندن انتقال" }).click();
+  await expect(page.locator("tbody").getByText("برگشت‌خورده")).toBeVisible();
 });
 
 test("correcting stock asks in plain words and refuses more than there is", async ({ page }) => {
@@ -37,7 +46,7 @@ test("correcting stock asks in plain words and refuses more than there is", asyn
   await dialog.getByLabel("چه تعداد").fill("1");
   await dialog.getByRole("button", { name: "ثبت", exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByTestId("item-moves").getByText("اصلاح").first()).toBeVisible();
+  await expect(page.getByTestId("item-moves").locator("tbody").getByText("اصلاح").first()).toBeVisible();
 });
 
 test("a sale is recorded, paid, corrected and cancelled without an accounting word", async ({ page }) => {
@@ -85,6 +94,10 @@ const zhmeryarFile = { name: "backup.sql", mimeType: "application/sql", buffer: 
 
 test("a shop from Zhmeryar is taken over at first setup", async ({ page }) => {
   await openApp(page, "fa", "/setup");
+  await page.getByTestId("setup-company").fill("Test Shop");
+  await page.getByTestId("setup-next").click();
+  await page.getByTestId("setup-next").click();
+  await page.getByTestId("setup-edition-inventory").click();
   await page.getByTestId("setup-zhmeryar").click();
   await page.getByTestId("import-file").setInputFiles(zhmeryarFile);
   await expect(page.getByTestId("import-preview")).toContainText("فروشگاه نمونه");
@@ -92,6 +105,28 @@ test("a shop from Zhmeryar is taken over at first setup", async ({ page }) => {
   await expect(page.getByTestId("import-done")).toContainText("همهٔ مانده‌ها با ژمیریار یکی است");
   await page.getByTestId("import-open").click();
   await expect(page.locator('a[href="/stock/transfers"]').first()).toBeVisible();
+});
+
+test("a finished transfer says what to do next, and a reload finds it again", async ({ page }) => {
+  await open(page, "/import/zhmeryar");
+  await page.getByTestId("import-file").setInputFiles(zhmeryarFile);
+  await page.getByTestId("import-start").click();
+  await expect(page.getByTestId("import-working")).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("import-next")).toContainText("کاربر نمونهٔ یک");
+  await page.getByTestId("import-invite").click();
+  await expect(page).toHaveURL(/\/settings\/users/);
+});
+
+test("a transfer the server forgot does not spin for ever", async ({ page }) => {
+  await open(page, "/import/zhmeryar");
+  await page.evaluate(() =>
+    sessionStorage.setItem("sarbast.import.run", JSON.stringify({ token: "lost", shop_id: "1", rate: "" })),
+  );
+  await page.reload();
+  await expect(page.getByTestId("import-lost")).toBeVisible();
+  await page.getByTestId("import-retry").click();
+  await expect(page.getByTestId("import-choose")).toBeVisible();
 });
 
 test("an existing shop finds the Zhmeryar import in Settings", async ({ page }) => {

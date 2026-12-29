@@ -66,9 +66,15 @@ pub async fn accounts(ctx: &Ctx, input: &Value) -> Result<Value> {
     let base = base_unit(ctx).await?;
     let mut units = Units::default();
     let mut out = Vec::with_capacity(rows.len());
+    // a restricted shop role picks an account to take money into; what it holds is not theirs
+    let restricted = sarbast_posting::shop_roles::restricted(ctx);
     for r in &rows {
         let a = cash_acc_of(ctx, r, base, &mut units).await?;
-        let balance = acc_balance(ctx, &a).await?;
+        let balance = if restricted {
+            0
+        } else {
+            acc_balance(ctx, &a).await?
+        };
         out.push(json!({
             "id": a.id,
             "code": st::str_of(r, "code").unwrap_or(""),
@@ -79,6 +85,7 @@ pub async fn accounts(ctx: &Ctx, input: &Value) -> Result<Value> {
             "bank": st::str_of(r, "bank").unwrap_or(""),
             "open_date": st::str_of(r, "open_date").unwrap_or(""),
             "hide_in_vouchers": st::bool_of(r, "hide_in_vouchers"),
+            "description": st::str_of(r, "description").unwrap_or(""),
             "unit": a.unit,
             "balance": money(&a.unit, balance),
             "active": r.get("active").and_then(Value::as_bool).unwrap_or(true),
@@ -88,7 +95,7 @@ pub async fn accounts(ctx: &Ctx, input: &Value) -> Result<Value> {
 }
 
 /// Names of every cash account by id.
-async fn account_names(ctx: &Ctx) -> Result<HashMap<Uuid, String>> {
+pub(crate) async fn account_names(ctx: &Ctx) -> Result<HashMap<Uuid, String>> {
     let mut out = HashMap::new();
     for r in st::list_all(ctx, APP, "cash_account", None, &[]).await? {
         out.insert(
@@ -105,6 +112,95 @@ fn base_of(r: &Record) -> Option<String> {
     (b > 0).then(|| b.to_string())
 }
 
+/// One receipt or payment as the list shows it, with its date and number to sort by.
+pub(crate) async fn payment_row(
+    ctx: &Ctx,
+    r: &Record,
+    names: &HashMap<Uuid, String>,
+    accs: &HashMap<Uuid, String>,
+    units: &mut Units,
+) -> Result<(String, String, Value)> {
+    let unit = match st::uuid_of(r, "unit") {
+        Some(u) => units.code(ctx, u).await?,
+        None => String::new(),
+    };
+    let pid = st::uuid_of(r, "party");
+    let aid = st::uuid_of(r, "cash_account");
+    let date = st::str_of(r, "date").unwrap_or("").to_string();
+    let number = st::str_of(r, "number").unwrap_or("").to_string();
+    let row = json!({
+        "id": st::id_of(r)?,
+        "number": number,
+        "kind": st::str_of(r, "kind").unwrap_or("receipt"),
+        "date": date,
+        "party_id": pid,
+        "party_name": pid.and_then(|p| names.get(&p)).cloned().unwrap_or_default(),
+        "account_id": aid,
+        "account_name": aid.and_then(|a| accs.get(&a)).cloned().unwrap_or_default(),
+        "amount": money(&unit, st::minor_of(r, "amount_minor")),
+        "base_minor": base_of(r),
+        "rate": st::str_of(r, "rate").filter(|x| !x.is_empty()),
+        "rate_source": st::str_of(r, "rate_source").filter(|x| !x.is_empty()),
+        "rate_at": st::str_of(r, "rate_at").filter(|x| !x.is_empty()),
+        "method": st::str_of(r, "method").unwrap_or("cash"),
+        "reference": st::str_of(r, "reference").unwrap_or(""),
+        "memo": st::str_of(r, "memo").unwrap_or(""),
+        "destination_account": st::str_of(r, "destination_account").unwrap_or(""),
+        "destination_name": st::str_of(r, "destination_name").unwrap_or(""),
+        "status": st::str_of(r, "state").unwrap_or("draft"),
+        "invoice_id": st::uuid_of(r, "invoice"),
+        "settle_rate": st::str_of(r, "settle_rate").filter(|x| !x.is_empty()),
+    });
+    Ok((date, number, row))
+}
+
+/// One transfer between cash or bank accounts as the list shows it.
+pub(crate) async fn transfer_row(
+    ctx: &Ctx,
+    r: &Record,
+    accs: &HashMap<Uuid, String>,
+    units: &mut Units,
+) -> Result<(String, String, Value)> {
+    let unit = match st::uuid_of(r, "unit") {
+        Some(u) => units.code(ctx, u).await?,
+        None => String::new(),
+    };
+    let from = st::uuid_of(r, "from_account");
+    let to = st::uuid_of(r, "to_account");
+    let name = |a: Option<Uuid>| a.and_then(|a| accs.get(&a)).cloned().unwrap_or_default();
+    let date = st::str_of(r, "date").unwrap_or("").to_string();
+    let number = st::str_of(r, "number").unwrap_or("").to_string();
+    let mut row = json!({
+        "id": st::id_of(r)?,
+        "number": number,
+        "kind": "transfer",
+        "date": date,
+        "party_id": null,
+        "party_name": "",
+        "account_id": from,
+        "to_account_id": to,
+        "account_name": format!("{} → {}", name(from), name(to)),
+        "amount": money(&unit, st::minor_of(r, "amount_minor")),
+        "method": "transfer",
+        "reference": st::str_of(r, "memo").unwrap_or(""),
+        "memo": st::str_of(r, "memo").unwrap_or(""),
+        "status": st::str_of(r, "state").unwrap_or("draft"),
+        "invoice_id": null,
+    });
+    let fee = st::minor_of(r, "fee_minor");
+    if fee > 0 {
+        row["fee_minor"] = json!(fee.to_string());
+        row["fee_account_id"] = json!(st::uuid_of(r, "fee_account"));
+    }
+    if let Some(u) = st::uuid_of(r, "to_unit") {
+        row["received"] = money(
+            &units.code(ctx, u).await?,
+            st::minor_of(r, "to_amount_minor"),
+        );
+    }
+    Ok((date, number, row))
+}
+
 /// `core.money.list`: receipts, payments and transfers, newest first. Optional filters
 /// `party_id` (transfers have no party, so they drop out) and `account_id`.
 pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
@@ -117,7 +213,7 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
     if let Some(a) = account {
         f.insert("cash_account".into(), json!(a.to_string()));
     }
-    let pays = st::list_all(
+    let mut pays = st::list_all(
         ctx,
         APP,
         "payment",
@@ -125,7 +221,38 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
         &["-date", "-number"],
     )
     .await?;
-    let transfers = if party.is_some() {
+    // a restricted shop role sees money taken from customers, not what was paid for goods
+    let restricted = sarbast_posting::shop_roles::restricted(ctx);
+    if restricted {
+        let suppliers: HashSet<Uuid> = st::list_all(
+            ctx,
+            "party",
+            "party",
+            Some(json!({ "kind": "supplier" })),
+            &[],
+        )
+        .await?
+        .iter()
+        .filter_map(|r| st::id_of(r).ok())
+        .collect();
+        let returns: HashSet<Uuid> = st::list_all(
+            ctx,
+            "trade",
+            "invoice",
+            Some(json!({ "kind": "purchase_return" })),
+            &[],
+        )
+        .await?
+        .iter()
+        .filter_map(|r| st::id_of(r).ok())
+        .collect();
+        pays.retain(|r| {
+            st::str_of(r, "kind") == Some("receipt")
+                && st::uuid_of(r, "party").is_none_or(|p| !suppliers.contains(&p))
+                && st::uuid_of(r, "invoice").is_none_or(|i| !returns.contains(&i))
+        });
+    }
+    let transfers = if party.is_some() || restricted {
         Vec::new()
     } else {
         let tf = account.map(|a| {
@@ -147,69 +274,10 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
     let mut units = Units::default();
     let mut rows: Vec<(String, String, Value)> = Vec::new();
     for r in &pays {
-        let unit = match st::uuid_of(r, "unit") {
-            Some(u) => units.code(ctx, u).await?,
-            None => String::new(),
-        };
-        let pid = st::uuid_of(r, "party");
-        let aid = st::uuid_of(r, "cash_account");
-        let date = st::str_of(r, "date").unwrap_or("").to_string();
-        let number = st::str_of(r, "number").unwrap_or("").to_string();
-        let row = json!({
-            "id": st::id_of(r)?,
-            "number": number,
-            "kind": st::str_of(r, "kind").unwrap_or("receipt"),
-            "date": date,
-            "party_id": pid,
-            "party_name": pid.and_then(|p| names.get(&p)).cloned().unwrap_or_default(),
-            "account_id": aid,
-            "account_name": aid.and_then(|a| accs.get(&a)).cloned().unwrap_or_default(),
-            "amount": money(&unit, st::minor_of(r, "amount_minor")),
-            "base_minor": base_of(r),
-            "rate": st::str_of(r, "rate").filter(|x| !x.is_empty()),
-            "rate_source": st::str_of(r, "rate_source").filter(|x| !x.is_empty()),
-            "rate_at": st::str_of(r, "rate_at").filter(|x| !x.is_empty()),
-            "method": st::str_of(r, "method").unwrap_or("cash"),
-            "reference": st::str_of(r, "reference").unwrap_or(""),
-            "destination_account": st::str_of(r, "destination_account").unwrap_or(""),
-            "destination_name": st::str_of(r, "destination_name").unwrap_or(""),
-            "status": st::str_of(r, "state").unwrap_or("draft"),
-            "invoice_id": st::uuid_of(r, "invoice"),
-        });
-        rows.push((date, number, row));
+        rows.push(payment_row(ctx, r, &names, &accs, &mut units).await?);
     }
     for r in &transfers {
-        let unit = match st::uuid_of(r, "unit") {
-            Some(u) => units.code(ctx, u).await?,
-            None => String::new(),
-        };
-        let from = st::uuid_of(r, "from_account");
-        let to = st::uuid_of(r, "to_account");
-        let name = |a: Option<Uuid>| a.and_then(|a| accs.get(&a)).cloned().unwrap_or_default();
-        let date = st::str_of(r, "date").unwrap_or("").to_string();
-        let number = st::str_of(r, "number").unwrap_or("").to_string();
-        let mut row = json!({
-            "id": st::id_of(r)?,
-            "number": number,
-            "kind": "transfer",
-            "date": date,
-            "party_id": null,
-            "party_name": "",
-            "account_id": from,
-            "account_name": format!("{} → {}", name(from), name(to)),
-            "amount": money(&unit, st::minor_of(r, "amount_minor")),
-            "method": "transfer",
-            "reference": st::str_of(r, "memo").unwrap_or(""),
-            "status": st::str_of(r, "state").unwrap_or("draft"),
-            "invoice_id": null,
-        });
-        if let Some(u) = st::uuid_of(r, "to_unit") {
-            row["received"] = money(
-                &units.code(ctx, u).await?,
-                st::minor_of(r, "to_amount_minor"),
-            );
-        }
-        rows.push((date, number, row));
+        rows.push(transfer_row(ctx, r, &accs, &mut units).await?);
     }
     rows.sort_by(|a, b| (&b.0, &b.1).cmp(&(&a.0, &a.1)));
     Ok(Value::Array(rows.into_iter().map(|r| r.2).collect()))
@@ -225,6 +293,8 @@ async fn check_invoice(
     base: Option<Uuid>,
     amount: i128,
 ) -> Result<Record> {
+    // two receipts, or a receipt and an edit, of one invoice take turns
+    sarbast_posting::sql::hold(ctx, &format!("invoice:{id}"), true).await?;
     let inv = match records::get(ctx, &INVOICE, id).await {
         Ok(r) => r,
         Err(e) if is_code(&e, Code::NotFound) => {
@@ -298,14 +368,14 @@ fn done(r: &Record) -> Result<Value> {
 }
 
 /// The unit an invoice is owed in: its document currency when it says so, else the base unit.
-fn owed_unit(inv: &Record, base: Option<Uuid>) -> Option<Uuid> {
+pub(crate) fn owed_unit(inv: &Record, base: Option<Uuid>) -> Option<Uuid> {
     st::uuid_of(inv, "owed_unit")
         .or_else(|| st::uuid_of(inv, "unit"))
         .or(base)
 }
 
 /// The total and paid fields that hold what is owed.
-fn owed_fields(inv: &Record) -> (&'static str, &'static str) {
+pub(crate) fn owed_fields(inv: &Record) -> (&'static str, &'static str) {
     if st::uuid_of(inv, "owed_unit").is_some() {
         ("doc_total_minor", "paid_doc_minor")
     } else {
@@ -338,10 +408,54 @@ pub fn paid_after(inv: &Record, delta: i128) -> serde_json::Map<String, Value> {
 
 /// Add `delta` to what is paid of an invoice.
 async fn bump_paid(ctx: &Ctx, invoice: Uuid, delta: i128) -> Result<()> {
-    records::modify(ctx, &INVOICE, invoice, |cur| {
+    let inv = records::modify(ctx, &INVOICE, invoice, |cur| {
         st::rec(Value::Object(paid_after(cur, delta)))
     })
     .await?;
+    // money paid back for a return leaves less to take off the plan of its sale
+    if st::str_of(&inv, "kind") == Some("sale_return")
+        && let Some(sale) = st::uuid_of(&inv, "return_of")
+    {
+        Box::pin(crate::instalments::rebalance(ctx, sale)).await?;
+    }
+    Ok(())
+}
+
+/// A restricted shop role takes money from customers for what was sold, and nothing else: no money
+/// out, no supplier, no purchase return, no correcting of a saved document, and the invoice amount a
+/// foreign receipt covers comes from the rate, not from what is typed.
+pub(crate) async fn customer_money_only(ctx: &Ctx, input: &Value) -> Result<()> {
+    if !sarbast_posting::shop_roles::restricted(ctx) {
+        return Ok(());
+    }
+    let refused = |why: &str| Err(Code::Forbidden.with(why, &[]));
+    if input.get("kind").is_some_and(|k| k != "receipt") {
+        return refused("your role can take money, not pay it out");
+    }
+    if ["replaces", "settle_minor"]
+        .iter()
+        .any(|k| input.get(*k).is_some_and(|v| !v.is_null()))
+    {
+        return refused("your role cannot correct a saved receipt or set what it settles");
+    }
+    if let Some(party) = in_uuid(input, "party_id") {
+        let party = st::get(ctx, "party", "party", party).await?;
+        if st::str_of(&party, "kind") == Some("supplier") {
+            return refused("your role takes money from customers only");
+        }
+    }
+    let listed = input.get("invoice_ids").and_then(Value::as_array);
+    let ids = listed
+        .into_iter()
+        .flatten()
+        .filter_map(|v| v.as_str()?.parse::<Uuid>().ok())
+        .chain(in_uuid(input, "invoice_id"));
+    for id in ids {
+        let invoice = st::get(ctx, "trade", "invoice", id).await?;
+        if st::str_of(&invoice, "kind") != Some("sale") {
+            return refused("your role takes money for sales only");
+        }
+    }
     Ok(())
 }
 
@@ -349,6 +463,7 @@ async fn bump_paid(ctx: &Ctx, invoice: Uuid, delta: i128) -> Result<()> {
 /// receivable (or payable); a payment the reverse. Settles `invoice_id` when given; method
 /// `cheque` also files a cheque.
 pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
+    customer_money_only(ctx, input).await?;
     save_with(ctx, input, true, true, None).await
 }
 
@@ -500,15 +615,39 @@ async fn save_with_in_unit(
     // paying a debt told in another unit: the party leg is that unit, through the clearing
     // account at the document rate (D7)
     // an invoice may be settled with money of another currency, when the caller says so
-    let told = ["settle_unit", "settle_unit_id"]
+    let mut told = ["settle_unit", "settle_unit_id"]
         .iter()
         .any(|k| in_str(input, k).is_some());
     let on_invoice = in_uuid(input, "invoice_id");
-    let cross_unit = if (held && on_invoice.is_none()) || (on_invoice.is_some() && !told) {
+    let shop = sarbast_posting::modules::edition_profile(ctx).await? == "inventory";
+    if shop
+        && !told
+        && let Some(id) = on_invoice
+        && let Some(owed) = crate::shop_record::owed_in_other_unit(ctx, id, unit_id, base).await?
+    {
+        sided["settle_unit_id"] = json!(owed.to_string());
+        told = true;
+    }
+    let mut cross_unit = if (held && on_invoice.is_none()) || (on_invoice.is_some() && !told) {
         None
     } else {
         let box_value = base_minor;
         exchange::settle_target(ctx, &sided, &date, &acc.unit, box_value, base).await?
+    };
+    // what a conversion leaves over (less than the smallest coin paid) is not left owing
+    if shop
+        && in_str(input, "settle_minor").is_none()
+        && let Some(id) = on_invoice
+        && let Some((_, _, s)) = &mut cross_unit
+    {
+        *s = crate::shop_record::snapped(ctx, id, *s, amount).await?;
+    }
+    // the shop keeps the rate of the owed currency, so that a correction starts from it
+    let settle_rate = match (&cross_unit, shop) {
+        (Some((u, code, _)), true) => {
+            exchange::settle_rate(ctx, &sided, &date, *u, code, base).await?
+        }
+        _ => None,
     };
     let invoice = match on_invoice {
         Some(id) => {
@@ -569,6 +708,9 @@ async fn save_with_in_unit(
         draft.insert("invoice".into(), json!(st::id_of(inv)?.to_string()));
         if let Some((_, _, s)) = &cross_unit {
             draft.insert("settled_minor".into(), st::minor_json(*s));
+        }
+        if let Some(r) = &settle_rate {
+            draft.insert("settle_rate".into(), json!(r));
         }
     }
     if let Some(key) = ctx.idempotency_key.as_deref() {
@@ -694,7 +836,8 @@ async fn save_with_in_unit(
         let told = cross_unit.as_ref().map_or(amount, |c| c.2);
         bump_paid(ctx, st::id_of(inv)?, settle.unwrap_or(told)).await?;
     }
-    if file_cheque && method == "cheque" {
+    // a later part of one cheque split over several invoices: the first part filed it
+    if file_cheque && method == "cheque" && input["cheque_part"] != json!(true) {
         let (direction, status) = if kind == "receipt" {
             ("received", "on_hand")
         } else {
@@ -733,14 +876,27 @@ async fn save_with_in_unit(
 }
 
 /// `sb_money.payment.void`: reverse a posted receipt or payment and give the amount back to
-/// its invoice.
+/// its invoice. One sum split over several invoices is taken back as a whole.
 pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
+    sarbast_posting::limits::check_reversal(ctx).await?;
+    void_some(ctx, input, true).await
+}
+
+/// Only this part of a split sum: a cancelled invoice takes back what was paid on it, no more.
+pub async fn void_part(ctx: &Ctx, input: &Value) -> Result<Value> {
+    void_some(ctx, input, false).await
+}
+
+async fn void_some(ctx: &Ctx, input: &Value, whole: bool) -> Result<Value> {
     let id = need_uuid(input, "id")?;
     let date = in_date(ctx, input, "date").await?;
     // a cheque keeps its own life: voiding only the money would leave it still due
+    let parts = crate::shop_record::siblings(ctx, id).await?;
     let cheques = st::list_all(ctx, APP, "cheque", None, &["number"]).await?;
     if cheques.iter().any(|c| {
-        (st::uuid_of(c, "payment") == Some(id) || st::uuid_of(c, "endorse_payment") == Some(id))
+        ["payment", "endorse_payment"]
+            .iter()
+            .any(|k| st::uuid_of(c, k).is_some_and(|p| parts.contains(&p)))
             && !matches!(st::str_of(c, "status"), Some("bounced" | "returned"))
     }) {
         return Err(Code::BadTransition.with(
@@ -754,7 +910,23 @@ pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
         .map(str::trim)
         .filter(|s| !s.is_empty());
     void_payment(ctx, id, &date, reason).await?;
+    if whole {
+        for p in parts.into_iter().filter(|p| *p != id) {
+            if is_live(ctx, p).await? {
+                void_payment(ctx, p, &date, reason).await?;
+            }
+        }
+    }
     Ok(json!({ "ok": true }))
+}
+
+/// Still in the books: not voided yet.
+pub(crate) async fn is_live(ctx: &Ctx, id: Uuid) -> Result<bool> {
+    let r = records::get(ctx, &PAYMENT, id).await?;
+    Ok(matches!(
+        st::str_of(&r, "state"),
+        Some("posted" | "pending")
+    ))
 }
 
 /// Void one posted payment (also used when a cheque bounces).
@@ -808,6 +980,10 @@ async fn void_payment_in_unit(ctx: &Ctx, id: Uuid, date: &str, reason: Option<&s
             .or_else(|| Some(st::minor_of(&r, "settled_minor")).filter(|s| *s > 0))
             .unwrap_or_else(|| st::minor_of(&r, "amount_minor"));
         bump_paid(ctx, inv, -settled).await?;
+        // a reopened line may take what a return could not reach before
+        if principal.is_some() {
+            Box::pin(crate::instalments::rebalance(ctx, inv)).await?;
+        }
     }
     Ok(())
 }
@@ -819,6 +995,12 @@ pub async fn transfer_save(ctx: &Ctx, input: &Value) -> Result<Value> {
     let to = cash_acc(ctx, in_uuid(input, "to_account_id"), "to_account_id").await?;
     let amount = need_amount(input)?;
     let date = in_date(ctx, input, "date").await?;
+    // correcting a transfer: the old one is reversed in the same unit of work
+    if let Some(old) = in_uuid(input, "replaces") {
+        let r = records::get(ctx, &TRANSFER, old).await?;
+        let day = sarbast_posting::reversal_day(ctx, st::str_of(&r, "date").unwrap_or("")).await?;
+        transfer_void(ctx, &json!({ "id": old.to_string(), "date": day })).await?;
+    }
     let fl = from.ledger_or("from_account_id")?;
     let tl = to.ledger_or("to_account_id")?;
     // One chart account may carry two units; it is the same money only when the unit matches too.
@@ -872,6 +1054,7 @@ pub async fn transfer_save(ctx: &Ctx, input: &Value) -> Result<Value> {
         ));
     }
     let mut transfer_rate = None;
+    let mut fee_to = None;
     let lines = match to_amount {
         None => {
             let fz = crate::rates::resolve(ctx, input, fu, &from.unit, base, amount).await?;
@@ -905,6 +1088,7 @@ pub async fn transfer_save(ctx: &Ctx, input: &Value) -> Result<Value> {
                     }
                     None => crate::expense::general_account(ctx, "expense").await?,
                 };
+                fee_to = Some(fee_acc);
                 lines.push(LineDraft::dr(AccountRef::Id(fee_acc), &from.unit, fee).with_base(fee));
                 lines.push(LineDraft::cr(AccountRef::Id(fl), &from.unit, fee).with_base(fee));
             }
@@ -936,6 +1120,10 @@ pub async fn transfer_save(ctx: &Ctx, input: &Value) -> Result<Value> {
             .await?
         }
     };
+    if let Some(a) = fee_to {
+        draft.insert("fee_minor".into(), st::minor_json(fee));
+        draft.insert("fee_account".into(), json!(a.to_string()));
+    }
     let rec = records::create(ctx, &TRANSFER, draft)
         .await
         .map_err(map_store)?;
@@ -989,6 +1177,7 @@ pub async fn transfer_save(ctx: &Ctx, input: &Value) -> Result<Value> {
 
 /// `sb_money.transfer.void`: reverse a posted transfer.
 pub async fn transfer_void(ctx: &Ctx, input: &Value) -> Result<Value> {
+    sarbast_posting::limits::check_reversal(ctx).await?;
     let id = need_uuid(input, "id")?;
     let date = in_date(ctx, input, "date").await?;
     let r = records::get(ctx, &TRANSFER, id).await?;

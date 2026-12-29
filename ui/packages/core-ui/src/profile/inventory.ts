@@ -1,5 +1,6 @@
 import type { EditionProfile } from "@sarbast/sdk";
-import { ArrowLeftRight, Warehouse } from "lucide-react";
+import { ArrowLeftRight, BellRing, Printer, Scale, Tags, Truck, Warehouse } from "lucide-react";
+import { SHOP_REPORT_GROUPS } from "../shop-reports";
 import { cmd, reportGroup, route, section } from "./nodes";
 
 /**
@@ -11,15 +12,21 @@ export const inventoryProfile: EditionProfile = {
   id: "inventory",
   labelKey: "core.edition.inventory",
   descriptionKey: "core.edition.inventory_hint",
+  messageOverrides: {
+    "core.nav.opening": "core.shop.opening.title",
+    "core.stockcount.post": "core.shop.count.post",
+    "core.stockcount.description": "core.shop.count.hint",
+  },
   menu: [
     section("overview", "shell.nav.group.overview", [
       route("home", "/"),
-      route("dashboard", "/dashboard"),
       route("inbox", "/inbox"),
+      route("smart", "/smart"),
     ]),
     section("sales", "core.menu.sales", [
       route("sales", "/sales"),
       cmd("new-sale", "core.action.new_sale"),
+      route("counter", "/counter"),
       cmd("pos", "core.paylink.pos_title"),
     ]),
     section("purchases", "core.menu.purchases", [
@@ -34,11 +41,19 @@ export const inventoryProfile: EditionProfile = {
       { ...route("transfers", "/stock/transfers"), icon: ArrowLeftRight },
       route("stock-count", "/stock/count"),
       { ...route("warehouses", "/warehouses"), icon: Warehouse },
+      { ...route("prices", "/prices", "core.price.title"), icon: Tags },
+      { ...route("labels", "/labels", "core.label.title"), icon: Printer },
+      { ...route("order", "/order", "core.order.title"), icon: Truck },
       cmd("barcode-manager", "core.barcode.title"),
     ]),
     section("parties", "core.menu.parties", [
       route("contacts", "/contacts"),
+      { ...route("debts", "/contacts/debts", "core.people.debts.title"), icon: Scale },
+      { ...route("follow-ups", "/contacts/follow-ups", "core.people.follow.title"), icon: BellRing },
       cmd("new-contact", "core.action.new_contact"),
+      route("portal", "/portal"),
+      cmd("club", "core.club.title"),
+      route("messages", "/messages"),
     ]),
     section("treasury", "core.menu.treasury", [
       route("money", "/money"),
@@ -59,25 +74,15 @@ export const inventoryProfile: EditionProfile = {
     ]),
     section("reports", "core.menu.reports", [
       route("reports", "/reports", "core.menu.all_reports"),
-      reportGroup("sales", ["sales_daily", "sales_by_item", "sales_by_customer", "item_performance", "party_list"]),
-      reportGroup("stock", ["stock_valuation", "price_archive"]),
-      reportGroup("financial", [
-        "profit_loss",
-        "balance_sheet",
-        "trial_balance",
-        "daybook",
-        "vat",
-        "cash_flow",
-        "aged_receivables",
-        "bank_accounts",
-        "cheque_status",
-      ]),
+      ...Object.entries(SHOP_REPORT_GROUPS).map(([group, ids]) => reportGroup(group, [...ids])),
     ]),
     section("system", "shell.nav.group.system", [
       route("settings", "/settings"),
       route("audit", "/audit"),
+      route("shop-import", "/shop-import"),
       route("import", "/import"),
       route("import-wizard", "/import-wizard"),
+      route("assistant", "/assistant"),
       route("help", "/help"),
     ]),
   ],

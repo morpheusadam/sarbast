@@ -1,16 +1,26 @@
 title: { en: Text message, fa: پیامک }
 display: phone
 fields:
-  party: { type: ref, to: party.party, required: true, on_delete: cascade, index: true, label: { en: Party } }
+  # empty only for a sign-up that was refused: it never became a contact
+  party: { type: ref, to: party.party, on_delete: cascade, index: true, label: { en: Party } }
   phone: { type: string, max: 40, required: true, label: { en: Phone } }
   body: { type: text, required: true, label: { en: Text } }
   status:
     {
       type: enum,
-      values: [queued, sent, cancelled],
+      values: [queued, sending, sent, failed, cancelled],
       default: queued,
       required: true,
       index: true,
       label: { en: Status },
     }
   sent_on: { type: date, label: { en: Sent on } }
+  # what made the message (invoice, overdue, …); empty for one written by hand
+  event: { type: string, max: 40, label: { en: Event } }
+  # one message per document and stage
+  ref: { type: string, max: 120, unique: true, label: { en: Reference } }
+  auto: { type: bool, default: false, label: { en: Automatic } }
+  error: { type: string, max: 40, label: { en: Problem } }
+  answer: { type: string, max: 300, label: { en: Provider answer } }
+  # pattern values, as JSON
+  vars: { type: string, max: 1000, label: { en: Values } }

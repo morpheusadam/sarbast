@@ -148,9 +148,9 @@ export function Lookup({
   };
   // Enter pressed before the first rows came: take the first row as soon as it is there.
   const firstRow = remote ? options[0] : undefined;
-  // only the arrival of a first row matters
+  // only the arrival of a first row for the typed text matters
   useEffect(() => {
-    if (!waiting.current || !firstRow) return;
+    if (!waiting.current || busy || !firstRow) return;
     waiting.current = false;
     onSelect(firstRow.id);
     setOpen(false);
@@ -159,7 +159,7 @@ export function Lookup({
     // the cursor may have moved on already: then the pick is all that is left to do
     if (document.activeElement === inputRef.current) onNext?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [firstRow?.id]);
+  }, [firstRow?.id, busy]);
   const runAction = () => {
     action?.onRun(query ?? "");
     close();
@@ -194,7 +194,8 @@ export function Lookup({
       document.getElementById(`${listId}-${next}`)?.scrollIntoView?.({ block: "nearest" });
     } else if (event.key === "Enter") {
       event.preventDefault();
-      const option = rows[active];
+      // while a remote search runs, the rows on screen still answer the text before this one
+      const option = remote && busy ? undefined : rows[active];
       if (open && option) {
         choose(option);
         onNext?.();
@@ -208,7 +209,7 @@ export function Lookup({
       event.stopPropagation();
       close();
     } else if (event.key === "Tab") {
-      const option = rows[active];
+      const option = remote && busy ? undefined : rows[active];
       if (query && option) choose(option);
     }
   };

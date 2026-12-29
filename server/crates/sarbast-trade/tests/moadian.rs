@@ -397,3 +397,46 @@ async fn corrections_cancellations_and_returns_refer_to_an_accepted_original() {
         ("test_mode", "einvoice.live_unavailable")
     );
 }
+
+#[tokio::test]
+async fn toman_books_send_e_invoices_in_the_shop_edition_only() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let (ctx, customer, fee) = setup(&h, a, "Plain Buyer").await;
+    let toman = make(
+        &ctx,
+        "ledger",
+        "unit",
+        json!({"code": "IRT", "name": "Toman", "kind": "currency", "scale": 0}),
+    )
+    .await;
+    let books = async |edition: &str| {
+        let company = st::list(&ctx, "setup", "company", None, &[], 1)
+            .await
+            .expect("company")
+            .remove(0);
+        st::update(
+            &ctx,
+            "setup",
+            "company",
+            st::id_of(&company).expect("id"),
+            st::version_of(&company),
+            &st::rec(json!({"base_unit": toman, "edition_profile": edition})),
+            &[],
+        )
+        .await
+        .expect("company");
+    };
+    books("gold").await;
+    let s = sale(&h, a, &customer, &fee).await;
+    let send = json!({"invoice_id": s["id"]});
+    let refused = h
+        .call(a, "sb_trade.einvoice.queue", send.clone())
+        .await
+        .expect_err("rial books only");
+    assert_eq!(field(&refused.body), ("invoice_id", "einvoice.currency"));
+    books("inventory").await;
+    h.call(a, "sb_trade.einvoice.queue", send)
+        .await
+        .expect("queued");
+}

@@ -200,7 +200,14 @@ impl OpenAiCompatProvider {
     fn message_json(m: &Message) -> Value {
         match m.role {
             Role::System => json!({"role": "system", "content": m.content}),
-            Role::User => json!({"role": "user", "content": m.content}),
+            Role::User => match &m.image {
+                None => json!({"role": "user", "content": m.content}),
+                Some(i) => json!({"role": "user", "content": [
+                    {"type": "text", "text": m.content},
+                    {"type": "image_url", "image_url": {
+                        "url": format!("data:{};base64,{}", i.mime, i.base64)}}
+                ]}),
+            },
             Role::Assistant => {
                 let mut v = json!({"role": "assistant", "content": m.content});
                 if !m.tool_calls.is_empty() {

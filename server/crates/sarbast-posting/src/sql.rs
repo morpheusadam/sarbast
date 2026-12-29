@@ -85,3 +85,83 @@ pub async fn hold(ctx: &Ctx, what: &str, alone: bool) -> Result<()> {
     tx.commit().await?;
     Ok(())
 }
+
+/// Every record of a model that meets `only`, in the order of the column `by` (then id), for the
+/// lists that hand a whole master table to the screen. The store's paging walks the index from its
+/// start again for every page, so the matching ids come in order from one query and the records are
+/// fetched by id. `only` is a fixed SQL condition of the caller, never typed text.
+pub async fn all_in_order(
+    ctx: &Ctx,
+    app: &str,
+    model: &str,
+    only: &str,
+    by: &'static str,
+) -> Result<Vec<sotun_store::Record>> {
+    let t = table(ctx, app, model)?;
+    let mut tx = read_tx(ctx).await?;
+    let order: Vec<uuid::Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "select id from {t} where archived_at is null and ({only}) order by {by}, id"
+    )))
+    .fetch_all(tx.conn())
+    .await?;
+    tx.commit().await?;
+    let mut out = Vec::with_capacity(order.len());
+    for chunk in order.chunks(sotun_store::MAX_LIMIT as usize) {
+        let f = serde_json::json!({ "id": { "in": chunk } });
+        let found = crate::st::list(ctx, app, model, Some(f), &[], sotun_store::MAX_LIMIT).await?;
+        let mut found: std::collections::HashMap<uuid::Uuid, sotun_store::Record> = found
+            .into_iter()
+            .filter_map(|r| Some((crate::st::id_of(&r).ok()?, r)))
+            .collect();
+        out.extend(chunk.iter().filter_map(|id| found.remove(id)));
+    }
+    Ok(out)
+}
+
+/// The code the next record gets: `prefix` and one more than the highest number used with it, at
+/// least `width` digits. One query, however long the table is.
+pub async fn next_code(
+    ctx: &Ctx,
+    app: &str,
+    model: &str,
+    prefix: &str,
+    width: usize,
+) -> Result<String> {
+    let t = table(ctx, app, model)?;
+    let mut tx = read_tx(ctx).await?;
+    let max: String = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "select coalesce(max(substr(code, length($1) + 1)::numeric), 0)::text from {t} \
+         where archived_at is null and starts_with(code, $1) \
+           and substr(code, length($1) + 1) ~ '^[0-9]{{1,18}}$'"
+    )))
+    .bind(prefix)
+    .fetch_one(tx.conn())
+    .await?;
+    tx.commit().await?;
+    let next = max.parse::<u64>().unwrap_or(0) + 1;
+    Ok(format!("{prefix}{next:0width$}"))
+}
+
+/// One column, as text, of the records with these ids, in one query however many there are.
+pub async fn column_of(
+    ctx: &Ctx,
+    app: &str,
+    model: &str,
+    column: &'static str,
+    ids: &[uuid::Uuid],
+) -> Result<std::collections::HashMap<uuid::Uuid, String>> {
+    if ids.is_empty() {
+        return Ok(Default::default());
+    }
+    let t = table(ctx, app, model)?;
+    let mut tx = read_tx(ctx).await?;
+    let rows: Vec<(uuid::Uuid, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "select id, coalesce({column}::text, '') from {t} \
+         where id = any($1) and archived_at is null"
+    )))
+    .bind(ids)
+    .fetch_all(tx.conn())
+    .await?;
+    tx.commit().await?;
+    Ok(rows.into_iter().collect())
+}

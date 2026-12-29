@@ -56,6 +56,11 @@ export const adapters: AdapterMap = {
   "core.currency.list": cap("sb_ledger.unit.list"),
   "core.currency.save": cap("sb_ledger.unit.save"),
   "core.ledger.get": cap("sb_ledger.ledger.get"),
+  "core.ledger.page": cap("sb_ledger.ledger.page"),
+  "core.journal.draft_list": cap("sb_ledger.journal.draft_list"),
+  "core.journal.draft_save": cap("sb_ledger.journal.draft_save"),
+  "core.journal.draft_post": cap("sb_ledger.journal.draft_post"),
+  "core.journal.draft_delete": cap("sb_ledger.journal.draft_delete"),
   "core.journal.post": cap("sb_ledger.journal.post"),
   "core.journal.reverse": (async (input: { entry_id: string; date: string; reason?: string }, api: Api) =>
     api.cap("sb_ledger.journal.reverse", {
@@ -74,6 +79,8 @@ export const adapters: AdapterMap = {
   "core.close.unlock": cap("sb_ledger.close.unlock"),
   "core.close.year": cap("sb_ledger.close.year"),
   "core.close.period": cap("sb_ledger.close.period"),
+  "core.years.list": cap("sb_ledger.year.list"),
+  "core.years.close": cap("sb_ledger.year.close"),
   "core.audit.list": async (input: AuditQuery | undefined, api: Api) => {
     const out = await api.cap<{ items?: RawAudit[]; next_before_id?: number | string | null }>("sb_setup.audit.list", {
       ...input,

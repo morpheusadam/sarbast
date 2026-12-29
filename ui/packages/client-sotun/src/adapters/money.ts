@@ -5,6 +5,7 @@
  * to an `sb_money.*` capability of sarbast-money (docs/decisions/money.md):
  *   - core.money.accounts     -> sb_money.account.list
  *   - core.money.account_save -> sb_money.account.save
+ *   - core.money.account_delete -> sb_money.account.delete
  *   - core.bank.list          -> sb_money.bank.list
  *   - core.bank.save          -> sb_money.bank.save
  *   - core.transfer.save      -> sb_money.transfer.save
@@ -13,6 +14,12 @@
  *   - core.fx.revalue_preview -> sb_money.fx.revalue_preview
  *   - core.fx.revalue         -> sb_money.fx.revalue
  *   - core.money.save         -> sb_money.payment.save (posts to the ledger)
+ *   - core.money.page         -> sb_money.payment.page
+ *   - core.money.by_reference -> sb_money.payment.by_reference
+ *   - core.money.record       -> sb_money.payment.record (invoices oldest first, corrections)
+ *   - core.transfer.void      -> sb_money.transfer.void
+ *   - core.expense.page       -> sb_money.expense.page
+ *   - core.cashcount.day      -> sb_money.cashcount.day
  *   - core.payment.void        -> sb_money.payment.void
  *   - core.cheque.list        -> sb_money.cheque.list
  *   - core.cheque.status      -> sb_money.cheque.set_status (bounced voids the receipt)
@@ -61,6 +68,7 @@ const transferSave: Adapter<TransferInput, Done> = (input, api) =>
     fee_account_id: input.fee_account_id,
     date: input.date,
     memo: input.memo,
+    replaces: input.replaces,
   });
 
 const list: Adapter<Empty, PaymentDoc[]> = (_input, api) => api.cap<PaymentDoc[]>("sb_money.payment.list", {});
@@ -89,6 +97,7 @@ const save: Adapter<PaymentInput, Done> = (input, api) =>
     live_rate: input.live_rate,
     settle_unit: input.settle_unit,
     settle_rate: input.settle_rate,
+    settle_minor: input.settle_minor,
   });
 
 const chequeList: Adapter<Empty, Cheque[]> = (_input, api) => api.cap<Cheque[]>("sb_money.cheque.list", {});
@@ -108,8 +117,8 @@ const bankrecMatch: Adapter<{ statement_id: string; book_id: string | null }, Ok
 const cashcountSetup: Adapter<Empty, CashCountSetup> = (_input, api) =>
   api.cap<CashCountSetup>("sb_money.cashcount.setup", {});
 
-const cashcountSave: Adapter<{ counted_minor: string; note: string }, Done> = (input, api) =>
-  api.cap<Done>("sb_money.cashcount.save", { counted_minor: input.counted_minor, note: input.note });
+const cashcountSave: Adapter<{ counted_minor: string; note: string; account_id?: string }, Done> = (input, api) =>
+  api.cap<Done>("sb_money.cashcount.save", { ...input });
 
 const paymentVoid: Adapter<{ id: string; date: string; reason?: string }, Ok> = (input, api) =>
   api.cap<Ok>("sb_money.payment.void", {
@@ -158,12 +167,19 @@ export const adapters: AdapterMap = {
   "core.transfer_read.void": pass("sb_money.transfer_read.void") as Adapter<never, unknown>,
   "core.money.accounts": accounts as Adapter<never, unknown>,
   "core.money.account_save": accountSave as Adapter<never, unknown>,
+  "core.money.account_delete": pass("sb_money.account.delete") as Adapter<never, unknown>,
   "core.bank.list": pass("sb_money.bank.list") as Adapter<never, unknown>,
   "core.bank.save": pass("sb_money.bank.save") as Adapter<never, unknown>,
   "core.transfer.save": transferSave as Adapter<never, unknown>,
   "core.rate.quote": pass("sb_money.rate.quote") as Adapter<never, unknown>,
   "core.rate.set": pass("sb_money.rate.set") as Adapter<never, unknown>,
   "core.money.list": list as Adapter<never, unknown>,
+  "core.money.page": pass("sb_money.payment.page") as Adapter<never, unknown>,
+  "core.money.by_reference": pass("sb_money.payment.by_reference") as Adapter<never, unknown>,
+  "core.money.record": pass("sb_money.payment.record") as Adapter<never, unknown>,
+  "core.transfer.void": pass("sb_money.transfer.void") as Adapter<never, unknown>,
+  "core.expense.page": pass("sb_money.expense.page") as Adapter<never, unknown>,
+  "core.cashcount.day": pass("sb_money.cashcount.day") as Adapter<never, unknown>,
   "core.exchange.position": pass("sb_money.exchange.position") as Adapter<never, unknown>,
   "core.fx.revalue_preview": pass("sb_money.fx.revalue_preview") as Adapter<never, unknown>,
   "core.fx.revalue": pass("sb_money.fx.revalue") as Adapter<never, unknown>,

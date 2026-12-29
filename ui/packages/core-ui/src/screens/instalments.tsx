@@ -3,14 +3,17 @@ import {
   type InstalmentPeriod,
   type InstalmentPlan,
   intStr,
+  type InvoiceSummary,
   isoDate,
   type Money,
 } from "@sarbast/client-core";
 import { baseUnit, useFormat, useT } from "@sarbast/i18n";
-import { Button, lastOr, QueryState, StatusChip, useToast, writeLast } from "@sarbast/ui-kit";
+import { Button, FormField, Lookup, lastOr, QueryState, StatusChip, useToast, writeLast } from "@sarbast/ui-kit";
 import { CreditCard, Plus } from "lucide-react";
-import { useState } from "react";
+import { useDeferredValue, useId, useState } from "react";
 import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
+import { useShop } from "../shop";
+import { useSeesCost } from "./staff";
 import { FormDialog, Panel, Screen, SelectField, TextField, toMinor } from "../ui";
 import { CreditPayDialog } from "./credit-pay";
 import { InstalmentTermDialog } from "./instalment-print";
@@ -35,7 +38,19 @@ function NewPlanDialog({ planned, onClose }: { planned: ReadonlySet<string>; onC
   const t = useT();
   const toast = useToast();
   const money = useMoney();
-  const sales = useCoreQuery("core.invoice.list", { kind: "sale" });
+  const shop = useShop();
+  const pickerId = useId();
+  // the shop searches the unsettled sales on the server, so an old one is found too
+  const [search, setSearch] = useState("");
+  const typed = useDeferredValue(search).trim();
+  const openSales = useCoreQuery(
+    "core.invoice.page",
+    { kind: "sale", status: "posted", pay: "open", limit: 50, ...(typed ? { search: typed } : {}) },
+    shop,
+    true,
+  );
+  const [picked, setPicked] = useState<InvoiceSummary>();
+  const allSales = useCoreQuery("core.invoice.list", { kind: "sale" }, !shop);
   const save = useCoreMutation("core.instalment.create");
   const errors = useFieldErrors(save.error);
   const [invoice, setInvoice] = useState("");
@@ -50,14 +65,17 @@ function NewPlanDialog({ planned, onClose }: { planned: ReadonlySet<string>; onC
   const [period, setPeriod] = useState<InstalmentPeriod>("days");
   const [cheques, setCheques] = useState("");
   const [tried, setTried] = useState(false);
-  const open = (sales.data ?? []).filter((i) => i.status === "posted" && i.pay_status !== "paid" && !planned.has(i.id));
-  const options = open.map((i) => ({
-    value: i.id,
-    label: `${i.number} · ${i.party_name} · ${money.full({ unit: i.total.unit, minor: intStr(String(BigInt(i.total.minor) - BigInt(i.paid.minor))) })}`,
-  }));
+  const open = ((shop ? openSales.data?.rows : allSales.data) ?? []).filter(
+    (i) => i.status === "posted" && i.pay_status !== "paid" && !planned.has(i.id),
+  );
+  const left = (i: InvoiceSummary) =>
+    money.full({ unit: i.total.unit, minor: intStr(String(BigInt(i.total.minor) - BigInt(i.paid.minor))) });
+  const label = (i: InvoiceSummary) => `${i.number} · ${i.party_name} · ${left(i)}`;
+  // the chosen one stays in the list while another search runs, so the box keeps its name
+  const listed = picked && !open.some((i) => i.id === picked.id) && !typed ? [picked, ...open] : open;
   const parts = Number(toCount(count) ?? 0);
   const required = t("core.validation.required");
-  const unit = open.find((i) => i.id === invoice)?.total.unit ?? baseUnit();
+  const unit = (picked ?? open.find((i) => i.id === invoice))?.total.unit ?? baseUnit();
   const downMinor = down.trim() ? toMinor(down, unit) : null;
   const chequeList = cheques
     .split(/[,،;\n]/)
@@ -101,17 +119,45 @@ function NewPlanDialog({ planned, onClose }: { planned: ReadonlySet<string>; onC
       onSubmit={submit}
       testId="instalment-new"
     >
-      <SelectField
-        label={t("core.instalment.invoice")}
-        value={invoice}
-        onChange={setInvoice}
-        options={options}
-        searchable
-        placeholder="—"
-        error={tried && !invoice ? required : errors.invoice_id}
-        required
-        testId="instalment-invoice"
-      />
+      {shop ? (
+        <FormField
+          label={t("core.instalment.invoice")}
+          htmlFor={pickerId}
+          error={tried && !invoice ? required : errors.invoice_id}
+          required
+        >
+          <Lookup
+            id={pickerId}
+            label={t("core.instalment.invoice")}
+            placeholder="—"
+            empty={t("kit.no_results")}
+            value={invoice}
+            remote
+            busy={openSales.isFetching || search.trim() !== typed}
+            onQueryChange={setSearch}
+            onSelect={(id) => {
+              setInvoice(id);
+              setPicked(listed.find((i) => i.id === id));
+            }}
+            columns={[{ label: t("core.instalment.invoice") }]}
+            options={listed.map((i) => ({ id: i.id, label: label(i), cells: [label(i)] }))}
+            invalid={tried && !invoice}
+            testId="instalment-invoice"
+          />
+        </FormField>
+      ) : (
+        <SelectField
+          label={t("core.instalment.invoice")}
+          value={invoice}
+          onChange={setInvoice}
+          options={open.map((i) => ({ value: i.id, label: label(i) }))}
+          searchable
+          placeholder="—"
+          error={tried && !invoice ? required : errors.invoice_id}
+          required
+          testId="instalment-invoice"
+        />
+      )}
       {invoice ? (
         <p data-testid="instalment-unit" className="text-small text-muted-foreground">
           {t("core.fx.currency")}: {unit}
@@ -225,6 +271,8 @@ function PayDialog({ plan, line, onClose }: { plan: InstalmentPlan; line: Instal
   const asOf = useCoreQuery("core.instalment.list", { date: isoDate(date || todayIso()) });
   const save = useCoreMutation("core.instalment.pay");
   const errors = useFieldErrors(save.error);
+  // a seller takes what is due; changing the late fee or giving a discount is the owner's
+  const mayAdjust = useSeesCost();
   const [account, setAccount] = useState("");
   const [fee, setFee] = useState("");
   const [discount, setDiscount] = useState("");
@@ -304,7 +352,7 @@ function PayDialog({ plan, line, onClose }: { plan: InstalmentPlan; line: Instal
         error={errors.amount_minor}
         testId="instalment-partial"
       />
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2" hidden={!mayAdjust}>
         <TextField
           label={t("core.instalment.fee")}
           value={fee}
@@ -375,6 +423,7 @@ function DueSummary() {
 
 /** Opt-in SMS reminders before an instalment falls due (default off); sending is manual. */
 function ReminderPanel() {
+  const shop = useShop(); // the shop only puts them in Text messages
   const t = useT();
   const toast = useToast();
   const errorText = useErrorText();
@@ -438,7 +487,11 @@ function ReminderPanel() {
                 onSuccess: (r) =>
                   toast.add({
                     title: r.enabled
-                      ? t("core.instalment.reminder_sent", { sent: r.sent, already: r.already, no_phone: r.no_phone })
+                      ? t(shop ? "core.sms.instalment_queued" : "core.instalment.reminder_sent", {
+                          sent: r.sent,
+                          already: r.already,
+                          no_phone: r.no_phone,
+                        })
                       : t("core.instalment.reminder_off"),
                     type: "success",
                   }),
@@ -467,6 +520,8 @@ export function InstalmentsScreen() {
   const [paying, setPaying] = useState<{ plan: InstalmentPlan; line: InstalmentLine } | null>(null);
   const [cancelling, setCancelling] = useState<InstalmentPlan | null>(null);
   const [termPlan, setTermPlan] = useState<InstalmentPlan | null>(null);
+  // reminders, the credit service and cancelling a plan are the owner's
+  const full = useSeesCost();
   const plans = list.data ?? [];
   const planned = new Set(plans.filter((p) => p.status === "active").map((p) => p.invoice_id));
 
@@ -476,10 +531,12 @@ export function InstalmentsScreen() {
       description={t("core.instalment.description")}
       actions={
         <>
-          <Button variant="outline" onClick={() => setCreditPay(true)} data-testid="credit-pay-open">
-            <CreditCard aria-hidden className="size-3.5" />
-            {t("gold.ppeople.credit.open")}
-          </Button>
+          {full ? (
+            <Button variant="outline" onClick={() => setCreditPay(true)} data-testid="credit-pay-open">
+              <CreditCard aria-hidden className="size-3.5" />
+              {t("gold.ppeople.credit.open")}
+            </Button>
+          ) : null}
           <Button onClick={() => setCreating(true)} data-testid="instalment-add">
             <Plus aria-hidden />
             {t("core.instalment.new")}
@@ -487,7 +544,7 @@ export function InstalmentsScreen() {
         </>
       }
     >
-      <ReminderPanel />
+      {full ? <ReminderPanel /> : null}
       <QueryState
         pending={list.isPending}
         error={list.error ? errorText(list.error) : null}
@@ -511,60 +568,62 @@ export function InstalmentsScreen() {
                       variant="ghost"
                       size="sm"
                       className={
-                        plan.status === "active" && plan.lines.every((l) => l.status === "open") ? "" : "ms-auto"
+                        plan.status === "active" && plan.lines.every((l) => l.status !== "paid") ? "" : "ms-auto"
                       }
                       onClick={() => setTermPlan(plan)}
                     >
                       {t("core.instalment.term_doc")}
                     </Button>
-                    {plan.status === "active" && plan.lines.every((l) => l.status === "open") ? (
+                    {full && plan.status === "active" && plan.lines.every((l) => l.status !== "paid") ? (
                       <Button variant="ghost" size="sm" className="ms-auto" onClick={() => setCancelling(plan)}>
                         {t("core.instalment.cancel_plan")}
                       </Button>
                     ) : null}
                   </div>
                   <ol className="mt-2 flex flex-col">
-                    {plan.lines.map((l) => (
-                      <li key={l.id} className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 border-t py-1">
-                        <span>{l.is_down ? t("core.instalment.down_payment") : fmt.number(l.seq)}</span>
-                        <span>{fmt.date(l.due_date)}</span>
-                        <span className="font-medium">{money.full(l.status === "paid" ? l.payable : l.amount)}</span>
-                        {l.cheque_number ? (
-                          <span className="text-muted-foreground">
-                            {t("core.instalment.cheque_no", { number: l.cheque_number })}
-                          </span>
-                        ) : null}
-                        {l.status === "open" && BigInt(l.received_part.minor) > 0n ? (
-                          <span className="text-success">
-                            {t("core.instalment.received_part", { amount: money.full(l.received_part) })}
-                          </span>
-                        ) : null}
-                        {l.status === "paid" && l.paid_date ? (
-                          <span className="text-success">
-                            {t("core.instalment.paid_on", { date: fmt.date(l.paid_date) })}
-                          </span>
-                        ) : null}
-                        {l.status === "open" && l.overdue_days > 0 ? (
-                          <span className="font-medium text-warning">
-                            {t("core.instalment.overdue", { count: l.overdue_days })} · {money.full(l.payable)}
-                          </span>
-                        ) : null}
-                        {l.status === "open" ? (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="ms-auto"
-                            aria-label={t("core.instalment.receive_line", {
-                              number: l.seq,
-                              invoice: plan.invoice_number,
-                            })}
-                            onClick={() => setPaying({ plan, line: l })}
-                          >
-                            {t("core.instalment.receive")}
-                          </Button>
-                        ) : null}
-                      </li>
-                    ))}
+                    {plan.lines
+                      .filter((l) => l.status !== "void")
+                      .map((l) => (
+                        <li key={l.id} className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 border-t py-1">
+                          <span>{l.is_down ? t("core.instalment.down_payment") : fmt.number(l.seq)}</span>
+                          <span>{fmt.date(l.due_date)}</span>
+                          <span className="font-medium">{money.full(l.status === "paid" ? l.payable : l.amount)}</span>
+                          {l.cheque_number ? (
+                            <span className="text-muted-foreground">
+                              {t("core.instalment.cheque_no", { number: l.cheque_number })}
+                            </span>
+                          ) : null}
+                          {l.status === "open" && BigInt(l.received_part.minor) > 0n ? (
+                            <span className="text-success">
+                              {t("core.instalment.received_part", { amount: money.full(l.received_part) })}
+                            </span>
+                          ) : null}
+                          {l.status === "paid" && l.paid_date ? (
+                            <span className="text-success">
+                              {t("core.instalment.paid_on", { date: fmt.date(l.paid_date) })}
+                            </span>
+                          ) : null}
+                          {l.status === "open" && l.overdue_days > 0 ? (
+                            <span className="font-medium text-warning">
+                              {t("core.instalment.overdue", { count: l.overdue_days })} · {money.full(l.payable)}
+                            </span>
+                          ) : null}
+                          {l.status === "open" ? (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="ms-auto"
+                              aria-label={t("core.instalment.receive_line", {
+                                number: l.seq,
+                                invoice: plan.invoice_number,
+                              })}
+                              onClick={() => setPaying({ plan, line: l })}
+                            >
+                              {t("core.instalment.receive")}
+                            </Button>
+                          ) : null}
+                        </li>
+                      ))}
                   </ol>
                 </li>
               ))}

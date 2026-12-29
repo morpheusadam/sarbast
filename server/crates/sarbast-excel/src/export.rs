@@ -111,6 +111,9 @@ pub(crate) struct ColPlan {
     pub(crate) minor: bool,
 }
 
+/// Fields only the gold trade fills; a shop's workbooks leave them out.
+const GOLD_FIELDS: [&str; 3] = ["default_metal", "debt_limit_grams", "show_karat"];
+
 pub(crate) fn plan_columns(
     def: &ModelDef,
     locale: &str,
@@ -368,7 +371,12 @@ pub async fn run(ctx: &Ctx, input: &Value) -> Result<Value> {
     let mut skipped: Vec<Value> = Vec::new();
     let mut total_rows = 0usize;
 
+    // A shop gets no gold workbooks, empty or not.
+    let shop = sarbast_posting::modules::edition_profile(ctx).await? == "inventory";
     for entry in profile::PROFILE {
+        if shop && entry.app == "gold" {
+            continue;
+        }
         let key = format!("{}.{}", entry.app, entry.model);
         if !only.is_empty() && !only.contains(&key) {
             continue;
@@ -392,7 +400,11 @@ pub async fn run(ctx: &Ctx, input: &Value) -> Result<Value> {
                 .unwrap_or("")
                 .cmp(st::str_of(b, "id").unwrap_or(""))
         });
-        let (cols, plans) = plan_columns(def, locale, unit_scale);
+        let (mut cols, mut plans) = plan_columns(def, locale, unit_scale);
+        if shop {
+            cols.retain(|c| !GOLD_FIELDS.contains(&c.key.as_str()));
+            plans.retain(|p| !GOLD_FIELDS.contains(&p.key.as_str()));
+        }
         let has_date = def.fields.contains_key("date");
         for (suffix, chunk) in parts(rows, entry.mode, has_date, split) {
             let rel = format!("{}/{}{}.xlsx", entry.folder, entry.stem, suffix);

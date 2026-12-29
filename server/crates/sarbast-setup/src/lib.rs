@@ -5,14 +5,19 @@
 //! the inbox and the keyword assistant. DB tests live in `tests/*.rs`. Decisions:
 //! `docs/decisions/setup-desk.md`.
 
+pub mod art;
 pub mod assistant;
+mod assistant_classic;
 pub mod attachment;
 pub mod audit;
 pub mod backup;
+mod backup_log;
 pub mod desk;
 pub mod exif;
 pub mod inbox;
+mod oddities;
 pub mod settings;
+pub mod shop_dash;
 pub mod system;
 pub mod util;
 
@@ -234,11 +239,41 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
+            CapabilityDescriptor::query(
+                "sb_setup.dashboard.shop",
+                "Shop dashboard",
+                object(&[], &["from", "to", "prev_from", "prev_to", "calendar"]),
+            )
+            .describe(
+                "The shop's home: sales, receipts, cash, profit, today's work and charts for one \
+                 period, limited to what the caller's roles allow.",
+            ),
+            handler(|ctx: Ctx, input: Value| async move { shop_dash::shop(&ctx, &input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::query("sb_setup.dashboard.get", "Dashboard", empty()).describe(
                 "Revenue, gross profit, cash, receivables, payables, sales trend, categories, top \
                  customers and monthly cash flow.",
             ),
             handler(|ctx: Ctx, _input: Value| async move { desk::dashboard(&ctx).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query("sb_setup.art.get", "Company pictures", empty())
+                .describe("The company's logo, signature and stamp as data URLs."),
+            handler(|ctx: Ctx, _input: Value| async move { art::get(&ctx).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_setup.art.save",
+                "Save a company picture",
+                Tier::Admin,
+                object(&["kind", "data"], &["kind", "data"]),
+            )
+            .describe("Sets the logo, signature or stamp from a data URL; empty removes it."),
+            handler(|ctx: Ctx, input: Value| async move { art::save(&ctx, &input).await }),
         );
         sarbast_posting::strict::capability(
             r,
@@ -254,7 +289,7 @@ impl sotun_kernel::Plugin for Plugin {
                 Tier::Admin,
                 object(&["section", "value"], &["section", "value"]),
             )
-            .describe("Saves one section: company, profile, numbering, print or backup."),
+            .describe("Saves one section: company, profile, numbering, sales, print or backup."),
             handler(|ctx: Ctx, input: Value| async move { settings::save(&ctx, &input).await }),
         );
         sarbast_posting::strict::capability(
@@ -322,6 +357,32 @@ impl sotun_kernel::Plugin for Plugin {
             )
             .describe("One of the automatic backups kept on the server."),
             handler(|ctx: Ctx, input: Value| async move { settings::kept(&ctx, &input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_setup.backup.history",
+                "Backup history",
+                Tier::Admin,
+                object(&[], &[]),
+            )
+            .describe("Who made, downloaded or restored a backup."),
+            handler(
+                |ctx: Ctx, input: Value| async move { backup_log::history(&ctx, &input).await },
+            ),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_setup.backup.mirror",
+                "Second backup folder",
+                Tier::Admin,
+                object(&[], &["folder"]),
+            )
+            .describe("Reads or sets the second folder of the desktop program."),
+            handler(
+                |ctx: Ctx, input: Value| async move { backup_log::set_mirror(&ctx, &input).await },
+            ),
         );
         sarbast_posting::strict::capability(
             r,
@@ -419,8 +480,8 @@ impl sotun_kernel::Plugin for Plugin {
                 object(&["question"], &["question"]),
             )
             .describe(
-                "Answers keyword questions about sales today, the top debtor, cash and low stock \
-                 from the books.",
+                "Answers plain-word questions (sales, profit, debts, stock, cheques and more) \
+                 from the books by keywords; no model is involved.",
             ),
             handler(|ctx: Ctx, input: Value| async move { assistant::ask(&ctx, &input).await }),
         );

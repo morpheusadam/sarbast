@@ -1,0 +1,306 @@
+sb_assist.account.find cashier accountant
+sb_assist.balance.get cashier accountant
+sb_assist.chat.send cashier seller keeper accountant viewer
+sb_assist.context.get cashier accountant
+sb_assist.draft.confirm cashier seller keeper accountant viewer
+sb_assist.draft.create cashier seller keeper accountant viewer
+sb_assist.draft.create_expense cashier seller keeper accountant viewer
+sb_assist.draft.create_gold_voucher cashier seller keeper accountant viewer
+sb_assist.draft.create_invoice cashier seller keeper accountant viewer
+sb_assist.draft.create_receipt_payment cashier seller keeper accountant viewer
+sb_assist.draft.discard cashier seller keeper accountant viewer
+sb_assist.draft.list cashier seller keeper accountant viewer
+sb_assist.draft.preview cashier seller keeper accountant viewer
+sb_assist.draft.update cashier seller keeper accountant viewer
+sb_assist.item.find cashier accountant
+sb_assist.keys.delete
+sb_assist.keys.set
+sb_assist.party.find cashier accountant
+sb_assist.providers.get cashier seller keeper accountant viewer
+sb_assist.providers.test
+sb_assist.purchase.read cashier accountant
+sb_assist.report.run cashier accountant
+sb_assist.secrets.set
+sb_assist.secrets.status
+sb_assist.settings.get cashier seller keeper accountant viewer
+sb_assist.settings.save
+sb_assist.text.parse cashier accountant
+sb_excel.apply
+sb_excel.changeset.get
+sb_excel.changeset.list
+sb_excel.export.list
+sb_excel.export.run
+sb_excel.ingest.run
+sb_excel.undo
+sb_import.file.commit
+sb_import.file.read
+sb_import.file.status
+sb_import.health.ping cashier seller keeper accountant viewer
+sb_ledger.account.list accountant viewer
+sb_ledger.account.save
+sb_ledger.close.day accountant
+sb_ledger.close.get accountant viewer
+sb_ledger.close.period
+sb_ledger.close.unlock
+sb_ledger.close.year
+sb_ledger.document.list accountant viewer
+sb_ledger.health.ping cashier seller keeper accountant viewer
+sb_ledger.journal.approve
+sb_ledger.journal.draft_delete accountant
+sb_ledger.journal.draft_list accountant
+sb_ledger.journal.draft_post accountant
+sb_ledger.journal.draft_save accountant
+sb_ledger.journal.get accountant
+sb_ledger.journal.post accountant
+sb_ledger.journal.reject
+sb_ledger.journal.reverse accountant
+sb_ledger.ledger.get accountant viewer
+sb_ledger.ledger.page accountant viewer
+sb_ledger.opening.post accountant
+sb_ledger.report.account_balances accountant viewer
+sb_ledger.report.balance_sheet accountant viewer
+sb_ledger.report.cash_flow accountant viewer
+sb_ledger.report.daybook accountant viewer
+sb_ledger.report.expenses_by_category accountant viewer
+sb_ledger.report.profit_loss accountant viewer
+sb_ledger.report.trial_balance accountant viewer
+sb_ledger.unit.list seller keeper accountant viewer
+sb_ledger.unit.save
+sb_ledger.year.close
+sb_ledger.year.list cashier seller keeper accountant viewer
+sb_money.account.delete accountant
+sb_money.account.list cashier seller accountant viewer
+sb_money.account.save accountant
+sb_money.bank.list accountant
+sb_money.bank.save accountant
+sb_money.bankrec.get cashier accountant viewer
+sb_money.bankrec.match accountant
+sb_money.cashcount.day cashier accountant viewer
+sb_money.cashcount.save accountant
+sb_money.cashcount.setup cashier accountant viewer
+sb_money.cheque.endorse accountant
+sb_money.cheque.list cashier accountant viewer
+sb_money.cheque.set_status accountant
+sb_money.exchange.position accountant
+sb_money.expense.list cashier accountant viewer
+sb_money.expense.page cashier accountant viewer
+sb_money.expense.save accountant
+sb_money.fx.revalue accountant
+sb_money.fx.revalue_preview accountant
+sb_money.health.ping cashier seller keeper accountant viewer
+sb_money.instalment.cancel accountant
+sb_money.instalment.create seller accountant
+sb_money.instalment.due cashier seller accountant viewer
+sb_money.instalment.list cashier seller accountant viewer
+sb_money.instalment.pay seller accountant
+sb_money.party.transfer accountant
+sb_money.paylink.list accountant
+sb_money.paylink.provider_save accountant
+sb_money.paylink.providers accountant
+sb_money.paylink.settle accountant
+sb_money.paylink.start accountant
+sb_money.payment.by_reference cashier seller accountant viewer
+sb_money.payment.list cashier seller accountant viewer
+sb_money.payment.page cashier seller accountant viewer
+sb_money.payment.record seller accountant
+sb_money.payment.save seller accountant
+sb_money.payment.void accountant
+sb_money.pos.attempts cashier seller accountant viewer
+sb_money.pos.cancel seller accountant
+sb_money.pos.charge seller accountant
+sb_money.pos.log cashier accountant viewer
+sb_money.pos.poll seller accountant
+sb_money.pos.settlement cashier accountant viewer
+sb_money.pos.terminal_save accountant
+sb_money.pos.terminals cashier seller accountant viewer
+sb_money.rate.quote cashier seller accountant viewer
+sb_money.rate.set accountant
+sb_money.reminder.save accountant
+sb_money.reminder.send accountant
+sb_money.reminder.settings cashier accountant viewer
+sb_money.transfer.save accountant
+sb_money.transfer.void accountant
+sb_money.transfer_read.announce accountant
+sb_money.transfer_read.assign accountant
+sb_money.transfer_read.cancel accountant
+sb_money.transfer_read.correct accountant
+sb_money.transfer_read.create accountant
+sb_money.transfer_read.list cashier accountant viewer
+sb_money.transfer_read.void accountant
+sb_party.club.add_points accountant
+sb_party.club.award
+sb_party.club.members seller
+sb_party.club.points seller accountant viewer
+sb_party.club.rules seller
+sb_party.club.rules_save
+sb_party.club.status seller
+sb_party.health.ping cashier seller keeper accountant viewer
+sb_party.import.commit accountant
+sb_party.import.preview accountant
+sb_party.party.add_call seller accountant
+sb_party.party.balances_by_unit seller
+sb_party.party.calls seller accountant viewer
+sb_party.party.card seller accountant viewer
+sb_party.party.count seller accountant viewer
+sb_party.party.create seller accountant
+sb_party.party.debts accountant viewer
+sb_party.party.delete
+sb_party.party.delete_call accountant
+sb_party.party.documents seller accountant viewer
+sb_party.party.followups accountant viewer
+sb_party.party.foreign_balances seller
+sb_party.party.list seller accountant viewer
+sb_party.party.next_code seller accountant viewer
+sb_party.party.page seller accountant viewer
+sb_party.party.photo seller accountant viewer
+sb_party.party.rename_group accountant
+sb_party.party.search seller accountant viewer
+sb_party.party.set_card accountant
+sb_party.party.set_photo seller accountant
+sb_party.party.statement seller accountant viewer
+sb_party.party.update seller accountant
+sb_party.party.use_rebuild accountant
+sb_party.party.value_dates seller accountant viewer
+sb_party.sms.catalog
+sb_party.sms.config accountant
+sb_party.sms.config_save
+sb_party.sms.event_save
+sb_party.sms.events accountant
+sb_party.sms.list accountant
+sb_party.sms.log accountant
+sb_party.sms.opt_out accountant
+sb_party.sms.opt_state accountant
+sb_party.sms.preview accountant
+sb_party.sms.queue accountant
+sb_party.sms.send accountant
+sb_party.sms.set_status accountant
+sb_party.sms.set_template accountant
+sb_party.sms.sweep accountant
+sb_party.sms.template accountant
+sb_party.sms.test
+sb_portal.claim.approve accountant
+sb_portal.claim.list cashier accountant viewer
+sb_portal.claim.reject accountant
+sb_portal.counts cashier accountant viewer
+sb_portal.health.ping cashier seller keeper accountant viewer
+sb_portal.link.create accountant
+sb_portal.link.list accountant viewer
+sb_portal.link.revoke accountant
+sb_portal.registration.approve accountant
+sb_portal.registration.list accountant viewer
+sb_portal.registration.reject accountant
+sb_portal.setting.get accountant viewer
+sb_portal.setting.save accountant
+sb_setup.art.get cashier seller keeper accountant viewer
+sb_setup.art.save
+sb_setup.assistant.ask accountant viewer
+sb_setup.attachment.add cashier seller keeper accountant viewer
+sb_setup.attachment.check cashier seller keeper accountant viewer
+sb_setup.attachment.counts cashier seller keeper accountant viewer
+sb_setup.attachment.get cashier seller keeper accountant viewer
+sb_setup.attachment.hide cashier accountant
+sb_setup.attachment.list cashier seller keeper accountant viewer
+sb_setup.attachment.supersede cashier accountant
+sb_setup.audit.list
+sb_setup.backup.auto
+sb_setup.backup.check
+sb_setup.backup.get
+sb_setup.backup.history
+sb_setup.backup.mirror
+sb_setup.backup.restore
+sb_setup.backup.run
+sb_setup.dashboard.get accountant viewer
+sb_setup.dashboard.shop cashier seller keeper accountant viewer
+sb_setup.device.revoke
+sb_setup.health.ping cashier seller keeper accountant viewer
+sb_setup.home.desk cashier seller keeper accountant viewer
+sb_setup.inbox.list accountant viewer
+sb_setup.inbox.resolve accountant
+sb_setup.inbox.resolve_many
+sb_setup.rates.fetch
+sb_setup.settings.get seller keeper accountant viewer
+sb_setup.settings.save
+sb_setup.setup.complete
+sb_setup.system.hello cashier seller keeper accountant viewer
+sb_setup.system.update cashier seller keeper accountant viewer
+sb_stock.barcode.assign keeper
+sb_stock.count.get keeper accountant viewer
+sb_stock.count.list keeper accountant viewer
+sb_stock.count.quick keeper
+sb_stock.count.save keeper
+sb_stock.health.ping cashier seller keeper accountant viewer
+sb_stock.import.commit
+sb_stock.import.preview
+sb_stock.item.create keeper
+sb_stock.item.delete
+sb_stock.item.get seller keeper accountant viewer
+sb_stock.item.list seller keeper accountant viewer
+sb_stock.item.picture seller keeper accountant viewer
+sb_stock.item.query seller keeper accountant viewer
+sb_stock.item.update keeper
+sb_stock.price.batches
+sb_stock.price.bulk
+sb_stock.price.level_set
+sb_stock.price.levels seller accountant viewer
+sb_stock.price.settings_get seller keeper accountant viewer
+sb_stock.price.settings_save
+sb_stock.price.undo
+sb_stock.reorder.idle accountant viewer
+sb_stock.reorder.suggest accountant viewer
+sb_stock.report.stock_movement accountant viewer
+sb_stock.report.stock_valuation accountant viewer
+sb_stock.stock.journal keeper accountant viewer
+sb_stock.stock.levels seller keeper accountant viewer
+sb_stock.stock.moves keeper accountant viewer
+sb_stock.transfer.list keeper accountant viewer
+sb_stock.transfer.save keeper
+sb_stock.transfer.void keeper
+sb_stock.warehouse.delete
+sb_stock.warehouse.goods keeper
+sb_stock.warehouse.list seller keeper accountant viewer
+sb_stock.warehouse.save keeper
+sb_trade.einvoice.correct cashier accountant
+sb_trade.einvoice.events cashier accountant viewer
+sb_trade.einvoice.inquire cashier accountant
+sb_trade.einvoice.list cashier accountant viewer
+sb_trade.einvoice.payload cashier accountant viewer
+sb_trade.einvoice.queue cashier accountant
+sb_trade.einvoice.retry cashier accountant
+sb_trade.einvoice.send cashier accountant
+sb_trade.einvoice.set_settings cashier accountant
+sb_trade.einvoice.set_status cashier accountant
+sb_trade.einvoice.settings cashier accountant viewer
+sb_trade.health.ping cashier seller keeper accountant viewer
+sb_trade.invoice.convert cashier seller accountant
+sb_trade.invoice.deliver cashier seller accountant
+sb_trade.invoice.describe cashier seller accountant
+sb_trade.invoice.get cashier seller accountant viewer
+sb_trade.invoice.line_photo cashier seller accountant viewer
+sb_trade.invoice.list cashier seller accountant viewer
+sb_trade.invoice.page cashier seller accountant viewer
+sb_trade.invoice.save cashier seller accountant
+sb_trade.invoice.set_line_photo cashier seller accountant
+sb_trade.invoice.set_receiver cashier seller accountant
+sb_trade.invoice.void cashier accountant
+sb_trade.report.aged_receivables cashier accountant viewer
+sb_trade.report.bank_accounts cashier accountant viewer
+sb_trade.report.cheque_status cashier accountant viewer
+sb_trade.report.currency_split cashier accountant viewer
+sb_trade.report.discounts_given cashier accountant viewer
+sb_trade.report.item_performance cashier accountant viewer
+sb_trade.report.party_list cashier accountant viewer
+sb_trade.report.price_archive cashier accountant viewer
+sb_trade.report.purchases_by_item cashier accountant viewer
+sb_trade.report.purchases_by_supplier cashier accountant viewer
+sb_trade.report.returns cashier accountant viewer
+sb_trade.report.sales_by_category cashier accountant viewer
+sb_trade.report.sales_by_customer cashier accountant viewer
+sb_trade.report.sales_by_hour cashier accountant viewer
+sb_trade.report.sales_by_item cashier accountant viewer
+sb_trade.report.sales_by_seller cashier accountant viewer
+sb_trade.report.sales_by_weekday cashier accountant viewer
+sb_trade.report.sales_daily cashier accountant viewer
+sb_trade.report.sold_without_cost cashier accountant viewer
+sb_trade.report.unpaid_invoices cashier accountant viewer
+sb_trade.report.value_dates cashier accountant viewer
+sb_trade.report.vat cashier accountant viewer

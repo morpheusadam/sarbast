@@ -1,3 +1,4 @@
+import { useYearName, useYearRange } from "../years";
 import {
   decSum,
   type Money,
@@ -9,6 +10,7 @@ import {
 import { type MessageKey, dirOf, isMessageKey, useCalendar, useFormat, useLocale, useT } from "@sarbast/i18n";
 import { type ModuleReport, useModules } from "@sarbast/sdk";
 import {
+  cn,
   Amount,
   BarChart,
   Button,
@@ -81,14 +83,20 @@ import {
 } from "../lib";
 import { addRecent, sameView, toggleFavourite, toggleSavedView, useReportPrefs } from "../report-prefs";
 import { useCompanyPrintGate } from "../print-lock";
+import { useShop } from "../shop";
+import { SHOP_ONLY_REPORTS, SHOP_REPORT_GROUPS } from "../shop-reports";
 import { type PrintSettings, savePrintSettings, usePrintSettings } from "../report-print";
 import { Panel, plainAmount, Screen, DateBox } from "../ui";
+import { LINE_STYLE, ReportNotes } from "./report-shop-notes";
+import { bookPath, PHONE_CARDS } from "./shop-books";
 
 const TABS = ["favourites", "all", "recent", "saved"] as const;
 type Tab = (typeof TABS)[number];
 const PERIODS = ["today", "week", "month", "year", "custom"] as const;
 type Period = (typeof PERIODS)[number];
 const DEFAULT_PERIOD: Period = "year";
+const CARD_LABELS =
+  "max-md:[&_td[data-label]]:before:me-1 max-md:[&_td[data-label]]:before:text-muted-foreground max-md:[&_td[data-label]]:before:content-[attr(data-label)]";
 const PAGE_WIDE = "@page { size: A4 landscape; margin: 12mm; }";
 const PAGE_TALL = "@page { size: A4 portrait; margin: 12mm; }";
 
@@ -132,7 +140,10 @@ function periodLabel(t: ReturnType<typeof useT>, p: Period): string {
 function ReportDescription({ report }: { report: ModuleReport }) {
   const dt = useDynamicT();
   const params = report.useDescriptionParams?.();
-  return <>{dt(report.descriptionKey, params)}</>;
+  // a shop deals in no coins
+  const shopCoins = useShop() && report.descriptionKey === "core.report.desc.currency_split";
+  const key = shopCoins ? "core.shop.report.currency_split" : report.descriptionKey;
+  return <>{dt(key, params)}</>;
 }
 
 /** All reports of the switched-on modules: favourites, all, recent and saved views. */
@@ -142,7 +153,8 @@ export function ReportsHubScreen() {
   const fmt = useFormat();
   const navigate = useNavigate();
   const { enabled } = useModules();
-  const reports = enabled.flatMap((m) => m.reports ?? []);
+  const shop = useShop();
+  const reports = enabled.flatMap((m) => m.reports ?? []).filter((r) => shop || !SHOP_ONLY_REPORTS.includes(r.id));
   const byId = new Map(reports.map((r) => [r.id, r]));
   const prefs = useReportPrefs();
   const [search, setSearch] = useUrlFilters();
@@ -248,6 +260,19 @@ export function ReportsHubScreen() {
     ) : (
       empty(t("core.report.saved_empty"))
     );
+  } else if (tab === "all" && shop) {
+    const groups = Object.entries(SHOP_REPORT_GROUPS)
+      .map(([group, ids]) => [group, pick(ids)] as const)
+      .filter(([, items]) => items.length);
+    body = groups.length
+      ? groups.map(([group, items]) => (
+          <section key={group} className="flex flex-col gap-2" data-testid={`report-group-${group}`}>
+            <h2 className="text-small font-semibold">{dt(`core.report.group.${group}`)}</h2>
+            <p className="text-caption text-muted-foreground">{dt(`core.report.group_hint.${group}`)}</p>
+            {list(items)}
+          </section>
+        ))
+      : empty(t("core.report.empty"));
   } else if (tab === "all") {
     const groups = new Map<string, ModuleReport[]>();
     for (const r of reports.filter(found)) groups.set(r.groupKey, [...(groups.get(r.groupKey) ?? []), r]);
@@ -309,6 +334,11 @@ const SYNTHETIC_ROWS: Readonly<Record<string, MessageKey>> = {
   "Gold opening capital (at value)": "core.report.synthetic.gold_capital",
   "Gold inventory offset (cost of sales)": "core.report.synthetic.gold_inventory_offset",
   "Change in gold inventory": "core.report.synthetic.gold_inventory_change",
+  "Net sales": "core.report.synthetic.net_sales",
+  "Gross profit": "core.report.synthetic.gross_profit",
+  "Total expenses": "core.report.synthetic.total_expenses",
+  "Net profit": "core.report.synthetic.net_profit",
+  "Goods bought in this period": "core.report.synthetic.purchased",
 };
 
 function isMoney(cell: ReportCell | undefined): cell is Money {
@@ -350,6 +380,11 @@ function useDrill(data: ReportResult | undefined, from: string, to: string) {
     labels.has("customer") || labels.has("party") || partyReport,
   );
   return (row: Row): Drill | null => {
+    // a shop report says itself what a row is made of
+    const own = (key: string) => (typeof row[key] === "string" ? row[key] : "");
+    if (own("doc_type")) return bookPath(own("doc_type"), own("doc_id"), own("number"));
+    if (own("account_id")) return { to: "/ledger", search: { account: own("account_id"), from, to } };
+    if (own("open")) return { to: `/reports/${own("open")}`, search: { from, to } };
     for (const c of data?.columns ?? []) {
       const cell = row[c.key];
       if (typeof cell !== "string" || !cell) continue;
@@ -381,6 +416,7 @@ function useDrill(data: ReportResult | undefined, from: string, to: string) {
 /** One core report: period, filter, columns, grouping, drill-down, Excel and print. */
 export function ReportViewScreen() {
   const t = useT();
+  const shop = useShop();
   const dt = useDynamicT();
   const fmt = useFormat();
   const locale = useLocale();
@@ -405,8 +441,12 @@ export function ReportViewScreen() {
     ? reportDefaultTo(workingDate(), closeState.data?.latest_posted_date)
     : workingDate();
   const extended = defaultTo !== workingDate();
-  const from = period === "custom" ? (search.from ?? "") : periodStart(workingDate(), period, locale);
-  const to = period === "custom" ? (search.to ?? workingDate()) : defaultTo;
+  // in the shop "year" is the fiscal year being looked at
+  const fiscal = useYearRange();
+  const yearName = useYearName();
+  const year = period === "year" ? fiscal : null;
+  const from = period === "custom" ? (search.from ?? "") : (year?.from ?? periodStart(workingDate(), period, locale));
+  const to = period === "custom" ? (search.to ?? workingDate()) : year && year.to < defaultTo ? year.to : defaultTo;
   const validRange = !!from && !!to && from <= to;
   const liveCalendar = useCalendar();
   const calendar = liveCalendar === "local" && locale === "fa" ? "jalali" : "gregorian";
@@ -591,9 +631,13 @@ export function ReportViewScreen() {
     const open = () => target && void navigate({ to: target.to, search: (target.search ?? {}) as never });
     const linkKey = columns.find((c) => !isNumeric(c) && c.label !== "code")?.key ?? columns[0]?.key;
     return (
-      <TableRow key={key} className={target ? "cursor-pointer" : undefined} onClick={target ? open : undefined}>
+      <TableRow
+        key={key}
+        className={`${target ? "cursor-pointer" : ""} ${LINE_STYLE[String(row.style)] ?? ""}`}
+        onClick={target ? open : undefined}
+      >
         {columns.map((c) => (
-          <TableCell key={c.key} className={endClass(c)}>
+          <TableCell key={c.key} className={endClass(c)} data-label={cardLabel(c, row[c.key])}>
             {target && c.key === linkKey ? (
               <button
                 type="button"
@@ -611,6 +655,9 @@ export function ReportViewScreen() {
     );
   };
 
+  // on a phone a shop's rows are cards, so each figure names its column
+  const cardLabel = (c: ReportColumn, cell: ReportCell | undefined) =>
+    shop && isNumeric(c) && cell ? colLabel(c) : undefined;
   const table = (printed: boolean) => (
     <Table>
       <TableHeader className={printed ? undefined : "sticky top-0 z-10 bg-card"}>
@@ -632,7 +679,11 @@ export function ReportViewScreen() {
                     {columns.map((c, i) => {
                       const sum = subtotal(g.rows, c);
                       return (
-                        <TableCell key={c.key} className={i === 0 ? undefined : endClass(c)}>
+                        <TableCell
+                          key={c.key}
+                          className={i === 0 ? undefined : endClass(c)}
+                          data-label={i > 0 && sum ? colLabel(c) : undefined}
+                        >
                           {i === 0 ? (
                             <button
                               type="button"
@@ -667,7 +718,7 @@ export function ReportViewScreen() {
         <TableFooter className={printed ? undefined : "sticky bottom-0 bg-muted"}>
           <TableRow className="font-semibold">
             {columns.map((c, i) => (
-              <TableCell key={c.key} className={endClass(c)}>
+              <TableCell key={c.key} className={endClass(c)} data-label={cardLabel(c, data.totals?.[c.key])}>
                 {i === 0 && !isNumeric(c)
                   ? q
                     ? t("core.report.total_all")
@@ -753,7 +804,7 @@ export function ReportViewScreen() {
               data-testid={`report-period-${p}`}
               onClick={() => setSearch(p === "custom" ? { period: p, from, to } : { period: p, from: "", to: "" })}
             >
-              {periodLabel(t, p)}
+              {p === "year" && fiscal ? t("core.years.option", { year: yearName(fiscal) }) : periodLabel(t, p)}
             </Button>
           ))}
         </fieldset>
@@ -838,11 +889,14 @@ export function ReportViewScreen() {
         >
           {data ? (
             <div className="grid gap-4 xl:grid-cols-3">
+              <ReportNotes data={data} />
               <Panel className={chart ? "xl:col-span-2" : "xl:col-span-3"} testId="report-table">
                 {rows.length === 0 ? (
                   <p className="py-6 text-center text-muted-foreground">{t("core.report.no_rows")}</p>
                 ) : (
-                  <div className="[&>div]:max-h-[70vh] [&>div]:overflow-auto">{table(false)}</div>
+                  <div className={cn("[&>div]:max-h-[70vh] [&>div]:overflow-auto", shop && [PHONE_CARDS, CARD_LABELS])}>
+                    {table(false)}
+                  </div>
                 )}
               </Panel>
               {chart && chartData.length > 0 && labelCol && valueCol ? (

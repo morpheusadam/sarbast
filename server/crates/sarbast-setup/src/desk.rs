@@ -85,25 +85,69 @@ pub async fn home(ctx: &Ctx) -> Result<Value> {
         .map(|m| m.name())
         .filter(|n| !n.is_empty())
         .unwrap_or_else(|| sarbast_ledger::documents::short_user(me));
-    let balances = sums(ctx, None, Some(&util::fmt_date(d))).await?;
-    let recent: Vec<Value> = match sarbast_ledger::documents::list(ctx, "").await? {
-        Value::Array(a) => a.into_iter().take(RECENT).collect(),
-        _ => vec![],
+    // Sales & Inventory: every member opens the desk, but each block only shows what the caller
+    // may already read elsewhere.
+    let shop = sarbast_posting::shop_roles::shop_edition(ctx).await?;
+    let sees = |cap: &str| {
+        !shop
+            || ["sb_setup.dashboard.get", cap]
+                .iter()
+                .any(|c| ctx.kernel().check_access(ctx, c).is_ok())
     };
-    let tasks: Vec<Value> = crate::inbox::items(ctx)
-        .await?
-        .into_iter()
-        .filter(|i| i["status"] == "open")
-        .take(TASKS)
-        .collect();
+    // recent documents and open tasks include purchases: not for a restricted shop role
+    let restricted = sarbast_posting::shop_roles::restricted(ctx);
+    let mut recent: Vec<Value> = vec![];
+    if !restricted
+        && sees("sb_ledger.document.list")
+        && let Value::Array(a) = sarbast_ledger::documents::newest(ctx, "", RECENT as i64).await?
+    {
+        recent = a;
+    }
+    let mut tasks: Vec<Value> = vec![];
+    if !restricted && sees("sb_setup.inbox.list") {
+        tasks = crate::inbox::items(ctx)
+            .await?
+            .into_iter()
+            .filter(|i| i["status"] == "open")
+            .take(TASKS)
+            .collect();
+    }
+    let (mut sales, mut count) = (0, 0);
+    // the shop's money is not for a restricted role; a storekeeper gets no sales figure either
+    let keeper = restricted && !ctx.principal.has_role(sarbast_posting::shop_roles::SELLER);
+    if !keeper && sees("sb_trade.invoice.list") {
+        sales = revenue(ctx, d, d).await?;
+        count = sales_count(ctx, d).await?;
+    }
+    // cash and receivables come out of the same balances: one pass over the books
+    let (see_cash, see_people) = (
+        !restricted && sees("sb_money.account.list"),
+        !restricted && sees("sb_party.party.statement"),
+    );
+    let balances = if see_cash || see_people {
+        sums(ctx, None, Some(&util::fmt_date(d))).await?
+    } else {
+        Default::default()
+    };
+    let cash = if see_cash {
+        let money = util::money_accounts(ctx, false).await?;
+        total(&balances, |a| money.contains(&a.id))
+    } else {
+        0
+    };
+    let receivables = if see_people {
+        keyed(&balances, "ar")
+    } else {
+        0
+    };
     Ok(json!({
         "user_name": user_name,
         "business_date": util::fmt_date(d),
         "open_documents": util::draft_count(ctx).await?.to_string(),
-        "sales_today": util::money(&unit, revenue(ctx, d, d).await?),
-        "sales_today_count": sales_count(ctx, d).await?.to_string(),
-        "cash_on_hand": util::money(&unit, money_on_hand(ctx, d, false).await?),
-        "receivables_due": util::money(&unit, keyed(&balances, "ar")),
+        "sales_today": util::money(&unit, sales),
+        "sales_today_count": count.to_string(),
+        "cash_on_hand": util::money(&unit, cash),
+        "receivables_due": util::money(&unit, receivables),
         "recent": recent,
         "tasks": tasks,
     }))

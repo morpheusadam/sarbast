@@ -90,6 +90,14 @@ pub async fn items(ctx: &Ctx) -> Result<Vec<Value>> {
             }));
         }
     }
+    for odd in crate::oddities::find(ctx).await? {
+        if !stored
+            .iter()
+            .any(|r| st::str_of(r, "source") == odd["id"].as_str())
+        {
+            out.push(odd);
+        }
+    }
     out.extend(stored.iter().map(item));
     Ok(out)
 }
@@ -120,6 +128,37 @@ pub async fn resolve(ctx: &Ctx, input: &Value) -> Result<Value> {
             "inbox_item",
             uuid,
             st::version_of(&r),
+            &st::rec(json!({ "status": decision })),
+            &[],
+        )
+        .await?;
+    } else if id.starts_with(crate::oddities::PREFIX) {
+        // A computed warning: keep what it said, so it stays dismissed and readable.
+        let Some(odd) = crate::oddities::find(ctx)
+            .await?
+            .into_iter()
+            .find(|v| v["id"] == id)
+        else {
+            return Err(Code::NotFound.with("no such inbox item", &[("id", id.to_string())]));
+        };
+        push(
+            ctx,
+            "exception",
+            odd["code"].as_str().unwrap_or(""),
+            odd["params"].clone(),
+            odd["doc_id"].as_str().and_then(|d| Uuid::parse_str(d).ok()),
+            id,
+        )
+        .await?;
+        let stored = st::find_one(ctx, "setup", "inbox_item", json!({ "source": id }))
+            .await?
+            .ok_or_else(|| Code::NotFound.with("no such inbox item", &[("id", id.to_string())]))?;
+        st::update(
+            ctx,
+            "setup",
+            "inbox_item",
+            st::id_of(&stored)?,
+            st::version_of(&stored),
             &st::rec(json!({ "status": decision })),
             &[],
         )

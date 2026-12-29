@@ -9,6 +9,11 @@ export function parseRate(text: string): { digits: bigint; frac: number } | null
   return digits > 0n ? { digits, frac: frac.length } : null;
 }
 
+/** A rate as the server reads it: the one on screen, with a decimal comma written as a point. */
+export function wireRate(typed: string | undefined, table: string | undefined): string {
+  return (typed || table || "").trim().replace(",", ".");
+}
+
 /**
  * The base-currency equivalent, in base minor units, of an amount in another currency:
  * amount x rate (base units per 1 unit), half away from zero. null when the rate is not usable.
@@ -20,6 +25,15 @@ export function baseEquivalent(amountMinor: bigint, unit: string, rate: string, 
   const den = 10n ** BigInt(r.frac) * 10n ** BigInt(currencyScale(unit));
   const half = den / 2n;
   return num >= 0n ? (num + half) / den : -((-num + half) / den);
+}
+
+/** The other way: what a base amount is worth in `unit` at `rate` (base units per 1 unit). */
+export function fromBase(baseMinor: bigint, unit: string, rate: string, base: string): bigint | null {
+  const r = parseRate(rate);
+  if (!r) return null;
+  const num = baseMinor * 10n ** BigInt(r.frac) * 10n ** BigInt(currencyScale(unit));
+  const den = r.digits * 10n ** BigInt(currencyScale(base));
+  return (num + den / 2n) / den;
 }
 
 /** Currency codes, most recently used first (then the rest in their given order). */

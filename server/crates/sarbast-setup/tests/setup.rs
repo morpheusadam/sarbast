@@ -25,6 +25,26 @@ fn profile() -> Value {
 }
 
 #[tokio::test]
+async fn a_solar_hijri_shop_starts_its_year_at_nowruz() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setupnowruz").await;
+    let mut profile = profile();
+    profile["calendar"] = json!("jalali");
+    h.call(
+        &a,
+        "sb_setup.setup.complete",
+        json!({ "company": { "name": "Nowruz Co" }, "profile": profile, "edition_profile": "inventory" }),
+    )
+    .await
+    .expect("complete");
+    let s = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("settings");
+    assert_eq!(s["company"]["fiscal_year_start"], "03-21");
+}
+
+#[tokio::test]
 async fn complete_sets_up_the_company() {
     let Some(h) = harness!() else { return };
     let a = h.actor("setupfirst").await;
@@ -1655,4 +1675,126 @@ async fn archived_flag_is_kept_in_the_company_settings() {
         .await
         .expect("get");
     assert_eq!(s["company"]["archived"], false);
+}
+
+#[tokio::test]
+async fn a_shop_cannot_change_its_base_currency_once_something_is_in_the_books() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setupcurrencylock").await;
+    h.call(
+        &a,
+        "sb_setup.setup.complete",
+        json!({ "company": { "name": "Shop" }, "profile": profile(), "edition_profile": "inventory" }),
+    )
+    .await
+    .expect("complete");
+    let mut usd = profile();
+    usd["currency"] = json!("USD");
+    let change = json!({ "section": "profile", "value": usd });
+    // nothing booked yet: the currency is still open
+    h.call(&a, "sb_setup.settings.save", change.clone())
+        .await
+        .expect("before the first entry");
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        json!({ "section": "profile", "value": profile() }),
+    )
+    .await
+    .expect("back");
+    h.call(
+        &a,
+        "sb_stock.item.create",
+        json!({ "name": "Cup", "code": "CUP", "unit": "piece", "cost_minor": "500",
+                "price_minor": "900", "opening_qty": "3" }),
+    )
+    .await
+    .expect("opening stock posts an entry");
+    let e = h
+        .call(&a, "sb_setup.settings.save", change)
+        .await
+        .expect_err("locked");
+    assert_eq!(e.body["errors"][0]["code"], "profile.currency_locked");
+    // the other profile fields still save, and the screen is told
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        json!({ "section": "profile", "value": profile() }),
+    )
+    .await
+    .expect("same currency");
+    let got = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("get");
+    assert_eq!(got["profile"]["currency_locked"], true);
+}
+
+#[tokio::test]
+async fn the_tax_of_an_invoice_can_be_one_rate_or_a_rate_per_line() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setuptaxmode").await;
+    h.call(
+        &a,
+        "sb_setup.setup.complete",
+        json!({ "company": { "name": "Shop" }, "profile": profile(), "edition_profile": "inventory" }),
+    )
+    .await
+    .expect("complete");
+    let got = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("get");
+    assert_eq!(got["sales"]["tax_mode"], "line");
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        json!({ "section": "sales", "value": { "tax_mode": "invoice" } }),
+    )
+    .await
+    .expect("save");
+    let got = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("get");
+    assert_eq!(got["sales"]["tax_mode"], "invoice");
+}
+
+#[tokio::test]
+async fn shop_roles_and_the_wider_assistant_stay_in_the_shop_edition() {
+    for (edition, shop) in [("gold", false), ("inventory", true)] {
+        let Some(h) = harness!() else { return };
+        let a = h.actor(&format!("gate{edition}")).await;
+        h.call(
+            &a,
+            "sb_setup.setup.complete",
+            json!({ "company": { "name": "Test Co" }, "profile": profile(), "edition_profile": edition }),
+        )
+        .await
+        .expect("complete");
+        let got = h
+            .call(&a, "sb_setup.settings.get", json!({}))
+            .await
+            .expect("settings");
+        let offered = got["roles"]
+            .as_array()
+            .expect("roles")
+            .iter()
+            .any(|r| r["id"] == "shop.seller");
+        assert_eq!(offered, shop, "{edition}");
+        let clerk = h.member(&a, "clerk", &["ledger.clerk"]).await;
+        let seller = json!({ "section": "user", "value": {
+            "id": clerk.user_id.to_string(), "active": true, "roles": ["shop.seller"] } });
+        let saved = h.call(&a, "sb_setup.settings.save", seller).await;
+        assert_eq!(saved.is_ok(), shop, "{edition}");
+        let answer = h
+            .call(
+                &a,
+                "sb_setup.assistant.ask",
+                json!({ "question": "سود این ماه" }),
+            )
+            .await
+            .expect("ask");
+        assert_eq!(answer["key"] == "unknown", !shop, "{edition}: {answer}");
+    }
 }

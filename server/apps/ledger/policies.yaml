@@ -43,3 +43,8 @@ forbid:
       - "ledger.unit.delete"
       - "ledger.unit.restore"
       - "ledger.unit.import"
+      - "ledger.journal_draft.create"
+      - "ledger.journal_draft.update"
+      - "ledger.journal_draft.delete"
+      - "ledger.journal_draft.restore"
+      - "ledger.journal_draft.import"

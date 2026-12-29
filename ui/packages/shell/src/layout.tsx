@@ -1,5 +1,5 @@
 import { OfflineBanner } from "./offline";
-import { capQuery, useCoreClient, useTransport } from "@sarbast/client-core";
+import { capQuery, isLocked, useCoreClient, useTransport } from "@sarbast/client-core";
 import { baseUnit, type MessageKey, setBaseUnit, useT } from "@sarbast/i18n";
 import { type NavItem, useModules } from "@sarbast/sdk";
 import { cn, DirectionalIcon, isTypingTarget, Kbd, matchKey } from "@sarbast/ui-kit";
@@ -12,6 +12,7 @@ import { AssistantSheet } from "./assistant";
 import { CalculatorSheet } from "./calculator";
 import { ReferencePane } from "./reference-pane";
 import { useCompanyColumnSets } from "./column-sets";
+import { useStaffRoles } from "./staff";
 import { DraftTabs } from "./draft-tabs";
 import { useDrafts } from "./drafts";
 import { useFormFactor } from "./form-factor";
@@ -20,6 +21,7 @@ import { HelpSheet } from "./help";
 import { barNav } from "./nav";
 import { SHORTCUTS, useOverlay } from "./overlays";
 import { CommandPalette } from "./palette";
+import { useCompanyIcon } from "./company-icon";
 import { usePrefs } from "./prefs";
 import { BrandBlock, NavSections, UserMenu } from "./sidebar";
 import { TopMenuBar } from "./topmenu";
@@ -81,11 +83,20 @@ function BottomNav() {
 function useWorkspaceModules() {
   const hello = useQuery(capQuery(useCoreClient(), "core.system.hello", {}));
   const setProfile = usePrefs((s) => s.setEditionProfile);
+  const me = useQuery(capQuery(useCoreClient(), "core.session.me", {}));
+  const roles = me.data?.roles;
+  useEffect(() => {
+    if (roles) useStaffRoles.setState({ roles });
+  }, [roles]);
+  const costHidden = hello.data?.edition_profile === "inventory" && hello.data.sees_cost === false;
+  useEffect(() => useStaffRoles.setState({ costHidden }), [costHidden]);
   const gold = hello.data?.gold_enabled;
   const profile = hello.data?.edition_profile ?? (gold === undefined ? undefined : gold ? "gold" : "general");
   useEffect(() => {
     if (profile !== undefined) setProfile(profile);
   }, [profile, setProfile]);
+  useCompanyIcon(profile === "inventory");
+  return me.isLoading;
 }
 
 function StatusStrip() {
@@ -198,7 +209,9 @@ export function ShellLayout() {
   const currencies = useQuery(capQuery(useCoreClient(), "core.currency.list", {}));
   const base = (currencies.data ?? []).find((c) => c.base)?.code;
   if (base) setBaseUnit(base);
-  useWorkspaceModules();
+  // a screen asks only for what the person's job may, so it waits to be told the job
+  const jobUnknown = useWorkspaceModules();
+  const modules = useModules();
   const t = useT();
   const formFactor = useFormFactor();
   const railExpanded = usePrefs((s) => s.railExpanded);
@@ -214,12 +227,19 @@ export function ShellLayout() {
     document.title = pageTitle === appName ? appName : `${pageTitle} - ${appName}`;
   }, [pageTitle, appName]);
   useGlobalKeys(layout, leaf?.staticData.create);
+  // a locked screen stays locked: the back button and the address bar lead back to it
+  const navigate = useNavigate();
+  const path = leaf?.pathname;
+  useEffect(() => {
+    if (path !== "/lock" && isLocked()) void navigate({ to: "/lock", replace: true });
+  }, [path, navigate]);
   useCompanyColumnSets(layout !== "bare");
 
   const overlays = (
     <>
       <CommandPalette />
       <AssistantSheet />
+      {modules.all.map((m) => (m.overlay ? <m.overlay key={m.id} /> : null))}
       <HelpSheet />
       <CalculatorSheet />
       <ReferencePane />
@@ -268,6 +288,7 @@ export function ShellLayout() {
         {showRail ? <TopMenuBar /> : null}
         <OfflineBanner />
         <UpdateBanner />
+        {modules.all.map((m) => (m.bannerSlot ? <m.bannerSlot key={m.id} /> : null))}
         {showRail ? <DraftTabs /> : null}
         <main
           id="main"
@@ -276,7 +297,7 @@ export function ShellLayout() {
           data-geo="main"
           style={backgroundImage ? { backgroundImage: `url("${backgroundImage}")` } : undefined}
         >
-          <Outlet key={baseUnit()} />
+          {jobUnknown ? null : <Outlet key={baseUnit()} />}
         </main>
         {isPhone && layout === "default" ? <BottomNav /> : null}
         {isPhone ? null : <StatusStrip />}

@@ -6,7 +6,9 @@
 use std::collections::HashMap;
 
 use rust_decimal::Decimal;
-use sarbast_party::util::{base_unit_code, date_input, dec_input, dec_str, field_err, text, today};
+use sarbast_party::util::{
+    base_unit_code, date_input, dec_input, dec_str, field_err, int_str, text, today,
+};
 use sarbast_posting::errors::map_store;
 use sarbast_posting::posting::{AccountRef, check_open};
 use sarbast_posting::{EntryDraft, LineDraft, post, st};
@@ -252,6 +254,7 @@ async fn save_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
     let warehouse = warehouse_input(ctx, &input, "warehouse_id").await?;
     let stock = stock_of(ctx, warehouse).await?;
     let open = open_count(ctx, warehouse).await?;
+    let shop = sarbast_posting::shop_roles::shop_edition(ctx).await?;
     let mut counts = counts_of(open.as_ref());
     for (id, c) in &lines {
         let key = id.to_string();
@@ -262,7 +265,13 @@ async fn save_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
         // a screen sends every line again; an unchanged one keeps the stock it was counted against
         if counts.get(&key).and_then(counted_of).map(|c| c.0) != Some(*q) {
             let now = stock.get(id).copied().unwrap_or(Decimal::ZERO);
-            counts.insert(key, json!({ "qty": dec_str(*q), "stock": dec_str(now) }));
+            // Sales & Inventory compares with the stock as it was when the number was typed
+            let typed = if shop {
+                json!({ "qty": dec_str(*q), "stock": dec_str(now) })
+            } else {
+                json!(dec_str(*q))
+            };
+            counts.insert(key, typed);
         }
     }
     let count = store_counts(ctx, open, date, warehouse, counts.clone()).await?;
@@ -318,7 +327,17 @@ async fn quick_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
         }),
     )
     .await?;
-    let diff = (id, counted - now, st::minor_of(&item, "cost_minor"));
+    // goods received by hand may come with their own price per unit; it moves the average cost
+    let cost = match int_str(&input, "unit_cost_minor", "unit_cost_minor")? {
+        Some(c) if c < 0 => {
+            let msg = "the cost cannot be negative";
+            return Err(field_err("unit_cost_minor", "validation", msg));
+        }
+        // whoever may not see costs may not set one either
+        Some(c) if counted > now && sarbast_posting::shop_roles::sees_cost(ctx, true).await? => c,
+        _ => st::minor_of(&item, "cost_minor"),
+    };
+    let diff = (id, counted - now, cost);
     close(ctx, &count, warehouse, vec![diff]).await?;
     Ok(json!({ "ok": true }))
 }

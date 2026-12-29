@@ -17,3 +17,15 @@ permit:
       - "sb_trade.einvoice.list"
       - "sb_trade.einvoice.payload"
       - "sb_trade.einvoice.events"
+  - roles: [shop.seller]
+    capabilities:
+      - "sb_trade.invoice.list"
+      - "sb_trade.invoice.page"
+      - "sb_trade.invoice.get"
+      - "sb_trade.invoice.save"
+      - "sb_trade.invoice.convert"
+      - "sb_trade.invoice.describe"
+      - "sb_trade.invoice.deliver"
+      - "sb_trade.invoice.set_receiver"
+      - "sb_trade.invoice.line_photo"
+      - "sb_trade.invoice.set_line_photo"
