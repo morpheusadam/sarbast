@@ -31,6 +31,8 @@ pub(crate) struct Shop {
     pub name: String,
     pub phone: String,
     pub address: String,
+    /// A checked data URL (`sb_setup.art.save` cleans it), or empty.
+    pub logo: String,
     pub jalali: bool,
 }
 
@@ -53,10 +55,15 @@ pub(crate) async fn shop(ctx: &Ctx) -> Result<Shop> {
         .and_then(|d| d.get("calendar"))
         .and_then(Value::as_str)
         == Some("jalali");
+    let logo = st::find_one(ctx, "setup", "company_art", json!({ "kind": "logo" }))
+        .await?
+        .and_then(|r| st::str_of(&r, "data").map(str::to_string))
+        .unwrap_or_default();
     Ok(Shop {
         name: text("name"),
         phone: text("phone"),
         address: text("address"),
+        logo,
         jalali,
     })
 }

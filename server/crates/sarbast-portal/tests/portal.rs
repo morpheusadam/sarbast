@@ -182,8 +182,16 @@ async fn the_page_shows_only_the_customers_own_account() {
         "lines": [{"description": "DRAFT-LINE", "qty": "1", "unit_price_minor": "555000"}]});
     s.call("sb_trade.invoice.save", draft).await;
 
+    let logo = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    s.call("sb_setup.art.save", json!({"kind": "logo", "data": logo}))
+        .await;
+
     let (status, headers, body) = s.request(Method::GET, &format!("{link}?l=en"), &[]).await;
     assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(
+        body.contains("<img class=\"logo\" src=\"data:image/png;base64,iVBOR"),
+        "{body}"
+    );
     assert_eq!(headers["cache-control"], "no-store");
     assert_eq!(headers["referrer-policy"], "no-referrer");
     assert_eq!(headers["x-robots-tag"], "noindex, nofollow");

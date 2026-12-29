@@ -44,6 +44,11 @@ main {
   margin: 0 auto;
   padding: 1rem;
 }
+.logo {
+  display: block;
+  max-width: 10rem;
+  max-height: 4rem;
+}
 h1 {
   font-size: 1.25rem;
   margin: 0.5rem 0;

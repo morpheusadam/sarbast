@@ -89,8 +89,13 @@ fn header(shop: &Shop) -> String {
         .filter(|s| !s.is_empty())
         .map(|s| format!("<bdi>{}</bdi>", esc(s)))
         .collect();
+    let logo = if shop.logo.is_empty() {
+        String::new()
+    } else {
+        format!("<img class=\"logo\" src=\"{}\" alt=\"\">", esc(&shop.logo))
+    };
     format!(
-        "<header><h1>{}</h1><div class=\"dim\">{}</div></header>",
+        "<header>{logo}<h1>{}</h1><div class=\"dim\">{}</div></header>",
         esc(&shop.name),
         contact.join(" · ")
     )
