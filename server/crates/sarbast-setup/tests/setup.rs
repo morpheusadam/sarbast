@@ -1709,3 +1709,33 @@ async fn a_shop_cannot_change_its_base_currency_once_something_is_in_the_books()
         .expect("get");
     assert_eq!(got["profile"]["currency_locked"], true);
 }
+
+#[tokio::test]
+async fn the_tax_of_an_invoice_can_be_one_rate_or_a_rate_per_line() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setuptaxmode").await;
+    h.call(
+        &a,
+        "sb_setup.setup.complete",
+        json!({ "company": { "name": "Shop" }, "profile": profile(), "edition_profile": "inventory" }),
+    )
+    .await
+    .expect("complete");
+    let got = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("get");
+    assert_eq!(got["sales"]["tax_mode"], "line");
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        json!({ "section": "sales", "value": { "tax_mode": "invoice" } }),
+    )
+    .await
+    .expect("save");
+    let got = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("get");
+    assert_eq!(got["sales"]["tax_mode"], "invoice");
+}

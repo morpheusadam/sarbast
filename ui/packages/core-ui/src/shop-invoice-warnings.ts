@@ -1,5 +1,5 @@
 /** What looks wrong in a typed price. It only warns: the shop may sell at any price it likes. */
-export type PriceWarning = "below_cost" | "zero" | "far";
+type PriceWarning = "below_cost" | "zero" | "far";
 
 export function priceWarnings({
   price,
