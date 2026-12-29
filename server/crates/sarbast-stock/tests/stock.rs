@@ -562,6 +562,12 @@ async fn warehouses_transfer_and_count_apart() {
     .await
     .expect("quick");
     assert_eq!(at(store).await, 3.0);
+    let moves = json!({"item_id": item.to_string(), "kind": "adjust"});
+    let moves = h.call(a, "sb_stock.stock.journal", moves).await.expect("journal");
+    assert!(
+        moves["rows"].as_array().unwrap().iter().any(|r| r["note"] == json!("broken")),
+        "{moves}"
+    );
     h.call(a, "sb_stock.transfer.void", json!({"id": t["id"]}))
         .await
         .expect_err("only 3 of the 4 are still there");

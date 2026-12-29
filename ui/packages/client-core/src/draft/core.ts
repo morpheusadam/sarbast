@@ -810,6 +810,8 @@ export interface StockMove {
   warehouse_name?: string;
   /** The invoice behind the move, when there is one. */
   invoice_id?: string;
+  /** What was typed on a manual receipt or issue. */
+  note?: string;
 }
 
 export interface StockMoveQuery {

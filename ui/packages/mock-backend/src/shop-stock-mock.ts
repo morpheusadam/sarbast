@@ -110,6 +110,7 @@ function journalRows(store: Store) {
       warehouse_name: m.warehouse_name ?? mainOf(store).name,
       doc_no: m.doc_no,
       source: invoice ? "invoice" : "manual",
+      note: m.note ?? "",
       invoice_id: invoice?.id ?? "",
       invoice_kind: invoice?.kind ?? "",
       kind: m.kind,
