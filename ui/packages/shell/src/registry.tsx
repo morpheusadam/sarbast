@@ -3,7 +3,7 @@ import { type ModuleRegistry, ModuleRegistryContext, type UiModule } from "@sarb
 import { useUiMode } from "@sarbast/ui-kit";
 import { type ReactNode, useEffect, useMemo } from "react";
 import { usePrefs } from "./prefs";
-import { staffMenu, staffModules, useStaffRoles } from "./staff";
+import { costModules, staffMenu, staffModules, useStaffRoles } from "./staff";
 
 /**
  * Provides the module list and the company's edition profile. An optional module that defines
@@ -17,6 +17,7 @@ export function ModuleRegistryProvider({ modules, children }: { modules: readonl
   const setProfile = usePrefs((s) => s.setEditionProfile);
   const [uiMode] = useUiMode();
   const roles = useStaffRoles((s) => s.roles);
+  const costHidden = useStaffRoles((s) => s.costHidden);
   const value = useMemo<ModuleRegistry>(() => {
     const profiles = modules.flatMap((m) => m.profiles ?? []);
     const chosen = profiles.find((p) => p.id === profileId);
@@ -31,7 +32,7 @@ export function ModuleRegistryProvider({ modules, children }: { modules: readonl
     return {
       all: modules,
       // Simple mode drops the advanced-only entries from every menu; their routes stay reachable.
-      enabled: staffModules(modules, roles)
+      enabled: costModules(staffModules(modules, roles), costHidden)
         .filter((m) => isEnabled(m.id))
         .map((m) => (uiMode === "simple" ? { ...m, nav: m.nav.filter((i) => !i.advancedOnly) } : m)),
       isEnabled,
@@ -40,7 +41,7 @@ export function ModuleRegistryProvider({ modules, children }: { modules: readonl
       profile,
       setProfile,
     };
-  }, [modules, disabled, setModuleEnabled, profileId, setProfile, uiMode, roles]);
+  }, [modules, disabled, setModuleEnabled, profileId, setProfile, uiMode, roles, costHidden]);
   const overrides = value.profile?.messageOverrides;
   useEffect(() => {
     setMessageOverlay(overrides ?? null);

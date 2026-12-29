@@ -20,7 +20,7 @@ type AccessHandlers = {
 };
 
 /** A browser test picks who is signed in: `localStorage["sarbast.mock.role"] = "shop.seller"`. */
-function demoRoles(): string[] {
+export function demoRoles(): string[] {
   const role = globalThis.localStorage?.getItem("sarbast.mock.role");
   return [role || "owner"];
 }

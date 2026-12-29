@@ -46,3 +46,16 @@ test("a seller has only their own settings", async ({ page }) => {
   await page.goto("/settings/users");
   await expect(page.getByTestId("invite-form")).toHaveCount(0);
 });
+
+test("a viewer is shown no stock value and no value report", async ({ page }) => {
+  const viewer = () => localStorage.setItem("sarbast.mock.role", "stock.viewer");
+  await page.addInitScript(viewer);
+  await open(page, "/warehouses");
+  await page.evaluate(viewer);
+  await page.reload();
+  await expect(page.getByTestId("warehouse-list")).toBeVisible();
+  await expect(page.getByTestId("warehouse-list").getByText("ارزش موجودی")).toHaveCount(0);
+  await page.goto("/reports");
+  await expect(page.locator('a[href*="/reports/stock_movement"]').first()).toBeVisible();
+  await expect(page.locator('a[href*="/reports/stock_valuation"]')).toHaveCount(0);
+});

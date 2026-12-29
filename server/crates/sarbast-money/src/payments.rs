@@ -201,7 +201,7 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
     if let Some(a) = account {
         f.insert("cash_account".into(), json!(a.to_string()));
     }
-    let pays = st::list_all(
+    let mut pays = st::list_all(
         ctx,
         APP,
         "payment",
@@ -209,6 +209,21 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
         &["-date", "-number"],
     )
     .await?;
+    // what was paid out and what a supplier was paid or paid back tell what goods cost
+    if sarbast_posting::shop_roles::restricted(ctx)
+        && sarbast_posting::shop_roles::shop_edition(ctx).await?
+    {
+        let suppliers = json!({ "kind": "supplier" });
+        let suppliers: HashSet<Uuid> = st::list_all(ctx, "party", "party", Some(suppliers), &[])
+            .await?
+            .iter()
+            .filter_map(|r| st::id_of(r).ok())
+            .collect();
+        pays.retain(|r| {
+            st::str_of(r, "kind") != Some("payment")
+                && st::uuid_of(r, "party").is_none_or(|p| !suppliers.contains(&p))
+        });
+    }
     let transfers = if party.is_some() {
         Vec::new()
     } else {

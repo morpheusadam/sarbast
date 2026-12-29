@@ -1,3 +1,4 @@
+import { demoRoles } from "./access-mock";
 import type { AccessIds } from "./access-mock";
 import type { MoneyMockIds } from "./money-mock";
 import {
@@ -1709,7 +1710,8 @@ export function coreHandlers(store: Store): CoreHandlers {
       server_version: MOCK_BACKEND_MARKER,
       gold_enabled: store.goldEnabled,
       edition_profile: editionOf(store),
-      sees_cost: true,
+      // the server's rule in Sales & Inventory
+      sees_cost: demoRoles().some((r) => ["owner", "admin", "stock.manager", "trade.manager"].includes(r)),
     }),
     "core.system.update": () => ({
       available: false,

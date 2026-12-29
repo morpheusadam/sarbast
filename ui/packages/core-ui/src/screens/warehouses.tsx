@@ -25,7 +25,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowLeftRight, Pencil, Plus, Trash2, Warehouse as WarehouseIcon } from "lucide-react";
 import { useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
-import { useShop, useUnitName, warehouseName } from "../shop";
+import { useCostHidden, useShop, useUnitName, warehouseName } from "../shop";
 import { amountError, DateBox, FormDialog, ReasonDialog, Screen, SelectField, TextField, toMinor } from "../ui";
 
 /** The warehouses, and stock per item in each. */
@@ -132,6 +132,7 @@ export function WarehousesScreen() {
   const save = useCoreMutation("core.warehouse.save");
   const remove = useCoreMutation("core.warehouse.delete");
   const shop = useShop();
+  const costHidden = useCostHidden();
   const [editing, setEditing] = useState<Warehouse | "new" | null>(null);
   const patch = (w: Warehouse, change: { is_default?: boolean; active?: boolean }) =>
     save.mutate(
@@ -191,12 +192,14 @@ export function WarehousesScreen() {
                     <Amount value={fmt.number(w.items)} />
                   </dd>
                 </div>
-                <div>
-                  <dt className="text-caption text-muted-foreground">{t("core.warehouse.value")}</dt>
-                  <dd className="text-h3">
-                    <Amount value={money.amount(w.value)} />
-                  </dd>
-                </div>
+                {costHidden ? null : (
+                  <div>
+                    <dt className="text-caption text-muted-foreground">{t("core.warehouse.value")}</dt>
+                    <dd className="text-h3">
+                      <Amount value={money.amount(w.value)} />
+                    </dd>
+                  </div>
+                )}
               </dl>
               <div className="flex flex-wrap gap-1">
                 <Button variant="ghost" size="sm" onClick={() => setEditing(w)}>

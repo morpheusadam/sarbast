@@ -35,23 +35,29 @@ const TOP: usize = 5;
 struct Can {
     sales: bool,
     cost: bool,
+    /// Profit and expenses from the ledger.
+    books: bool,
     money: bool,
     stock: bool,
 }
 
 impl Can {
-    fn of(ctx: &Ctx) -> Can {
+    async fn of(ctx: &Ctx) -> Result<Can> {
         let p = &ctx.principal;
         let has = |roles: &[&str]| roles.iter().any(|r| p.has_role(r));
         let all =
             p.is_tenant_admin() || has(&["setup.manager", "setup.viewer", "ledger.accountant"]);
         let sales = all || has(&["trade.manager", "trade.viewer"]);
-        Can {
+        // in Sales & Inventory the one cost rule answers; the whole ledger stays with those who
+        // read everything
+        let cost = sarbast_posting::shop_roles::sees_cost(ctx, all).await?;
+        Ok(Can {
             sales,
-            cost: all,
+            cost,
+            books: cost && all,
             money: all || has(&["money.manager", "money.viewer"]),
             stock: sales || has(&["stock.manager", "stock.viewer"]),
-        }
+        })
     }
 }
 
@@ -849,7 +855,7 @@ pub async fn shop(ctx: &Ctx, input: &Value) -> Result<Value> {
         unit: util::base_unit(ctx).await?,
         today,
     };
-    let can = Can::of(ctx);
+    let can = Can::of(ctx).await?;
     let ask = Ask::read(input, today)?;
 
     // this month against the same days of the month before, and the six-month chart
@@ -890,7 +896,7 @@ pub async fn shop(ctx: &Ctx, input: &Value) -> Result<Value> {
         Ok(Some((top, states)))
     };
     let books = async {
-        if !can.cost {
+        if !can.books {
             return Result::<_>::Ok(None);
         }
         let ledger = ledger_days(ctx, since, until).await?;
@@ -928,7 +934,7 @@ pub async fn shop(ctx: &Ctx, input: &Value) -> Result<Value> {
     out.insert("unit".into(), b.unit.clone().into());
     out.insert(
         "can".into(),
-        json!({ "sales": can.sales, "cost": can.cost, "money": can.money, "stock": can.stock }),
+        json!({ "sales": can.sales, "cost": can.books, "money": can.money, "stock": can.stock }),
     );
     out.insert("counts".into(), tallies);
     out.extend(funds);
