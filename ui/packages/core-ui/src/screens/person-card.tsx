@@ -24,7 +24,7 @@ export function PersonCard({ partyId }: { partyId: string }) {
     ) : (
       <span className="flex flex-col">
         {cells.map((m) => (
-          <Amount key={m.unit} value={money.full(m)} />
+          <Amount key={m.unit} value={money.amount(m)} unit={fmt.currency(m.unit)} />
         ))}
       </span>
     );
@@ -132,7 +132,7 @@ export function PersonDocuments({ partyId }: { partyId: string }) {
                     <span className="text-caption text-muted-foreground">{fmt.date(r.date)}</span>
                   </span>
                   <span className="flex flex-col items-end gap-1">
-                    <Amount value={money.full(r.amount)} />
+                    <Amount value={money.amount(r.amount)} unit={fmt.currency(r.amount.unit)} />
                     <StatusChip tone={r.status === "pending" ? "warning" : docStatusTone[r.status]}>
                       {t(r.status === "pending" ? "core.status.waiting" : `core.status.${r.status}`)}
                     </StatusChip>

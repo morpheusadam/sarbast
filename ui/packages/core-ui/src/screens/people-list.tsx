@@ -83,6 +83,7 @@ export function Pager({
 /** Every currency a person holds, each said in words: owes us or we owe. */
 function Balances({ cells }: { cells: readonly Money[] }) {
   const t = useT();
+  const fmt = useFormat();
   const money = useMoney();
   if (cells.length === 0) return <span className="text-muted-foreground">{t("core.people.settled")}</span>;
   return (
@@ -94,7 +95,11 @@ function Balances({ cells }: { cells: readonly Money[] }) {
             <span className="text-caption text-muted-foreground">
               {t(ours ? "core.people.they_owe" : "core.people.we_owe")}
             </span>
-            <Amount value={money.full({ ...m, minor: m.minor.replace("-", "") } as Money)} tone={moneyTone(m)} />
+            <Amount
+              value={money.amount({ ...m, minor: m.minor.replace("-", "") } as Money)}
+              unit={fmt.currency(m.unit)}
+              tone={moneyTone(m)}
+            />
           </span>
         );
       })}
@@ -119,6 +124,7 @@ function PhoneLink({ phone }: { phone: string }) {
 }
 
 function Totals({ label, cells, testId }: { label: string; cells: readonly Money[]; testId: string }) {
+  const fmt = useFormat();
   const money = useMoney();
   const t = useT();
   return (
@@ -130,7 +136,7 @@ function Totals({ label, cells, testId }: { label: string; cells: readonly Money
         <ul className="flex flex-wrap gap-x-5 gap-y-1 font-semibold">
           {cells.map((m) => (
             <li key={m.unit}>
-              <Amount value={money.full(m)} />
+              <Amount value={money.amount(m)} unit={fmt.currency(m.unit)} />
             </li>
           ))}
         </ul>

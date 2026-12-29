@@ -248,7 +248,7 @@ export function MoneyScreen() {
           </Button>
           <Button variant="ghost" onClick={() => setBanks(true)} data-testid="money-banks">
             <Landmark aria-hidden />
-            {t("gold.pmoney.bank.title")}
+            {t(shop ? "core.money.banks" : "gold.pmoney.bank.title")}
           </Button>
         </>
       }

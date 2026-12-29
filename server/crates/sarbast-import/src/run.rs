@@ -365,12 +365,12 @@ impl<'a> Run<'a> {
                 .is_none_or(|v| v.trim().is_empty())
             {
                 if footer.chars().count() > 2000 {
-                    self.note("footer_cut", footer.into());
+                    self.note("footer_cut", footer);
                 }
                 print["footer_note"] = json!(cut(footer, 2000));
                 patch["print_settings"] = print;
             } else {
-                self.note("footer_not_taken", footer.into());
+                self.note("footer_not_taken", footer);
             }
         }
         self.pictures().await?;

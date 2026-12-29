@@ -108,10 +108,11 @@ function inputOf(p: Party) {
 /** «شهر ها» (TCITIES): the cities the contact form offers while typing. */
 function CitiesDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
+  const shop = useShop();
   return (
     <MasterDialog
       kind="city"
-      title={t("gold.ppeople.city.title")}
+      title={t(shop ? "core.people.cities" : "gold.ppeople.city.title")}
       addTitle={t("gold.ppeople.city.add")}
       nameLabel={t("gold.ppeople.city.name")}
       deleteKey="F2"
@@ -1107,11 +1108,11 @@ export function ContactsScreen() {
           </Button>
           <Button variant="outline" onClick={() => setCityList(true)} data-testid="cities-open">
             <MapPin aria-hidden className="size-3.5" />
-            {t("gold.ppeople.city.title")}
+            {t(shop ? "core.people.cities" : "gold.ppeople.city.title")}
           </Button>
           <Button variant="outline" onClick={() => setSectionList(true)} data-testid="sections-open">
             <Layers aria-hidden className="size-3.5" />
-            {t("gold.ppeople.section.open")}
+            {t(shop ? "core.people.sections" : "gold.ppeople.section.open")}
           </Button>
           <Button variant="outline" onClick={() => setTransferring(true)} data-testid="party-transfer-open">
             {t("core.party.transfer")}

@@ -39,6 +39,7 @@ function BackToPeople() {
 
 function DebtTable({ title, rows, total }: { title: string; rows: readonly DebtRow[]; total: Money }) {
   const t = useT();
+  const fmt = useFormat();
   const money = useMoney();
   return (
     <section className="flex min-w-0 flex-col gap-2">
@@ -67,7 +68,7 @@ function DebtTable({ title, rows, total }: { title: string; rows: readonly DebtR
                     <bdi dir="ltr">{r.phone}</bdi>
                   </TableCell>
                   <TableCell className="text-end">
-                    <Amount value={money.full(r.amount)} />
+                    <Amount value={money.amount(r.amount)} unit={fmt.currency(r.amount.unit)} />
                   </TableCell>
                 </TableRow>
               ))}
@@ -77,7 +78,7 @@ function DebtTable({ title, rows, total }: { title: string; rows: readonly DebtR
                 <TableCell>{t("core.people.sum")}</TableCell>
                 <TableCell className="max-md:hidden print:table-cell" />
                 <TableCell className="text-end font-bold">
-                  <Amount value={money.full(total)} />
+                  <Amount value={money.amount(total)} unit={fmt.currency(total.unit)} />
                 </TableCell>
               </TableRow>
             </TableFooter>
@@ -224,7 +225,7 @@ function FollowRow({ row }: { row: FollowUp }) {
         <div className="text-end">
           <p className="text-caption text-muted-foreground">{t("core.people.overdue")}</p>
           <p className="font-bold">
-            <Amount value={money.full(row.overdue)} tone="debit" />
+            <Amount value={money.amount(row.overdue)} unit={fmt.currency(row.overdue.unit)} tone="debit" />
           </p>
           <p className="text-caption text-muted-foreground">{t("core.people.of_balance", { balance })}</p>
         </div>
@@ -264,6 +265,7 @@ const ORDERS = ["amount", "days"] as const;
 /** Overdue debts to chase, promises that fell due first. */
 export function FollowUpsScreen() {
   const t = useT();
+  const fmt = useFormat();
   const money = useMoney();
   const errorText = useErrorText();
   const [sort, setSort] = useState<(typeof ORDERS)[number]>("amount");
@@ -283,7 +285,7 @@ export function FollowUpsScreen() {
           <span className="text-muted-foreground">{t("core.people.overdue")}</span>
           {data.overdue.map((m) => (
             <span key={m.unit} className="font-bold">
-              <Amount value={money.full(m)} />
+              <Amount value={money.amount(m)} unit={fmt.currency(m.unit)} />
             </span>
           ))}
         </p>

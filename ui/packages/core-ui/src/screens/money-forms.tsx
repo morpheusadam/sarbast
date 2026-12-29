@@ -563,6 +563,7 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
 /** Tahesab TBANKHA: the list of banks (name, address, three phones). Banks are hidden, never deleted. */
 export function BanksDialog({ onClose, onPick }: { onClose: () => void; onPick?: (name: string) => void }) {
   const t = useT();
+  const shop = useShop();
   const errorText = useErrorText();
   const banks = useCoreQuery("core.bank.list", { all: true });
   const save = useCoreMutation("core.bank.save");
@@ -599,7 +600,7 @@ export function BanksDialog({ onClose, onPick }: { onClose: () => void; onPick?:
     <FormDialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title={t("gold.pmoney.bank.title")}
+      title={t(shop ? "core.money.banks" : "gold.pmoney.bank.title")}
       submitLabel={t("gold.pmoney.save_f6")}
       cancelLabel={t("gold.pmoney.exit_esc")}
       pending={save.isPending}
