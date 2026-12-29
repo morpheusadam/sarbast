@@ -11,7 +11,8 @@ async function openShop(page: Page, fresh = false) {
     sessionStorage.setItem("e2e-init", "1");
   }, fresh);
   await page.goto("/");
-  await expect(page.getByTestId("shop-tiles")).toBeVisible({ timeout: 20_000 });
+  // a new shop has no figures yet: it is welcomed instead
+  await expect(page.getByTestId(fresh ? "shop-welcome" : "shop-tiles")).toBeVisible({ timeout: 20_000 });
 }
 
 test("the shop home shows the four figures and opens a report for the same period", async ({ page }) => {
