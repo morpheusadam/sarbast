@@ -25,7 +25,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowLeftRight, Pencil, Plus, Trash2, Warehouse as WarehouseIcon } from "lucide-react";
 import { useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
-import { useExample, useShop, useUnitName, warehouseName } from "../shop";
+import { useCostHidden, useExample, useShop, useUnitName, warehouseName } from "../shop";
 import { amountError, DateBox, FormDialog, ReasonDialog, Screen, SelectField, TextField, toMinor } from "../ui";
 import { useAskDelete } from "./ask-delete";
 import { useSeesCost } from "./staff";
@@ -138,6 +138,7 @@ export function WarehousesScreen() {
   // the storekeeper keeps the goods: no worth of them, and removing a warehouse is the owner's
   const full = useSeesCost();
   const [askDelete, askDialog] = useAskDelete();
+  const costHidden = useCostHidden();
   const [editing, setEditing] = useState<Warehouse | "new" | null>(null);
   const patch = (w: Warehouse, change: { is_default?: boolean; active?: boolean }) =>
     save.mutate(
@@ -197,7 +198,7 @@ export function WarehousesScreen() {
                     <Amount value={fmt.number(w.items)} />
                   </dd>
                 </div>
-                {full ? (
+                {full && !costHidden ? (
                   <div>
                     <dt className="text-caption text-muted-foreground">{t("core.warehouse.value")}</dt>
                     <dd className="text-h3">

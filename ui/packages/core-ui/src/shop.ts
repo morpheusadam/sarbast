@@ -1,12 +1,19 @@
 import { type Item, type ItemUnit, type Warehouse } from "@sarbast/client-core";
 import { type MessageKey, useT } from "@sarbast/i18n";
 import { useModules } from "@sarbast/sdk";
+import { useCoreQuery } from "./lib";
 
 export const ITEM_UNITS: readonly ItemUnit[] = ["piece", "gram", "box", "kg", "meter"];
 
 /** True in the Sales & Inventory edition. Shared screens keep what they show in the other editions. */
 export function useShop(): boolean {
   return useModules().profile?.id === "inventory";
+}
+
+/** True in Sales & Inventory for whoever the server sends no cost: the value of stock is left out. */
+export function useCostHidden(): boolean {
+  const shop = useShop();
+  return useCoreQuery("core.system.hello", {}).data?.sees_cost === false && shop;
 }
 
 /** The name of an item's unit: the shop's own word for it, else the translated one. */
