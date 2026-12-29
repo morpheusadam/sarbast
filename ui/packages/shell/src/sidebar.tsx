@@ -1,4 +1,4 @@
-import { capQuery, setLocked, staffRole, useCoreClient, useTransport } from "@sarbast/client-core";
+import { capQuery, setLocked, staffReach, staffRole, useCoreClient, useTransport } from "@sarbast/client-core";
 import { type MessageKey, useFormat, useT } from "@sarbast/i18n";
 import { type MenuOverlay, type NavItem, useModules } from "@sarbast/sdk";
 import {
@@ -28,7 +28,13 @@ import { SHORTCUTS, useOverlay } from "./overlays";
 
 /** Open inbox items, shown as a badge on the Inbox destination. */
 export function useInboxCount(): number {
-  const inbox = useQuery(capQuery(useCoreClient(), "core.inbox.list", {}));
+  const client = useCoreClient();
+  // a seller or a storekeeper has no inbox: ask who is signed in before asking for it
+  const roles = useQuery(capQuery(client, "core.session.me", {}));
+  const inbox = useQuery({
+    ...capQuery(client, "core.inbox.list", {}),
+    enabled: !roles.isPending && !staffReach(roles.data?.roles ?? []),
+  });
   return inbox.data?.filter((i) => i.status === "open").length ?? 0;
 }
 
