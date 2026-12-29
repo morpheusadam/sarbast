@@ -1,7 +1,7 @@
 //! What a shop does with its goods: find them, follow each movement, price them, delete what was
 //! a mistake, and know what to order and what does not sell.
 
-use sarbast_testkit::{fixtures::basic_books, harness, harness::Harness};
+use sarbast_testkit::{Harness, fixtures::basic_books, harness};
 use serde_json::{Value, json};
 
 async fn call(h: &Harness, id: &str, input: Value) -> Value {
