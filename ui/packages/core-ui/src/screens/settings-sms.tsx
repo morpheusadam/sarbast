@@ -297,6 +297,7 @@ function PatternValues({
   provider,
   words,
   vars,
+  written,
   slots,
   onChange,
 }: {
@@ -304,6 +305,8 @@ function PatternValues({
   words: readonly SmsWord[];
   /** The pattern's own names, when the panel told them. */
   vars: string[];
+  /** A pattern is chosen, so its names can be changed. */
+  written: boolean;
   slots: Record<string, SmsWord>;
   onChange: (slots: Record<string, SmsWord>) => void;
 }) {
@@ -315,29 +318,47 @@ function PatternValues({
     onChange(word ? { ...next, [theirs]: word as SmsWord } : next);
   };
   return (
-    <fieldset className="flex flex-col gap-2" data-testid="sms-pattern-values">
-      <legend className="text-small font-medium">{t("core.sms.auto.slot_title")}</legend>
-      <p className="text-small text-muted-foreground">
-        {t(vars.length ? "core.sms.auto.slot_pick" : "core.sms.auto.slot_hint")}
-      </p>
-      {vars.length ? (
-        <div className="grid gap-2 md:grid-cols-2">
-          {vars.map((theirs) => (
-            <SelectField
-              key={theirs}
-              label={theirs}
-              value={slots[theirs] ?? ""}
-              onChange={(word) => put(theirs, word)}
-              options={words.map((w) => ({ value: w, label: t(`core.sms.word.${w}`) }))}
-              placeholder={t("core.sms.auto.slot_none")}
-              testId={`sms-slot-${theirs}`}
-            />
+    <div className="flex flex-col gap-2" data-testid="sms-pattern-values">
+      <div className="flex flex-col gap-1 text-small text-muted-foreground">
+        <span>{t("core.sms.auto.pattern_vars")}</span>
+        <ul className="flex flex-wrap gap-x-4 gap-y-1">
+          {words.map((w) => (
+            <li key={w}>
+              <bdi dir="ltr" className="font-medium text-foreground">
+                {standard[w]}
+              </bdi>
+              {" = "}
+              {t(`core.sms.word.${w}`)}
+            </li>
           ))}
-        </div>
-      ) : (
-        <SlotNames words={words} standard={standard} slots={slots} onChange={onChange} />
-      )}
-    </fieldset>
+        </ul>
+      </div>
+      {written ? (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="text-small font-medium">{t("core.sms.auto.slot_title")}</legend>
+          <p className="text-small text-muted-foreground">
+            {t(vars.length ? "core.sms.auto.slot_pick" : "core.sms.auto.slot_hint")}
+          </p>
+          {vars.length ? (
+            <div className="grid gap-2 md:grid-cols-2">
+              {vars.map((theirs) => (
+                <SelectField
+                  key={theirs}
+                  label={theirs}
+                  value={slots[theirs] ?? ""}
+                  onChange={(word) => put(theirs, word)}
+                  options={words.map((w) => ({ value: w, label: t(`core.sms.word.${w}`) }))}
+                  placeholder={t("core.sms.auto.slot_none")}
+                  testId={`sms-slot-${theirs}`}
+                />
+              ))}
+            </div>
+          ) : (
+            <SlotNames words={words} standard={standard} slots={slots} onChange={onChange} />
+          )}
+        </fieldset>
+      ) : null}
+    </div>
   );
 }
 
@@ -495,15 +516,14 @@ function EventRow({
               testId="sms-pattern"
             />
           )}
-          {pattern.trim() ? (
-            <PatternValues
-              provider={provider}
-              words={words}
-              vars={chosen?.vars ?? []}
-              slots={slots}
-              onChange={setSlots}
-            />
-          ) : null}
+          <PatternValues
+            provider={provider}
+            words={words}
+            vars={chosen?.vars ?? []}
+            written={Boolean(pattern.trim())}
+            slots={slots}
+            onChange={setSlots}
+          />
           <Button className="self-start" disabled={save.isPending} onClick={() => store(event.on)}>
             {t("core.common.save")}
           </Button>

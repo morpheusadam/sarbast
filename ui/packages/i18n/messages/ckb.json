@@ -6147,6 +6147,7 @@
   "core.sms.delete.hint": "«{name}» دەسڕدرێتەوە.",
   "core.sms.delete.yes": "سڕینەوە",
   "core.sms.instalment_queued": "{sent} بیرخستنەوە خرایە پەڕەی نامەکان. پێشتر هەبوو: {already}. بێ ژمارە: {no_phone}.",
+  "core.sms.auto.pattern_vars": "لە قاڵبی پانێڵەکەدا بۆ بەهاکان ئەم ناوانە دابنێ:",
   "core.sms.auto.pattern_order": "لە قاڵبی پانێڵەکەدا بەهاکان بەو ڕیزبەندییە پڕدەکرێنەوە کە وشەکانیان لە دەقی سەرەوەدا هاتوون.",
   "core.sms.shop.no_texts": "پەیامی کورت مەنێرە",
   "core.error.party.sms_opted_out": "ئەم کەسە داوای کردووە هیچ پەیامی بۆ نەنێردرێت.",
