@@ -174,7 +174,6 @@ async fn a_manager_cannot_take_the_shop_from_its_owner() {
     let e = h
         .send(&manager, axum::http::Method::DELETE, &owner, None, &[])
         .await
-        .err()
-        .expect("removing the owner must be refused");
+        .expect_err("removing the owner must be refused");
     assert_eq!(e.status.as_u16(), 403, "{e} {}", e.body);
 }

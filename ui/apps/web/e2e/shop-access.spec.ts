@@ -31,7 +31,7 @@ test("the owner invites by job, makes a key that is shown once and revokes it", 
   await panel.getByTestId("key-form").locator('button[type="submit"]').click();
   await expect(panel.locator("#key-secret")).not.toHaveValue("");
   await expect(panel.getByTestId("key-list")).toContainText("پشتیبان شبانه");
-  await panel.getByRole("button", { name: "باطل کردن" }).click();
+  await panel.getByTestId("key-list").getByRole("button").click();
   await page.getByTestId("key-revoke-confirm").click();
   await expect(panel.getByTestId("key-empty")).toBeVisible();
 });

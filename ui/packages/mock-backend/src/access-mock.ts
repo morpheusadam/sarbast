@@ -1,5 +1,5 @@
 /** The signed-in person in the demo: the lock screen, their profile, the staff and the keys. */
-import type { ApiKey, CoreCapabilityTable } from "@sarbast/client-core";
+import { type ApiKey, type CoreCapabilityTable, STAFF_ROLES } from "@sarbast/client-core";
 import type { Store } from "./store";
 
 /** The demo account's password (the lock screen of the shop edition asks it). */
@@ -33,6 +33,12 @@ export function accessHandlers(
   const self = { display_name: "سامان رحیمی", email: "saman@example.test" };
   const keys: ApiKey[] = [];
   let made = 0;
+  // the shop demo's people each hold one of the plain jobs
+  if (lock === "password") {
+    const jobs = [STAFF_ROLES.seller, STAFF_ROLES.storekeeper, STAFF_ROLES.accountant];
+    const staff = store.settings.users.filter((u) => u.role_id !== "owner");
+    for (const [i, user] of staff.entries()) user.roles = [...(jobs[i % jobs.length] ?? STAFF_ROLES.seller)];
+  }
   const member = (id: string) => store.settings.users.find((u) => u.id === id) ?? fail("not_found");
   return {
     "core.session.me": () => ({
