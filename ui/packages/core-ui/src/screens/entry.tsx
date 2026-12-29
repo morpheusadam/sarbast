@@ -2,7 +2,6 @@ import {
   type Company,
   type CountryProfile,
   decStr,
-  type EditionProfileId,
   intStr,
   setLocked,
   useCoreClient,
