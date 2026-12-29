@@ -5806,7 +5806,7 @@
   "core.shop.extra_add": "کرێی گواستنەوە، گومرگ و تێچووی تر",
   "core.shop.extra_amount": "تێچووی زیادە",
   "core.shop.extra_from": "دراوە بە",
-  "core.shop.extra_seller": "فرۆشیار (دەچێتە سەر ئەم پسوولەیە)",
+  "core.shop.extra_seller": "فرۆشیار (لەسەر ئەم پسوولەیە)",
   "core.shop.extra_hint": "بەپێی نرخ بەسەر کاڵاکاندا دابەش دەبێت، تا بچێتە ناو تێچوویان.",
   "core.shop.warn_cost_hidden": "تکایە ئەم نرخە لەگەڵ خاوەنی دوکان بپشکنە.",
   "core.shop.warn_zero": "سفرەکانی ئەم نرخە دووبارە سەیر بکە.",
@@ -5834,5 +5834,6 @@
   "core.shop.tax_mode_line": "بۆ هەر دێڕێک بە جیا",
   "core.shop.tax_mode_invoice": "یەک ڕێژە بۆ هەموو پسوولەکە",
   "core.shop.tax_saved": "پاشەکەوت کرا.",
-  "core.shop.currency_locked": "دەفتەرەکان تۆماریان هەیە، بۆیە دراوی سەرەکی وەک خۆی دەمێنێتەوە."
+  "core.shop.currency_locked": "دەفتەرەکان تۆماریان هەیە، بۆیە دراوی سەرەکی وەک خۆی دەمێنێتەوە.",
+  "core.shop.quote_saved": "پێشەکی پسوولەی {number} پاشەکەوت کرا."
 }

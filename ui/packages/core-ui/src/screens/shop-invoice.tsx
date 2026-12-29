@@ -514,7 +514,10 @@ function ShopInvoiceForm({ kind, source, copy }: { kind: Kind; source?: Invoice;
       onSuccess: (done) => {
         if (post && named && !old) writeLast(`shop.settle.${kind}`, mode);
         toast.add({
-          title: t(post ? "core.invoice.posted_toast" : "core.invoice.saved_toast", { number: done.number }),
+          title: t(
+              post ? "core.invoice.posted_toast" : sale && !old ? "core.shop.quote_saved" : "core.invoice.saved_toast",
+              { number: done.number },
+            ),
           type: "success",
         });
         closeDraft();

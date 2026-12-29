@@ -567,7 +567,8 @@ function InvoiceView({ kind }: { kind: Kind }) {
                   },
                   { label: t("core.invoice.date"), value: fmt.date(d.date) },
                   { label: t("core.invoice.due_date"), value: fmt.date(d.due_date) },
-                  ...(isReturn
+                  // a quotation is owed by nobody yet
+                  ...(isReturn || quote
                     ? []
                     : [
                         {

@@ -5806,7 +5806,7 @@
   "core.shop.extra_add": "Transport, douane et autres frais",
   "core.shop.extra_amount": "Frais annexes",
   "core.shop.extra_from": "Payé à",
-  "core.shop.extra_seller": "Le vendeur (ajouté à cette facture)",
+  "core.shop.extra_seller": "Le vendeur (sur cette facture)",
   "core.shop.extra_hint": "Répartis sur les articles selon leur valeur, pour entrer dans leur coût.",
   "core.shop.warn_cost_hidden": "Merci de vérifier ce prix avec le patron.",
   "core.shop.warn_zero": "Vérifiez les zéros de ce prix.",
@@ -5834,5 +5834,6 @@
   "core.shop.tax_mode_line": "Sur chaque ligne",
   "core.shop.tax_mode_invoice": "Un seul taux pour toute la facture",
   "core.shop.tax_saved": "Enregistré.",
-  "core.shop.currency_locked": "Des écritures existent : la monnaie principale reste telle quelle."
+  "core.shop.currency_locked": "Des écritures existent : la monnaie principale reste telle quelle.",
+  "core.shop.quote_saved": "Devis {number} enregistré."
 }

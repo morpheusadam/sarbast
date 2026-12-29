@@ -5806,7 +5806,7 @@
   "core.shop.extra_add": "الشحن والجمارك وتكاليف أخرى",
   "core.shop.extra_amount": "تكاليف إضافية",
   "core.shop.extra_from": "مدفوعة إلى",
-  "core.shop.extra_seller": "البائع (تضاف إلى هذه الفاتورة)",
+  "core.shop.extra_seller": "البائع (على هذه الفاتورة)",
   "core.shop.extra_hint": "توزع على البضاعة حسب قيمتها لتدخل في تكلفتها.",
   "core.shop.warn_cost_hidden": "يرجى التأكد من هذا السعر مع صاحب المحل.",
   "core.shop.warn_zero": "تأكد من عدد الأصفار في هذا السعر.",
@@ -5834,5 +5834,6 @@
   "core.shop.tax_mode_line": "لكل سطر على حدة",
   "core.shop.tax_mode_invoice": "نسبة واحدة للفاتورة كلها",
   "core.shop.tax_saved": "تم الحفظ.",
-  "core.shop.currency_locked": "في الدفاتر قيود، لذا تبقى العملة الرئيسية كما هي."
+  "core.shop.currency_locked": "في الدفاتر قيود، لذا تبقى العملة الرئيسية كما هي.",
+  "core.shop.quote_saved": "تم حفظ عرض السعر {number}."
 }

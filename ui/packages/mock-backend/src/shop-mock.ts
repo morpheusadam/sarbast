@@ -201,8 +201,11 @@ export function shopHandlers(store: Store, base: Base, convert: Convert, fail: F
       old.paid = iqd(0);
       inv.pay_status = payStatus(inv);
     }
-    if (inv.status === "posted") goods(inv);
-    settle(inv, payments ?? []);
+    // as on the server: a quotation owes nothing and takes no money
+    if (inv.status === "posted") {
+      goods(inv);
+      settle(inv, payments ?? []);
+    }
     return { id: inv.id, number: inv.number };
   };
 

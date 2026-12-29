@@ -5806,7 +5806,7 @@
   "core.shop.extra_add": "Nakliye, gümrük ve diğer masraflar",
   "core.shop.extra_amount": "Ek masraflar",
   "core.shop.extra_from": "Kime ödendi",
-  "core.shop.extra_seller": "Satıcı (bu faturaya eklenir)",
+  "core.shop.extra_seller": "Satıcı (bu faturada)",
   "core.shop.extra_hint": "Mallara değerine göre dağıtılır, böylece maliyete girer.",
   "core.shop.warn_cost_hidden": "Lütfen bu fiyatı dükkân sahibine sorun.",
   "core.shop.warn_zero": "Bu fiyattaki sıfırları kontrol edin.",
@@ -5834,5 +5834,6 @@
   "core.shop.tax_mode_line": "Her satır için ayrı",
   "core.shop.tax_mode_invoice": "Tüm fatura için tek oran",
   "core.shop.tax_saved": "Kaydedildi.",
-  "core.shop.currency_locked": "Defterlerde kayıt var; ana para birimi olduğu gibi kalır."
+  "core.shop.currency_locked": "Defterlerde kayıt var; ana para birimi olduğu gibi kalır.",
+  "core.shop.quote_saved": "{number} numaralı teklif kaydedildi."
 }

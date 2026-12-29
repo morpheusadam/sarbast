@@ -47,7 +47,7 @@ export function ShopExtra({
   const own = accounts.filter((a) => a.balance.unit === baseUnit() && !a.hide_in_vouchers);
   return (
     <div className="flex flex-col gap-2 rounded-lg border p-3" data-testid="invoice-extra">
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      <div className="flex flex-col gap-3">
         <TextField
           label={`${t("core.shop.extra_amount")} (${fmt.currency(from ? baseUnit() : docUnit)})`}
           value={value}
