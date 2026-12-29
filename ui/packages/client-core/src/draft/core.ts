@@ -2147,6 +2147,19 @@ export interface StockCount {
   lines: StockCountLine[];
 }
 
+/** One fiscal year, from the company's year start. A closed year takes no more bookings. */
+export interface FiscalYear {
+  from: IsoDate;
+  to: IsoDate;
+  closed: boolean;
+  drafts: number;
+}
+/** Newest first; never empty. */
+export interface FiscalYears {
+  today: IsoDate;
+  years: FiscalYear[];
+}
+
 export interface CloseState {
   business_date: IsoDate;
   /** The last closed day: nothing may be posted on or before it (null = no lock). */
@@ -2896,6 +2909,8 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   "core.document.void": CapabilitySpec<{ id: string; reason?: string }, { ok: boolean }>;
   /** Posts the closing entry: income and expense up to `date` move to retained earnings. */
   "core.close.year": CapabilitySpec<{ date: IsoDate }, Done>;
+  "core.years.list": CapabilitySpec<Empty, FiscalYears>;
+  "core.years.close": CapabilitySpec<{ date: IsoDate }, { ok: boolean; number: string | null }>;
   "core.close.period": CapabilitySpec<{ month: IsoDate; status: "closed" | "locked" }, { ok: boolean }>;
   "core.import.preview": CapabilitySpec<{ target: "parties" | "items"; text: string }, ImportPreview>;
   "core.import.commit": CapabilitySpec<{ target: "parties" | "items"; text: string }, { imported: number }>;

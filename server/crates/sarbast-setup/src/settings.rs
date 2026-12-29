@@ -537,6 +537,12 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
     }
     fields.insert("setup_done".into(), Value::Bool(true));
     fields.insert("edition_profile".into(), json!(edition));
+    // a Solar Hijri shop's books run from Nowruz unless it says otherwise
+    if edition == "inventory" && text(profile, "calendar") == "jalali" {
+        fields
+            .entry("fiscal_year_start")
+            .or_insert_with(|| json!("03-21"));
+    }
     upsert_company(ctx, fields).await?;
     sync_gold_flag(ctx, edition).await?;
     seed_cash_box(ctx, input).await?;

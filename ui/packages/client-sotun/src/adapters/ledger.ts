@@ -79,6 +79,8 @@ export const adapters: AdapterMap = {
   "core.close.unlock": cap("sb_ledger.close.unlock"),
   "core.close.year": cap("sb_ledger.close.year"),
   "core.close.period": cap("sb_ledger.close.period"),
+  "core.years.list": cap("sb_ledger.year.list"),
+  "core.years.close": cap("sb_ledger.year.close"),
   "core.audit.list": async (input: AuditQuery | undefined, api: Api) => {
     const out = await api.cap<{ items?: RawAudit[]; next_before_id?: number | string | null }>("sb_setup.audit.list", {
       ...input,

@@ -1,3 +1,4 @@
+import { useYearName, useYearRange } from "../years";
 import { type PaymentDoc, type ShopMoneyQuery, type ShopPaymentDoc } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
 import {
@@ -43,8 +44,12 @@ export function ShopMoneyList({
   const t = useT();
   const fmt = useFormat();
   const money = useMoney();
+  const yearName = useYearName();
   const errorText = useErrorText();
-  const [period, setPeriod] = useState<Period>("any");
+  // the shop starts on the fiscal year being looked at
+  const year = useYearRange();
+  const [pick, setPeriod] = useState<Period | "year" | null>(null);
+  const period = pick ?? (year ? "year" : "any");
   const [range, setRange] = useState({ from: "", to: "" });
   const [kind, setKind] = useState("");
   const [method, setMethod] = useState("");
@@ -57,15 +62,16 @@ export function ShopMoneyList({
   }, [text]);
 
   const today = workingDate();
+  const fiscal = period === "year" ? year : null;
   const from =
-    period === "any"
-      ? ""
+    period === "any" || period === "year"
+      ? (fiscal?.from ?? "")
       : period === "custom"
         ? range.from
         : period === "today"
           ? today
           : addDaysIso(today, 1 - Number(period));
-  const to = period === "custom" ? range.to : "";
+  const to = period === "custom" ? range.to : (fiscal?.to ?? "");
   const filters = [account, from, to, kind, method, search].join("|");
   // any change of filter starts again at the first page
   const [shown, setShown] = useState(filters);
@@ -172,11 +178,20 @@ export function ShopMoneyList({
         <SelectField
           label={t("core.shop.period")}
           value={period}
-          onChange={(v) => setPeriod(v as Period)}
-          options={PERIODS.map((p) => ({
-            value: p,
-            label: t(p === "custom" ? "core.money.period_custom" : `core.shop.period.${p}`),
-          }))}
+          onChange={(v) => setPeriod(v as Period | "year")}
+          options={[
+            ...(year ? [{ value: "year", label: t("core.years.option", { year: yearName(year) }) }] : []),
+            ...PERIODS.map((p) => ({
+              value: p,
+              label: t(
+                p === "custom"
+                  ? "core.money.period_custom"
+                  : p === "any" && year
+                    ? "core.period.all_years"
+                    : `core.shop.period.${p}`,
+              ),
+            })),
+          ]}
           testId="money-period"
         />
         <SelectField

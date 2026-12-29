@@ -15,6 +15,7 @@ pub mod page;
 pub mod reports;
 pub mod shop;
 pub mod util;
+pub mod years;
 
 use serde_json::{Value, json};
 use sotun_kernel::{CapabilityDescriptor, Ctx, Manifest, Registrar, Tier, handler};
@@ -433,6 +434,32 @@ impl sotun_kernel::Plugin for Plugin {
             )
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { close::year(&ctx, &input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query("sb_ledger.year.list", "Fiscal years", empty())
+                .describe("The fiscal years of the company, which are closed and their drafts."),
+            handler(|ctx: Ctx, _input: Value| async move { years::list(&ctx).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_ledger.year.close",
+                "Close a fiscal year",
+                Tier::Admin,
+                json!({
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["date"],
+                    "properties": { "date": { "type": "string", "format": "date" } }
+                }),
+            )
+            .describe(
+                "Closes the ended fiscal year ending on `date`: closing entry and day lock. \
+                 Balances carry into the next year.",
+            )
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { years::close_year(&ctx, &input).await }),
         );
         sarbast_posting::strict::atomic(
             r,

@@ -1,3 +1,4 @@
+import { useYearRange } from "../years";
 import { useFormat, useLocale, useT } from "@sarbast/i18n";
 import { Button, Popover, PopoverContent, PopoverTrigger, QueryState, Skeleton } from "@sarbast/ui-kit";
 import { Link } from "@tanstack/react-router";
@@ -150,7 +151,7 @@ export function ShopHome({ shortcuts }: { shortcuts?: ReactNode }) {
   const [custom, setCustom] = useState({ from: "", to: "" });
   const [hidden, setHidden] = useState(() => localStorage.getItem(HIDE_KEY) === "1");
   const shown = useShown(hidden);
-  const range = homeRange(workingDate(), period, locale, custom);
+  const range = homeRange(workingDate(), period, locale, custom, useYearRange()?.from);
   const dash = useCoreQuery("core.dashboard.shop", {
     ...range,
     calendar: locale === "fa" ? "jalali" : "gregorian",

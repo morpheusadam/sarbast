@@ -1,3 +1,4 @@
+import { useYearRange } from "../years";
 import { serialQuery } from "@sotun/kit";
 import { decSum, type DocType, type DocumentRow } from "@sarbast/client-core";
 import { dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
@@ -146,8 +147,12 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
   const found = useCoreQuery("core.document.list", serial ? { number: serial } : {});
   const { status } = search;
   const type = onlyType ?? search.type;
-  const [from, setFrom] = useState(search.from ?? "");
-  const [to, setTo] = useState(search.to ?? "");
+  // untouched boxes follow the fiscal year being looked at (the shop); a serial search looks everywhere
+  const year = useYearRange();
+  const [fromPick, setFrom] = useState<string | null>(search.from ?? (search.to ? "" : null));
+  const [toPick, setTo] = useState<string | null>(search.to ?? (search.from ? "" : null));
+  const from = fromPick ?? (serial ? "" : (year?.from ?? ""));
+  const to = toPick ?? (serial ? "" : (year?.to ?? ""));
   const rows = (found.data ?? list.data ?? []).filter(
     (r) => (!from || r.date >= from) && (!to || r.date <= to) && (!onlyType || r.type === onlyType),
   );
