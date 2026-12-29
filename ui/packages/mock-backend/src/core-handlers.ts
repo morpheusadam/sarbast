@@ -1102,6 +1102,8 @@ function ledger(store: Store, accountId: string): LedgerLine[] {
 /** As the server does: a buy price in another currency is kept in the books' own, with what was typed. */
 function costInBase(store: Store, input: In<"core.item.create">): Pick<Item, "cost" | "buy"> {
   const unit = input.cost_unit;
+  // only the shop edition: gold and general keep the currency the cost was typed in
+  if (unit && editionOf(store) !== "inventory") return { cost: { unit, minor: input.cost_minor }, buy: null };
   if (!unit || unit === baseCode() || BigInt(input.cost_minor) === 0n)
     return { cost: iqd(BigInt(input.cost_minor)), buy: null };
   const rate = input.cost_rate || store.settings.rates.find((r) => r.code === unit)?.rate || "";
