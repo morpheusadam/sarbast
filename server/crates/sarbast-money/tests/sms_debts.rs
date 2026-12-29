@@ -107,7 +107,7 @@ async fn reminders_claim_only_what_is_still_owed_and_go_out_once() {
     let part = make(&h, "party", "party", buyer("1", "09350000001")).await;
     let account = make(&h, "party", "party", buyer("2", "09350000002")).await;
     let returned = make(&h, "party", "party", buyer("3", "09350000003")).await;
-    let typo = make(&h, "party", "party", buyer("4", "0935")).await;
+    let typo = make(&h, "party", "party", buyer("4", "02188000000")).await;
     let monthly = make(&h, "party", "party", buyer("5", "09350000005")).await;
 
     let day = |shift: i64| {
@@ -270,7 +270,7 @@ async fn reminders_claim_only_what_is_still_owed_and_go_out_once() {
     assert_eq!(state["off"], true);
     let waiting = message(&h, &monthly, "instalment_due").await.expect("row");
     assert_eq!(waiting["status"], "cancelled");
-    let third = make(&h, "party", "party", buyer("7", "0935")).await;
+    let third = make(&h, "party", "party", buyer("7", "02188000000")).await;
     sale(&third, -2).await;
     sweep(&h).await;
     let failed = message(&h, &third, "overdue").await.expect("third");
@@ -288,7 +288,7 @@ async fn reminders_claim_only_what_is_still_owed_and_go_out_once() {
     assert_eq!(e.errors[0].code, "party.sms_opted_out");
 
     // paid since it was written: a failed text is withdrawn, not offered for a retry
-    let fourth = make(&h, "party", "party", buyer("8", "0935")).await;
+    let fourth = make(&h, "party", "party", buyer("8", "02188000000")).await;
     sale(&fourth, -2).await;
     sweep(&h).await;
     on_account(&fourth, "100000").await;
