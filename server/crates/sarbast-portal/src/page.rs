@@ -629,3 +629,49 @@ pub(crate) fn sign_up(
     );
     document(l, &title, base, &body)
 }
+
+/// The second step of a sign-up: the code sent to the number. The typed details travel along.
+pub(crate) fn sign_code(
+    l: Lang,
+    shop: &Shop,
+    base: &str,
+    form: &SignUpForm,
+    number: &str,
+    note: Option<&str>,
+) -> String {
+    let alert = note.map_or_else(String::new, |e| {
+        format!("<div class=\"note bad\" role=\"alert\">{}</div>", l.t(e))
+    });
+    let title = l.with("j_title", "name", &shop.name);
+    let kept: String = [
+        ("name", &form.name),
+        ("mobile", &form.mobile),
+        ("email", &form.email),
+        ("address", &form.address),
+    ]
+    .iter()
+    .map(|(k, v)| format!("<input type=\"hidden\" name=\"{k}\" value=\"{}\">", esc(v)))
+    .collect();
+    let help = l.with(
+        "c_help",
+        "mobile",
+        &format!("<bdi dir=\"ltr\">{}</bdi>", l.digits(number)),
+    );
+    let body = format!(
+        "{}<h2>{}</h2><p class=\"dim\">{help}</p>{alert}\
+         <form method=\"post\" action=\"{base}?l={}\" enctype=\"multipart/form-data\">{kept}\
+         <label>{}<input name=\"code\" inputmode=\"numeric\" autocomplete=\"one-time-code\" maxlength=\"6\" dir=\"ltr\" autofocus></label>\
+         <p><button class=\"wide\">{}</button></p>\
+         <p><button class=\"wide\" name=\"resend\" value=\"1\">{}</button></p></form>\
+         <p><a href=\"{base}?l={}\">{}</a></p>",
+        header(shop),
+        esc(&title),
+        l.0,
+        l.t("c_code"),
+        l.t("c_check"),
+        l.t("c_resend"),
+        l.0,
+        l.t("c_change"),
+    );
+    document(l, &title, base, &body)
+}

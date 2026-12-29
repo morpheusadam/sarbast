@@ -667,8 +667,9 @@ pub(crate) async fn signup_open(ctx: &Ctx, secret: &str) -> Result<()> {
     }
 }
 
-/// Keep a sign-up and give back the path of their own page, or why not.
-pub(crate) async fn sign_up(
+/// What is wrong with a sign-up as typed, or its mobile number in the stored form. It says nothing
+/// about whether the number is known.
+pub(crate) async fn check(
     ctx: &Ctx,
     form: &SignUpForm,
 ) -> Result<std::result::Result<String, Refused>> {
@@ -686,13 +687,25 @@ pub(crate) async fn sign_up(
     if staff::waiting(ctx, "registration").await? >= SIGNUPS_WAITING {
         return Ok(Err("err_closed"));
     }
+    Ok(Ok(number))
+}
+
+/// Keep a sign-up and give back the path of their own page, or why not.
+pub(crate) async fn sign_up(
+    ctx: &Ctx,
+    form: &SignUpForm,
+) -> Result<std::result::Result<String, Refused>> {
+    let number = match check(ctx, form).await? {
+        Ok(number) => number,
+        Err(why) => return Ok(Err(why)),
+    };
     if mobile_known(ctx, &number).await? {
         return Ok(Err("err_known"));
     }
     let row = json!({
-        "name": name,
+        "name": cut(&form.name, 200),
         "mobile": number,
-        "email": email,
+        "email": cut(&form.email, 120),
         "address": cut(&form.address, 300),
         "status": "pending",
     });
