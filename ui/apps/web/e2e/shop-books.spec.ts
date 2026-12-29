@@ -25,8 +25,8 @@ test("the account book shows opening, closing and opens a document", async ({ pa
 });
 
 test("a journal entry is kept as a draft, then posted", async ({ page }) => {
-  await open(page, "/journal");
-  await page.getByLabel("شرح", { exact: false }).first().fill("اصلاح آخر ماه");
+  await open(page, "/journal/new");
+  await page.getByRole("textbox", { name: /^شرح/ }).first().fill("اصلاح آخر ماه");
   await page.getByTestId("journal-save-draft").click();
   const drafts = page.getByTestId("journal-drafts");
   await expect(drafts).toContainText("اصلاح آخر ماه");

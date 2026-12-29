@@ -80,7 +80,7 @@ export function ledgerShopHandlers(store: Store, base: Base, convert: Convert, f
     });
     const rows = [
       line("Net sales", now.sales, was.sales, "sum", "sales_by_item"),
-      line("cogs", now.cost, was.cost, "line"),
+      line(store.accounts.find((a) => a.code === "5100")?.name ?? "", now.cost, was.cost, "line"),
       line("Gross profit", now.sales - now.cost, was.sales - was.cost, "sum"),
       ...grouped(now.paid, (p) => p.account_name).map(([name, list]) =>
         line(

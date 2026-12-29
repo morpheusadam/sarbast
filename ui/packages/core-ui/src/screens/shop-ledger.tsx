@@ -160,7 +160,7 @@ export function ShopLedger() {
           />
         </div>
         <DateBox
-          className="w-full md:w-48"
+          className="w-full md:w-60"
           aria-label={t("core.report.from")}
           value={from}
           onChange={(v) => {
@@ -169,7 +169,7 @@ export function ShopLedger() {
           }}
         />
         <DateBox
-          className="w-full md:w-48"
+          className="w-full md:w-60"
           aria-label={t("core.report.to")}
           value={to}
           onChange={(v) => {
