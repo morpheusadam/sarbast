@@ -159,6 +159,11 @@ pub async fn items(ctx: &Ctx, input: Value) -> Result<Value> {
         "select distinct category from {it} where archived_at is null and coalesce(category, '') <> '' order by 1"
     );
     let mut tx = sql::read_tx(ctx).await?;
+    // tenant rows look like one row to the planner: a nested loop would add up the whole
+    // table again for every row of a large shop
+    sqlx::query("set local enable_nestloop = off")
+        .execute(tx.conn())
+        .await?;
     let found: Vec<(Uuid, String, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(q))
         .bind(None::<Uuid>)
         .bind(text(&input, "category"))

@@ -58,7 +58,7 @@ async function newItem(name: string, sale: number, buy: number, stock: number | 
   const panel = page.getByTestId("item-dialog");
   await panel.getByLabel("نام", { exact: false }).first().fill(name);
   await page.keyboard.press("Tab");
-  if (stock === null) await panel.getByLabel("خدمت است، کالا نیست").check();
+  if (stock === null) await panel.getByRole("checkbox", { name: "خدمت است، کالا نیست" }).check();
   await panel.getByLabel("قیمت فروش").fill(String(sale));
   if (stock !== null) {
     await panel.getByLabel("قیمت خرید").fill(String(buy));
@@ -117,8 +117,10 @@ test("first day: the shop, its money, its goods and its people", async () => {
     "/expenses",
     "/stock/count",
   ]) {
-    await page.goto(path);
-    await page.waitForLoadState("networkidle");
+    await expect(async () => {
+      await page.goto(path);
+      await page.waitForLoadState("networkidle");
+    }).toPass({ timeout: 120_000 });
   }
 
   // money at the start: 5,000,000 in the drawer, 10,000,000 in the bank

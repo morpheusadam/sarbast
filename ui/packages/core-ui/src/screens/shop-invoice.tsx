@@ -194,7 +194,9 @@ function ShopInvoiceForm({
   const [pending, setPending] = useDraftState("delivery_pending", old?.delivery_pending ?? false);
   const [warehouse, setWarehouse] = useDraftState("warehouse", source?.warehouse_id ?? "");
   const [lines, setLines] = useDraftState<ShopLine[]>("lines", () => (source ? linesOf(source) : []));
-  const [docUnit, setDocUnit] = useDraftState("unit", source?.owed_unit ?? home);
+  // null until picked: the company's currency can arrive after the first paint
+  const [pickedUnit, setDocUnit] = useDraftState<string | null>("unit", source?.owed_unit ?? null);
+  const docUnit = pickedUnit ?? home;
   const [docFx, setDocFx] = useDraftState<FxState>("fx", () =>
     old?.owed_unit && old.rate ? { rate: old.rate, source: old.rate_source ?? "manual", at: old.rate_at ?? "" } : NO_FX,
   );

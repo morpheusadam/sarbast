@@ -118,6 +118,9 @@ pub async fn list_page(ctx: &Ctx, input: Value) -> Result<Value> {
     );
 
     let mut tx = sql::read_tx(ctx).await?;
+    sqlx::query("set local enable_nestloop = off")
+        .execute(tx.conn())
+        .await?;
     let counts: (i64, i64, i64, i64) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "{with} select count(*), count(*) filter (where owes), count(*) filter (where we), \
          count(*) filter (where not owes and not we) from who"
