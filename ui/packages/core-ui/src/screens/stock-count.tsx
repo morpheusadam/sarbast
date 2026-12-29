@@ -20,14 +20,16 @@ import {
   StatusChip,
   useToast,
 } from "@sarbast/ui-kit";
-import { Delete, Save, ScanBarcode } from "lucide-react";
+import { Camera, Delete, Save, ScanBarcode } from "lucide-react";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
 import { useShop, warehouseName } from "../shop";
 import { Panel, Screen } from "../ui";
+import { CameraScan } from "./camera-scan";
 import { useWarehouses, WarehousePicker } from "./warehouses";
 
 const DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0"] as const;
+const LISTED = 100;
 
 /** Counted against system: a signed difference, or "matches". */
 function Difference({ counted, expected }: { counted: string | null; expected: string }) {
@@ -150,6 +152,8 @@ export function StockCountScreen() {
   const [values, setValues] = useState<Record<string, string>>({});
   const [filter, setFilter] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [camera, setCamera] = useState(false);
+  const [onlyDiff, setOnlyDiff] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const lines = useMemo(() => count.data?.lines ?? [], [count.data]);
@@ -158,9 +162,17 @@ export function StockCountScreen() {
   const counted = lines.map((l) => ({ line: l, qty: parseUserDecimal(valueOf(l)) }));
   const done = counted.filter((c) => c.qty !== null).length;
   const differences = counted.filter((c) => c.qty !== null && !decIsZero(decSub(c.qty, c.line.expected))).length;
+  const differs = (l: StockCountLine) => {
+    const qty = parseUserDecimal(valueOf(l));
+    return qty !== null && !decIsZero(decSub(qty, l.expected));
+  };
   const shown = lines.filter(
-    (l) => !filter || matchesText(`${l.name} ${l.code} ${barcodes.get(l.item_id) ?? ""}`, filter),
+    (l) =>
+      (!onlyDiff || differs(l)) &&
+      (!filter || matchesText(`${l.name} ${l.code} ${barcodes.get(l.item_id) ?? ""}`, filter)),
   );
+  // a shop may have thousands of goods: it sees the first ones and finds the rest by scanning
+  const listed = shop ? shown.slice(0, LISTED) : shown;
   const active = lines.find((l) => l.item_id === activeId);
   const setValue = (id: string, value: string) => setValues((v) => ({ ...v, [id]: value }));
 
@@ -170,12 +182,24 @@ export function StockCountScreen() {
     e.preventDefault();
     const q = filter.trim().toLowerCase();
     if (!q) return;
-    const hit =
-      lines.find((l) => l.code.toLowerCase() === q || barcodes.get(l.item_id)?.toLowerCase() === q) ??
-      (shown.length === 1 ? shown[0] : undefined);
+    const hit = exact(q) ?? (shown.length === 1 ? shown[0] : undefined);
     if (!hit) return;
     setActiveId(hit.item_id);
     setFilter("");
+  };
+
+  const exact = (code: string) =>
+    lines.find((l) => l.code.toLowerCase() === code || barcodes.get(l.item_id)?.toLowerCase() === code);
+
+  // on a phone every read of the camera is one more piece on the shelf
+  const onCamera = (code: string) => {
+    const hit = exact(code.toLowerCase());
+    if (!hit) {
+      toast.add({ title: t("core.stockcount.unknown_code", { code }), type: "error" });
+      return;
+    }
+    setActiveId(hit.item_id);
+    setValue(hit.item_id, decAdd(parseUserDecimal(valueOf(hit)) ?? "0", "1"));
   };
 
   const run = (post: boolean) => {
@@ -264,12 +288,29 @@ export function StockCountScreen() {
                 />
               </span>
             </div>
+            {shop ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="outline" aria-pressed={camera} onClick={() => setCamera(!camera)}>
+                  <Camera aria-hidden />
+                  {t("core.stockcount.camera")}
+                </Button>
+                <Button
+                  variant={onlyDiff ? "secondary" : "outline"}
+                  aria-pressed={onlyDiff}
+                  data-testid="stockcount-only-diff"
+                  onClick={() => setOnlyDiff(!onlyDiff)}
+                >
+                  {t("core.stockcount.only_differences")}
+                </Button>
+              </div>
+            ) : null}
+            {camera ? <CameraScan onCode={onCamera} /> : null}
             <Progress
               value={lines.length ? (done / lines.length) * 100 : 0}
               aria-label={t("core.stockcount.progress_label")}
             />
             <ul className="flex flex-col divide-y" data-testid="stockcount-lines">
-              {shown.map((l) => (
+              {listed.map((l) => (
                 <li
                   key={l.item_id}
                   className={`flex flex-wrap items-center justify-between gap-3 rounded-md px-2 py-2 ${l.item_id === activeId ? "bg-muted" : ""}`}
@@ -302,6 +343,11 @@ export function StockCountScreen() {
               ))}
             </ul>
             {shown.length === 0 ? <p className="text-muted-foreground">{t("core.item.empty")}</p> : null}
+            {listed.length < shown.length ? (
+              <p className="text-small text-muted-foreground">
+                {t("core.stockcount.more", { count: fmt.number(shown.length - listed.length) })}
+              </p>
+            ) : null}
           </Panel>
           {active ? (
             <div className="order-first lg:sticky lg:top-4 lg:order-none">

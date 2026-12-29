@@ -17,28 +17,22 @@ import {
   ToggleGroupItem,
 } from "@sarbast/ui-kit";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { AlertTriangle, ArrowLeft, Boxes, ClipboardCheck, PackagePlus, Pencil, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Boxes, ClipboardCheck, PackagePlus, Pencil } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useCoreQuery, useErrorText, useMoney } from "../lib";
 import { useShop, useUnitName, warehouseName } from "../shop";
 import { Facts, Panel, Screen } from "../ui";
 import { ItemPanel } from "./item-panel";
-import { AdjustDialog, useWarehouses, WarehousePicker } from "./warehouses";
+import { KindChip } from "./shop-common";
+import { ShopItemScreen } from "./shop-item-card";
+import { ShopItemsScreen, ShopStockScreen } from "./shop-items";
+import { useWarehouses, WarehousePicker } from "./warehouses";
 
 /** How many moves of one item the card asks for. */
 const MOVES_LIMIT = 500;
 
 function isLow(i: Item): boolean {
   return i.tracked !== false && decCmp(i.on_hand, i.reorder_level) <= 0;
-}
-
-function KindChip({ kind }: { kind: StockMove["kind"] }) {
-  const t = useT();
-  return (
-    <StatusChip tone={kind === "in" ? "profit" : kind === "out" ? "loss" : kind === "transfer" ? "info" : "warning"}>
-      {t(`core.stock.kind.${kind}`)}
-    </StatusChip>
-  );
 }
 
 /** The list pane: search, category and stock filters, one compact row per item. */
@@ -173,6 +167,10 @@ function NewItemButton({ onClick }: { onClick: () => void }) {
 
 /** Products and services: the list, with the detail pane waiting for a pick. */
 export function ItemsScreen() {
+  return useShop() ? <ShopItemsScreen /> : <BooksItemsScreen />;
+}
+
+function BooksItemsScreen() {
   const t = useT();
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as { new?: string; stock?: string };
@@ -300,6 +298,10 @@ function Kardex({ item }: { item: Item }) {
 
 /** One item: stock and price at a glance, then its movements, prices and details. */
 export function ItemScreen() {
+  return useShop() ? <ShopItemScreen /> : <BooksItemScreen />;
+}
+
+function BooksItemScreen() {
   const t = useT();
   const fmt = useFormat();
   const money = useMoney();
@@ -310,9 +312,7 @@ export function ItemScreen() {
   const item = list.data?.find((i) => i.id === id);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [adjusting, setAdjusting] = useState(false);
   const [tab, setTab] = useState("moves");
-  const shop = useShop();
   const unitName = useUnitName();
 
   const margin: Money | null =
@@ -331,12 +331,6 @@ export function ItemScreen() {
             <Button variant="outline" onClick={() => setEditing(true)} data-testid="item-edit">
               <Pencil aria-hidden />
               {t("core.item.edit")}
-            </Button>
-          ) : null}
-          {shop && item && item.tracked !== false ? (
-            <Button variant="outline" onClick={() => setAdjusting(true)} data-testid="item-adjust">
-              <SlidersHorizontal aria-hidden />
-              {t("core.adjust.title")}
             </Button>
           ) : null}
           <NewItemButton onClick={() => setCreating(true)} />
@@ -444,7 +438,6 @@ export function ItemScreen() {
         </QueryState>
       </ItemSplit>
       {editing && item ? <ItemPanel key={item.id} item={item} onClose={() => setEditing(false)} /> : null}
-      {adjusting && item ? <AdjustDialog item={item} onClose={() => setAdjusting(false)} /> : null}
       {creating ? (
         <ItemPanel
           onClose={() => setCreating(false)}
@@ -457,6 +450,10 @@ export function ItemScreen() {
 
 /** Stock overview: value, low-stock list and the movement journal. */
 export function StockScreen() {
+  return useShop() ? <ShopStockScreen /> : <BooksStockScreen />;
+}
+
+function BooksStockScreen() {
   const t = useT();
   const fmt = useFormat();
   const errorText = useErrorText();

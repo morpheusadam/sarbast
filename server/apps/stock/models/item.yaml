@@ -27,3 +27,6 @@ fields:
   pack_size: { type: decimal, scale: 3, min: 0, label: { en: Units in a pack, fa: تعداد در بسته } }
   pack_price_minor: { type: decimal, scale: 0, min: 0, label: { en: Pack price, fa: قیمت بسته } }
   pack_barcode: { type: string, max: 60, index: true, label: { en: Pack barcode, fa: بارکد بسته } }
+  colleague_price_minor: { type: decimal, scale: 0, min: 0, label: { en: Colleague price, fa: قیمت همکار } }
+  # a small thumbnail as a data URL, never the original photo
+  picture: { type: text, label: { en: Picture, fa: تصویر } }

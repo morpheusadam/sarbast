@@ -4,7 +4,8 @@
  * UI capability ids (docs/DECISIONS.md, "Capability ownership"):
  *   - core.item.list
  *   - core.item.create
- *   - core.item.update
+ *   - core.item.update, core.item.query/get/picture/delete
+ *   - core.barcode.assign, core.price.*, core.reorder.*
  *   - core.stock.moves, core.stock.levels
  *   - core.warehouse.*, core.stocktransfer.*
  *   - core.stockcount.*
@@ -36,6 +37,23 @@ export const adapters: AdapterMap = {
   "core.item.list": (_input, api) => api.cap("sb_stock.item.list", {}),
   "core.item.create": (input, api) => api.cap("sb_stock.item.create", input),
   "core.item.update": (input, api) => api.cap("sb_stock.item.update", input),
+  "core.item.query": (input, api) => api.cap("sb_stock.item.query", input ?? {}),
+  "core.item.get": (input, api) => api.cap("sb_stock.item.get", input ?? {}),
+  "core.item.picture": (input, api) => api.cap("sb_stock.item.picture", input ?? {}),
+  "core.item.delete": (input, api) => api.cap("sb_stock.item.delete", input ?? {}),
+  "core.stock.journal": (input, api) => api.cap("sb_stock.stock.journal", input ?? {}),
+  "core.warehouse.goods": (input, api) => api.cap("sb_stock.warehouse.goods", input ?? {}),
+  "core.warehouse.delete": (input, api) => api.cap("sb_stock.warehouse.delete", input ?? {}),
+  "core.barcode.assign": (input, api) => api.cap("sb_stock.barcode.assign", input ?? {}),
+  "core.price.settings_get": (input, api) => api.cap("sb_stock.price.settings_get", input ?? {}),
+  "core.price.settings_save": (input, api) => api.cap("sb_stock.price.settings_save", input ?? {}),
+  "core.price.levels": (input, api) => api.cap("sb_stock.price.levels", input ?? {}),
+  "core.price.level_set": (input, api) => api.cap("sb_stock.price.level_set", input ?? {}),
+  "core.price.bulk": (input, api) => api.cap("sb_stock.price.bulk", input ?? {}),
+  "core.price.batches": (input, api) => api.cap("sb_stock.price.batches", input ?? {}),
+  "core.price.undo": (input, api) => api.cap("sb_stock.price.undo", input ?? {}),
+  "core.reorder.suggest": (input, api) => api.cap("sb_stock.reorder.suggest", input ?? {}),
+  "core.reorder.idle": (input, api) => api.cap("sb_stock.reorder.idle", input ?? {}),
   "core.stock.moves": (input, api) => api.cap("sb_stock.stock.moves", input ?? {}),
   "core.stock.levels": (_input, api) => api.cap("sb_stock.stock.levels", {}),
   "core.warehouse.list": (_input, api) => api.cap("sb_stock.warehouse.list", {}),

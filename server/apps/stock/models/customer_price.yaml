@@ -1,0 +1,7 @@
+title: { en: Customer price list, fa: قیمت مشتری }
+display: party
+fields:
+  # the id of a party
+  party: { type: string, max: 40, required: true, unique: true, label: { en: Customer } }
+  level:
+    { type: enum, values: [retail, wholesale, colleague], default: retail, required: true, label: { en: Price list } }

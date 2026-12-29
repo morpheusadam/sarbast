@@ -29,6 +29,7 @@ import {
 import { aiHandlers } from "./ai-mock";
 import { artHandlers } from "./art-mock";
 import { excelImportHandlers } from "./excel-import-mock";
+import { shopStockHandlers, stockMovement } from "./shop-stock-mock";
 import { itemExtras, openItem, stockHandlers } from "./stock-mock";
 import { inUnits } from "./shop-mock";
 import { type Store, editionOf, nextNumber, today } from "./store";
@@ -944,6 +945,21 @@ function runReport(store: Store, id: string, from: string, to: string): ReportRe
         chart: { kind: "bar", label_key: "name", value_key: "amount" },
       };
     }
+    case "stock_movement":
+      return {
+        ...base,
+        columns: [
+          { key: "code", label: "code", kind: "text" },
+          { key: "name", label: "item", kind: "text" },
+          { key: "opening", label: "opening", kind: "qty" },
+          { key: "in", label: "qty_in", kind: "qty" },
+          { key: "out", label: "qty_out", kind: "qty" },
+          { key: "closing", label: "on_hand", kind: "qty" },
+        ],
+        rows: stockMovement(store, from, to),
+        totals: null,
+        chart: null,
+      };
     case "stock_valuation": {
       let total = 0n;
       const rows = store.items.map((i) => {
@@ -3406,6 +3422,7 @@ export function coreHandlers(store: Store): CoreHandlers {
     ...excelImportHandlers(fail, mockStamp),
     ...stockHandlers(store, fail),
     ...artHandlers(store, fail),
+    ...shopStockHandlers(store, fail),
     "core.excel.export": ({ as }) => ({
       export_id: "mock-export",
       folder: "Sarbast-Excel/mock",
