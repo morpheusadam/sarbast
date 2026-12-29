@@ -19,6 +19,7 @@ export interface GoodsRow {
   cost: string;
   stock: string;
   error: RowError | null;
+  cells: string[];
 }
 
 export interface SaleRow {
@@ -29,6 +30,7 @@ export interface SaleRow {
   qty: string;
   price: string;
   error: RowError | null;
+  cells: string[];
 }
 
 const latin = (s: string) => s.replace(/[۰-۹٠-٩]/g, (d) => String(d.charCodeAt(0) & 0xf));
@@ -62,6 +64,7 @@ export function goodsRows(text: string, titles: readonly string[]): GoodsRow[] {
       price: price ?? "",
       cost: cost ?? "",
       stock: stock ?? "",
+      cells: r,
       error: !cell(0) ? "name" : price === null || cost === null || stock === null ? "number" : null,
     };
   });
@@ -98,6 +101,7 @@ export function saleRows(
       goods: cell(2),
       qty: qty ?? "",
       price: price ?? "",
+      cells: r,
       error: !date ? "date" : !item ? "goods" : !qty || price === null || price === "" ? "number" : null,
     };
   });
@@ -112,3 +116,6 @@ export function groupSales(rows: readonly SaleRow[]): SaleRow[][] {
   }
   return [...groups.values()];
 }
+
+/** The rows not yet saved, as text for the box again. */
+export const textOf = (rows: readonly { cells: string[] }[]): string => rows.map((r) => r.cells.join("\t")).join("\n");

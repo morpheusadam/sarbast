@@ -1,4 +1,6 @@
 /** The sums and the change of the counter sale: integer minor units only. */
+import { decCmp, parseUserDecimal } from "@sarbast/client-core";
+
 import { lineSum, invoiceSum } from "../shop-invoice-math";
 
 export interface CartLine {
@@ -42,9 +44,15 @@ export function split(total: bigint, way: PayWay, given: bigint | null): Split {
     : { cash, card: 0n, change: handed - cash, owed: rest };
 }
 
+/** A typed quantity (any digits) as plain decimal text; null when it is empty, zero or not a number. */
+export function typedQty(qty: string): string | null {
+  const q = parseUserDecimal(qty);
+  return q !== null && decCmp(q, "0") > 0 ? q : null;
+}
+
 /** One more (or less) of a quantity, keeping its decimals. */
 export function step(qty: string, by: 1 | -1): string {
-  const [whole = "0", frac] = qty.split(".");
+  const [whole = "0", frac] = (typedQty(qty) ?? "0").split(".");
   const next = Number(whole) + by;
   if (next < 0 || (next === 0 && !frac)) return qty;
   return frac ? `${next}.${frac}` : String(next);

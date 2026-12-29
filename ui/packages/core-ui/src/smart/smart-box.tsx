@@ -1,10 +1,11 @@
 import { type AssistantAnswer, CapabilityError, type InvoiceKind, pickStt, useCoreClient } from "@sarbast/client-core";
 import { baseUnit, useLocale, useT } from "@sarbast/i18n";
-import { Button, Progress, Textarea } from "@sarbast/ui-kit";
+import { Button, Progress, Textarea, useToast } from "@sarbast/ui-kit";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Camera, FileText, Mic, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { prepareFile } from "../attachments/compress";
 import { useCoreQuery, useErrorText, workingDate } from "../lib";
 import { parseSlip } from "../slip/parser";
 import { slipProvider } from "../slip/provider";
@@ -50,6 +51,7 @@ export function SmartBoxScreen() {
   const navigate = useNavigate();
   const client = useCoreClient();
   const errorText = useErrorText();
+  const toast = useToast();
   const intake = useIntake();
   const items = useCoreQuery("core.item.list", {});
   const parties = useCoreQuery("core.party.list", { kind: "all" });
@@ -89,6 +91,14 @@ export function SmartBoxScreen() {
     });
     if (s?.kind === "sale" || s?.kind === "purchase") {
       openInvoice(s.kind, {
+        said: {
+          ...(s.date ? { date: s.date } : {}),
+          ...(s.method ? { method: s.method } : {}),
+          // A named box or bank in home money; a foreign one is left for the form to choose.
+          ...(accounts.data.some((a) => a.id === s.account?.id && a.balance.unit === baseUnit())
+            ? { accountId: s.account?.id }
+            : {}),
+        },
         source: invoiceSource(
           {
             kind: s.kind,
@@ -164,7 +174,11 @@ export function SmartBoxScreen() {
     setError("");
     setBusy(true);
     try {
-      const result = await client.call("core.ai.purchase.read", { image: await dataUrl(image) });
+      // Shrunk first: a phone photo is larger than what the reader takes.
+      const small = await prepareFile(image);
+      const result = await client.call("core.ai.purchase.read", {
+        image: `data:${small.content_type};base64,${small.data_base64}`,
+      });
       if (!result.ok) throw new CapabilityError(result.error);
       const read = result.value;
       const list = items.data ?? [];
@@ -195,8 +209,10 @@ export function SmartBoxScreen() {
           list,
         ),
       });
-    } catch {
+    } catch (e) {
       // No key, or the model could not read it: the form opens with the picture beside it.
+      if (!(e instanceof CapabilityError && e.envelope.code === "assistant.no_provider"))
+        toast.add({ title: errorText(e), type: "error" });
       openInvoice("purchase", { photo: image, source: invoiceSource({ kind: "purchase", lines: [] }, []) });
     } finally {
       setBusy(false);

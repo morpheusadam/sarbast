@@ -9,7 +9,8 @@ use sqlx::Row;
 use time::{Date, Duration};
 
 use sarbast_ledger::accounts::sums;
-use sarbast_posting::{jalali, sql, st};
+use sarbast_money::common::is_code;
+use sarbast_posting::{Code, jalali, sql, st};
 
 use crate::desk;
 use crate::util::{self, num};
@@ -317,6 +318,35 @@ async fn totals(ctx: &Ctx, query: String, binds: &[String]) -> Result<(i128, i12
 }
 
 /// The goods or person whose name (or a word of it, three letters or more) stands in the question.
+/// Rows of (currency code, minor amount); an empty code is the base currency.
+async fn priced(ctx: &Ctx, query: String, binds: &[String]) -> Result<Vec<(String, i128)>> {
+    let mut tx = sql::read_tx(ctx).await?;
+    let mut q = sqlx::query(sqlx::AssertSqlSafe(query));
+    for b in binds {
+        q = q.bind(b.clone());
+    }
+    let rows = q.fetch_all(tx.conn()).await?;
+    tx.commit().await?;
+    Ok(rows.iter().map(|r| (r.get("unit"), num(r, "n"))).collect())
+}
+
+/// `amount` of `unit` in the base currency at the company's rate of `day`; `None` without a rate.
+async fn in_base(ctx: &Ctx, unit: &str, amount: i128, day: Date) -> Result<Option<i128>> {
+    if unit.is_empty() {
+        return Ok(Some(amount));
+    }
+    let Some(found) = st::find_one(ctx, "ledger", "unit", json!({ "code": unit })).await? else {
+        return Ok(None);
+    };
+    let base = sarbast_money::common::base_unit(ctx).await?;
+    let input = json!({ "date": util::fmt_date(day), "accept_stale": true });
+    match sarbast_money::rates::resolve(ctx, &input, st::id_of(&found)?, unit, base, amount).await {
+        Ok(frozen) => Ok(Some(frozen.base_minor)),
+        Err(e) if is_code(&e, Code::RateMissing) => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
 async fn named(ctx: &Ctx, app: &str, model: &str, q: &str) -> Result<Option<(String, String)>> {
     let t = sql::table(ctx, app, model)?;
     let norm = "replace(replace(replace(lower(x.name), 'ي', 'ی'), 'ك', 'ک'), chr(8204), ' ')";
@@ -554,6 +584,8 @@ pub async fn ask(ctx: &Ctx, input: &Value) -> Result<Value> {
             let mut spent: Vec<_> = accounts
                 .iter()
                 .filter(|a| !a.is_group && a.kind == "expense" && a.balance() != 0)
+                // What the sold goods cost is part of the profit, not a shop expense.
+                .filter(|a| kind == "profit" || a.system_key.as_deref() != Some("cogs"))
                 .collect();
             spent.sort_by_key(|a| -a.balance());
             let cost: i128 = spent.iter().map(|a| a.balance()).sum();
@@ -728,21 +760,24 @@ pub async fn ask(ctx: &Ctx, input: &Value) -> Result<Value> {
         "item_price" => match item {
             Some((id, name)) => {
                 let it = sql::table(ctx, "stock", "item")?;
-                let (price, _) = totals(
+                let rows = priced(
                     ctx,
                     format!(
-                        "select coalesce(sale_price_minor, 0)::text as n, '0' as c from {it} \
-                         where id::text = $1"
+                        "select coalesce(price_unit::text, '') as unit, \
+                         coalesce(sale_price_minor, 0)::text as n from {it} where id::text = $1"
                     ),
                     &[id],
                 )
                 .await?;
-                answer(
-                    "item_price",
-                    json!({ "name": name, "amount": price.to_string() }),
-                    Vec::new(),
-                    Some("/items".into()),
-                )
+                let (unit, price) = rows.into_iter().next().unwrap_or_default();
+                let (key, params) = match in_base(ctx, &unit, price, d).await? {
+                    Some(v) => (
+                        "item_price",
+                        json!({ "name": name, "amount": v.to_string() }),
+                    ),
+                    None => ("item_price_no_rate", json!({ "name": name, "unit": unit })),
+                };
+                answer(key, params, Vec::new(), Some("/items".into()))
             }
             None => unknown(),
         },
@@ -767,21 +802,34 @@ pub async fn ask(ctx: &Ctx, input: &Value) -> Result<Value> {
         }
         "stock_value" => {
             let base = stock_sql(ctx)?;
-            let (value, _) = totals(
+            let it = sql::table(ctx, "stock", "item")?;
+            let rows = priced(
                 ctx,
                 format!(
-                    "select coalesce(round(sum(greatest(q, 0) * coalesce(cost_minor, 0))), 0)::text \
-                     as n, '0' as c from ({base}) t"
+                    "select coalesce(i.cost_unit::text, '') as unit, \
+                     coalesce(round(sum(greatest(t.q, 0) * coalesce(t.cost_minor, 0))), 0)::text \
+                     as n from ({base}) t join {it} i on i.id = t.id group by 1 order by 1"
                 ),
                 &[],
             )
             .await?;
-            answer(
-                "stock_value",
-                json!({ "amount": value.to_string() }),
-                Vec::new(),
-                Some("/stock".into()),
-            )
+            let mut value = 0;
+            let mut missing = Vec::new();
+            for (unit, amount) in rows {
+                match in_base(ctx, &unit, amount, d).await? {
+                    Some(v) => value += v,
+                    None => missing.push(unit),
+                }
+            }
+            let (key, params) = if missing.is_empty() {
+                ("stock_value", json!({ "amount": value.to_string() }))
+            } else {
+                (
+                    "stock_value_partial",
+                    json!({ "amount": value.to_string(), "unit": missing.join(", ") }),
+                )
+            };
+            answer(key, params, Vec::new(), Some("/stock".into()))
         }
         "best_items" | "unsold" | "best_customers" => {
             let inv = sql::table(ctx, "trade", "invoice")?;

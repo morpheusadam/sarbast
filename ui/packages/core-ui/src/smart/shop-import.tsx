@@ -8,7 +8,17 @@ import { useState } from "react";
 
 import { useCoreQuery, useErrorText, workingDate } from "../lib";
 import { Panel, Screen, toMinor } from "../ui";
-import { GOODS_COLUMNS, goodsRows, groupSales, type SaleRow, SALES_COLUMNS, saleRows } from "./shop-import-rows";
+import {
+  GOODS_COLUMNS,
+  type GoodsRow,
+  goodsRows,
+  groupSales,
+  type SaleRow,
+  SALES_COLUMNS,
+  saleRows,
+  textOf,
+} from "./shop-import-rows";
+import { cartTotal } from "./counter-math";
 import { foldName } from "./sentence";
 
 const TARGETS = ["goods", "sales"] as const;
@@ -39,9 +49,10 @@ export function ShopImportScreen() {
   const items = useCoreQuery("core.item.list", {});
   const parties = useCoreQuery("core.party.list", { kind: "all" });
   const accounts = useCoreQuery("core.money.accounts", {});
+  const settings = useCoreQuery("core.settings.get", {});
   const [target, setTarget] = useState<Target>("goods");
   const [text, setText] = useState("");
-  const [done, setDone] = useState<number | null>(null);
+  const [done, setDone] = useState<{ saved: number; of: number } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const titles = (target === "goods" ? GOODS_COLUMNS : SALES_COLUMNS).map((c) => t(`core.shop_import.col.${c}`));
@@ -50,10 +61,29 @@ export function ShopImportScreen() {
   const rows = target === "goods" ? goods : sales;
   const bad = rows.filter((r) => r.error).length;
 
-  const saveGoods = async () => {
+  // Saved rows leave the box at once, so a second press never records them again.
+  const tracker = () => {
+    const saved = new Set<GoodsRow | SaleRow>();
+    let current = "";
+    return {
+      count: () => fmt.number(String(saved.size)),
+      at: (row: string) => {
+        current = row;
+      },
+      current: () => current,
+      mark: (group: readonly (GoodsRow | SaleRow)[]) => {
+        for (const r of group) saved.add(r);
+        setText(textOf(rows.filter((r) => !saved.has(r))));
+        setDone({ saved: saved.size, of: rows.length - bad });
+      },
+    };
+  };
+  type Tracker = ReturnType<typeof tracker>;
+
+  const saveGoods = async (run: Tracker) => {
     const unit = baseUnit();
-    let saved = 0;
     for (const g of goods.filter((r) => !r.error)) {
+      run.at(g.name);
       await capCall(client, "core.item.create", {
         name: g.name,
         code: g.code,
@@ -66,10 +96,8 @@ export function ShopImportScreen() {
         barcode: g.barcode,
         ...(g.stock ? { opening_qty: decStr(g.stock) } : {}),
       });
-      saved += 1;
-      setDone(saved);
+      run.mark([g]);
     }
-    return saved;
   };
 
   const customerId = async (name: string) => {
@@ -88,13 +116,14 @@ export function ShopImportScreen() {
     return made.id;
   };
 
-  const saveSales = async () => {
+  const saveSales = async (run: Tracker) => {
     const unit = baseUnit();
-    const till = accounts.data?.find((a) => a.kind === "cash");
+    const till = accounts.data?.find((a) => a.kind === "cash" && a.balance.unit === unit);
+    const companyTax = settings.data?.profile.tax_rate_pct ?? "0";
     const made = new Map<string, string>();
-    let saved = 0;
     for (const group of groupSales(sales.filter((r) => !r.error))) {
       const first = group[0] as SaleRow;
+      run.at(`${first.goods} ${first.customer}`.trim());
       const key = foldName(first.customer);
       const party = key ? (made.get(key) ?? (await customerId(first.customer))) : null;
       if (party) made.set(key, party);
@@ -105,11 +134,11 @@ export function ShopImportScreen() {
         discount_minor: intStr("0"),
       }));
       // Without a customer the money was taken at the counter; with one the sale stays on their account.
-      const total = group.reduce((sum, r) => {
-        const [whole = "0", frac = ""] = r.qty.split(".");
-        const thousandths = BigInt(whole) * 1000n + BigInt(frac.padEnd(3, "0").slice(0, 3));
-        return sum + (BigInt(toMinor(r.price, unit) ?? "0") * thousandths) / 1000n;
-      }, 0n);
+      // Tax is on top, as the server adds it.
+      const { total } = cartTotal(
+        group.map((r) => ({ item: r.goodsId, qty: r.qty, price: toMinor(r.price, unit) ?? "0" })),
+        group.map((r) => items.data?.find((i) => i.id === r.goodsId)?.tax_rate ?? companyTax),
+      );
       await capCall(client, "core.invoice.save", {
         kind: "sale",
         date: isoDate(first.date),
@@ -123,21 +152,24 @@ export function ShopImportScreen() {
           : { payments: [{ account_id: till.id, amount_minor: intStr(String(total)), method: "cash" }] }),
         lines,
       });
-      saved += group.length;
-      setDone(saved);
+      run.mark(group);
     }
-    return saved;
   };
 
-  const run = async () => {
+  const importAll = async () => {
+    const run = tracker();
     setBusy(true);
-    setDone(0);
+    setDone({ saved: 0, of: rows.length - bad });
     try {
-      const saved = target === "goods" ? await saveGoods() : await saveSales();
-      toast.add({ title: t("core.shop_import.done", { count: fmt.number(String(saved)) }), type: "success" });
+      await (target === "goods" ? saveGoods(run) : saveSales(run));
+      toast.add({ title: t("core.shop_import.done", { count: run.count() }), type: "success" });
       setText("");
     } catch (e) {
-      toast.add({ title: errorText(e), type: "error" });
+      toast.add({
+        title: t("core.shop_import.stopped", { row: run.current(), count: run.count() }),
+        description: errorText(e),
+        type: "error",
+      });
     } finally {
       setBusy(false);
       await queryClient.invalidateQueries({ queryKey: ["cap"] });
@@ -188,6 +220,7 @@ export function ShopImportScreen() {
             dir="auto"
             value={text}
             onChange={(e) => setText(e.target.value)}
+            disabled={busy}
             aria-label={t("core.shop_import.paste")}
             placeholder={t("core.shop_import.paste")}
             data-testid="shop-import-text"
@@ -206,11 +239,11 @@ export function ShopImportScreen() {
           {bad ? (
             <p className="text-small">{t("core.shop_import.skipped", { count: fmt.number(String(bad)) })}</p>
           ) : null}
-          {busy && done !== null ? <Progress value={(done / Math.max(1, rows.length - bad)) * 100} /> : null}
+          {busy && done !== null ? <Progress value={(done.saved / Math.max(1, done.of)) * 100} /> : null}
           <Button
             className="self-start max-md:min-h-11"
-            disabled={busy || rows.length === bad}
-            onClick={() => void run()}
+            disabled={busy || rows.length === bad || !items.data || !accounts.data || !settings.data}
+            onClick={() => void importAll()}
             data-testid="shop-import-run"
           >
             {t("core.shop_import.run", { count: fmt.number(String(rows.length - bad)) })}
