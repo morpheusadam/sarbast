@@ -84,7 +84,7 @@ const PRINT_FLAGS: [(&str, bool); 20] = [
 /// Free text printed on every page, with its maximum length.
 const PRINT_TEXTS: [(&str, usize); 3] = [("header_note", 200), ("footer_note", 2000), ("lock", 64)];
 /// Currencies with two decimal places; every other new currency unit gets scale 0.
-const SCALE_2: [&str; 5] = ["USD", "EUR", "GBP", "TRY", "AED"];
+pub(crate) const SCALE_2: [&str; 5] = ["USD", "EUR", "GBP", "TRY", "AED"];
 
 /// Find the row matching `filter` and patch it, or create it from `filter` + `fields`.
 async fn upsert(ctx: &Ctx, app: &str, m: &str, filter: Value, fields: Value) -> Result<Record> {
