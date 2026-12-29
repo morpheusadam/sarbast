@@ -275,7 +275,7 @@ async fn a_purchase_corrected_after_goods_were_sold_keeps_the_average_and_the_bo
 
     // a price typed ten times too high, sold from, then voided
     let typo = s.buy("10", "2000").await;
-    s.sell("5", "3000").await;
+    s.sell("2", "3000").await;
     s.must(
         "sb_trade.invoice.void",
         json!({"id": typo["id"], "reason": "wrong"}),
