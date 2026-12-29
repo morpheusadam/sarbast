@@ -365,3 +365,17 @@ async fn an_export_brings_the_company_details_and_pictures() {
         assert!(url.starts_with("data:image/png;base64,"), "{kind}: {url}");
     }
 }
+
+#[tokio::test]
+async fn a_picture_that_cannot_be_kept_is_told_in_the_report() {
+    let Some(h) = harness!() else { return };
+    let a = shop_owner(&h, "impgif", "IRT").await;
+    let mut text = String::new();
+    std::io::Read::read_to_string(&mut flate2::read::GzDecoder::new(EXPORT), &mut text).unwrap();
+    let text = text.replacen("image/png", "image/gif", 1);
+    let seen = read(&h, &a, text.as_bytes()).await.expect("read");
+    let done = book(&h, &a, &seen["token"], "1").await;
+    assert_eq!(done["state"], "done", "{done:#}");
+    let told = &done["report"]["notes"]["skipped_picture"];
+    assert_eq!(told["count"], 1, "{done:#}");
+}

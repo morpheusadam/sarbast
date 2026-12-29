@@ -380,12 +380,17 @@ impl<'a> Run<'a> {
     }
 
     /// The logo, signature and stamp, where this company has none yet. A picture that is not a
-    /// small PNG, JPEG or WebP is left behind.
-    async fn pictures(&self) -> Result<()> {
+    /// small PNG, JPEG or WebP is left behind, and the report says so.
+    async fn pictures(&mut self) -> Result<()> {
         let have = art::get(self.ctx).await?;
         for (kind, data) in self.shop.images {
-            if have[kind.as_str()] == "" && art::clean(data).is_ok() {
+            if have[kind.as_str()] != "" {
+                continue;
+            }
+            if art::clean(data).is_ok() {
                 art::save(self.ctx, &json!({ "kind": kind, "data": data })).await?;
+            } else {
+                self.note("skipped_picture", kind.clone());
             }
         }
         Ok(())

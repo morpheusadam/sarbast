@@ -1,18 +1,27 @@
-import { decAdd, decSub, type Invoice, type IntStr, intStr } from "@sarbast/client-core";
+import { decAdd, decSub, type Invoice, type IntStr, intStr, type Money } from "@sarbast/client-core";
+
+/** The total and the paid part in the money the debt is owed in. */
+export function owedAmounts(d: Pick<Invoice, "owed_unit" | "total" | "paid" | "doc_total" | "paid_doc">): {
+  total: Money;
+  paid: Money;
+} {
+  return d.owed_unit && d.doc_total && d.paid_doc
+    ? { total: d.doc_total, paid: d.paid_doc }
+    : { total: d.total, paid: d.paid };
+}
 
 /**
- * What the party owed besides this invoice and what they owe with it (positive = they owe the
- * shop). `now` is the party's balance today, which already holds a posted invoice.
+ * What the party owed before this invoice and what they owe with it (positive = they owe the
+ * shop), in the money of the debt. `null` when there is nothing to tell (a void document).
  */
 export function invoiceBalances(
-  d: Pick<Invoice, "kind" | "status" | "total" | "paid">,
-  now: IntStr,
-): { previous: IntStr; next: IntStr } {
-  const open = intStr(decSub(d.total.minor, d.paid.minor));
+  d: Pick<Invoice, "kind" | "owed_unit" | "total" | "paid" | "doc_total" | "paid_doc" | "buyer">,
+): { previous: IntStr; next: IntStr } | null {
+  const previous = d.buyer?.previous?.minor;
+  if (previous === undefined) return null;
+  const { total, paid } = owedAmounts(d);
+  const open = intStr(decSub(total.minor, paid.minor));
   // a purchase and a returned sale leave the shop owing
   const owes = d.kind === "sale" || d.kind === "purchase_return";
-  const effect = owes ? open : intStr(decSub("0", open));
-  if (d.status === "posted") return { previous: intStr(decSub(now, effect)), next: now };
-  if (d.status === "draft") return { previous: now, next: intStr(decAdd(now, effect)) };
-  return { previous: now, next: now };
+  return { previous, next: intStr(owes ? decAdd(previous, open) : decSub(previous, open)) };
 }

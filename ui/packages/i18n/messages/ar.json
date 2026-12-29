@@ -6666,6 +6666,7 @@
   "core.papers.sample.item_two": "كرسي مكتب",
   "core.papers.sample.note": "سُلّمت عند باب المتجر.",
   "core.papers.sample.address": "شارع المثال، رقم ١",
+  "core.zhmeryar.note.skipped_picture": "تعذّر استيراد {count} من الصور (الشعار أو التوقيع أو الختم) لأنها كبيرة جدًا أو ليست PNG أو JPEG أو WebP. ارفعها مجددًا من الإعدادات > الشركة.",
   "core.ledger.opening": "الرصيد الافتتاحي",
   "core.ledger.closing": "الرصيد الختامي",
   "core.ledger.earlier": "الصفحة السابقة",

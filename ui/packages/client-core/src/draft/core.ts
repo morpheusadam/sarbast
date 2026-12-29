@@ -816,6 +816,9 @@ export interface StockMoveQuery {
 }
 
 export interface InvoiceLine {
+  /** Read back only: the item's own code and unit name, for the printed paper. */
+  item_code?: string;
+  unit_label?: string;
   item_id: string;
   item_name: string;
   unit: ItemUnit;
@@ -923,6 +926,8 @@ export interface Invoice extends InvoiceSummary {
     direction: "in" | "out";
     qty: DecStr;
   }[];
+  /** The buyer as the printed paper shows them; `previous` is what they owed before this invoice. */
+  buyer?: { phone: string; address: string; city: string; previous: Money | null } | null;
   lines: InvoiceLine[];
   subtotal: Money;
   discount: Money;

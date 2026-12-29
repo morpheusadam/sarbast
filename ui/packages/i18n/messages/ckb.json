@@ -6666,6 +6666,7 @@
   "core.papers.sample.item_two": "کورسی نووسینگە",
   "core.papers.sample.note": "لە دەرگای دوکان ڕادەست کرا.",
   "core.papers.sample.address": "شەقامی نموونە، ژمارە ١",
+  "core.zhmeryar.note.skipped_picture": "{count} وێنە (لۆگۆ، واژوو یان مۆر) زۆر گەورە بوو یان PNG، JPEG یان WebP نەبوو. دووبارە لە ڕێکخستنەکان > کۆمپانیا باریان بکە.",
   "core.ledger.opening": "ماوەی پێشوو",
   "core.ledger.closing": "ماوەی کۆتایی",
   "core.ledger.earlier": "لاپەڕەی پێشوو",

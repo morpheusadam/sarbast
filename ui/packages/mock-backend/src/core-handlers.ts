@@ -2653,6 +2653,11 @@ export function coreHandlers(store: Store): CoreHandlers {
       if (!inv) throw new MockFailure(errorEnvelope("invoice.not_found", "not_found", { params: { id } }));
       const origin = store.invoices.find((i) => i.id === inv.return_of?.id);
       const final = inv.status === "posted" && !inv.kind.endsWith("_return");
+      const party = store.parties.find((p) => p.id === inv.party_id);
+      // the mock keeps today's balance only: take this invoice out of it again
+      const open = BigInt(inv.total.minor) - BigInt(inv.paid.minor);
+      const effect = inv.kind === "sale" || inv.kind === "purchase_return" ? open : -open;
+      const before = party ? BigInt(party.balance.minor) - (inv.status === "posted" ? effect : 0n) : 0n;
       return {
         ...inv,
         payments: inv.payments.map((p) => {
@@ -2668,8 +2673,18 @@ export function coreHandlers(store: Store): CoreHandlers {
             direction: m.qty.startsWith("-") ? ("out" as const) : ("in" as const),
             qty: decStr(m.qty.replace("-", "")),
           })),
+        buyer: party
+          ? {
+              phone: party.phone ?? "",
+              address: party.address ?? "",
+              city: party.city ?? "",
+              previous: inv.status === "void" ? null : { unit: party.balance.unit, minor: intStr(String(before)) },
+            }
+          : null,
         lines: inv.lines.map((l, n) => ({
           ...l,
+          item_code: store.items.find((i) => i.id === l.item_id)?.code ?? "",
+          unit_label: store.items.find((i) => i.id === l.item_id)?.unit_label,
           seq: l.seq ?? n + 1,
           has_photo: linePhotos.has(`${id}:${l.seq ?? n + 1}`),
         })),

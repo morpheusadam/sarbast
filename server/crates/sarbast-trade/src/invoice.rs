@@ -2394,6 +2394,8 @@ pub async fn get(ctx: &Ctx, input: Value) -> Result<Value> {
                 "has_photo": l.get("photo").is_some_and(|v| !v.is_null()),
                 "item_id": item.map(|i| i.to_string()).unwrap_or_default(),
                 "item_name": name,
+                "item_code": rec.and_then(|r| st::str_of(r, "code")).unwrap_or(""),
+                "unit_label": rec.and_then(|r| st::str_of(r, "unit_label")).unwrap_or(""),
                 "unit": ui_unit(rec.and_then(|r| st::str_of(r, "uom"))),
                 "qty": dec_str(dec_of(l, "qty")),
                 "unit_price": money(&unit, st::minor_of(l, "unit_price_minor")),
@@ -2525,6 +2527,38 @@ pub async fn get(ctx: &Ctx, input: Value) -> Result<Value> {
             })
         })
         .collect();
+    // what the printed paper says about the buyer, in the money the debt is owed in
+    let buyer = st::uuid_of(&inv, "party").and_then(|p| parties.get(&p).map(|r| (p, r)));
+    out["buyer"] = match buyer {
+        Some((p, r)) => {
+            let code = owed_code.as_deref().unwrap_or(&unit);
+            let paid_by: Vec<String> = pays
+                .iter()
+                .filter_map(|r| st::id_of(r).ok())
+                .map(|i| i.to_string())
+                .collect();
+            // a draft is not in the books yet; a void document has no balance to tell
+            let at = match out["status"].as_str() {
+                Some("draft") => Some(None),
+                Some("posted") => st::uuid_of(&inv, "journal_entry").map(Some),
+                _ => None,
+            };
+            let previous = match at {
+                Some(e) => {
+                    let n = sarbast_party::party::balance_before(ctx, p, code, e, &paid_by).await?;
+                    Some(money(code, n))
+                }
+                None => None,
+            };
+            json!({
+                "phone": st::str_of(r, "phone").unwrap_or(""),
+                "address": st::str_of(r, "address").unwrap_or(""),
+                "city": st::str_of(r, "city").unwrap_or(""),
+                "previous": previous,
+            })
+        }
+        None => Value::Null,
+    };
     out["return_of"] = match st::uuid_of(&inv, "return_of") {
         Some(o) => {
             let original = st::get(ctx, APP, "invoice", o).await?;

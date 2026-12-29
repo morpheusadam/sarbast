@@ -5,35 +5,27 @@ import {
   type IntStr,
   intStr,
   type Invoice,
-  type Item,
   type Money,
-  type Party,
   type PrintSettings,
 } from "@sarbast/client-core";
 import { useFormat, useLocale, useT } from "@sarbast/i18n";
 import { cn } from "@sarbast/ui-kit";
 import { Fragment } from "react";
-import { useCoreQuery, useMoney } from "../lib";
+import { useMoney } from "../lib";
 import { useUnitName } from "../shop";
-import { invoiceBalances } from "./balance";
+import { invoiceBalances, owedAmounts } from "./balance";
 import { ShopPage, useDigits } from "./page";
 import { amountInWords } from "./words";
 
-type Buyer = Pick<Party, "name" | "phone" | "address" | "city" | "balance">;
-
-/** One invoice on the shop's paper. The buyer and the items come from the caller. */
+/** One invoice on the shop's paper. */
 export function ShopInvoiceView({
   invoice: d,
   company,
-  buyer,
-  items,
   layout,
   className,
 }: {
   invoice: Invoice;
   company?: Company;
-  buyer?: Buyer;
-  items: ReadonlyMap<string, Pick<Item, "code" | "unit" | "unit_label">>;
   layout: PrintSettings;
   className?: string;
 }) {
@@ -44,15 +36,18 @@ export function ShopInvoiceView({
   const digits = useDigits();
   const unitName = useUnitName();
   const roll = layout.paper === "80mm";
-  const code = !roll && layout.show_item_code !== false && d.lines.some((l) => items.get(l.item_id)?.code);
+  const code = !roll && layout.show_item_code !== false && d.lines.some((l) => l.item_code);
   const discounts = !roll && layout.show_discount !== false && d.lines.some((l) => !decIsZero(l.discount.minor));
   const taxes = !roll && layout.show_tax !== false && d.lines.some((l) => l.tax && !decIsZero(l.tax.minor));
-  const balances = layout.show_balance && buyer ? invoiceBalances(d, buyer.balance.minor) : null;
+  const buyer = d.buyer;
+  const owed = owedAmounts(d);
+  const inOwed = owed.total.unit !== d.total.unit;
+  const balances = layout.show_balance ? invoiceBalances(d) : null;
   const signed = (minor: IntStr) => {
-    const owed = BigInt(minor) > 0n;
-    const amount = money.full({ unit: d.total.unit, minor: intStr(owed ? minor : decSub("0", minor)) });
+    const owes = BigInt(minor) > 0n;
+    const amount = money.full({ unit: owed.total.unit, minor: intStr(owes ? minor : decSub("0", minor)) });
     if (BigInt(minor) === 0n) return amount;
-    return `${amount} (${t(owed ? "core.papers.owes" : "core.papers.is_owed")})`;
+    return `${amount} (${t(owes ? "core.papers.owes" : "core.papers.is_owed")})`;
   };
   const row = (label: string, value: Money | string, strong = false) => (
     <Fragment key={label}>
@@ -93,6 +88,9 @@ export function ShopInvoiceView({
       ) : null}
     </>
   );
+  const words =
+    layout.show_words === false ? null : amountInWords(owed.total, locale, fmt.currency(owed.total.unit), fmt.number);
+  const left = { unit: owed.total.unit, minor: intStr(decSub(owed.total.minor, owed.paid.minor)) };
   const cell = "py-1.5 px-1 first:ps-0 last:pe-0 align-top";
   const number = cn(cell, "text-end whitespace-nowrap");
   return (
@@ -134,14 +132,13 @@ export function ShopInvoiceView({
         </thead>
         <tbody>
           {d.lines.map((l, i) => {
-            const item = items.get(l.item_id);
-            const unit = layout.show_unit !== false ? unitName({ unit: l.unit, unit_label: item?.unit_label }) : "";
+            const unit = layout.show_unit !== false ? unitName({ unit: l.unit, unit_label: l.unit_label }) : "";
             return (
               <tr key={`${l.item_id}-${i}`} className="break-inside-avoid border-b">
                 {roll ? null : <td className={cell}>{fmt.number(String(i + 1))}</td>}
                 {code ? (
                   <td className={cell}>
-                    <bdi dir="ltr">{digits(item?.code ?? "")}</bdi>
+                    <bdi dir="ltr">{digits(l.item_code ?? "")}</bdi>
                   </td>
                 ) : null}
                 <td className={cn(cell, "break-words")}>
@@ -186,10 +183,10 @@ export function ShopInvoiceView({
       </table>
       <div className={cn("flex break-inside-avoid gap-4", roll ? "flex-col" : "items-start justify-between")}>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          {layout.show_words !== false ? (
+          {words ? (
             <p className="text-small" data-testid="paper-words">
               <span className="text-muted-foreground">{t("core.papers.in_words")}: </span>
-              {amountInWords(d.total, locale, t, fmt.number)}
+              {words}
             </p>
           ) : null}
           {layout.show_payments !== false && d.payments.length > 0 ? (
@@ -199,7 +196,7 @@ export function ShopInvoiceView({
                 <p key={p.id} className="flex flex-wrap gap-x-2">
                   <span>{fmt.date(p.date)}</span>
                   <span>{t(`core.method.${p.method}`)}</span>
-                  <bdi>{money.amount(p.amount)}</bdi>
+                  <bdi>{p.amount.unit === d.total.unit ? money.amount(p.amount) : money.full(p.amount)}</bdi>
                 </p>
               ))}
             </div>
@@ -228,25 +225,12 @@ export function ShopInvoiceView({
           {d.doc_total && d.doc_total.unit !== d.total.unit
             ? row(t("core.papers.total_in", { unit: d.doc_total.unit }), money.full(d.doc_total))
             : null}
-          {row(t("core.invoice.paid"), d.paid)}
-          {row(t("core.invoice.balance"), { unit: d.total.unit, minor: intStr(decSub(d.total.minor, d.paid.minor)) })}
+          {row(t("core.invoice.paid"), inOwed ? money.full(owed.paid) : owed.paid)}
+          {row(t("core.invoice.balance"), inOwed ? money.full(left) : left)}
           {balances ? row(t("core.papers.previous_balance"), signed(balances.previous), true) : null}
           {balances ? row(t("core.papers.new_balance"), signed(balances.next)) : null}
         </dl>
       </div>
     </ShopPage>
-  );
-}
-
-/** The shop's invoice with the buyer and the item codes looked up. */
-export function ShopInvoice(props: { invoice: Invoice; company?: Company; layout: PrintSettings; className?: string }) {
-  const parties = useCoreQuery("core.party.list", { kind: "all" });
-  const items = useCoreQuery("core.item.list", {});
-  return (
-    <ShopInvoiceView
-      {...props}
-      buyer={parties.data?.find((p) => p.id === props.invoice.party_id)}
-      items={new Map(items.data?.map((i) => [i.id, i]))}
-    />
   );
 }
