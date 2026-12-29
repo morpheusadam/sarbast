@@ -18,7 +18,9 @@ import { Download, FileText, Printer } from "lucide-react";
 import { type KeyboardEvent, useEffect, useState } from "react";
 import { useCompanyPrintGate } from "../print-lock";
 import { docPath, docTypeKey, periodStart, workingDate, useCoreQuery, useMoney } from "../lib";
+import { useShop } from "../shop";
 import { TextField } from "../ui";
+import { StatementShare } from "./statement-share";
 
 const PAGE_STYLE = "@page { size: A4; margin: 12mm; }";
 /** Byte order mark, so spreadsheets read the CSV as UTF-8. */
@@ -92,7 +94,9 @@ export function StatementTab({
 
   const from = period === "custom" ? custom.from : period === "all" ? "" : periodStart(workingDate(), period, locale);
   const to = period === "custom" ? custom.to : "";
-  const view = slice(statement, from, to);
+  const shop = useShop();
+  const sliced = slice(statement, from, to);
+  const view = { ...sliced, closing: sliced.lines.at(-1)?.balance ?? sliced.opening };
   const unit = fmt.currency(statement.opening.unit);
   const label: Record<PeriodChoice, string> = {
     all: t("core.contact.period_all"),
@@ -201,8 +205,16 @@ export function StatementTab({
           {t("core.contact.statement_empty")}
         </p>
       ) : (
-        <StatementTable view={view} unit={unit} />
+        <StatementTable view={view} unit={unit} closing={shop ? view.closing : undefined} />
       )}
+      {shop ? (
+        <StatementShare
+          statement={statement}
+          view={view}
+          company={company?.name ?? ""}
+          period={from ? `${fmt.date(from)} – ${fmt.date(to || workingDate())}` : label.all}
+        />
+      ) : null}
       {extraPanels.map((P, i) => (
         <P key={i} partyId={statement.party.id} />
       ))}
@@ -220,7 +232,7 @@ export function StatementTab({
               {from ? ` – ${fmt.date(to || workingDate())}` : ""}
             </p>
           </div>
-          <StatementTable view={view} unit={unit} />
+          <StatementTable view={view} unit={unit} closing={shop ? view.closing : undefined} />
         </PrintPortal>
       ) : null}
     </div>
@@ -228,7 +240,7 @@ export function StatementTab({
 }
 
 /** Opening balance first, totals last; a row opens its document. */
-function StatementTable({ view, unit }: { view: Slice; unit: string }) {
+function StatementTable({ view, unit, closing }: { view: Slice; unit: string; closing?: Money }) {
   const t = useT();
   const fmt = useFormat();
   const money = useMoney();
@@ -307,6 +319,14 @@ function StatementTable({ view, unit }: { view: Slice; unit: string }) {
             </TableCell>
             <TableCell />
           </TableRow>
+          {closing ? (
+            <TableRow className="font-bold" data-testid="statement-closing">
+              <TableCell colSpan={5}>{t("core.people.closing")}</TableCell>
+              <TableCell className="text-end">
+                <Amount value={money.amount(closing)} />
+              </TableCell>
+            </TableRow>
+          ) : null}
         </TableFooter>
       </Table>
     </div>
