@@ -104,6 +104,7 @@ fn month_floor(d: Date, n: i64, jalali: bool) -> Date {
 }
 
 async fn fetch(ctx: &Ctx, query: String, binds: &[String]) -> Result<Vec<PgRow>> {
+    let started = std::time::Instant::now();
     let mut tx = sql::read_tx(ctx).await?;
     // The row filter by tenant hides the real row counts from the planner, which then walks a
     // big join one row at a time; these sums are read whole, so hash them.
@@ -113,12 +114,14 @@ async fn fetch(ctx: &Ctx, query: String, binds: &[String]) -> Result<Vec<PgRow>>
     ] {
         sqlx::query(set).execute(tx.conn()).await?;
     }
+    let sql_text = query.clone();
     let mut q = sqlx::query(sqlx::AssertSqlSafe(query));
     for b in binds {
         q = q.bind(b.as_str());
     }
     let rows = q.fetch_all(tx.conn()).await?;
     tx.commit().await?;
+    eprintln!("QUERY {} ms: {}", started.elapsed().as_millis(), &sql_text[..sql_text.len().min(90)]);
     Ok(rows)
 }
 
