@@ -224,7 +224,6 @@ export function FxRateBlock({
   // Ticked by default: fetch once per currency while no rate is set yet.
   useEffect(() => {
     // fetchLive sets state only after the awaited request, never synchronously.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (defaultLive && value.rate.trim() === "") void fetchLive();
     return () => {
       // the counter itself is wanted here, not a DOM node
@@ -234,7 +233,6 @@ export function FxRateBlock({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unit]);
   const age = ticked && value.at !== "" ? rateAge(value.at) : null;
-  // eslint-disable-next-line react-hooks/purity
   const staleLive = ticked && value.at !== "" && isStaleMarketRate(value.at, Date.now(), prefs.maxAgeMs);
   const table = quote.data?.rate ?? "";
   const shown = value.rate || table;
