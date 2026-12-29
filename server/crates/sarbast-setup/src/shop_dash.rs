@@ -390,20 +390,20 @@ async fn balances(ctx: &Ctx, b: &Book) -> Result<(Value, Value)> {
     Ok((side("owed"), side("owing")))
 }
 
-/// Money that came into and went out of cash and bank in each of the chart's months, base currency.
-/// An entry counts by what it changed in all money accounts together, so a transfer between two of
-/// them is neither; reversed entries and opening balances are left out.
+/// Money that came into and went out of cash and bank in each of the chart's months: every
+/// currency, at the base value frozen on the entry. An entry counts by what it changed in all money
+/// accounts together, so a transfer or an exchange between two of them is neither; reversed entries,
+/// opening balances and revaluations (no money moved) are left out.
 async fn money_flow(ctx: &Ctx, b: &Book, ask: &Ask) -> Result<Value> {
     let ids = util::money_accounts(ctx, false).await?;
     let l = sql::table(ctx, "ledger", "journal_line")?;
     let e = sql::table(ctx, "ledger", "journal_entry")?;
     let a = sql::table(ctx, "ledger", "account")?;
-    let u = sql::table(ctx, "ledger", "unit")?;
     let q = format!(
-        "select e.\"date\"::text as d, sum(l.debit_minor - l.credit_minor)::text as n \
-         from {l} l join {e} e on e.id = l.entry left join {u} u on u.id = l.unit \
+        "select e.\"date\"::text as d, sum(l.base_debit_minor - l.base_credit_minor)::text as n \
+         from {l} l join {e} e on e.id = l.entry \
          where l.account = any($1) and e.state = 'posted' and e.reverses is null \
-           and e.archived_at is null and l.archived_at is null and coalesce(u.code, '') in ('', $4) \
+           and e.archived_at is null and l.archived_at is null and coalesce(e.source_kind, '') <> $4 \
            and e.\"date\" >= $2::date and e.\"date\" <= $3::date \
            and not exists (select 1 from {l} x join {a} a on a.id = x.account \
                            where x.entry = e.id and a.system_key = $5) \
@@ -415,7 +415,7 @@ async fn money_flow(ctx: &Ctx, b: &Book, ask: &Ask) -> Result<Value> {
         .bind(&ids)
         .bind(util::fmt_date(first))
         .bind(util::fmt_date(b.today))
-        .bind(&b.unit)
+        .bind(sarbast_money::revalue::SOURCE)
         .bind(sarbast_posting::keys::OPENING_BALANCE)
         .fetch_all(tx.conn())
         .await?;

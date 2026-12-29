@@ -154,6 +154,44 @@ async fn figures_compare_like_with_like() {
     assert_eq!(minor(&out["flow"][5]["out"]), 1_000);
     assert_eq!(minor(&out["receivable"]["amount"]), 11_000);
     assert_eq!(minor(&out["payable"]["amount"]), 39_000);
+
+    // money in another currency counts at the value frozen on it
+    let till = h
+        .call(
+            &h.admin,
+            "sb_money.account.save",
+            json!({"name": "Dollars", "kind": "cash", "unit_id": shop.books.usd}),
+        )
+        .await
+        .expect("dollar till");
+    h.call(
+        &h.admin,
+        "sb_money.payment.save",
+        json!({"kind": "receipt", "party_id": shop.customer, "account_id": till["id"],
+               "date": day(now), "amount_minor": "200", "rate": "1300"}),
+    )
+    .await
+    .unwrap_or_else(|e| panic!("dollar receipt: {e} {}", e.body));
+    // buying dollars with dinars moves nothing in or out
+    h.call(
+        &h.admin,
+        "sb_money.transfer.save",
+        json!({"from_account_id": cashbox["id"], "to_account_id": till["id"], "date": day(now),
+               "amount_minor": "1300", "to_amount_minor": "100", "rate": "1300"}),
+    )
+    .await
+    .unwrap_or_else(|e| panic!("exchange: {e} {}", e.body));
+    // nor does valuing the dollars again
+    h.call(
+        &h.admin,
+        "sb_money.fx.revalue",
+        json!({"unit": "USD", "date": day(now), "rate": "1500"}),
+    )
+    .await
+    .unwrap_or_else(|e| panic!("revalue: {e} {}", e.body));
+    let out = dash(&h, &h.admin, json!({})).await;
+    assert_eq!(minor(&out["flow"][5]["in"]), 3_000 + 2_600);
+    assert_eq!(minor(&out["flow"][5]["out"]), 1_000);
 }
 
 /// The one invoice of `kind` posted `ago` days ago.
