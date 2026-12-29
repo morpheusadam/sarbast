@@ -33,6 +33,8 @@ test("a pasted bank message becomes a receipt to confirm", async ({ page }) => {
 test("the counter sells with the keyboard and keeps a second sale open", async ({ page }) => {
   await open(page, "/counter");
   await page.getByTestId("counter-search").fill("انگشتر");
+  // The goods may still be loading: Enter takes the first match, so wait for one.
+  await expect(page.getByTestId("counter-hits")).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("counter-qty-0")).toBeVisible();
   await page.keyboard.press("F7");
