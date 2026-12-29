@@ -2,7 +2,7 @@ import { capCall, isoDate, shopDemo, useCoreClient } from "@sarbast/client-core"
 import { currencyScale, baseUnit, useT } from "@sarbast/i18n";
 import { Button, Input, useToast } from "@sarbast/ui-kit";
 import { useEffect, useRef, useState } from "react";
-import { useCoreMutation, useCoreQuery, useErrorText, workingDate } from "../lib";
+import { useCoreMutation, useCoreQuery, useDynamicT, useErrorText, workingDate } from "../lib";
 import { useShop } from "../shop";
 import {
   DEMO_PARTIES,
@@ -14,10 +14,15 @@ import {
   saveSample,
   seeded,
 } from "./sample-company";
+import { CORE_COA_TEMPLATES } from "./coa-templates";
+import { setupInput } from "./setup-input";
 
 /** Creates a flagged sample company, switches to it and lets the banner fill it with demo data. */
 export function useCreateSample() {
   const t = useT();
+  const dt = useDynamicT();
+  const shop = useShop();
+  const client = useCoreClient();
   const create = useCoreMutation("core.company.create");
   const open = useCoreMutation("core.company.switch");
   return {
@@ -25,7 +30,21 @@ export function useCreateSample() {
     run: async () => {
       const made = await create.mutateAsync({ name: t("core.sample.company_name") });
       saveSample(localStorage, markSample(loadSample(localStorage), made.slug));
+      // a new company has no edition yet: the shop's sample is set up like the one it was asked from
+      const mine = shop ? await capCall(client, "core.settings.get", {}) : null;
       await open.mutateAsync({ slug: made.slug });
+      if (mine) {
+        const company = {
+          name: made.name,
+          legal_name: "",
+          tax_id: "",
+          phone: "",
+          address: "",
+          city: mine.company.city,
+        };
+        const input = setupInput(t, dt, "inventory", company, mine.profile, CORE_COA_TEMPLATES);
+        await capCall(client, "core.setup.complete", input as never, { idempotencyKey: crypto.randomUUID() });
+      }
       window.location.reload();
     },
   };
