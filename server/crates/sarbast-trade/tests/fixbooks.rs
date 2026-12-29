@@ -10,6 +10,7 @@ use sarbast_testkit::fixtures::{Books, basic_books};
 use sarbast_testkit::harness;
 use sarbast_testkit::{ApiError, Harness};
 use serde_json::{Value, json};
+use sotun_store::Record;
 use std::collections::HashMap;
 use uuid::Uuid;
 
@@ -165,7 +166,7 @@ impl Shop {
             .await
     }
 
-    async fn lines_of(&self, filter: Option<Value>) -> Vec<st::Record> {
+    async fn lines_of(&self, filter: Option<Value>) -> Vec<Record> {
         let ctx = self.h.ctx(&self.h.admin);
         st::list_all(&ctx, "ledger", "journal_line", filter, &[])
             .await
