@@ -174,6 +174,23 @@ impl Shop {
 }
 
 #[tokio::test]
+async fn a_currency_settled_to_zero_stays_on_the_page() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h, "inventory").await;
+    let link = s.link(&s.customer).await;
+    for side in ["owes_us", "we_owe"] {
+        s.call(
+            "sb_ledger.opening.post",
+            json!({"date": "2026-03-02", "lines": [{"party_id": s.customer, "side": side,
+                "amount_minor": "400", "unit": "USD", "base_minor": "524000"}]}),
+        )
+        .await;
+    }
+    let (_, body) = s.page(&format!("{link}?l=en")).await;
+    assert!(body.contains("Settled in dollars"), "{body}");
+}
+
+#[tokio::test]
 async fn the_page_shows_only_the_customers_own_account() {
     let Some(h) = harness!() else { return };
     let s = Shop::open(h, "inventory").await;
