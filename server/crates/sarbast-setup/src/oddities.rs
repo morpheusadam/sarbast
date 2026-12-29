@@ -108,12 +108,12 @@ pub async fn find(ctx: &Ctx) -> Result<Vec<Value>> {
     }
 
     let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "select id::text || ':' || trim_scale(q)::text as key, name, trim_scale(q)::text as qty \
-         from (select it.id, it.name, \
-         coalesce((select sum(case when m.direction::text = 'in' then m.qty else -m.qty end) \
-         from {mv} m where m.item = it.id and m.state::text = 'posted' and m.archived_at is null), \
-         0) as q from {it} it where it.archived_at is null and it.track_stock) t \
-         where q < 0 order by q limit {MAX}"
+        "select it.id::text || ':' || trim_scale(s.q)::text as key, it.name, \
+         trim_scale(s.q)::text as qty \
+         from (select item, sum(case when direction::text = 'in' then qty else -qty end) as q \
+         from {mv} where state::text = 'posted' and archived_at is null group by item) s \
+         join {it} it on it.id = s.item \
+         where s.q < 0 and it.archived_at is null and it.track_stock order by s.q limit {MAX}"
     )))
     .fetch_all(tx.conn())
     .await?;

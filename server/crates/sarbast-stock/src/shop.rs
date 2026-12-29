@@ -45,7 +45,8 @@ pub(crate) fn register(r: &mut Registrar) {
         schema(
             &[],
             json!({ "search": text(), "category": text(), "stock": text(), "visibility": text(),
-                    "sort": text(), "page": int(), "page_size": int(), "party_id": text() })
+                    "sort": text(), "page": int(), "page_size": int(), "party_id": text(),
+                    "rows_only": { "type": "boolean" } })
         ),
         query::items
     );

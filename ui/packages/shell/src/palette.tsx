@@ -156,6 +156,7 @@ export function CommandPalette() {
       page_size: 20,
       visibility: "all",
       sort: byCode ? "code" : "name",
+      rows_only: true,
     }),
     enabled: searching,
     placeholderData: keepPreviousData,

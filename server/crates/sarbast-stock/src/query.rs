@@ -121,7 +121,8 @@ async fn rows_of(ctx: &Ctx, ids: &[(Uuid, Decimal)], party: Option<Uuid>) -> Res
         .collect())
 }
 
-/// `sb_stock.item.query` -> `{rows, total, low, categories}`.
+/// `sb_stock.item.query` -> `{rows, total, low, categories}`. With `rows_only` (a search box)
+/// the low-stock count and the categories, which read the whole catalogue, are left empty.
 pub async fn items(ctx: &Ctx, input: Value) -> Result<Value> {
     let it = sql::table(ctx, "stock", "item")?;
     let sm = sql::table(ctx, "stock", "stock_move")?;
@@ -145,14 +146,26 @@ pub async fn items(ctx: &Ctx, input: Value) -> Result<Value> {
         _ => "i.name",
     };
     let hay = haystack();
+    // adding up every movement is only needed to filter or sort by stock; otherwise the rows of
+    // the page are added up after they are found
+    let by_level = by_stock != "true" || order.starts_with("coalesce(s.q");
+    let (level, from) = if by_level {
+        (
+            "coalesce(s.q, 0)",
+            format!(
+                "{it} i left join ({}) s on s.item = i.id where true",
+                stock_sql(&sm)
+            ),
+        )
+    } else {
+        ("0", format!("{it} i where $1::uuid is null"))
+    };
     let q = format!(
-        "select i.id, coalesce(s.q, 0)::text, count(*) over() from {it} i \
-         left join ({}) s on s.item = i.id \
-         where i.archived_at is null and {visible} and {by_stock} \
+        "select i.id, {level}::text, count(*) over() from {from} \
+         and i.archived_at is null and {visible} and {by_stock} \
            and ($2::text is null or i.category = $2) \
            and not exists (select 1 from unnest($3::text[]) w where {hay} not like w) \
-         order by {order}, i.id limit $4 offset $5",
-        stock_sql(&sm)
+         order by {order}, i.id limit $4 offset $5"
     );
     let low = format!(
         "select count(*) from {it} i left join ({}) s on s.item = i.id \
@@ -171,25 +184,44 @@ pub async fn items(ctx: &Ctx, input: Value) -> Result<Value> {
         .bind(skip)
         .fetch_all(tx.conn())
         .await?;
-    let (low,): (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(low))
-        .bind(None::<Uuid>)
-        .fetch_one(tx.conn())
-        .await?;
-    let categories: Vec<(String,)> = sqlx::query_as(sqlx::AssertSqlSafe(categories))
+    let rows_only = input.get("rows_only").and_then(Value::as_bool) == Some(true);
+    let (mut low_count, mut names) = (0, Vec::<(String,)>::new());
+    if !rows_only {
+        (low_count,) = sqlx::query_as(sqlx::AssertSqlSafe(low))
+            .bind(None::<Uuid>)
+            .fetch_one(tx.conn())
+            .await?;
+        names = sqlx::query_as(sqlx::AssertSqlSafe(categories))
+            .fetch_all(tx.conn())
+            .await?;
+    }
+    let mut on_hand_of: HashMap<Uuid, String> = HashMap::new();
+    if !by_level {
+        let page: Vec<Uuid> = found.iter().map(|r| r.0).collect();
+        let sums: Vec<(Uuid, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "select item, sum(case when direction = 'in' then qty else -qty end)::text from {sm} \
+             where state = 'posted' and archived_at is null and item = any($1) group by item"
+        )))
+        .bind(page)
         .fetch_all(tx.conn())
         .await?;
+        on_hand_of.extend(sums);
+    }
     tx.commit().await?;
     let total = found.first().map_or(0, |r| r.2);
     let ids: Vec<(Uuid, Decimal)> = found
         .into_iter()
-        .map(|(id, n, _)| (id, n.parse().unwrap_or(Decimal::ZERO)))
+        .map(|(id, n, _)| {
+            let n = on_hand_of.get(&id).unwrap_or(&n);
+            (id, n.parse().unwrap_or(Decimal::ZERO))
+        })
         .collect();
     let rows = rows_of(ctx, &ids, id_input(&input, "party_id")?).await?;
     Ok(json!({
         "rows": rows,
         "total": total,
-        "low": low,
-        "categories": categories.into_iter().map(|c| c.0).collect::<Vec<_>>(),
+        "low": low_count,
+        "categories": names.into_iter().map(|c| c.0).collect::<Vec<_>>(),
     }))
 }
 

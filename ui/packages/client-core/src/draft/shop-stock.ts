@@ -14,6 +14,8 @@ export interface ItemQuery {
   page?: number;
   page_size?: number;
   party_id?: string;
+  /** A search box: skip the low-stock count and the categories (they come back empty). */
+  rows_only?: boolean;
 }
 
 export interface ItemTrade {
