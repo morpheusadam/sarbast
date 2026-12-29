@@ -63,7 +63,10 @@ pub(crate) fn haystack() -> String {
 pub(crate) fn page_of(input: &Value, default: i64) -> (i64, i64) {
     let n = |k: &str| input.get(k).and_then(Value::as_i64);
     let size = n("page_size").unwrap_or(default).clamp(1, 200);
-    (size, (n("page").unwrap_or(1).clamp(1, 1_000_000) - 1) * size)
+    (
+        size,
+        (n("page").unwrap_or(1).clamp(1, 1_000_000) - 1) * size,
+    )
 }
 
 /// Stock on hand per item, as a subquery `(item, q)`; `$1` is an optional warehouse.
