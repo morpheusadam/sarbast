@@ -88,9 +88,10 @@ export type Translate = (key: MessageKey, params?: MessageParams) => string;
 export function useT(): Translate {
   const locale = useLocale();
   const digits = useDigitSet();
-  // Re-render every translating component when the profile overlay changes.
-  useSyncExternalStore(subscribeOverlay, () => overlayVersion);
-  return (key, params) => translate(key, locale, params, digits);
+  // The profile overlay arrives after the first paint. The translator must be a new function then:
+  // a compiled component keeps the texts it has for the same function.
+  const version = useSyncExternalStore(subscribeOverlay, () => overlayVersion);
+  return (key, params) => (void version, translate(key, locale, params, digits));
 }
 
 export interface Formatters {

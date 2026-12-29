@@ -6911,5 +6911,19 @@
   "core.assistant.classic.top_debtor": "{name} doit le plus : {amount}.",
   "core.assistant.classic.cash": "La caisse principale contient {amount}.",
   "core.assistant.classic.low_stock": "{count} articles sont au niveau de réapprovisionnement ou en dessous.",
-  "core.assistant.classic.unknown": "Pour l'instant, je peux répondre aux questions sur les ventes, la caisse, les débiteurs et le stock."
+  "core.assistant.classic.unknown": "Pour l'instant, je peux répondre aux questions sur les ventes, la caisse, les débiteurs et le stock.",
+  "core.error.invoice.walk_in_refund": "L'argent encaissé pour cette vente ne couvre pas le retour (chèque ou autre devise). Choisissez d'où rembourser.",
+  "core.invoice.return_refund_from": "Rembourser depuis",
+  "core.shop.owner.button": "Argent du patron",
+  "core.shop.owner.title": "L'argent que vous retirez ou ajoutez",
+  "core.shop.owner.hint": "L'argent que vous emportez ou ajoutez vous-même. Ce n'est pas une dépense et le bénéfice ne change pas.",
+  "core.shop.owner.out": "J'ai retiré de l'argent",
+  "core.shop.owner.in": "J'ai ajouté de l'argent",
+  "core.shop.owner.account": "Quelle caisse ou quel compte",
+  "core.shop.owner.memo_out": "Retrait du patron : {name}",
+  "core.shop.owner.memo_in": "Apport du patron : {name}",
+  "core.shop.entries.title": "Déjà saisi",
+  "core.shop.entries.undo": "Annuler",
+  "core.shop.entries.confirm": "Oui, annuler",
+  "core.shop.entries.undone": "Annulé"
 }

@@ -255,6 +255,15 @@ const notebook: Out<"core.notebook.list"> = [];
 const occasions: Out<"core.occasion.list"> = [];
 const reviewMarks: Out<"core.review.list"> = [];
 
+function addToMoneyAccount(store: Store, id: string, minor: bigint) {
+  const account = store.moneyAccounts.find((a) => a.id === id);
+  if (account)
+    account.balance = {
+      ...account.balance,
+      minor: String(big(account.balance) + minor) as typeof account.balance.minor,
+    };
+}
+
 function documents(store: Store): DocumentRow[] {
   const inv: DocumentRow[] = store.invoices.map((i) => ({
     id: i.id,
@@ -282,6 +291,7 @@ function documents(store: Store): DocumentRow[] {
     type: "journal",
     date: j.date,
     party_name: "",
+    memo: j.memo,
     amount: iqd(j.total),
     status: j.reversed ? "void" : "posted",
     created_by: "نگار",
@@ -3296,7 +3306,10 @@ export function coreHandlers(store: Store): CoreHandlers {
     },
     "core.document.list": (input) => {
       const wanted = (input.number ?? "").toLowerCase();
-      return documents(store).filter((d) => d.number.toLowerCase().includes(wanted));
+      const first = new Set(store.journals.filter((j) => j.opening).map((j) => j.id));
+      return documents(store).filter(
+        (d) => (!input.opening || first.has(d.id)) && d.number.toLowerCase().includes(wanted),
+      );
     },
     "core.account.list": () => store.accounts,
     "core.account.save": (input) => {
@@ -3385,6 +3398,7 @@ export function coreHandlers(store: Store): CoreHandlers {
       const entry = store.journals.find((j) => j.id === entry_id);
       if (!entry || entry.reversed || entry.mirror) fail("validation", "entry_id");
       entry.reversed = true;
+      for (const l of entry.opening ?? []) addToMoneyAccount(store, l.account_id, -l.minor);
       const number = nextNumber(store, "journal", "J-");
       entry.reversed_by = number;
       store.journals.unshift({ id: `jr-${number}`, number, date, memo: entry.memo, total: entry.total, mirror: true });
@@ -3412,16 +3426,13 @@ export function coreHandlers(store: Store): CoreHandlers {
     "core.opening.post": (input) => {
       if (input.lines.length === 0) fail("validation", "lines");
       const total = input.lines.reduce((s, l) => s + BigInt(l.amount_minor), 0n);
-      for (const l of input.lines) {
-        const acc = "account_id" in l ? store.moneyAccounts.find((a) => a.id === l.account_id) : undefined;
-        if (acc)
-          acc.balance = {
-            ...acc.balance,
-            minor: String(big(acc.balance) + BigInt(l.amount_minor)) as typeof acc.balance.minor,
-          };
-      }
+      const sign = input.kind === "capital_out" ? -1n : 1n;
+      const opening = input.lines.flatMap((l) =>
+        "account_id" in l ? [{ account_id: l.account_id, minor: sign * BigInt(l.amount_minor) }] : [],
+      );
+      for (const l of opening) addToMoneyAccount(store, l.account_id, l.minor);
       const number = nextNumber(store, "journal", "J-");
-      store.journals.unshift({ id: `jr-${number}`, number, date: input.date, memo: input.memo, total });
+      store.journals.unshift({ id: `jr-${number}`, number, date: input.date, memo: input.memo, total, opening });
       logAudit(store, "post", number);
       return { id: `jr-${number}`, number };
     },

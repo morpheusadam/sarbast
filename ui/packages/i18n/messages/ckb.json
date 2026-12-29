@@ -6911,5 +6911,19 @@
   "core.assistant.classic.top_debtor": "{name} زۆرترین قەرزی لەسەرە: {amount}.",
   "core.assistant.classic.cash": "سندوقی سەرەکی {amount} لەخۆ دەگرێت.",
   "core.assistant.classic.low_stock": "{count} کاڵا لە ئاستی داواکردنەوەدان یان لە خوارترن.",
-  "core.assistant.classic.unknown": "ئێستا دەتوانم وەڵامی پرسیار لەبارەی فرۆشتن، نەقدینە، قەرزدارەکان و کۆگا بدەمەوە."
+  "core.assistant.classic.unknown": "ئێستا دەتوانم وەڵامی پرسیار لەبارەی فرۆشتن، نەقدینە، قەرزدارەکان و کۆگا بدەمەوە.",
+  "core.error.invoice.walk_in_refund": "ئەو پارەیەی بۆ ئەم فرۆشتنە وەرگیراوە بەشی گەڕاندنەوە ناکات (چەک یان دراوێکی تر). دیاری بکە پارەکە لە کوێوە بگەڕێتەوە.",
+  "core.invoice.return_refund_from": "پارەکە لە کوێوە بگەڕێتەوە",
+  "core.shop.owner.button": "پارەی خۆم",
+  "core.shop.owner.title": "پارەی خۆت کە دەیبەیت یان دایدەنێیت",
+  "core.shop.owner.hint": "ئەو پارەیەی بۆ ماڵەوە دەیبەیت یان لە خۆتەوە دایدەنێیت. خەرجی دوکان نییە و قازانج ناگۆڕێت.",
+  "core.shop.owner.out": "پارەم برد",
+  "core.shop.owner.in": "پارەم دانا",
+  "core.shop.owner.account": "لە کام قاسە یان هەژمار",
+  "core.shop.owner.memo_out": "خاوەن دوکان پارەی برد: {name}",
+  "core.shop.owner.memo_in": "خاوەن دوکان پارەی دانا: {name}",
+  "core.shop.entries.title": "تۆمارکراوەکان",
+  "core.shop.entries.undo": "گەڕاندنەوە",
+  "core.shop.entries.confirm": "بەڵێ، بگەڕێتەوە",
+  "core.shop.entries.undone": "گەڕاوەتەوە"
 }

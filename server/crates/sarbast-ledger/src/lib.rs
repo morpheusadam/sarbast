@@ -164,12 +164,13 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_ledger.document.list", "Documents", json!({ "type": "object", "additionalProperties": false, "properties": { "number": { "type": "string" } } })).describe(
+            CapabilityDescriptor::query("sb_ledger.document.list", "Documents", json!({ "type": "object", "additionalProperties": false, "properties": { "number": { "type": "string" }, "opening": { "type": "boolean" } } })).describe(
                 "Invoices, receipts, payments and stand-alone journal entries, newest first.",
             ),
             handler(|ctx: Ctx, input: Value| async move {
                 let number = input.get("number").and_then(Value::as_str).unwrap_or("");
-                documents::list(&ctx, number).await
+                let opening = input.get("opening").and_then(Value::as_bool) == Some(true);
+                documents::list(&ctx, number, opening).await
             }),
         );
         sarbast_posting::strict::capability(

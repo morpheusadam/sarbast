@@ -140,3 +140,35 @@ test("the gold edition has no Zhmeryar import in Settings", async ({ page }) => 
   await expect(page.getByText("پشتیبان").first()).toBeVisible();
   await expect(page.getByTestId("import-link")).toHaveCount(0);
 });
+
+test("after a reload the shop's own words are there at once", async ({ page }) => {
+  await open(page, "/stock/count");
+  await expect(page.getByText("موجودی با کم یا زیادِ آن")).toBeVisible();
+});
+
+test("the owner takes money out, and takes a wrong entry back", async ({ page }) => {
+  await open(page, "/money");
+  await page.getByTestId("money-owner").click();
+  const dialog = page.getByTestId("owner-money");
+  await dialog.getByTestId("shop-opening-amount").fill("5000");
+  await dialog.locator('button[type="submit"]').click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByTestId("money-owner").click();
+  const entry = dialog.getByTestId("money-entry").filter({ hasText: "برداشت صاحب مغازه" });
+  await entry.getByTestId("money-entry-undo").click();
+  await entry.getByTestId("money-entry-undo").click();
+  await expect(entry).toContainText("برگشته");
+});
+
+test("a passer-by's cheque sale is returned from the drawer the user picks", async ({ page }) => {
+  await open(page, "/sales/new");
+  await page.getByTestId("goods-search").fill("انگشتر");
+  await page.keyboard.press("Enter");
+  await page.getByTestId("tender-0-cheque").click();
+  await page.getByTestId("tender-0-reference").fill("100200");
+  await page.getByTestId("invoice-post").click();
+  await page.getByTestId("invoice-return").click();
+  await expect(page.getByTestId("return-refund-from")).toBeVisible();
+  await page.getByTestId("return-confirm").click();
+  await expect(page).toHaveURL(/sale_return/);
+});

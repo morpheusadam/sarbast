@@ -84,16 +84,47 @@ export function shopHandlers(store: Store, base: Base, convert: Convert, fail: F
     }
   };
 
-  /** As on the server: what a passer-by brings back is paid back out of the account that took the money. */
-  const walkInRefund = (inv: Invoice, sale: string | undefined): InvoiceTender[] => {
+  /** As on the server: what a passer-by brings back comes out of the money the sale took, or the chosen account. */
+  const walkInRefund = (inv: Invoice, sale: string | undefined, chosen: string | undefined): InvoiceTender[] => {
     if (inv.kind !== "sale_return" || !sale || store.parties.find((p) => p.id === inv.party_id)?.code !== WALK_IN)
       return [];
     const owed = inv.owed_unit && inv.doc_total ? inv.doc_total : inv.total;
-    const paid = (store.invoices.find((i) => i.id === sale)?.payments ?? []).find(
-      (p) => p.method !== "cheque" && p.amount.unit === owed.unit,
+    const refuse = () => fail("invoice.walk_in_refund", "refund_account_id");
+    if (chosen) {
+      const account = store.moneyAccounts.find((a) => a.id === chosen);
+      if (account?.balance.unit !== owed.unit) refuse();
+      const method = account?.kind === "bank" ? "transfer" : "cash";
+      return [{ account_id: chosen, amount_minor: owed.minor, method, reference: "" }];
+    }
+    // money in by (account, way), less what earlier returns paid back that way
+    const held = new Map<string, { account_id: string; method: InvoiceTender["method"]; sum: bigint }>();
+    const add = (of: Invoice | undefined, sign: bigint) => {
+      for (const p of of?.payments ?? []) {
+        const account_id = store.payments.find((x) => x.id === p.id)?.account_id;
+        if (!account_id || p.method === "cheque" || p.amount.unit !== owed.unit) continue;
+        const key = `${account_id} ${p.method}`;
+        const row = held.get(key) ?? { account_id, method: p.method, sum: 0n };
+        held.set(key, { ...row, sum: row.sum + sign * big(p.amount) });
+      }
+    };
+    add(
+      store.invoices.find((i) => i.id === sale),
+      1n,
     );
-    const from = store.payments.find((p) => p.id === paid?.id)?.account_id;
-    return paid && from ? [{ account_id: from, amount_minor: owed.minor, method: paid.method, reference: "" }] : [];
+    for (const i of store.invoices) if (i.return_of?.id === sale && i.status !== "void" && i.id !== inv.id) add(i, -1n);
+    const min = (a: bigint, b: bigint) => (a < b ? a : b);
+    let free = [...held.values()].reduce((s, r) => s + r.sum, 0n);
+    let left = big(owed);
+    const out: InvoiceTender[] = [];
+    for (const { account_id, method, sum } of held.values()) {
+      const take = min(min(sum, left), free);
+      if (take <= 0n) continue;
+      out.push({ account_id, amount_minor: intStr(take.toString()), method, reference: "" });
+      left -= take;
+      free -= take;
+    }
+    if (left > 0n) refuse();
+    return out;
   };
 
   const settle = (inv: Invoice, rows: readonly InvoiceTender[]) => {
@@ -221,7 +252,7 @@ export function shopHandlers(store: Store, base: Base, convert: Convert, fail: F
     // as on the server: a quotation owes nothing and takes no money
     if (inv.status === "posted") {
       goods(inv);
-      settle(inv, payments?.length ? payments : walkInRefund(inv, draft.return_of));
+      settle(inv, payments ?? []);
     }
     return { id: inv.id, number: inv.number };
   };
@@ -245,7 +276,14 @@ export function shopHandlers(store: Store, base: Base, convert: Convert, fail: F
       whole(() => {
         if (draft.kind.endsWith("_return")) {
           const done = call("core.invoice.save", draft);
-          if (draft.post) goods(byId(done.id));
+          if (draft.post) {
+            const inv = byId(done.id);
+            goods(inv);
+            settle(
+              inv,
+              draft.payments?.length ? draft.payments : walkInRefund(inv, draft.return_of, draft.refund_account_id),
+            );
+          }
           return done;
         }
         return save(draft);

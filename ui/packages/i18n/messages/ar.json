@@ -6911,5 +6911,19 @@
   "core.assistant.classic.top_debtor": "{name} هو الأكثر مديونية: {amount}.",
   "core.assistant.classic.cash": "رصيد الصندوق الرئيسي {amount}.",
   "core.assistant.classic.low_stock": "{count} أصناف عند حد إعادة الطلب أو دونه.",
-  "core.assistant.classic.unknown": "يمكنني حالياً الإجابة عن أسئلة المبيعات والنقد والمدينين والمخزون."
+  "core.assistant.classic.unknown": "يمكنني حالياً الإجابة عن أسئلة المبيعات والنقد والمدينين والمخزون.",
+  "core.error.invoice.walk_in_refund": "المبلغ المقبوض عن هذا البيع لا يغطي الإرجاع (شيك أو عملة أخرى). اختر من أين يُرد المبلغ.",
+  "core.invoice.return_refund_from": "رد المبلغ من",
+  "core.shop.owner.button": "مال صاحب المحل",
+  "core.shop.owner.title": "مالك الذي تسحبه أو تضعه",
+  "core.shop.owner.hint": "المال الذي تأخذه لنفسك أو تضيفه من مالك. ليس مصروفاً ولا يغيّر الربح.",
+  "core.shop.owner.out": "سحبت مالاً",
+  "core.shop.owner.in": "وضعت مالاً",
+  "core.shop.owner.account": "من أي صندوق أو حساب",
+  "core.shop.owner.memo_out": "سحب صاحب المحل: {name}",
+  "core.shop.owner.memo_in": "إيداع صاحب المحل: {name}",
+  "core.shop.entries.title": "ما سُجّل",
+  "core.shop.entries.undo": "تراجع",
+  "core.shop.entries.confirm": "نعم، تراجع",
+  "core.shop.entries.undone": "أُلغي"
 }

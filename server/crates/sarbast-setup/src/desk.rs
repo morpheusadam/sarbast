@@ -99,7 +99,8 @@ pub async fn home(ctx: &Ctx) -> Result<Value> {
     let mut recent: Vec<Value> = vec![];
     if !restricted
         && sees("sb_ledger.document.list")
-        && let Value::Array(a) = sarbast_ledger::documents::newest(ctx, "", RECENT as i64).await?
+        && let Value::Array(a) =
+            sarbast_ledger::documents::newest(ctx, "", false, RECENT as i64).await?
     {
         recent = a;
     }

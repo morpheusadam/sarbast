@@ -1390,7 +1390,9 @@ async fn save_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
             Some(doc) if doc.owed.is_some() => (Some(doc.unit), doc.total_minor),
             _ => (base_unit(ctx).await?, d.total),
         };
-        payments = crate::invoice_edit::walk_in_refund(ctx, d.party, sale, unit, amount).await?;
+        let chosen = in_uuid(&input, "refund_account_id");
+        payments =
+            crate::invoice_edit::walk_in_refund(ctx, d.party, sale, unit, amount, chosen).await?;
     }
     let settled_later = edit.is_some() || !payments.is_empty();
     sarbast_posting::limits::check_amount(ctx, d.total).await?;

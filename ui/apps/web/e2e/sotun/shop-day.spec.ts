@@ -250,6 +250,18 @@ test("money in and out: a receipt, a payment, the rent, cash to the bank", async
   await transfer.getByTestId("transfer-amount").fill("1000000");
   await transfer.locator('button[type="submit"]').click();
   await saved(transfer);
+  // the owner takes 100,000 home by mistake and takes it back: no figure moves
+  await page.getByTestId("money-owner").click();
+  const owner = page.getByTestId("owner-money");
+  await owner.getByTestId("shop-opening-amount").fill("100000");
+  await owner.locator('button[type="submit"]').click();
+  await saved(owner);
+  await page.getByTestId("money-owner").click();
+  const taken = owner.getByTestId("money-entry").filter({ hasText: "برداشت صاحب مغازه" });
+  await taken.getByTestId("money-entry-undo").click();
+  await taken.getByTestId("money-entry-undo").click();
+  await expect(taken).toContainText("برگشته");
+  await page.keyboard.press("Escape");
 });
 
 test("a return, a corrected invoice, and the cheque passes", async () => {
