@@ -6911,5 +6911,6 @@
   "core.assistant.classic.top_debtor": "{name} owes the most: {amount}.",
   "core.assistant.classic.cash": "The main cash box holds {amount}.",
   "core.assistant.classic.low_stock": "{count} items are at or below their reorder level.",
-  "core.assistant.classic.unknown": "I can answer questions about sales, cash, debtors and stock for now."
+  "core.assistant.classic.unknown": "I can answer questions about sales, cash, debtors and stock for now.",
+  "core.slip.duplicate_unchecked": "Could not check whether this tracking number was already recorded. Look before you save."
 }

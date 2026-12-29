@@ -67,7 +67,7 @@ export function SlipReview({
   const [attempt, setAttempt] = useState(0);
   const shop = useShop();
   // the shop asks only for the payments that carry this reference; gold keeps its whole list
-  const matching = useCoreQuery("core.money.page", { search: ref, limit: 20 }, shop && ref.length >= 4);
+  const matching = useCoreQuery("core.money.by_reference", { reference: ref }, shop && ref.length >= 4);
   const money = useCoreQuery("core.money.list", {}, !shop);
 
   useEffect(() => {
@@ -94,7 +94,8 @@ export function SlipReview({
     };
   }, [reader, image, attempt]);
 
-  const duplicate = ref ? findDuplicateRef(ref, (shop ? matching.data?.rows : money.data) ?? []) : undefined;
+  // the shop's server compares the references itself
+  const duplicate = shop ? matching.data?.[0] : ref ? findDuplicateRef(ref, money.data ?? []) : undefined;
   const iso = jalaliToIso(date);
   const amountOk = /^[1-9]\d*$/.test(amount);
   const dateOk = date === "" || iso !== "";
@@ -218,6 +219,11 @@ export function SlipReview({
               ]
                 .filter(Boolean)
                 .join(" · ")}
+            </p>
+          ) : null}
+          {shop && matching.isError ? (
+            <p role="alert" className="text-caption text-destructive" data-testid="slip-unchecked">
+              {t("core.slip.duplicate_unchecked")}
             </p>
           ) : null}
           {duplicate ? (

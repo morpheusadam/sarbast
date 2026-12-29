@@ -99,6 +99,7 @@ sb_money.paylink.provider_save accountant
 sb_money.paylink.providers accountant
 sb_money.paylink.settle accountant
 sb_money.paylink.start accountant
+sb_money.payment.by_reference cashier seller accountant viewer
 sb_money.payment.list cashier seller accountant viewer
 sb_money.payment.page cashier seller accountant viewer
 sb_money.payment.record seller accountant

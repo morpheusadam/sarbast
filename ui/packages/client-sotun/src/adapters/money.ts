@@ -15,6 +15,7 @@
  *   - core.fx.revalue         -> sb_money.fx.revalue
  *   - core.money.save         -> sb_money.payment.save (posts to the ledger)
  *   - core.money.page         -> sb_money.payment.page
+ *   - core.money.by_reference -> sb_money.payment.by_reference
  *   - core.money.record       -> sb_money.payment.record (invoices oldest first, corrections)
  *   - core.transfer.void      -> sb_money.transfer.void
  *   - core.expense.page       -> sb_money.expense.page
@@ -174,6 +175,7 @@ export const adapters: AdapterMap = {
   "core.rate.set": pass("sb_money.rate.set") as Adapter<never, unknown>,
   "core.money.list": list as Adapter<never, unknown>,
   "core.money.page": pass("sb_money.payment.page") as Adapter<never, unknown>,
+  "core.money.by_reference": pass("sb_money.payment.by_reference") as Adapter<never, unknown>,
   "core.money.record": pass("sb_money.payment.record") as Adapter<never, unknown>,
   "core.transfer.void": pass("sb_money.transfer.void") as Adapter<never, unknown>,
   "core.expense.page": pass("sb_money.expense.page") as Adapter<never, unknown>,

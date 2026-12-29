@@ -310,9 +310,9 @@ pub fn to_ui(r: &Record, unit: &str, balance: i128) -> Value {
     })
 }
 
-/// Filter of the party list for a UI kind (`all` or missing = every trading kind; `staff`
+/// The party kinds listed for a UI kind (`all` or missing = every trading kind; `staff`
 /// adds the employees to it).
-fn kind_filter(kind: Option<&str>, staff: bool) -> Result<Value> {
+fn kinds_of(kind: Option<&str>, staff: bool) -> Result<Vec<&'static str>> {
     let kinds: Vec<&str> = match kind.unwrap_or("all") {
         "all" | "" if staff => UI_KINDS
             .iter()
@@ -333,20 +333,22 @@ fn kind_filter(kind: Option<&str>, staff: bool) -> Result<Value> {
             ));
         }
     };
-    Ok(json!({ "kind": { "in": kinds } }))
+    Ok(kinds)
 }
 
 /// `sb_party.party.list` `{kind?, all?, staff?}` -> `Party[]`. Hidden parties (TP-273) are left
 /// out unless `all` is true; employees come with `kind: "employee"` or `staff: true`.
 pub async fn list(ctx: &Ctx, input: Value) -> Result<Value> {
     let staff = input.get("staff").and_then(Value::as_bool).unwrap_or(false);
-    let mut f = kind_filter(input.get("kind").and_then(Value::as_str), staff)?;
+    let kinds = kinds_of(input.get("kind").and_then(Value::as_str), staff)?;
+    // fixed words of `kinds_of`, so they may stand in the query as they are
+    let mut only = format!("kind::text in ('{}')", kinds.join("', '"));
     // only the people with a birth date, for the birthday notice of the home screen
     let born = input.get("born").and_then(Value::as_bool).unwrap_or(false);
     if born {
-        f["birth_date"] = json!({ "is_null": false });
+        only.push_str(" and birth_date is not null");
     }
-    let rows = sql::all_in_order(ctx, "party", "party", Some(f), "code").await?;
+    let rows = sql::all_in_order(ctx, "party", "party", &only, "code").await?;
     let role = input
         .get("role")
         .and_then(Value::as_str)
@@ -1113,6 +1115,6 @@ mod tests {
         assert!(NewParty::parse(&json!({"name": "A", "kind": "nobody"})).is_err());
         assert!(NewParty::parse(&json!({"name": "A", "phone": "12"})).is_err());
         assert!(NewParty::parse(&json!({"name": "A", "credit_limit_minor": "-1"})).is_err());
-        assert!(kind_filter(Some("nope"), false).is_err());
+        assert!(kinds_of(Some("nope"), false).is_err());
     }
 }

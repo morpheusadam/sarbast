@@ -354,7 +354,8 @@ async fn habits(ctx: &Ctx, as_of: &str, only: &[Uuid]) -> Result<HashMap<Uuid, H
 
 /// `sb_party.party.documents` `{id, kind?, status?, from?, to?, limit?, offset?}` -> the invoices,
 /// returns, receipts and payments of one person, newest first. `status` is a document state, or how
-/// far a sale or purchase is paid: `unpaid`, `partial`, `paid`, `overdue`.
+/// far a sale or purchase is paid: `unpaid`, `partial`, `paid`, `overdue`. A restricted shop role
+/// sees a customer's sales, returns and money taken from them, never what was bought or paid out.
 pub async fn documents(ctx: &Ctx, input: Value) -> Result<Value> {
     let id = party_id(&input)?;
     party::customers_only(ctx, id).await?;

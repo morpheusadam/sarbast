@@ -408,3 +408,99 @@ async fn every_capability_has_a_decision_per_role() {
         "shop_matrix.txt differs.\nreal: {unexpected:#?}\nlisted: {gone:#?}"
     );
 }
+
+/// The search box asks for goods with a supplier in hand: no buy price and nothing bought comes back.
+#[tokio::test]
+async fn a_search_for_goods_shows_a_shop_role_no_cost() {
+    let Some(h) = harness!() else { return };
+    let s = shop(&h).await;
+    call(
+        &h,
+        &h.admin,
+        "sb_trade.invoice.save",
+        invoice(&s, "purchase", None),
+    )
+    .await;
+    for role in ["shop.seller", "shop.keeper"] {
+        let who = h.as_role(role).await;
+        let input = json!({"search": "Cup", "party_id": s.supplier, "rows_only": true});
+        let found = call(&h, &who, "sb_stock.item.query", input).await;
+        assert_eq!(found["total"], 1, "{role}: {found}");
+        let text = found.to_string();
+        assert!(!text.contains(COST), "{role}: {text}");
+        assert!(found["rows"][0]["buy"].is_null(), "{role}: {text}");
+    }
+}
+
+#[tokio::test]
+async fn a_seller_is_told_about_a_repeated_slip_and_reads_a_customers_papers() {
+    let Some(h) = harness!() else { return };
+    let s = shop(&h).await;
+    let both = make(
+        &h,
+        "party",
+        "party",
+        json!({"code": "B-1", "name": "Both", "kind": "both", "active": true}),
+    )
+    .await;
+    let trader = Shop {
+        supplier: both.clone(),
+        customer: both.clone(),
+        item: s.item.clone(),
+        bank: s.bank.clone(),
+    };
+    call(
+        &h,
+        &h.admin,
+        "sb_trade.invoice.save",
+        invoice(&trader, "purchase", Some("1000")),
+    )
+    .await;
+    call(
+        &h,
+        &h.admin,
+        "sb_trade.invoice.save",
+        invoice(&trader, "sale", None),
+    )
+    .await;
+    let seller = h.as_role("shop.seller").await;
+    let slip = |kind: &str, party: &str, reference: &str| {
+        json!({"kind": kind, "party_id": party, "account_id": s.bank, "amount_minor": "500",
+               "method": "transfer", "reference": reference})
+    };
+    call(
+        &h,
+        &h.admin,
+        "sb_money.payment.save",
+        slip("receipt", &s.customer, "1234-5678"),
+    )
+    .await;
+    call(
+        &h,
+        &h.admin,
+        "sb_money.payment.save",
+        slip("payment", &s.supplier, "9999 0000"),
+    )
+    .await;
+
+    let find = "sb_money.payment.by_reference";
+    let hit = call(&h, &seller, find, json!({"reference": "12345678"})).await;
+    assert_eq!(hit.as_array().map(Vec::len), Some(1), "{hit}");
+    assert_eq!(hit[0]["reference"], "1234-5678");
+    // money paid out is not the seller's to hear about
+    let paid = json!({"reference": "99990000"});
+    assert_eq!(call(&h, &seller, find, paid.clone()).await, json!([]));
+    let owner = call(&h, &h.admin, find, paid).await;
+    assert_eq!(owner.as_array().map(Vec::len), Some(1), "{owner}");
+
+    let papers = "sb_party.party.documents";
+    let seen = call(&h, &seller, papers, json!({"id": both})).await;
+    assert_eq!(seen["total"], 1, "{seen}");
+    assert_eq!(seen["rows"][0]["type"], "sale");
+    let all = call(&h, &h.admin, papers, json!({"id": both})).await;
+    assert_eq!(all["total"], 3, "{all}");
+    assert_eq!(
+        status(&h, &seller, papers, json!({"id": s.supplier})).await,
+        403
+    );
+}

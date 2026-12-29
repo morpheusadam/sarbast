@@ -6911,5 +6911,6 @@
   "core.assistant.classic.top_debtor": "بیشترین بدهی مربوط به {name} است: {amount}.",
   "core.assistant.classic.cash": "موجودی صندوق اصلی {amount} است.",
   "core.assistant.classic.low_stock": "{count} کالا به حد سفارش رسیده یا کمتر است.",
-  "core.assistant.classic.unknown": "فعلاً می‌توانم دربارهٔ فروش، صندوق، بدهکاران و موجودی پاسخ بدهم."
+  "core.assistant.classic.unknown": "فعلاً می‌توانم دربارهٔ فروش، صندوق، بدهکاران و موجودی پاسخ بدهم.",
+  "core.slip.duplicate_unchecked": "نشد بررسی کنیم که این شماره پیگیری قبلاً ثبت شده یا نه. پیش از ذخیره خودتان نگاه کنید."
 }

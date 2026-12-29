@@ -366,6 +366,10 @@ async fn lists_name_more_parties_than_one_filter_takes() {
     assert_eq!(codes.last(), Some(&"P0500"));
     let born = exec(&h, "sb_party.party.list", json!({ "born": true })).await;
     assert_eq!(born, json!([]));
+    let suppliers = exec(&h, "sb_party.party.list", json!({ "kind": "supplier" })).await;
+    let suppliers = suppliers.as_array().expect("suppliers");
+    assert!(suppliers.len() < codes.len());
+    assert!(suppliers.iter().all(|p| p["kind"] != "customer"));
     // the desk takes the newest documents without putting all of them in order first
     let desk = exec(&h, "sb_setup.home.desk", json!({})).await;
     let docs = exec(&h, "sb_ledger.document.list", json!({})).await;

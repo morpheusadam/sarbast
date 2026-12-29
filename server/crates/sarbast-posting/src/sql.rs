@@ -86,28 +86,28 @@ pub async fn hold(ctx: &Ctx, what: &str, alone: bool) -> Result<()> {
     Ok(())
 }
 
-/// Every record of a model in the order of the column `by` (then id), for the lists that hand a
-/// whole master table to the screen. The store's paging walks the index from its start again for
-/// every page, so the ids come in order from one query and the records are fetched by id.
+/// Every record of a model that meets `only`, in the order of the column `by` (then id), for the
+/// lists that hand a whole master table to the screen. The store's paging walks the index from its
+/// start again for every page, so the matching ids come in order from one query and the records are
+/// fetched by id. `only` is a fixed SQL condition of the caller, never typed text.
 pub async fn all_in_order(
     ctx: &Ctx,
     app: &str,
     model: &str,
-    filter: Option<serde_json::Value>,
+    only: &str,
     by: &'static str,
 ) -> Result<Vec<sotun_store::Record>> {
     let t = table(ctx, app, model)?;
     let mut tx = read_tx(ctx).await?;
     let order: Vec<uuid::Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "select id from {t} where archived_at is null order by {by}, id"
+        "select id from {t} where archived_at is null and ({only}) order by {by}, id"
     )))
     .fetch_all(tx.conn())
     .await?;
     tx.commit().await?;
     let mut out = Vec::with_capacity(order.len());
     for chunk in order.chunks(sotun_store::MAX_LIMIT as usize) {
-        let mut f = filter.clone().unwrap_or_else(|| serde_json::json!({}));
-        f["id"] = serde_json::json!({ "in": chunk });
+        let f = serde_json::json!({ "id": { "in": chunk } });
         let found = crate::st::list(ctx, app, model, Some(f), &[], sotun_store::MAX_LIMIT).await?;
         let mut found: std::collections::HashMap<uuid::Uuid, sotun_store::Record> = found
             .into_iter()

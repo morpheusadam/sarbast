@@ -36,9 +36,9 @@ permit:
   - roles: [shop.keeper]
     capabilities:
       - "sb_stock.item.list"
+      - "sb_stock.item.query"
       - "sb_stock.item.create"
       - "sb_stock.item.update"
-      - "sb_stock.item.query"
       - "sb_stock.item.get"
       - "sb_stock.item.picture"
       - "sb_stock.price.settings_get"

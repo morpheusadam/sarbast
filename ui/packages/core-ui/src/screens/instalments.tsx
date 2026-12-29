@@ -3,13 +3,14 @@ import {
   type InstalmentPeriod,
   type InstalmentPlan,
   intStr,
+  type InvoiceSummary,
   isoDate,
   type Money,
 } from "@sarbast/client-core";
 import { baseUnit, useFormat, useT } from "@sarbast/i18n";
-import { Button, lastOr, QueryState, StatusChip, useToast, writeLast } from "@sarbast/ui-kit";
+import { Button, FormField, Lookup, lastOr, QueryState, StatusChip, useToast, writeLast } from "@sarbast/ui-kit";
 import { CreditCard, Plus } from "lucide-react";
-import { useState } from "react";
+import { useDeferredValue, useId, useState } from "react";
 import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
 import { useShop } from "../shop";
 import { useSeesCost } from "./staff";
@@ -38,12 +39,17 @@ function NewPlanDialog({ planned, onClose }: { planned: ReadonlySet<string>; onC
   const toast = useToast();
   const money = useMoney();
   const shop = useShop();
-  // the shop asks the server for the unsettled sales instead of loading every invoice it ever made
+  const pickerId = useId();
+  // the shop searches the unsettled sales on the server, so an old one is found too
+  const [search, setSearch] = useState("");
+  const typed = useDeferredValue(search).trim();
   const openSales = useCoreQuery(
     "core.invoice.page",
-    { kind: "sale", status: "posted", pay: "open", limit: 200 },
+    { kind: "sale", status: "posted", pay: "open", limit: 50, ...(typed ? { search: typed } : {}) },
     shop,
+    true,
   );
+  const [picked, setPicked] = useState<InvoiceSummary>();
   const allSales = useCoreQuery("core.invoice.list", { kind: "sale" }, !shop);
   const save = useCoreMutation("core.instalment.create");
   const errors = useFieldErrors(save.error);
@@ -62,13 +68,14 @@ function NewPlanDialog({ planned, onClose }: { planned: ReadonlySet<string>; onC
   const open = ((shop ? openSales.data?.rows : allSales.data) ?? []).filter(
     (i) => i.status === "posted" && i.pay_status !== "paid" && !planned.has(i.id),
   );
-  const options = open.map((i) => ({
-    value: i.id,
-    label: `${i.number} · ${i.party_name} · ${money.full({ unit: i.total.unit, minor: intStr(String(BigInt(i.total.minor) - BigInt(i.paid.minor))) })}`,
-  }));
+  const left = (i: InvoiceSummary) =>
+    money.full({ unit: i.total.unit, minor: intStr(String(BigInt(i.total.minor) - BigInt(i.paid.minor))) });
+  const label = (i: InvoiceSummary) => `${i.number} · ${i.party_name} · ${left(i)}`;
+  // the chosen one stays in the list while another search runs, so the box keeps its name
+  const listed = picked && !open.some((i) => i.id === picked.id) && !typed ? [picked, ...open] : open;
   const parts = Number(toCount(count) ?? 0);
   const required = t("core.validation.required");
-  const unit = open.find((i) => i.id === invoice)?.total.unit ?? baseUnit();
+  const unit = (picked ?? open.find((i) => i.id === invoice))?.total.unit ?? baseUnit();
   const downMinor = down.trim() ? toMinor(down, unit) : null;
   const chequeList = cheques
     .split(/[,،;\n]/)
@@ -112,17 +119,45 @@ function NewPlanDialog({ planned, onClose }: { planned: ReadonlySet<string>; onC
       onSubmit={submit}
       testId="instalment-new"
     >
-      <SelectField
-        label={t("core.instalment.invoice")}
-        value={invoice}
-        onChange={setInvoice}
-        options={options}
-        searchable
-        placeholder="—"
-        error={tried && !invoice ? required : errors.invoice_id}
-        required
-        testId="instalment-invoice"
-      />
+      {shop ? (
+        <FormField
+          label={t("core.instalment.invoice")}
+          htmlFor={pickerId}
+          error={tried && !invoice ? required : errors.invoice_id}
+          required
+        >
+          <Lookup
+            id={pickerId}
+            label={t("core.instalment.invoice")}
+            placeholder="—"
+            empty={t("kit.no_results")}
+            value={invoice}
+            remote
+            busy={openSales.isFetching || search.trim() !== typed}
+            onQueryChange={setSearch}
+            onSelect={(id) => {
+              setInvoice(id);
+              setPicked(listed.find((i) => i.id === id));
+            }}
+            columns={[{ label: t("core.instalment.invoice") }]}
+            options={listed.map((i) => ({ id: i.id, label: label(i), cells: [label(i)] }))}
+            invalid={tried && !invoice}
+            testId="instalment-invoice"
+          />
+        </FormField>
+      ) : (
+        <SelectField
+          label={t("core.instalment.invoice")}
+          value={invoice}
+          onChange={setInvoice}
+          options={open.map((i) => ({ value: i.id, label: label(i) }))}
+          searchable
+          placeholder="—"
+          error={tried && !invoice ? required : errors.invoice_id}
+          required
+          testId="instalment-invoice"
+        />
+      )}
       {invoice ? (
         <p data-testid="instalment-unit" className="text-small text-muted-foreground">
           {t("core.fx.currency")}: {unit}
