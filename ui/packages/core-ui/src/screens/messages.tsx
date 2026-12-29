@@ -8,6 +8,8 @@ import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
 import { FormDialog, Panel, Screen } from "../ui";
 import { NotebookPanel } from "./notebook";
 import { OccasionsPanel } from "./occasions";
+import { ShopMessagesScreen } from "./shop-messages";
+import { useShop } from "../shop";
 
 function useFail() {
   const toast = useToast();
@@ -77,7 +79,7 @@ export function MessageDialog({ party, balance, onClose }: { party: Party; balan
   return <MessageForm party={party} initial={initial} onClose={onClose} />;
 }
 
-function TemplatePanel({ kind, saved }: { kind: SmsKind; saved: string }) {
+export function TemplatePanel({ kind, saved }: { kind: SmsKind; saved: string }) {
   const t = useT();
   const toast = useToast();
   const fail = useFail();
@@ -175,8 +177,13 @@ function GreetingTemplate({ kind }: { kind: SmsKind }) {
   if (template.isPending) return null;
   return <TemplatePanel kind={kind} saved={template.data?.body ?? ""} />;
 }
-/** The message queue (TP-013), the sent list (TP-012) and the balance template. */
+/** The message queue (TP-013), the sent list (TP-012) and the balance template; the shop edition
+ * has its own screen. */
 export function MessagesScreen() {
+  return useShop() ? <ShopMessagesScreen /> : <ClassicMessages />;
+}
+
+function ClassicMessages() {
   const t = useT();
   const errorText = useErrorText();
   const list = useCoreQuery("core.sms.list", {});

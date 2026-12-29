@@ -47,6 +47,7 @@ export const inventoryProfile: EditionProfile = {
       cmd("new-contact", "core.action.new_contact"),
       route("portal", "/portal"),
       cmd("club", "core.club.title"),
+      route("messages", "/messages"),
     ]),
     section("treasury", "core.menu.treasury", [
       route("money", "/money"),

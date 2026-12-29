@@ -2,3 +2,8 @@ app: party
 version: 0.1.0
 title: { en: Parties, fa: اشخاص }
 depends_on: []
+jobs:
+  sms:
+    schedule: "*/5 * * * *"
+    capability: sb_party.sms.sweep
+    title: { en: Text messages, fa: پیامک‌ها, ar: الرسائل النصية, ckb: نامە کورتەکان }

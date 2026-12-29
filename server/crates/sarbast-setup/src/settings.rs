@@ -1342,6 +1342,7 @@ pub async fn restore(ctx: &Ctx, input: &Value) -> Result<Value> {
     } else {
         previous
     };
+    crate::backup_log::record(ctx, "restored", "");
     Ok(json!({
         "previous_sealed": sealed,
         "tables": done.tables,
@@ -1354,6 +1355,16 @@ pub async fn restore(ctx: &Ctx, input: &Value) -> Result<Value> {
 
 /// `sb_setup.backup.run`: every record of the workspace as one file, and the time it was taken.
 pub async fn backup(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let out = build_backup(ctx, input).await?;
+    crate::backup_log::record(
+        ctx,
+        "downloaded",
+        out["file_name"].as_str().unwrap_or_default(),
+    );
+    Ok(out)
+}
+
+async fn build_backup(ctx: &Ctx, input: &Value) -> Result<Value> {
     let tenant = ctx.principal.tenant_id.ok_or_else(|| {
         sotun_types::Error::bad_request("tenant.required")
             .detail("this call needs an active workspace")
@@ -1561,9 +1572,11 @@ async fn auto_write(ctx: &Ctx, company: &Record, force: bool) -> Result<Value> {
         return Ok(json!({ "written": false }));
     }
     let days = st::int_of(company, "backup_keep_days").unwrap_or(DEFAULT_KEEP_DAYS);
-    let out = backup(ctx, &json!({})).await?;
-    sotun_backup::keep::write(&dir, &name, out["content"].as_str().unwrap_or_default())
-        .map_err(failed)?;
+    let out = build_backup(ctx, &json!({})).await?;
+    let content = out["content"].as_str().unwrap_or_default();
+    sotun_backup::keep::write(&dir, &name, content).map_err(failed)?;
+    crate::backup_log::record(ctx, if force { "made" } else { "automatic" }, &name);
+    crate::backup_log::mirror(ctx, &name, content);
     sotun_backup::keep::prune(&dir, u32::try_from(days).unwrap_or(1), now.into())
         .map_err(failed)?;
     // keep the newest `count`; the list holds only backup files in this workspace's own folder
@@ -1580,6 +1593,7 @@ pub async fn kept(ctx: &Ctx, input: &Value) -> Result<Value> {
     let name = input["name"].as_str().unwrap_or_default();
     let content = sotun_backup::keep::read(&backup_dir(ctx)?, name)
         .map_err(|_| sotun_types::Error::not_found("backup.not_found"))?;
+    crate::backup_log::record(ctx, "downloaded", name);
     Ok(json!({ "file_name": name, "content": content }))
 }
 

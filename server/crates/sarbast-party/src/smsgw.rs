@@ -1,5 +1,5 @@
-//! SMS provider seam for club notices (G3). Only a fake provider exists: it records messages in
-//! memory and never touches the network; a real gateway would implement `SmsProvider` later.
+//! SMS seam of the other editions (G3): a fake provider that records messages in memory and never
+//! touches the network. The shop edition sends through `smsgw_live` instead (see `sms_events`).
 use async_trait::async_trait;
 use sotun_types::Result;
 use std::sync::{Mutex, OnceLock};
@@ -56,8 +56,13 @@ pub fn provider() -> &'static FakeSms {
 }
 
 /// Send a club notice to a party's phone and keep it in the message log; best effort.
+/// In the shop edition it goes to the outbox (nothing is called "sent" before a panel takes it).
 pub async fn notify(ctx: &sotun_kernel::Ctx, party: uuid::Uuid, body: &str) -> Result<()> {
     use sarbast_posting::st;
+    if crate::sms_events::shop(ctx).await? {
+        crate::sms_events::enqueue(ctx, "club", party, body, None).await?;
+        return Ok(());
+    }
     let p = st::get(ctx, "party", "party", party).await?;
     let Some(phone) = st::str_of(&p, "phone").filter(|s| !s.trim().is_empty()) else {
         return Ok(());

@@ -63,6 +63,9 @@ forbid:
         "party.sms_template.create",
         "party.sms_template.update",
         "party.sms_template.delete",
+        "party.sms_optout.create",
+        "party.sms_optout.update",
+        "party.sms_optout.delete",
         "party.*.restore",
         "party.*.import",
       ]

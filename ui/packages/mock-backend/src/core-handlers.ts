@@ -26,6 +26,7 @@ import {
   type ReportResult,
   vatOf,
 } from "@sarbast/client-core";
+import type { smsHandlers } from "./sms-mock";
 import { aiHandlers } from "./ai-mock";
 import { artHandlers } from "./art-mock";
 import { excelImportHandlers } from "./excel-import-mock";
@@ -158,8 +159,10 @@ type Out<K extends keyof CoreCapabilityTable> = CoreCapabilityTable[K]["output"]
 /** Added by ledger-shop-mock.ts, like the invoice page by shop-mock.ts. */
 type BookId = "core.ledger.page" | `core.journal.draft_${"list" | "save" | "post" | "delete"}`;
 
+/** `core.sms.*` panel settings and the backup history live in `sms-mock.ts`, registered beside these. */
+type SmsId = Exclude<keyof ReturnType<typeof smsHandlers>, "core.sms.set_status">;
 export type CoreHandlers = {
-  [K in Exclude<keyof CoreCapabilityTable, "core.invoice.page" | BookId | MoneyMockIds>]: (input: In<K>) => Out<K>;
+  [K in Exclude<keyof CoreCapabilityTable, "core.invoice.page" | BookId | MoneyMockIds | SmsId>]: (input: In<K>) => Out<K>;
 };
 
 export class MockFailure extends Error {

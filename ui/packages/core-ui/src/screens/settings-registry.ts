@@ -12,7 +12,7 @@ export type GroupId = "company" | "rates" | "sales" | "print" | "access" | "app"
 export const SETTINGS_GROUPS: readonly { id: GroupId; sections: readonly string[] }[] = [
   { id: "company", sections: ["company", "ownerprefs", "numbering", "lists", "companies"] },
   { id: "rates", sections: ["country", "rates", "market"] },
-  { id: "sales", sections: ["preferences", "setupprefs", "alertprefs"] },
+  { id: "sales", sections: ["preferences", "setupprefs", "alertprefs", "sms"] },
   { id: "print", sections: ["print", "printprefs"] },
   { id: "access", sections: ["users", "account", "devices"] },
   { id: "app", sections: ["appearance", "lookprefs"] },

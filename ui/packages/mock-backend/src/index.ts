@@ -8,6 +8,7 @@ import { coreHandlers, fail, MOCK_BACKEND_MARKER, mockConvert, MockFailure } fro
 import { ledgerShopHandlers } from "./ledger-shop-mock";
 import { moneyHandlers } from "./money-mock";
 import { shopHandlers } from "./shop-mock";
+import { smsHandlers } from "./sms-mock";
 import { goldHandlers } from "./gold-handlers";
 import { addBackStore } from "./stock-mock";
 import { createStore } from "./store";
@@ -54,6 +55,7 @@ export class MockTransport implements Transport {
       ...core,
       ...goldHandlers(store),
       ...moneyHandlers(store, core, fail),
+      ...smsHandlers(store, core, fail),
       ...(options.edition === "inventory" ? shopHandlers(store, core, mockConvert, fail) : {}),
       ...ledgerShopHandlers(store, core, mockConvert, fail, options.edition === "inventory"),
     } as unknown as Record<string, Handler>;

@@ -112,6 +112,24 @@ pub async fn send(ctx: &Ctx, input: &Value) -> Result<Value> {
             item["payable"]["minor"].as_str().unwrap_or("0"),
             item["payable"]["unit"].as_str().unwrap_or(""),
         );
+        // the shop edition only queues it: nothing is "sent" until a panel or the user sends it
+        if sarbast_party::sms_events::shop(ctx).await? {
+            let reference = format!("instalment:{line}:{due_date}");
+            if sarbast_party::sms_events::enqueue(
+                ctx,
+                "instalment_due",
+                party,
+                &body,
+                Some(&reference),
+            )
+            .await?
+            {
+                sent += 1;
+            } else {
+                already += 1;
+            }
+            continue;
+        }
         let receipt = smsgw::provider().send(phone, &body).await?;
         let reminder = st::rec(json!({
             "line": line.to_string(),

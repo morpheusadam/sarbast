@@ -15,6 +15,8 @@ pub mod party;
 mod profile;
 pub mod search;
 mod sms;
+mod sms_config;
+pub mod sms_events;
 pub mod smsgw;
 pub mod smsgw_live;
 pub mod util;
@@ -344,6 +346,116 @@ impl sotun_kernel::Plugin for Plugin {
             )
             .describe("Renames a group on all its contacts; an existing name merges them."),
             handler(|ctx: Ctx, input: Value| async move { party::rename_group(&ctx, input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query("sb_party.sms.config", "SMS panel settings", strict(&[]))
+                .describe("The SMS panel settings without the key."),
+            handler(|ctx: Ctx, input: Value| async move { sms_config::get(&ctx, input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_party.sms.config_save",
+                "Save the SMS panel",
+                Tier::Draft,
+                strict(&[
+                    "enabled",
+                    "provider",
+                    "key",
+                    "clear_key",
+                    "username",
+                    "sender",
+                    "from_hour",
+                    "to_hour",
+                    "days_before",
+                ]),
+            )
+            .describe("Saves the panel, key, sender line and hours."),
+            handler(|ctx: Ctx, input: Value| async move { sms_config::save(&ctx, input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query("sb_party.sms.events", "Automatic messages", strict(&[]))
+                .describe("Every event with its text and switch."),
+            handler(|ctx: Ctx, input: Value| async move { sms_events::events(&ctx, input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_party.sms.event_save",
+                "Save an automatic message",
+                Tier::Draft,
+                strict(&["key", "on", "body", "pattern"]),
+            )
+            .describe("Switches an event on or off and saves its text."),
+            handler(
+                |ctx: Ctx, input: Value| async move { sms_events::event_save(&ctx, input).await },
+            ),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query(
+                "sb_party.sms.preview",
+                "Preview a message",
+                strict(&["key", "body"]),
+            )
+            .describe("The text with a real example."),
+            handler(|ctx: Ctx, input: Value| async move { sms_events::preview(&ctx, input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query(
+                "sb_party.sms.log",
+                "Message log",
+                strict(&["status", "offset", "limit"]),
+            )
+            .describe("Messages with their state, a page at a time."),
+            handler(|ctx: Ctx, input: Value| async move { sms_events::log(&ctx, input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_party.sms.sweep",
+                "Send due messages",
+                Tier::Draft,
+                strict(&[]),
+            )
+            .describe("Writes the messages that are due and sends the waiting ones."),
+            handler(|ctx: Ctx, input: Value| async move { sms_events::sweep(&ctx, input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_party.sms.send",
+                "Send a message now",
+                Tier::Draft,
+                strict(&["id"]),
+            )
+            .describe("Hands a waiting or failed message to the SMS panel."),
+            handler(|ctx: Ctx, input: Value| async move { sms_events::send(&ctx, input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_party.sms.test",
+                "Send a test message",
+                Tier::Draft,
+                strict(&["phone"]),
+            )
+            .describe("One message to a typed number."),
+            handler(|ctx: Ctx, input: Value| async move { sms_events::test(&ctx, input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_party.sms.opt_out",
+                "Stop messages to a contact",
+                Tier::Draft,
+                strict(&["party_id", "off"]),
+            )
+            .describe("Never, or again, send this contact a message."),
+            handler(|ctx: Ctx, input: Value| async move { sms_events::opt_out(&ctx, input).await }),
         );
         sarbast_posting::strict::capability(
             r,

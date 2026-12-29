@@ -30,6 +30,13 @@ permit:
       - "sb_party.sms.set_status"
       - "sb_party.sms.template"
       - "sb_party.sms.set_template"
+      - "sb_party.sms.config"
+      - "sb_party.sms.events"
+      - "sb_party.sms.preview"
+      - "sb_party.sms.log"
+      - "sb_party.sms.sweep"
+      - "sb_party.sms.send"
+      - "sb_party.sms.opt_out"
       - "sb_party.import.preview"
       - "sb_party.import.commit"
   - roles: [party.viewer]

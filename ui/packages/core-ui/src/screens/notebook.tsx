@@ -4,6 +4,7 @@ import { Button, useToast } from "@sarbast/ui-kit";
 import { smsHref } from "@sotun/kit";
 import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { useAskDelete } from "./ask-delete";
 import { todayIso, useCoreMutation, useCoreQuery, useErrorText } from "../lib";
 import { Panel, TextField } from "../ui";
 
@@ -16,6 +17,7 @@ export function NotebookPanel() {
   const list = useCoreQuery("core.notebook.list", {});
   const save = useCoreMutation("core.notebook.save");
   const remove = useCoreMutation("core.notebook.delete");
+  const [ask, askDialog] = useAskDelete();
   const [editing, setEditing] = useState<NotebookEntry | null>(null);
   const [day, setDay] = useState<string>(todayIso());
   const [text, setText] = useState("");
@@ -100,7 +102,7 @@ export function NotebookPanel() {
                 variant="outline"
                 aria-label={t("core.notebook.remove")}
                 disabled={remove.isPending}
-                onClick={() => remove.mutate({ id: x.id }, { onSuccess: reset, onError: fail })}
+                onClick={() => ask(x.text, () => remove.mutate({ id: x.id }, { onSuccess: reset, onError: fail }))}
               >
                 <Trash2 aria-hidden />
               </Button>
@@ -111,6 +113,7 @@ export function NotebookPanel() {
       {!list.isPending && rows.length === 0 ? (
         <p className="text-small text-muted-foreground">{t("core.notebook.empty")}</p>
       ) : null}
+      {askDialog}
     </Panel>
   );
 }
