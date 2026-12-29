@@ -6044,6 +6044,7 @@
   "core.access.lock.password": "وشەی نهێنی",
   "core.access.lock.wrong": "وشەی نهێنی هەڵەیە",
   "core.access.lock.open": "کردنەوە",
+  "core.access.staff.cost_by_manager": "نرخی کڕین و بڕی سەرەتا بەڕێوەبەر دەینووسێت.",
   "core.sms.shop.description": "ئەو نامانەی بۆ کڕیاران دەچن: چاوەڕوان، نێردراو و سەرنەکەوتوو",
   "core.sms.shop.settings": "ڕێکخستنی نامە",
   "core.sms.shop.by_panel": "نامەکان خۆکارانە لە ڕێگەی {panel} دەنێردرێن.",

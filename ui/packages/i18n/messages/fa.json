@@ -6044,6 +6044,7 @@
   "core.access.lock.password": "رمز",
   "core.access.lock.wrong": "رمز درست نیست",
   "core.access.lock.open": "بازکردن",
+  "core.access.staff.cost_by_manager": "قیمت خرید و موجودی اول را مدیر وارد می‌کند.",
   "core.sms.shop.description": "پیام‌هایی که برای مشتری‌ها می‌رود: منتظر، فرستاده‌شده و ناموفق",
   "core.sms.shop.settings": "تنظیم پیامک",
   "core.sms.shop.by_panel": "پیام‌ها خودکار از {panel} فرستاده می‌شوند.",

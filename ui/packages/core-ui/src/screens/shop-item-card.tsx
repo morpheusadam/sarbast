@@ -21,6 +21,7 @@ import { Facts, FormDialog, Panel, Screen } from "../ui";
 import { ItemPanel } from "./item-panel";
 import { Picture, usePriceNames } from "./shop-common";
 import { ShopJournal } from "./shop-journal";
+import { useStaffReach } from "./staff";
 import { AdjustDialog } from "./warehouses";
 
 /** Profit on the sale price, in tenths of a percent kept exact. */
@@ -70,6 +71,8 @@ function Card({ item }: { item: ItemCard }) {
   const fmt = useFormat();
   const money = useMoney();
   const unitName = useUnitName();
+  const reach = useStaffReach();
+  const keepsGoods = !reach || reach.commands.has("new-item");
   const [tab, setTab] = useState("moves");
   const names = usePriceNames();
   const counted = item.tracked !== false;
@@ -123,9 +126,9 @@ function Card({ item }: { item: ItemCard }) {
           </ul>
         ) : null}
       </Panel>
-      <Tabs value={tab} onValueChange={(v) => setTab(String(v))}>
+      <Tabs value={keepsGoods || tab !== "moves" ? tab : "trade"} onValueChange={(v) => setTab(String(v))}>
         <TabsList className="max-w-full overflow-x-auto">
-          <TabsTrigger value="moves">{t("core.item.moves")}</TabsTrigger>
+          {keepsGoods ? <TabsTrigger value="moves">{t("core.item.moves")}</TabsTrigger> : null}
           <TabsTrigger value="trade">{t("core.item.in_invoices")}</TabsTrigger>
           <TabsTrigger value="prices">{t("core.item.prices")}</TabsTrigger>
           <TabsTrigger value="info">{t("core.item.info")}</TabsTrigger>
@@ -243,6 +246,9 @@ export function ShopItemScreen() {
   const item = found.data;
   const [open, setOpen] = useState<"edit" | "adjust" | "delete" | null>(null);
   const close = () => setOpen(null);
+  const reach = useStaffReach();
+  // a seller looks goods up; whoever keeps the goods also changes them
+  const keepsGoods = !reach || reach.commands.has("new-item");
 
   return (
     <Screen
@@ -251,11 +257,13 @@ export function ShopItemScreen() {
       actions={
         item ? (
           <>
-            <Button variant="outline" onClick={() => setOpen("edit")} data-testid="item-edit">
-              <Pencil aria-hidden />
-              {t("core.item.edit")}
-            </Button>
-            {item.tracked === false ? null : (
+            {keepsGoods ? (
+              <Button variant="outline" onClick={() => setOpen("edit")} data-testid="item-edit">
+                <Pencil aria-hidden />
+                {t("core.item.edit")}
+              </Button>
+            ) : null}
+            {!keepsGoods || item.tracked === false ? null : (
               <Button variant="outline" onClick={() => setOpen("adjust")} data-testid="item-adjust">
                 <SlidersHorizontal aria-hidden />
                 {t("core.adjust.title")}
@@ -265,10 +273,12 @@ export function ShopItemScreen() {
               <Printer aria-hidden />
               {t("core.label.title")}
             </Button>
-            <Button variant="ghost" onClick={() => setOpen("delete")} data-testid="item-delete">
-              <Trash2 aria-hidden />
-              {t("core.item.delete")}
-            </Button>
+            {reach ? null : (
+              <Button variant="ghost" onClick={() => setOpen("delete")} data-testid="item-delete">
+                <Trash2 aria-hidden />
+                {t("core.item.delete")}
+              </Button>
+            )}
           </>
         ) : null
       }

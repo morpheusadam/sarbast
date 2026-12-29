@@ -6044,6 +6044,7 @@
   "core.access.lock.password": "Password",
   "core.access.lock.wrong": "That password is not right",
   "core.access.lock.open": "Open",
+  "core.access.staff.cost_by_manager": "A manager enters the purchase price and opening stock.",
   "core.sms.shop.description": "Messages to your customers: waiting, sent and failed",
   "core.sms.shop.settings": "Message settings",
   "core.sms.shop.by_panel": "Messages go out by themselves through {panel}.",

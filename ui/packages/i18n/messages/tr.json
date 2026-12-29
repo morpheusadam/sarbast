@@ -6044,6 +6044,7 @@
   "core.access.lock.password": "Parola",
   "core.access.lock.wrong": "Parola yanlış",
   "core.access.lock.open": "Aç",
+  "core.access.staff.cost_by_manager": "Alış fiyatını ve açılış stokunu bir yönetici girer.",
   "core.sms.shop.description": "Müşterilere mesajlar: bekleyen, gönderilen ve başarısız",
   "core.sms.shop.settings": "Mesaj ayarları",
   "core.sms.shop.by_panel": "Mesajlar {panel} üzerinden kendiliğinden gider.",

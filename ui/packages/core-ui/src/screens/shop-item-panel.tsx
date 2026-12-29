@@ -30,9 +30,9 @@ import { AttachmentsPanel } from "../attachments/attachments-panel";
 import { CurrencyPicker } from "../fx";
 import { useCoreMutation, useCoreQuery, useErrorText, useFieldErrors } from "../lib";
 import { ITEM_UNITS } from "../shop";
+import { useSeesCost } from "./staff";
 import { amountError, plainAmount, TextField, toMinor } from "../ui";
 import { smallPicture, usePriceNames } from "./shop-common";
-import { useSeesCost } from "./staff";
 import { WarehousePicker } from "./warehouses";
 
 const decText = (v: DecStr | null | undefined) => (v ? toUserDecimal(v) : "");
@@ -279,7 +279,7 @@ export function ShopItemPanel({
             {item && seesCost && counted ? (
               <p className="text-sm text-muted-foreground">{t("core.item.buy_price_locked")}</p>
             ) : null}
-            {item ? null : (
+            {item || !seesCost ? null : (
               <div className="flex items-start gap-2">
                 <TextField
                   className="flex-1"
@@ -309,7 +309,12 @@ export function ShopItemPanel({
               error={server.unit}
               example={t("core.example.shop_unit")}
             />
-            {item || !counted ? null : (
+            {item || !counted || seesCost ? null : (
+              <p className="text-small text-muted-foreground md:col-span-2" data-testid="item-cost-note">
+                {t("core.access.staff.cost_by_manager")}
+              </p>
+            )}
+            {item || !counted || !seesCost ? null : (
               <>
                 <TextField
                   label={t("core.item.opening_qty")}

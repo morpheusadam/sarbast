@@ -6044,6 +6044,7 @@
   "core.access.lock.password": "كلمة المرور",
   "core.access.lock.wrong": "كلمة المرور غير صحيحة",
   "core.access.lock.open": "فتح",
+  "core.access.staff.cost_by_manager": "يُدخل المدير سعر الشراء والمخزون الافتتاحي.",
   "core.sms.shop.description": "رسائل الزبائن: المنتظرة والمرسلة والفاشلة",
   "core.sms.shop.settings": "إعدادات الرسائل",
   "core.sms.shop.by_panel": "تُرسل الرسائل تلقائيًا عبر {panel}.",

@@ -72,6 +72,7 @@ import { CallLog, ClubPoints, profileForm, profileInput, ProfileFields, useProfi
 import { SmsOptOut } from "./sms-optout";
 import { foreignRows, statementUnits } from "./foreign-rows";
 import { StatementTab } from "./statement";
+import { useSeesCost } from "./staff";
 
 const KINDS: readonly PartyKind[] = ["customer", "supplier", "both", "employee", "other"];
 
@@ -1071,6 +1072,7 @@ function PartyTransferDialog({ onClose }: { onClose: () => void }) {
 }
 /** Customers and suppliers: the list, with the detail pane waiting for a pick. */
 export function ContactsScreen() {
+  const full = useSeesCost();
   const t = useT();
   const shop = useShop();
   const navigate = useNavigate();
@@ -1116,9 +1118,11 @@ export function ContactsScreen() {
             <Layers aria-hidden className="size-3.5" />
             {t(shop ? "core.people.sections" : "gold.ppeople.section.open")}
           </Button>
-          <Button variant="outline" onClick={() => setTransferring(true)} data-testid="party-transfer-open">
-            {t("core.party.transfer")}
-          </Button>
+          {full ? (
+            <Button variant="outline" onClick={() => setTransferring(true)} data-testid="party-transfer-open">
+              {t("core.party.transfer")}
+            </Button>
+          ) : null}
           <NewContactButton onClick={() => setCreating(true)} />
         </>
       }
@@ -1151,10 +1155,11 @@ export function ContactsScreen() {
 
 /** Invoices, receipts and payments of one party. */
 function usePartyDocuments(partyId: string, enabled = true) {
+  const buys = useSeesCost();
   const sales = useCoreQuery("core.invoice.list", { kind: "sale" }, enabled);
-  const purchases = useCoreQuery("core.invoice.list", { kind: "purchase" }, enabled);
+  const purchases = useCoreQuery("core.invoice.list", { kind: "purchase" }, enabled && buys);
   const payments = useCoreQuery("core.money.list", {}, enabled);
-  const queries = [sales, purchases, payments];
+  const queries = buys ? [sales, purchases, payments] : [sales, payments];
   const failed = queries.find((q) => q.error)?.error;
 
   const rows = [
@@ -1333,6 +1338,7 @@ function SettlementDates({ partyId }: { partyId: string }) {
 
 /** One party: balance in words, actions, module panels and the statement, documents and info tabs. */
 export function ContactScreen() {
+  const full = useSeesCost();
   const t = useT();
   const shop = useShop();
   const fmt = useFormat();
@@ -1587,9 +1593,11 @@ export function ContactScreen() {
                       <Button variant="outline" disabled={update.isPending} onClick={() => toggleHidden(p)}>
                         {t(p.active ? "core.contact.hide" : "core.contact.unhide")}
                       </Button>
-                      <Button variant="ghost" onClick={() => setDeleting(true)}>
-                        {t("core.contact.delete")}
-                      </Button>
+                      {full ? (
+                        <Button variant="ghost" onClick={() => setDeleting(true)}>
+                          {t("core.contact.delete")}
+                        </Button>
+                      ) : null}
                     </div>
                   </Panel>
                 </TabsContent>
