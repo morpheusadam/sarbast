@@ -59,7 +59,7 @@ export function LiveRatesPanel() {
         {items.map((i, idx) => (
           <li
             key={`${i.kind}:${i.code}`}
-            className="flex items-center gap-2 p-1.5"
+            className={`flex items-center gap-2 p-1.5${shop ? " flex-wrap md:flex-nowrap" : ""}`}
             draggable
             data-testid={`live-rate-${i.kind}-${i.code}`}
             onDragStart={() => setDragFrom(idx)}
@@ -78,11 +78,13 @@ export function LiveRatesPanel() {
               {i.code}
             </span>
             <span className="min-w-0 flex-1 truncate text-body">{label(i)}</span>
-            <span className="text-caption text-muted-foreground">
-              {t(`core.settings.live_rates.kind.${i.kind}` as MessageKey)}
-            </span>
+            {shop ? null : (
+              <span className="text-caption text-muted-foreground">
+                {t(`core.settings.live_rates.kind.${i.kind}` as MessageKey)}
+              </span>
+            )}
             {i.kind === "fiat" ? (
-              <div className="w-36">
+              <div className={shop ? "order-last w-full md:order-none md:w-36" : "w-36"}>
                 <NativeSelect
                   aria-label={t("core.settings.live_rates.source")}
                   data-testid={`live-rate-source-${i.kind}-${i.code}`}
@@ -179,9 +181,11 @@ export function LiveRatesPanel() {
                 {e.code}
               </span>
               <span className="min-w-0 flex-1 truncate text-body">{nameOf(e)}</span>
-              <span className="text-caption text-muted-foreground">
-                {t(`core.settings.live_rates.kind.${e.kind}` as MessageKey)}
-              </span>
+              {shop ? null : (
+                <span className="text-caption text-muted-foreground">
+                  {t(`core.settings.live_rates.kind.${e.kind}` as MessageKey)}
+                </span>
+              )}
               <Button
                 type="button"
                 variant="outline"

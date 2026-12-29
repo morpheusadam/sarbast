@@ -61,5 +61,6 @@ test("a foreign sale of a shop takes the saved rate and asks nothing from the in
   await expect(page.getByTestId("live-rates")).toBeVisible();
   await expect(page.locator('[data-testid^="market-card-"]')).toHaveCount(0);
   await expect(page.getByTestId("market-refresh")).toHaveCount(0);
+  await expect(page.getByTestId("pref-fx.defaultMode")).toHaveValue("manual");
   expect(live).toEqual([]);
 });
