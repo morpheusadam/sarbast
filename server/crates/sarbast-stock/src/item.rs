@@ -186,6 +186,20 @@ pub fn to_ui(r: &Record, unit: &str, on_hand: Decimal) -> Value {
     })
 }
 
+/// A restricted shop role does not see what goods cost.
+fn hide_cost(ctx: &Ctx, mut item: Value) -> Value {
+    if sarbast_posting::shop_roles::restricted(ctx) {
+        drop_cost(&mut item);
+    }
+    item
+}
+
+/// Takes every trace of the buy price out of an item of [`to_ui`].
+pub(crate) fn drop_cost(item: &mut Value) {
+    item["cost"]["minor"] = json!("0");
+    item["buy"] = Value::Null;
+}
+
 /// `sb_stock.item.list` -> `Item[]`, by code.
 pub async fn list(ctx: &Ctx, _input: Value) -> Result<Value> {
     let unit = base_unit_code(ctx).await?;
@@ -198,7 +212,7 @@ pub async fn list(ctx: &Ctx, _input: Value) -> Result<Value> {
                 .ok()
                 .and_then(|id| stock.get(&id).copied())
                 .unwrap_or(Decimal::ZERO);
-            to_ui(r, &unit, q)
+            hide_cost(ctx, to_ui(r, &unit, q))
         })
         .collect();
     Ok(Value::Array(out))
@@ -481,6 +495,10 @@ pub async fn create(ctx: &Ctx, input: Value) -> Result<Value> {
 
 async fn create_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
     let mut it = NewItem::parse(&input)?;
+    if sarbast_posting::shop_roles::restricted(ctx) {
+        it.cost_minor = 0;
+        it.cost_unit = None;
+    }
     cost_in_base(ctx, &mut it, &input).await?;
     let r = insert(ctx, &it).await?;
     crate::prices::record(ctx, None, &r, "").await?;
@@ -605,7 +623,7 @@ async fn update_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
     crate::prices::record(ctx, Some(&current), &r, "").await?;
     let unit = base_unit_code(ctx).await?;
     let stock = on_hand(ctx, id).await?;
-    Ok(to_ui(&r, &unit, stock))
+    Ok(hide_cost(ctx, to_ui(&r, &unit, stock)))
 }
 
 #[cfg(test)]

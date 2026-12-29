@@ -32,6 +32,10 @@ pub async fn list(ctx: &Ctx, _input: Value) -> Result<Value> {
         let value = value_of(qty.abs(), costs.get(&item).copied().unwrap_or(0));
         t.1 += if qty < Decimal::ZERO { -value } else { value };
     }
+    if sarbast_posting::shop_roles::restricted(ctx) {
+        // the value of the goods on the shelves is their cost
+        totals.values_mut().for_each(|t| t.1 = 0);
+    }
     let mut rows = st::list_all(ctx, "stock", "warehouse", None, &["code"]).await?;
     rows.sort_by_key(|r| st::id_of(r).ok() != Some(main));
     rows.iter()

@@ -3,7 +3,7 @@
  * backend. Each area package fills one `AdapterMap` (see ./adapters/); `api` is what it calls.
  */
 import { type ErrorEnvelope, errorEnvelope } from "@sarbast/client-core";
-import type { SotunHttp } from "./http";
+import type { RequestOptions, SotunHttp } from "./http";
 import { SotunError } from "./errors";
 import { reportRoute } from "./report-routes";
 
@@ -49,7 +49,12 @@ export interface Api {
   /** CRUD of one model of one app. */
   crud(app: string, model: string): Crud;
   /** A plain REST route of the backend (path below /api) that is not a capability. */
-  rest<T = unknown>(path: string, body: unknown, method?: "GET" | "POST"): Promise<T>;
+  rest<T = unknown>(
+    path: string,
+    body: unknown,
+    method?: "GET" | "POST" | "PATCH" | "DELETE",
+    options?: Pick<RequestOptions, "headers" | "credentials">,
+  ): Promise<T>;
   /** Make another workspace the selected one (the screen reloads afterwards). */
   select(workspace: Workspace | null): void;
   /** The selected workspace, or null. */
@@ -85,8 +90,8 @@ export function createApi(
   return {
     workspace: getWorkspace,
 
-    async rest<T>(path: string, body: unknown, method: "GET" | "POST" = "POST") {
-      return unwrap<T>(await http.request(method, path, method === "GET" ? {} : { body }));
+    async rest<T>(path: string, body: unknown, method = "POST", options = {}) {
+      return unwrap<T>(await http.request(method, path, method === "GET" ? options : { ...options, body }));
     },
 
     select,
@@ -167,9 +172,6 @@ export const builtinAdapters: AdapterMap = {
       server_version: ping.version ?? "unknown",
     };
   },
-
-  // The backend has no PIN lock yet: the session cookie is the only gate.
-  "core.session.unlock": async () => ({ ok: true }),
 
   "core.report.run": async (input: { id?: string; from?: string; to?: string } & Record<string, unknown>, api: Api) => {
     const route = reportRoute(String(input?.id ?? ""));

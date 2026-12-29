@@ -1,5 +1,5 @@
 import { OfflineBanner } from "./offline";
-import { capQuery, useCoreClient, useTransport } from "@sarbast/client-core";
+import { capQuery, isLocked, useCoreClient, useTransport } from "@sarbast/client-core";
 import { baseUnit, type MessageKey, setBaseUnit, useT } from "@sarbast/i18n";
 import { type NavItem, useModules } from "@sarbast/sdk";
 import { cn, DirectionalIcon, isTypingTarget, Kbd, matchKey } from "@sarbast/ui-kit";
@@ -12,6 +12,7 @@ import { AssistantSheet } from "./assistant";
 import { CalculatorSheet } from "./calculator";
 import { ReferencePane } from "./reference-pane";
 import { useCompanyColumnSets } from "./column-sets";
+import { useStaffRoles } from "./staff";
 import { DraftTabs } from "./draft-tabs";
 import { useDrafts } from "./drafts";
 import { useFormFactor } from "./form-factor";
@@ -81,6 +82,10 @@ function BottomNav() {
 function useWorkspaceModules() {
   const hello = useQuery(capQuery(useCoreClient(), "core.system.hello", {}));
   const setProfile = usePrefs((s) => s.setEditionProfile);
+  const roles = useQuery(capQuery(useCoreClient(), "core.session.me", {})).data?.roles;
+  useEffect(() => {
+    if (roles) useStaffRoles.setState({ roles });
+  }, [roles]);
   const gold = hello.data?.gold_enabled;
   const profile = hello.data?.edition_profile ?? (gold === undefined ? undefined : gold ? "gold" : "general");
   useEffect(() => {
@@ -215,6 +220,12 @@ export function ShellLayout() {
     document.title = pageTitle === appName ? appName : `${pageTitle} - ${appName}`;
   }, [pageTitle, appName]);
   useGlobalKeys(layout, leaf?.staticData.create);
+  // a locked screen stays locked: the back button and the address bar lead back to it
+  const navigate = useNavigate();
+  const path = leaf?.pathname;
+  useEffect(() => {
+    if (path !== "/lock" && isLocked()) void navigate({ to: "/lock", replace: true });
+  }, [path, navigate]);
   useCompanyColumnSets(layout !== "bare");
 
   const overlays = (

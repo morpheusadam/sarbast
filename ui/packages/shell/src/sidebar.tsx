@@ -1,4 +1,4 @@
-import { capQuery, useCoreClient } from "@sarbast/client-core";
+import { capQuery, setLocked, staffRole, useCoreClient, useTransport } from "@sarbast/client-core";
 import { type MessageKey, useFormat, useT } from "@sarbast/i18n";
 import { type MenuOverlay, type NavItem, useModules } from "@sarbast/sdk";
 import {
@@ -18,7 +18,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@sarbast/ui-kit";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Building2, ChevronDown, ChevronsUpDown, Keyboard, Lock, LogOut, Settings, UserRound } from "lucide-react";
 import { BrandMark } from "./brand";
@@ -337,7 +337,24 @@ export function UserMenu({ expanded }: { expanded: boolean }) {
   const navigate = useNavigate();
   const show = useOverlay((s) => s.show);
   const desk = useQuery(capQuery(useCoreClient(), "core.home.desk", {}));
-  const name = desk.data?.user_name ?? "";
+  const client = useCoreClient();
+  const me = useQuery(capQuery(client, "core.session.me", {})).data;
+  const transport = useTransport();
+  const lock = () => {
+    setLocked(true);
+    void navigate({ to: "/lock" });
+  };
+  // a real backend ends the session and the sign-in page comes back; a demo only locks
+  const signOut = useMutation({
+    mutationFn: () => client.call("core.session.logout", {}),
+    onSettled: (result) => {
+      setLocked(false);
+      if (result?.ok && transport.kind !== "mock") window.location.assign("/");
+      else lock();
+    },
+  });
+  const name = me?.display_name || desk.data?.user_name || "";
+  const role = staffRole(me?.roles ?? ["owner"]);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -355,7 +372,7 @@ export function UserMenu({ expanded }: { expanded: boolean }) {
           <>
             <span className="flex min-w-0 flex-1 flex-col leading-tight">
               <span className="truncate text-small font-semibold">{name}</span>
-              <span className="truncate text-caption text-muted-foreground">{t("shell.user.role_owner")}</span>
+              <span className="truncate text-caption text-muted-foreground">{t(`shell.user.role_${role}`)}</span>
             </span>
             <ChevronsUpDown aria-hidden className="size-4 text-muted-foreground" />
             <span className="sr-only">{t("shell.user.menu")}</span>
@@ -368,7 +385,7 @@ export function UserMenu({ expanded }: { expanded: boolean }) {
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuItem onClick={() => void navigate({ to: "/settings/$section", params: { section: "users" } })}>
+          <DropdownMenuItem onClick={() => void navigate({ to: "/settings/$section", params: { section: "account" } })}>
             <UserRound aria-hidden />
             {t("shell.user.profile")}
           </DropdownMenuItem>
@@ -387,11 +404,11 @@ export function UserMenu({ expanded }: { expanded: boolean }) {
           <Building2 aria-hidden />
           {t("shell.user.companies")}
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => void navigate({ to: "/lock" })}>
+        <DropdownMenuItem onClick={lock}>
           <Lock aria-hidden />
           {t("shell.user.lock")}
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => void navigate({ to: "/lock" })}>
+        <DropdownMenuItem onClick={() => signOut.mutate()}>
           <LogOut aria-hidden />
           {t("shell.user.sign_out")}
         </DropdownMenuItem>

@@ -1,3 +1,4 @@
+import { staffReach } from "@sarbast/client-core";
 import { useFormat, useLocale, useT, type MessageKey } from "@sarbast/i18n";
 import { useModules } from "@sarbast/sdk";
 import {
@@ -42,36 +43,62 @@ import { InboxLine } from "./inbox";
 
 /** DOM order is reading order: in RTL the sale tile sits at the start (right) edge. */
 const TILES = [
-  { key: "quickSale", label: "core.action.new_sale", icon: ShoppingCart, to: "/sales/new", search: {} },
-  { key: "quickPurchase", label: "core.action.new_purchase", icon: ShoppingBag, to: "/purchases/new", search: {} },
+  {
+    key: "quickSale",
+    command: "new-sale",
+    label: "core.action.new_sale",
+    icon: ShoppingCart,
+    to: "/sales/new",
+    search: {},
+  },
+  {
+    key: "quickPurchase",
+    command: "new-purchase",
+    label: "core.action.new_purchase",
+    icon: ShoppingBag,
+    to: "/purchases/new",
+    search: {},
+  },
   {
     key: "quickReceive",
+    command: "receive",
     label: "core.action.receive",
     icon: BadgeDollarSign,
     to: "/money",
     search: { new: "receipt" },
   },
-  { key: "quickPay", label: "core.action.pay", icon: HandCoins, to: "/money", search: { new: "payment" } },
+  {
+    key: "quickPay",
+    command: "pay",
+    label: "core.action.pay",
+    icon: HandCoins,
+    to: "/money",
+    search: { new: "payment" },
+  },
 ] as const;
 
 function Tiles() {
   const t = useT();
   const navigate = useNavigate();
+  // a seller or a storekeeper gets only the tiles their job opens
+  const reach = staffReach(useCoreQuery("core.session.me", {}).data?.roles ?? []);
+  const tiles = TILES.filter((x) => !reach || reach.commands.has(x.command));
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.repeat || isTypingTarget(e.target)) return;
       if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
-      const tile = TILES.find((x) => matchKey(e, x.key));
+      const tile = tiles.find((x) => matchKey(e, x.key));
       if (!tile) return;
       e.preventDefault();
       navigate({ to: tile.to, search: tile.search });
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [navigate]);
+  }, [navigate, tiles]);
+  if (!tiles.length) return null;
   return (
     <div className="grid grid-cols-2 gap-2 md:grid-cols-4" data-testid="home-tiles">
-      {TILES.map((tile) => (
+      {tiles.map((tile) => (
         <Button
           key={tile.key}
           variant="outline"

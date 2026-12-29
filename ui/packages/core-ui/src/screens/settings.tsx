@@ -1,3 +1,4 @@
+import { staffReach, staffRole } from "@sarbast/client-core";
 import type {
   Company,
   ListItem,
@@ -124,6 +125,9 @@ import { CORE_SECTION_IDS, resolveSection } from "./settings-routes";
 import { Panel, Screen, SelectField, TextField } from "../ui";
 import { PAPERS } from "./print";
 import { CompaniesSection } from "./companies";
+import { ApiKeys } from "./api-keys";
+import { ProfileSection } from "./profile-section";
+import { RemoveStaff } from "./staff";
 import { AccountSection, InviteUser, ResetPassword, TotpSection, UserAccess } from "./users";
 import { type PickedBackup, RestoreDialog } from "./restore-dialog";
 import { WallpaperPanel } from "./settings-wallpaper";
@@ -907,7 +911,9 @@ function UsersSection({ settings }: { settings: Settings }) {
     field?.scrollIntoView?.({ block: "center" });
     field?.focus();
   }, [createView]);
-  const roleName = (id: string) => dt(`core.settings.role.${id}`);
+  const shop = useShop();
+  const roleName = (u: User) =>
+    shop ? t(`shell.user.role_${staffRole(u.roles)}`) : dt(`core.settings.role.${u.role_id}`);
   const permissions = (roleId: string) => settings.roles.find((r) => r.id === roleId)?.permissions ?? [];
   const toggle = (u: User, active: boolean) => save.run({ section: "user", value: { ...u, active } });
   const activeSwitch = (u: User) => (
@@ -953,7 +959,7 @@ function UsersSection({ settings }: { settings: Settings }) {
                     <bdi dir="ltr">{u.username}</bdi>
                   </TableCell>
                   <TableCell>
-                    <Badge variant="secondary">{roleName(u.role_id)}</Badge>
+                    <Badge variant="secondary">{roleName(u)}</Badge>
                   </TableCell>
                   <TableCell className="hidden xl:table-cell">
                     {u.last_login ? stamp(u.last_login) : t("core.common.none")}
@@ -967,29 +973,32 @@ function UsersSection({ settings }: { settings: Settings }) {
         <p className="text-small text-muted-foreground">{t("core.settings.users.limits")}</p>
       </Panel>
       <InviteUser />
-      <Panel title={t("core.settings.users.roles")}>
-        <div className="grid gap-3 md:grid-cols-2">
-          {settings.roles.map((r) => (
-            <div key={r.id} className="flex flex-col gap-2 rounded-lg border p-3">
-              <span className="font-medium">{roleName(r.id)}</span>
-              {chips(r.id)}
-            </div>
-          ))}
-        </div>
-      </Panel>
+      {shop ? null : (
+        <Panel title={t("core.settings.users.roles")}>
+          <div className="grid gap-3 md:grid-cols-2">
+            {settings.roles.map((r) => (
+              <div key={r.id} className="flex flex-col gap-2 rounded-lg border p-3">
+                <span className="font-medium">{dt(`core.settings.role.${r.id}`)}</span>
+                {chips(r.id)}
+              </div>
+            ))}
+          </div>
+        </Panel>
+      )}
       {open ? (
         <SidePanel title={open.name} onClose={() => setOpenId(null)} testId="user-panel">
           <dl className="flex flex-col gap-2">
             <Fact label={t("core.settings.users.username")}>
               <bdi dir="ltr">{open.username}</bdi>
             </Fact>
-            <Fact label={t("core.settings.users.role")}>{roleName(open.role_id)}</Fact>
+            <Fact label={t("core.settings.users.role")}>{roleName(open)}</Fact>
             <Fact label={t("core.settings.users.last_login")}>
               {open.last_login ? stamp(open.last_login) : t("core.common.none")}
             </Fact>
             <Fact label={t("core.settings.users.active")}>{activeSwitch(open)}</Fact>
           </dl>
-          {chips(open.role_id)}
+          {shop ? null : chips(open.role_id)}
+          {shop && open.role_id !== "owner" ? <RemoveStaff user={open} onRemoved={() => setOpenId(null)} /> : null}
           {open.role_id === "owner" ? null : (
             <UserAccess
               key={`${open.id}:${open.roles.join()}`}
@@ -1943,6 +1952,9 @@ interface Entry {
 const HIGHLIGHT = ["ring-2", "ring-primary", "rounded-lg", "transition-shadow", "motion-reduce:transition-none"];
 
 /** Settings: grouped list on the start side, one search box over all settings, one section at a time. */
+/** The settings that belong to the person, not to the shop. */
+const OWN_SECTIONS = ["account", "appearance", "lookprefs"];
+
 export function SettingsScreen() {
   const t = useT();
   const dt = useDynamicT();
@@ -1960,7 +1972,9 @@ export function SettingsScreen() {
   const [focus, setFocus] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const modulePages = enabled.flatMap((m) => m.settingsPages ?? []).sort((a, b) => a.order - b.order);
-  const rawSection = params.section ?? "company";
+  // a seller or a storekeeper only has their own settings
+  const restricted = staffReach(useCoreQuery("core.session.me", {}).data?.roles ?? []) !== null;
+  const rawSection = params.section ?? (restricted ? "account" : "company");
   const section =
     resolveSection(rawSection, (id) => CORE_SECTION_IDS.includes(id) || modulePages.some((p) => p.id === id)) ??
     rawSection;
@@ -2005,7 +2019,9 @@ export function SettingsScreen() {
     })),
   ];
   // Simple mode leaves the Advanced group out of the list (and the search).
-  const entries = uiMode === "simple" ? allEntries.filter((e) => !e.advanced) : allEntries;
+  const entries = allEntries.filter(
+    (e) => (uiMode !== "simple" || !e.advanced) && (!restricted || OWN_SECTIONS.includes(e.id)),
+  );
   const searching = query.trim() !== "";
   const found = entries.flatMap((e) => {
     if (!searching || matchesText(e.label, query)) return [{ ...e, hit: undefined as Field | undefined }];
@@ -2268,8 +2284,10 @@ export function SettingsScreen() {
         <div className="flex min-w-0 flex-col gap-4" data-testid={`settings-${section}`}>
           {section === "account" ? (
             <>
+              <ProfileSection />
               <AccountSection />
               <TotpSection />
+              <ApiKeys />
             </>
           ) : null}
           {section === "companies" ? <CompaniesSection /> : null}

@@ -15,3 +15,9 @@ permit:
       - "sb_ledger.document.list"
       - "sb_ledger.report.*"
       - "sb_ledger.close.get"
+  - roles: [shop.seller]
+    capabilities:
+      - "sb_ledger.unit.list"
+  - roles: [shop.keeper]
+    capabilities:
+      - "sb_ledger.unit.list"

@@ -721,13 +721,14 @@ pub fn permissions(role: &str) -> Vec<&'static str> {
         "ledger.clerk" => vec!["reports"],
         "trade.manager" => vec!["sell", "buy"],
         "money.manager" => vec!["money"],
-        "stock.manager" => vec!["stock"],
+        "stock.manager" | "shop.keeper" => vec!["stock"],
+        "shop.seller" => vec!["sell", "money"],
         _ => vec![],
     }
 }
 
 /// Roles the settings page lists before any member-only roles.
-const KNOWN_ROLES: [&str; 17] = [
+const KNOWN_ROLES: [&str; 19] = [
     "gold.manager",
     "gold.viewer",
     "owner",
@@ -745,6 +746,8 @@ const KNOWN_ROLES: [&str; 17] = [
     "trade.viewer",
     "money.manager",
     "money.viewer",
+    "shop.seller",
+    "shop.keeper",
 ];
 
 /// The role shown for a member: owner, then admin, then the first app role, else member.
@@ -1180,6 +1183,26 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
         "folder": backup_dir(ctx).map(|d| d.display().to_string()).unwrap_or_default(),
     });
 
+    // a restricted shop role needs the company's settings, not its people, devices or backups
+    let restricted = sarbast_posting::shop_roles::restricted(ctx);
+    let (users, roles) = if restricted {
+        (vec![], vec![])
+    } else {
+        (users, roles)
+    };
+    let devices = if restricted {
+        vec![]
+    } else {
+        devices(ctx).await
+    };
+    let backup = if restricted {
+        json!({ "files": [], "last_backup": null, "auto": false, "keep_days": DEFAULT_KEEP_DAYS,
+                "keep_count": DEFAULT_KEEP_COUNT, "interval_hours": DEFAULT_INTERVAL_HOURS,
+                "last_auto": null, "last_error": null, "folder": "" })
+    } else {
+        backup
+    };
+
     Ok(json!({
         "company": company_json,
         "profile": profile,
@@ -1205,7 +1228,7 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
         "numbering": numbering,
         "users": users,
         "roles": roles,
-        "devices": devices(ctx).await,
+        "devices": devices,
         "backup": backup,
         "attachments": {
             "max_mb": company

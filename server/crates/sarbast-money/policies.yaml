@@ -26,3 +26,18 @@ permit:
       - "sb_money.pos.attempts"
       - "sb_money.pos.log"
       - "sb_money.pos.settlement"
+  - roles: [shop.seller]
+    capabilities:
+      - "sb_money.account.list"
+      - "sb_money.payment.list"
+      - "sb_money.payment.save"
+      - "sb_money.rate.quote"
+      - "sb_money.instalment.list"
+      - "sb_money.instalment.due"
+      - "sb_money.instalment.create"
+      - "sb_money.instalment.pay"
+      - "sb_money.pos.terminals"
+      - "sb_money.pos.charge"
+      - "sb_money.pos.poll"
+      - "sb_money.pos.cancel"
+      - "sb_money.pos.attempts"

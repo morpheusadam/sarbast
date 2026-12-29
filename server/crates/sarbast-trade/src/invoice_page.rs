@@ -77,6 +77,12 @@ pub async fn page(ctx: &Ctx, input: Value) -> Result<Value> {
         }
         _ => return bad("pay"),
     };
+    // fixed text: a restricted shop role sees the sales side only
+    let side = if sarbast_posting::shop_roles::restricted(ctx) {
+        " and i.kind in ('sale', 'sale_return')"
+    } else {
+        ""
+    };
     let inv = sql::table(ctx, APP, "invoice")?;
     let parties = sql::table(ctx, "party", "party")?;
     let from = format!(
@@ -88,7 +94,7 @@ pub async fn page(ctx: &Ctx, input: Value) -> Result<Value> {
            and ($4 = '' or i.\"date\" >= nullif($4, '')::date) \
            and ($5 = '' or i.\"date\" <= nullif($5, '')::date) \
            and ($6 = '' or {number} like $6 or {name} like $6 or {notes} like $6) \
-           and $7 <> ''{pay}",
+           and $7 <> ''{pay}{side}",
         number = folded("i.number"),
         name = folded("p.name"),
         notes = folded("i.notes"),

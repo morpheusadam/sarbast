@@ -1,3 +1,4 @@
+import type { AccessIds } from "./access-mock";
 import type { MoneyMockIds } from "./money-mock";
 import {
   type Company,
@@ -162,7 +163,7 @@ type BookId = "core.ledger.page" | `core.journal.draft_${"list" | "save" | "post
 /** `core.sms.*` panel settings and the backup history live in `sms-mock.ts`, registered beside these. */
 type SmsId = Exclude<keyof ReturnType<typeof smsHandlers>, "core.sms.set_status">;
 export type CoreHandlers = {
-  [K in Exclude<keyof CoreCapabilityTable, "core.invoice.page" | BookId | MoneyMockIds | SmsId>]: (input: In<K>) => Out<K>;
+  [K in Exclude<keyof CoreCapabilityTable, "core.invoice.page" | BookId | MoneyMockIds | SmsId | AccessIds>]: (input: In<K>) => Out<K>;
 };
 
 export class MockFailure extends Error {
@@ -1708,7 +1709,6 @@ export function coreHandlers(store: Store): CoreHandlers {
       current: "0.2.0",
       notes: [],
     }),
-    "core.session.unlock": ({ pin }) => ({ ok: pin === store.pin }),
     "core.setup.complete": ({ company, profile, gold, edition_profile, coa }) => {
       for (const row of coa ?? []) {
         if (store.accounts.some((a) => a.code === row.code)) continue;

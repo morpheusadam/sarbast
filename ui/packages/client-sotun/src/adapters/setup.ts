@@ -3,7 +3,6 @@
  * inbox and the desk assistant. Each core id maps to one `sb_setup.*` capability with the same
  * input and output shape (docs/decisions/setup-desk.md).
  *
- * `core.session.unlock` keeps the builtin fallback in ../registry.ts: the backend has no PIN lock.
  * `core.system.hello` falls back to the builtin when there is no workspace or no setup app answer.
  */
 import { type AdapterMap, type Api, builtinAdapters, localToday } from "../registry";

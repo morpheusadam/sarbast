@@ -12,7 +12,7 @@ use sotun_types::Result;
 use sqlx::Row;
 use uuid::Uuid;
 
-use crate::item::{on_hand, to_ui};
+use crate::item::{drop_cost, on_hand, to_ui};
 use crate::moves::{id_input, value_of};
 use crate::prices::{level_of, price_of};
 
@@ -109,7 +109,7 @@ async fn rows_of(ctx: &Ctx, ids: &[(Uuid, Decimal)], party: Option<Uuid>) -> Res
                 v["party_price"] = price_of(&v, level);
             }
             if !see {
-                v["cost"]["minor"] = json!("0");
+                drop_cost(&mut v);
             }
             Some(v)
         })
@@ -207,7 +207,7 @@ pub async fn item(ctx: &Ctx, input: Value) -> Result<Value> {
     out["picture"] = json!(st::str_of(&record, "picture").unwrap_or(""));
     let see = sees_cost(ctx);
     if !see {
-        out["cost"]["minor"] = json!("0");
+        drop_cost(&mut out);
     }
 
     let sm = sql::table(ctx, "stock", "stock_move")?;

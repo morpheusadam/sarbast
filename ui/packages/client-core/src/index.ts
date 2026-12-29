@@ -11,6 +11,8 @@ export {
 } from "./client";
 export * from "./desktop";
 export * from "./draft";
+export * from "./lock";
+export * from "./staff";
 export { baseName, bytesToB64, ingestExcelFile, ingestStagedWorkbook } from "./excel-import";
 export { usePartyApi } from "./party-api";
 export { errorEnvelope, HttpTransport, TauriTransport } from "./transports";

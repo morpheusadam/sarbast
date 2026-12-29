@@ -2248,6 +2248,30 @@ export interface SystemHello {
   edition_profile?: EditionProfileId;
   /** May the signed-in person be told buy prices in warnings; absent = yes. */
   sees_cost?: boolean;
+  /** First setup is finished. Absent when the backend does not say. */
+  setup_done?: boolean;
+}
+
+/** The signed-in person, and what the backend can do for their account. */
+export interface SessionMe {
+  display_name: string;
+  email: string;
+  roles: string[];
+  /** What opens the lock screen: the account's password, or a PIN set on this device's backend. */
+  lock: "password" | "pin";
+  can_edit_profile: boolean;
+  can_read_only_key: boolean;
+}
+
+/** A key another program uses to reach this company over `/api/v1`; the secret is shown once. */
+export interface ApiKey {
+  id: string;
+  name: string;
+  prefix: string;
+  read_only: boolean;
+  created_at: string;
+  last_used_at: string | null;
+  expires_at: string | null;
 }
 
 type Empty = Record<string, never>;
@@ -2257,7 +2281,21 @@ type Done = { id: string; number: string };
 export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities {
   "core.system.hello": CapabilitySpec<Empty, SystemHello>;
   "core.system.update": CapabilitySpec<Empty, UpdateInfo>;
-  "core.session.unlock": CapabilitySpec<{ pin: string }, { ok: boolean }>;
+  "core.session.unlock": CapabilitySpec<{ secret: string }, { ok: boolean }>;
+  "core.session.me": CapabilitySpec<Empty, SessionMe>;
+  /** End this session on the server. */
+  "core.session.logout": CapabilitySpec<Empty, { ok: boolean }>;
+  "core.account.profile": CapabilitySpec<
+    { display_name: string; email: string; current_password: string },
+    { ok: boolean }
+  >;
+  "core.member.remove": CapabilitySpec<{ user_id: string }, { ok: boolean }>;
+  "core.token.list": CapabilitySpec<Empty, ApiKey[]>;
+  "core.token.create": CapabilitySpec<
+    { name: string; expires_in_days: number; read_only: boolean },
+    { id: string; token: string }
+  >;
+  "core.token.revoke": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "core.setup.complete": CapabilitySpec<
     {
       company: Company;

@@ -374,6 +374,12 @@ async fn bump_paid(ctx: &Ctx, invoice: Uuid, delta: i128) -> Result<()> {
 /// receivable (or payable); a payment the reverse. Settles `invoice_id` when given; method
 /// `cheque` also files a cheque.
 pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
+    // a restricted shop role takes money; paying it out is for the people who keep the books
+    if sarbast_posting::shop_roles::restricted(ctx)
+        && input.get("kind").and_then(Value::as_str) != Some("receipt")
+    {
+        return Err(Code::Forbidden.with("your role can take money, not pay it out", &[]));
+    }
     save_with(ctx, input, true, true, None).await
 }
 

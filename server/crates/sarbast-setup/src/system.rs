@@ -26,6 +26,7 @@ pub async fn hello(ctx: &Ctx) -> Result<Value> {
     let edition = sarbast_posting::modules::edition_profile(ctx).await?;
     Ok(json!({
         "company_name": name,
+        "setup_done": company.as_ref().is_some_and(|c| st::bool_of(c, "setup_done")),
         "business_date": util::fmt_date(date),
         "open_documents": drafts.to_string(),
         "sample_amount": util::money(&unit, 0),
