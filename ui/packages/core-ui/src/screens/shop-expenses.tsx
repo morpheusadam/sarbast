@@ -1,4 +1,4 @@
-import { type IsoDate, type ShopExpenseQuery, type ShopExpenseRow } from "@sarbast/client-core";
+import { type ExpenseKind, type IsoDate, type ShopExpenseQuery, type ShopExpenseRow } from "@sarbast/client-core";
 import { dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
   Amount,
@@ -31,6 +31,8 @@ const PAGE = 50;
 
 const MONTHS = 36;
 
+const KINDS: readonly ExpenseKind[] = ["expense", "income"];
+
 /** The first days of the last `count` months of the reader's calendar, newest first. */
 function monthStarts(today: string, locale: string, count: number): string[] {
   const starts = [periodStart(today, "month", locale)];
@@ -62,7 +64,10 @@ function ExpenseDetail({
     { label: t("core.invoice.date"), value: fmt.date(row.date) },
     { label: t("core.expense.shop.category"), value: row.account_name },
     { label: t("core.money.amount"), value: money.full(row.amount) },
-    { label: t("core.expense.shop.paid_from"), value: row.cash_name || row.party_name },
+    {
+      label: t(row.kind === "income" ? "core.expense.shop.received_into" : "core.expense.shop.paid_from"),
+      value: row.cash_name || row.party_name,
+    },
     ...(box ? [{ label: t("core.expense.shop.balance"), value: money.full(box.balance) }] : []),
     ...(row.receipt_no
       ? [{ label: t("core.expense.shop.receipt_no"), value: <bdi dir="ltr">{row.receipt_no}</bdi> }]
@@ -90,9 +95,11 @@ function ExpenseDetail({
           <Button variant="outline" onClick={() => setRemoving(true)} data-testid="expense-delete">
             {t("core.invoice.void")}
           </Button>
-          <Button onClick={onCorrect} data-testid="expense-correct">
-            {t("core.money.correct")}
-          </Button>
+          {row.cash_id ? (
+            <Button onClick={onCorrect} data-testid="expense-correct">
+              {t("core.money.correct")}
+            </Button>
+          ) : null}
         </div>
         {removing ? (
           <ReasonDialog
@@ -125,6 +132,8 @@ export function ShopExpenses() {
   // "" is all time
   const [month, setMonth] = useState<string>(thisMonth);
   const [category, setCategory] = useState("");
+  // costs and other income are listed and summed apart
+  const [kind, setKind] = useState<ExpenseKind>("expense");
   const [text, setText] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
@@ -151,6 +160,7 @@ export function ShopExpenses() {
       }
     : null;
   const list = useCoreQuery("core.expense.page", {
+    kind,
     ...(range ? { from: range.from as ShopExpenseQuery["from"], to: range.to as ShopExpenseQuery["to"] } : {}),
     ...(category ? { category_id: category } : {}),
     ...(search ? { search } : {}),
@@ -174,12 +184,29 @@ export function ShopExpenses() {
       actions={
         <Button onClick={() => setForm({ seed: null })} data-testid="shop-expense-new">
           <Plus aria-hidden />
-          {t("core.expense.shop.new")}
+          {t(kind === "expense" ? "core.expense.shop.new" : "core.expense.shop.new_income")}
         </Button>
       }
       testId="shop-expenses"
     >
-      {data?.repeats.length ? (
+      <div className="flex gap-2" role="group" aria-label={t("core.expense.kind")}>
+        {KINDS.map((k) => (
+          <Button
+            key={k}
+            variant={kind === k ? "secondary" : "outline"}
+            aria-pressed={kind === k}
+            onClick={() => {
+              setKind(k);
+              setCategory("");
+              setPage(0);
+            }}
+            data-testid={`expense-kind-${k}`}
+          >
+            {t(`core.expense.${k}`)}
+          </Button>
+        ))}
+      </div>
+      {kind === "expense" && data?.repeats.length ? (
         <section className="rounded-xl border bg-card p-4" data-testid="expense-repeats">
           <h2 className="mb-2 text-small font-semibold">{t("core.expense.shop.repeats")}</h2>
           <div className="flex flex-wrap gap-2">
@@ -242,7 +269,13 @@ export function ShopExpenses() {
             className="rounded-xl border border-dashed p-10 text-center text-muted-foreground"
             data-testid="expense-empty"
           >
-            {t(search || category ? "core.expense.shop.none_match" : "core.expense.shop.none")}
+            {t(
+              search || category
+                ? "core.expense.shop.none_match"
+                : kind === "expense"
+                  ? "core.expense.shop.none"
+                  : "core.expense.shop.none_income",
+            )}
           </p>
         ) : (
           <>
@@ -313,6 +346,7 @@ export function ShopExpenses() {
       {form ? (
         <ExpenseForm
           seed={form.seed}
+          kind={kind}
           onClose={() => setForm(null)}
           onSaved={(id) => {
             setForm(null);

@@ -5805,7 +5805,6 @@
   "core.zhmeryar.unknown_payer": "Bilinmeyen taraf (Zhmeryar)",
   "kit.currency.irt": "Toman",
   "core.money.open_invoices": "Açık faturalar",
-  "core.money.corrected_invoices": "Düzeltilen kaydın {n} faturası seçili kalır",
   "core.money.oldest_first": "Para, işaretli faturaları en eskisinden başlayarak kapatır.",
   "core.money.on_account": "Fatura işaretlenmedi: para carinin hesabında kalır.",
   "core.money.choose_all": "Tümünü seç",
@@ -5884,5 +5883,9 @@
   "core.cash.last": "Son sayım {date}: {counted}, fark {difference}",
   "core.error.money.invoice_units": "Aynı para birimindeki faturaları seçin.",
   "core.error.money.correct_instalment": "Taksit tahsilatı iptal edilip yeniden alınır.",
-  "core.error.money.cheque_moved": "Çek işlem görmüş; durumunu değiştirin."
+  "core.error.money.cheque_moved": "Çek işlem görmüş; durumunu değiştirin.",
+  "core.money.void_batch_body": "Bu, birkaç faturayı kapatan {amount} tutarında tek bir ödemeydi. Tamamı geri alınacak.",
+  "core.expense.shop.new_income": "Yeni gelir",
+  "core.expense.shop.received_into": "Alındığı hesap",
+  "core.expense.shop.none_income": "Bu ay başka gelir yok."
 }

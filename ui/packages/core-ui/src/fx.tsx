@@ -134,8 +134,8 @@ export function isStaleMarketRate(
  * A base amount typed by hand is kept: the rate block fills that field only while the user has not typed in it,
  * or after the user sets a rate. `field` names the input, for forms where either side can be the base one.
  */
-export function useTypedBase(fx: FxState, setFx: (next: FxState) => void) {
-  const typed = useRef(new Set<string>());
+export function useTypedBase(fx: FxState, setFx: (next: FxState) => void, kept: string[] = []) {
+  const typed = useRef(new Set<string>(kept));
   return {
     typedBase: (text: string, field = "base") => {
       if (text.trim() === "") typed.current.delete(field);

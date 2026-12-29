@@ -5805,7 +5805,6 @@
   "core.zhmeryar.unknown_payer": "Tiers inconnu (Zhmeryar)",
   "kit.currency.irt": "Toman",
   "core.money.open_invoices": "Factures ouvertes",
-  "core.money.corrected_invoices": "{n} facture de l'écriture corrigée reste choisie",
   "core.money.oldest_first": "La somme règle les factures cochées, la plus ancienne d'abord.",
   "core.money.on_account": "Aucune facture cochée : la somme reste sur le compte du contact.",
   "core.money.choose_all": "Tout choisir",
@@ -5884,5 +5883,9 @@
   "core.cash.last": "Dernier comptage le {date} : {counted}, écart {difference}",
   "core.error.money.invoice_units": "Choisissez des factures d'une même devise.",
   "core.error.money.correct_instalment": "Une mensualité s'annule puis se ressaisit.",
-  "core.error.money.cheque_moved": "Le chèque a déjà circulé ; changez son état."
+  "core.error.money.cheque_moved": "Le chèque a déjà circulé ; changez son état.",
+  "core.money.void_batch_body": "Il s'agissait d'une seule somme de {amount} réglant plusieurs factures. Elle sera entièrement annulée.",
+  "core.expense.shop.new_income": "Nouveau revenu",
+  "core.expense.shop.received_into": "Reçu sur",
+  "core.expense.shop.none_income": "Aucun autre revenu ce mois-ci."
 }

@@ -5805,7 +5805,6 @@
   "core.zhmeryar.unknown_payer": "لایەنی نادیار (ژمیریار)",
   "kit.currency.irt": "تمەن",
   "core.money.open_invoices": "پسوڵە یەکلانەکراوەکان",
-  "core.money.corrected_invoices": "{n} پسوڵەی بەڵگەی ڕاستکراوە هێشتا هەڵبژێردراوە",
   "core.money.oldest_first": "پارەکە پسوڵە هەڵبژێردراوەکان لە کۆنترینەوە یەکلا دەکاتەوە.",
   "core.money.on_account": "هیچ پسوڵەیەک هەڵنەبژێردراوە: پارەکە دەچێتە سەر هەژماری کەسەکە.",
   "core.money.choose_all": "هەڵبژاردنی هەموو",
@@ -5884,5 +5883,9 @@
   "core.cash.last": "دوا ژماردن {date}: {counted}، جیاوازی {difference}",
   "core.error.money.invoice_units": "پسوڵەی یەک دراو هەڵبژێرە.",
   "core.error.money.correct_instalment": "وەرگرتنی قیست هەڵبوەشێنەرەوە و دووبارە وەریبگرە.",
-  "core.error.money.cheque_moved": "چەکەکە جووڵاوە؛ لەبری ئەمە دۆخەکەی بگۆڕە."
+  "core.error.money.cheque_moved": "چەکەکە جووڵاوە؛ لەبری ئەمە دۆخەکەی بگۆڕە.",
+  "core.money.void_batch_body": "ئەمە یەک بڕ بوو بە {amount} کە چەند پسوڵەیەکی یەکلا کردووەتەوە. هەمووی هەڵدەوەشێتەوە.",
+  "core.expense.shop.new_income": "داهاتی نوێ",
+  "core.expense.shop.received_into": "وەرگیرا لە",
+  "core.expense.shop.none_income": "لەم مانگەدا هیچ داهاتێکی تر تۆمار نەکراوە."
 }

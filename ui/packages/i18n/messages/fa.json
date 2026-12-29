@@ -5805,7 +5805,6 @@
   "core.zhmeryar.unknown_payer": "طرف حساب نامشخص (ژمیریار)",
   "kit.currency.irt": "تومان",
   "core.money.open_invoices": "فاکتورهای تسویه‌نشده",
-  "core.money.corrected_invoices": "{n} فاکتورِ سند اصلاحی همچنان انتخاب است",
   "core.money.oldest_first": "پول، فاکتورهای تیک‌خورده را از قدیمی‌ترین تسویه می‌کند.",
   "core.money.on_account": "فاکتوری تیک نخورده: پول به حساب طرف می‌نشیند.",
   "core.money.choose_all": "انتخاب همه",
@@ -5884,5 +5883,9 @@
   "core.cash.last": "آخرین شمارش {date}: {counted}، اختلاف {difference}",
   "core.error.money.invoice_units": "فاکتورهای هم‌ارز را انتخاب کنید.",
   "core.error.money.correct_instalment": "دریافت قسط را باطل کنید و دوباره بگیرید.",
-  "core.error.money.cheque_moved": "چک جابه‌جا شده؛ وضعیتش را عوض کنید."
+  "core.error.money.cheque_moved": "چک جابه‌جا شده؛ وضعیتش را عوض کنید.",
+  "core.money.void_batch_body": "این یک مبلغ {amount} بود که چند فاکتور را تسویه کرده است. همهٔ آن برگشت می‌خورد.",
+  "core.expense.shop.new_income": "درآمد تازه",
+  "core.expense.shop.received_into": "واریز به",
+  "core.expense.shop.none_income": "در این ماه درآمد دیگری ثبت نشده است."
 }

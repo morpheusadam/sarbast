@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test";
-import { pick } from "../helpers";
 
 /** A shop's money on the real server: a receipt and its correction, an expense, and the counted drawer. */
 test("a shop takes money, corrects it, pays the rent and closes the drawer", async ({ page, request, baseURL }) => {
@@ -20,7 +19,7 @@ test("a shop takes money, corrects it, pays the rent and closes the drawer", asy
     profile: { preset: "krg", currency: "IQD", second_currency: "USD", calendar: "gregorian", rounding_minor: "250" },
     edition_profile: "inventory",
   });
-  await cap("sb_party.party.save", { name: "Shop Buyer", is_customer: true, is_supplier: false });
+  await cap("sb_party.party.create", { name: "Shop Buyer", kind: "customer" });
   await page.context().addCookies((await request.storageState()).cookies);
   await page.goto(baseURL ?? "/");
   await page.evaluate((s) => {
@@ -31,7 +30,9 @@ test("a shop takes money, corrects it, pays the rent and closes the drawer", asy
   await page.goto("/money");
   await page.getByTestId("money-receive").click();
   const dialog = page.getByTestId("payment-dialog");
-  await pick(dialog.getByTestId("payment-party"), "Shop Buyer");
+  // typing asks the server; merely opening the box stays on "Searching" in the dev build
+  await dialog.getByTestId("payment-party").fill("Shop");
+  await page.getByRole("option", { name: /Shop Buyer/ }).click();
   await dialog.getByTestId("payment-amount").fill("75000");
   await page.keyboard.press("Control+s");
   await expect(dialog).toHaveCount(0);

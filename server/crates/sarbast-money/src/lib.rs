@@ -299,7 +299,7 @@ impl sotun_kernel::Plugin for Plugin {
             ),
             handler(|ctx: Ctx, input: Value| async move { rates::set(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_money.payment.void",
