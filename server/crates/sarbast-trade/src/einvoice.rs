@@ -295,6 +295,15 @@ pub async fn queue(ctx: &Ctx, input: Value) -> Result<Value> {
     Ok(to_ui(&saved, &HashMap::from([(invoice_id, invoice)])))
 }
 
+/// Rials in one unit of the books: the tax office takes rials, and a shop may count in Toman.
+fn rials_per_unit(base: &str) -> Option<i128> {
+    match base {
+        "IRR" => Some(1),
+        "IRT" => Some(10),
+        _ => None,
+    }
+}
+
 /// Checks that e-invoices can be sent here and returns the fiscal memory id.
 pub(crate) async fn ready(ctx: &Ctx, path: &str) -> Result<String> {
     if !iran(ctx).await? {
@@ -304,11 +313,11 @@ pub(crate) async fn ready(ctx: &Ctx, path: &str) -> Result<String> {
             "e-invoices need the Iran country profile",
         ));
     }
-    if base_unit_code(ctx).await? != "IRR" {
+    if rials_per_unit(&base_unit_code(ctx).await?).is_none() {
         return Err(field_err(
             path,
             "einvoice.currency",
-            "e-invoices are sent in rial books only",
+            "e-invoices are sent from rial or Toman books only",
         ));
     }
     let setting = first(ctx, APP, "einvoice_setting").await?;
@@ -460,6 +469,8 @@ pub async fn payload(ctx: &Ctx, input: Value) -> Result<Value> {
     )
     .await?;
     let date = parse_date(&date_part(&inv, "date"))?;
+    let rials = rials_per_unit(&base_unit_code(ctx).await?).unwrap_or(1);
+    let int = |minor: i128| int(minor * rials);
     let subtotal = st::minor_of(&inv, "subtotal_minor");
     let discount = st::minor_of(&inv, "discount_minor");
     let tax = st::minor_of(&inv, "tax_minor");
@@ -536,6 +547,13 @@ mod tests {
     fn verhoeff_matches_the_published_example() {
         assert_eq!(verhoeff("236"), 3);
         assert_eq!(verhoeff("12345"), 1);
+    }
+
+    #[test]
+    fn toman_books_are_sent_in_rials() {
+        assert_eq!(rials_per_unit("IRR"), Some(1));
+        assert_eq!(rials_per_unit("IRT"), Some(10));
+        assert_eq!(rials_per_unit("IQD"), None);
     }
 
     #[test]

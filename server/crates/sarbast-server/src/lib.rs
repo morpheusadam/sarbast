@@ -1,5 +1,5 @@
 //! The Sarbast backend: the Sotun engine used as a library, the seven YAML apps of
-//! `server/apps/`, and the seven Rust area plugins (`sb_party` ... `sb_gold`).
+//! `server/apps/`, and the Rust area plugins (`sb_party` ... `sb_gold`).
 //!
 //! `build_kernel` mirrors `sotun_server::build_kernel_from` and adds the Sarbast plugins and their
 //! policy rules; `serve`, `migrate` and `provisioner` mirror `sotun serve`, `sotun migrate` and
@@ -19,12 +19,12 @@ use sotun_types::{Door, Error, FieldError, Result};
 use sqlx::PgPool;
 
 /// Area keys, in plugin order. Capability ids are `sb_<key>.*`.
-pub const AREAS: [&str; 7] = [
-    "party", "ledger", "setup", "stock", "trade", "money", "gold",
+pub const AREAS: [&str; 8] = [
+    "party", "ledger", "setup", "stock", "trade", "money", "gold", "import",
 ];
 
 /// The policy file of each area crate, in [`AREAS`] order.
-const AREA_POLICIES: [(&str, &str); 11] = [
+const AREA_POLICIES: [(&str, &str); 12] = [
     ("party", sarbast_party::POLICIES),
     ("ledger", sarbast_ledger::POLICIES),
     ("setup", sarbast_setup::POLICIES),
@@ -36,6 +36,7 @@ const AREA_POLICIES: [(&str, &str); 11] = [
     ("assist", sarbast_aidraft::POLICIES),
     ("assist", sarbast_nlu::POLICIES),
     ("excel", sarbast_excel::POLICIES),
+    ("import", sarbast_import::POLICIES),
 ];
 
 /// `server/apps` of this checkout (resolved at compile time, so tests and `cargo run` work from
@@ -54,7 +55,7 @@ pub fn config_from_env() -> Result<Config> {
     Ok(cfg)
 }
 
-/// Every YAML app with its policies, plus the rules of the seven area crates. Sotun lets an app's
+/// Every YAML app with its policies, plus the rules of the area crates. Sotun lets an app's
 /// `policies.yaml` name only `<app>.*`, so the `sb_<area>.*` rules live in
 /// `crates/sarbast-<area>/policies.yaml`; each of those may name only `sb_<area>.*`.
 pub fn load_definitions(cfg: &Config) -> Result<(Vec<AppDef>, PolicySet)> {
@@ -98,7 +99,7 @@ fn lint_area_policies(area: &str, set: &PolicySet, file: &str) -> Result<()> {
 }
 
 /// The full kernel: the Sotun system and files plugins, one engine plugin per YAML app, and the
-/// seven Sarbast plugins.
+/// Sarbast area plugins.
 pub fn build_kernel(cfg: &Config, pool: &PgPool) -> Result<Kernel> {
     let (apps, policies) = load_definitions(cfg)?;
     let store = PgStore::new(
@@ -134,11 +135,12 @@ pub fn build_kernel(cfg: &Config, pool: &PgPool) -> Result<Kernel> {
         .plugin(sarbast_gold::Plugin)
         .plugin(sarbast_aidraft::Plugin)
         .plugin(sarbast_excel::Plugin)
+        .plugin(sarbast_import::Plugin)
         .build()
 }
 
 /// Load every app and build the whole kernel without a database (the pool is lazy and never
-/// used). Fails on any YAML, policy or plugin error, and unless all seven pings are registered.
+/// used). Fails on any YAML, policy or plugin error, and unless all area pings are registered.
 pub async fn validate(cfg: &Config) -> Result<Value> {
     let (apps, _) = load_definitions(cfg)?;
     let pool = sqlx::postgres::PgPoolOptions::new().connect_lazy(&cfg.database_url)?;
@@ -222,7 +224,11 @@ pub async fn serve(cfg: Config) -> Result<()> {
     let cfg = sotun_server::serve_config(cfg, with_owner)?;
     let mut limits = Limits::from_env();
     // a backup with photos is far larger than any other call
-    limits.large_body_capabilities = &["sb_setup.backup.restore", "sb_setup.backup.check"];
+    limits.large_body_capabilities = &[
+        "sb_setup.backup.restore",
+        "sb_setup.backup.check",
+        "sb_import.file.read",
+    ];
     let pool = sotun_db::connect(&cfg.database_url, limits.db_pool_max).await?;
     let kernel = build_kernel(&cfg, &pool)?;
     tracing::info!(

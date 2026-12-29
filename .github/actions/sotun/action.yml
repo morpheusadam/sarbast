@@ -3,7 +3,7 @@ description: Sarbast reads Sotun from the sibling folder `../sotun`, at the comm
 inputs:
   ref:
     description: Sotun commit
-    default: 337bd59f609623f2668126ea5be9c13705c9d329
+    default: d2f507399b71f0b89213d0f3cd0caef52b552c24
 runs:
   using: composite
   steps:

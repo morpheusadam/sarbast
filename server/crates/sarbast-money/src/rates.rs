@@ -60,9 +60,18 @@ impl RateSource for ErApi {
         "er_api"
     }
     async fn fetch(&self, base: &str, code: &str) -> Result<Decimal> {
-        let url = format!("{ER_API_FEED}{}", base.to_uppercase());
+        // the feed knows the rial, not the Toman (ten rials)
+        let toman = base.eq_ignore_ascii_case("IRT");
+        let listed = if toman {
+            "IRR".to_owned()
+        } else {
+            base.to_uppercase()
+        };
+        let url = format!("{ER_API_FEED}{listed}");
         let feed = sotun_notify::fetch::get_json(&url, 200_000).await?;
-        parse_er_feed(&feed, code).ok_or_else(|| unavailable(code, "the feed has no such rate"))
+        let rate = parse_er_feed(&feed, code)
+            .ok_or_else(|| unavailable(code, "the feed has no such rate"))?;
+        Ok(if toman { rate / Decimal::TEN } else { rate })
     }
 }
 

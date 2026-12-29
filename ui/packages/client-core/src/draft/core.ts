@@ -1377,6 +1377,53 @@ export interface RestoreResult {
 }
 
 /** The dry run of a restore: what is in the file and what the target holds. Nothing is written. */
+/** One shop found in the file of another program. Amounts are whole units, as that program shows them. */
+export interface ImportShop {
+  id: string;
+  name: string;
+  from: IsoDate | null;
+  to: IsoDate | null;
+  counts: Record<string, number>;
+  sums: Record<string, string>;
+  /** The books hold dollars; `rate` is the shop's own rate, or null when it never set one. */
+  dollars: boolean;
+  rate: string | null;
+  notes: Record<string, number>;
+  /** The day this same shop was taken over before. */
+  already?: IsoDate;
+}
+export interface ImportCompare {
+  same: number;
+  rounded: number;
+  different: number;
+  rows: {
+    name: string;
+    unit: string;
+    state: "same" | "rounded" | "different";
+    zhmeryar_minor: string;
+    purchases_minor: string;
+    sarbast_minor: string;
+  }[];
+}
+export interface ImportReport {
+  shop: { name: string };
+  unit: string;
+  differences: number;
+  customers: ImportCompare;
+  /** Quantities in thousandths. */
+  stock: ImportCompare;
+  accounts: ImportCompare;
+  trial: { debit_minor: string; credit_minor: string; balanced: boolean };
+  notes: Record<string, { count: number; samples: string[] }>;
+}
+export interface ImportStatus {
+  /** `differences`: nothing was written, the owner decides. */
+  state: "ready" | "running" | "done" | "differences" | "failed";
+  done: number;
+  total: number;
+  report: ImportReport | null;
+  error: { code: string; detail?: string | null } | null;
+}
 export interface BackupCheck {
   sealed: boolean;
   /** `ok` when the file carries a checksum and it matches; `none` for a copy made before checksums. */
@@ -2257,6 +2304,14 @@ export interface CoreCapabilityTable {
     { content: string; password?: string; confirm: string; accept_unverified?: boolean },
     RestoreResult
   >;
+  /** Read the file of another program (base64, may be gzip); nothing is written. */
+  "core.zhmeryar.read": CapabilitySpec<{ data: string }, { token: string; shops: ImportShop[] }>;
+  /** Start taking over one shop of that file: all of it or nothing. */
+  "core.zhmeryar.commit": CapabilitySpec<
+    { token: string; shop_id: string; rate?: string; accept?: boolean; unknown_name?: string },
+    { ok: boolean }
+  >;
+  "core.zhmeryar.status": CapabilitySpec<{ token: string }, ImportStatus>;
   /** A one-time code for that email address, shown once (7 days). */
   "core.member.invite": CapabilitySpec<{ email: string; roles: string[] }, { token: string }>;
   /** An admin sets a new password for a member who belongs to this workspace only. */

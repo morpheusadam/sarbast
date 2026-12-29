@@ -8,6 +8,13 @@ describe("setup defaults", () => {
     expect(profileForLocale("fa").preset).toBe("iran");
   });
 
+  it("counts a sales & inventory shop in Iran in Toman, and nobody else", () => {
+    const p = profileForLocale("fa");
+    expect(effectiveProfile(p, "inventory")).toMatchObject({ currency: "IRT", rounding_minor: "100" });
+    expect(effectiveProfile(p, "gold").currency).toBe("IRR");
+    expect(effectiveProfile(profileForLocale("ckb"), "inventory").currency).toBe("IQD");
+  });
+
   it("turns VAT off for the gold edition only", () => {
     const p = profileForLocale("fa");
     expect(p.tax_rate_pct).not.toBe("0");

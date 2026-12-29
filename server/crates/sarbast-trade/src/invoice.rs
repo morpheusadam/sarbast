@@ -200,6 +200,8 @@ pub(crate) struct Draft {
     club_takes: Vec<i128>,
     /// The document currency and frozen rate, when the invoice is told in a foreign currency.
     pub(crate) doc: Option<DocCur>,
+    /// Comes from another program (see [`take_over`]): a free invoice is allowed.
+    taken_over: bool,
 }
 
 /// The currency a document is told in when it is not the base one: the rate is frozen on the
@@ -1023,6 +1025,7 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
         warehouse,
         club_redeem,
         club_takes,
+        taken_over: false,
         doc: None,
     })
 }
@@ -1309,6 +1312,58 @@ async fn save_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
         (None, Some(n)) => manual_number(ctx, &d.kind, n).await?,
         (None, None) => number_for(ctx, &d.kind).await?,
     };
+    let id = store(ctx, &d, &number, edit.as_ref().map(|e| (e.id, e.edits + 1))).await?;
+    if d.post
+        && d.club_redeem > 0
+        && let Err(e) = sarbast_party::club::spend_for_invoice(
+            ctx,
+            d.party,
+            id,
+            &d.date,
+            d.club_redeem,
+            &d.club_takes,
+        )
+        .await
+    {
+        discard(ctx, id).await;
+        return Err(e);
+    }
+    if d.post
+        && let Err(e) = post_invoice(ctx, id, &number, &d).await
+    {
+        if d.club_redeem > 0 {
+            let src = format!("invoice:{id}");
+            let _ = sarbast_party::club::reverse_source(ctx, d.party, &src, &d.date).await;
+        }
+        discard(ctx, id).await;
+        return Err(e);
+    }
+    if d.post {
+        club_after_post(ctx, id, &d).await;
+    }
+    if let Some(e) = &edit {
+        e.finish(ctx, id, &d).await?;
+    }
+    if d.post {
+        crate::invoice_edit::settle(ctx, id, &d, &payments).await?;
+        if d.kind == "sale"
+            && !over_ok
+            && settled_later
+            && sarbast_party::party::above_credit_limit(ctx, d.party).await?
+        {
+            return Err(field_err(
+                Code::Validation,
+                "party_id",
+                "party.credit_limit_exceeded",
+                "this sale takes the party above its credit limit",
+            ));
+        }
+    }
+    Ok(json!({ "id": id.to_string(), "number": number }))
+}
+
+/// Write the head and the lines of a checked draft, in the state `draft`; returns its id.
+async fn store(ctx: &Ctx, d: &Draft, number: &str, replaces: Option<(Uuid, i64)>) -> Result<Uuid> {
     let warehouse = match d.warehouse {
         Some(w) => w,
         None => moves::main_warehouse(ctx).await?,
@@ -1329,9 +1384,9 @@ async fn save_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
         "delivery_pending": d.delivery_pending,
         "spread_minor": d.spread.to_string(),
     });
-    if let Some(e) = &edit {
-        head["replaces"] = json!(e.id.to_string());
-        head["edits"] = json!(e.edits + 1);
+    if let Some((old, edits)) = replaces {
+        head["replaces"] = json!(old.to_string());
+        head["edits"] = json!(edits);
     }
     if let Some(u) = base_unit(ctx).await? {
         head["unit"] = json!(u.to_string());
@@ -1411,53 +1466,7 @@ async fn save_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
             return Err(e);
         }
     }
-    if d.post
-        && d.club_redeem > 0
-        && let Err(e) = sarbast_party::club::spend_for_invoice(
-            ctx,
-            d.party,
-            id,
-            &d.date,
-            d.club_redeem,
-            &d.club_takes,
-        )
-        .await
-    {
-        discard(ctx, id).await;
-        return Err(e);
-    }
-    if d.post
-        && let Err(e) = post_invoice(ctx, id, &number, &d).await
-    {
-        if d.club_redeem > 0 {
-            let src = format!("invoice:{id}");
-            let _ = sarbast_party::club::reverse_source(ctx, d.party, &src, &d.date).await;
-        }
-        discard(ctx, id).await;
-        return Err(e);
-    }
-    if d.post {
-        club_after_post(ctx, id, &d).await;
-    }
-    if let Some(e) = &edit {
-        e.finish(ctx, id, &d).await?;
-    }
-    if d.post {
-        crate::invoice_edit::settle(ctx, id, &d, &payments).await?;
-        if d.kind == "sale"
-            && !over_ok
-            && settled_later
-            && sarbast_party::party::above_credit_limit(ctx, d.party).await?
-        {
-            return Err(field_err(
-                Code::Validation,
-                "party_id",
-                "party.credit_limit_exceeded",
-                "this sale takes the party above its credit limit",
-            ));
-        }
-    }
-    Ok(json!({ "id": id.to_string(), "number": number }))
+    Ok(id)
 }
 
 /// Add a signed line: a positive amount is a debit, a negative one a credit, zero is skipped.
@@ -1641,6 +1650,11 @@ async fn post_invoice(ctx: &Ctx, id: Uuid, number: &str, d: &Draft) -> Result<()
                 None,
             );
         }
+    }
+    if v.is_empty() && d.taken_over {
+        let posted = |_: &Record| st::rec(json!({ "state": "posted" }));
+        records::modify(ctx, &INVOICE, id, posted).await?;
+        return Ok(());
     }
     let entry = sarbast_posting::post(
         ctx,
@@ -2124,6 +2138,7 @@ async fn stored_draft(ctx: &Ctx, inv: &Record, rows: &[Record]) -> Result<Draft>
         club_redeem: 0,
         club_takes: Vec::new(),
         doc,
+        taken_over: false,
     })
 }
 
@@ -2402,6 +2417,114 @@ pub async fn line_photo(ctx: &Ctx, input: Value) -> Result<Value> {
 pub async fn set_line_photo(ctx: &Ctx, input: Value) -> Result<Value> {
     let line = line_at(ctx, &input).await?;
     sarbast_party::util::set_photo(ctx, APP, "invoice_line", line, &input).await
+}
+
+/// An invoice of another program, already worked out there (see [`take_over`]). Amounts are minor
+/// units of the base currency; `doc` holds the same amounts in the currency the party owes.
+pub struct Ready {
+    pub kind: &'static str,
+    pub number: String,
+    pub party: Uuid,
+    pub date: String,
+    pub due_date: Option<String>,
+    pub notes: Option<String>,
+    /// `draft`, `posted` or `void`.
+    pub state: &'static str,
+    pub warehouse: Option<Uuid>,
+    pub lines: Vec<ReadyLine>,
+    /// The unit, the frozen rate and the discount and tax of the whole document in that unit.
+    pub doc: Option<(Uuid, sarbast_posting::DocRate, i128, i128)>,
+}
+
+/// One line of a [`Ready`] invoice; `total` is after the discount and before the tax.
+pub struct ReadyLine {
+    pub item: Option<Uuid>,
+    pub name: String,
+    /// The goods really moved.
+    pub moved: bool,
+    pub qty: Decimal,
+    pub price: i128,
+    pub discount: i128,
+    pub total: i128,
+    pub tax: i128,
+    pub tax_rate: Decimal,
+    pub warehouse: Option<Uuid>,
+    /// Price, discount and total in the document currency.
+    pub doc: Option<(i128, i128, i128)>,
+}
+
+/// Book an invoice of another program as it stands: its own number, date and amounts, without
+/// today's limits. For an import inside its own unit of work; the caller answers for the figures.
+pub async fn take_over(ctx: &Ctx, r: Ready) -> Result<Uuid> {
+    let number = manual_number(ctx, r.kind, &r.number).await?;
+    let sum = |f: fn(&ReadyLine) -> i128| r.lines.iter().map(f).sum::<i128>();
+    let (net, discount, tax) = (sum(|l| l.total), sum(|l| l.discount), sum(|l| l.tax));
+    let doc = r.doc.map(|(unit, rate, discount, tax)| {
+        let net: i128 = r.lines.iter().filter_map(|l| l.doc.map(|d| d.2)).sum();
+        DocCur {
+            unit,
+            rate,
+            total_minor: net + tax,
+            owed: Some(Owed {
+                subtotal: net + discount,
+                discount,
+                tax,
+            }),
+        }
+    });
+    let lines = r.lines.into_iter().map(|l| Line {
+        item: l.item,
+        name: l.name,
+        tracked: l.moved,
+        qty: l.qty,
+        price: l.price,
+        discount: l.discount,
+        total: l.total,
+        tax: l.tax,
+        settle: None,
+        seller: None,
+        warehouse: l.warehouse,
+        tax_rate: l.tax_rate,
+        spread: 0,
+        pack: None,
+        doc: l.doc.map(|(price, discount, total)| DocLine {
+            price,
+            discount,
+            total,
+        }),
+    });
+    let d = Draft {
+        kind: r.kind.into(),
+        party: r.party,
+        date: r.date,
+        due_date: r.due_date,
+        notes: r.notes,
+        manual_number: None,
+        post: r.state == "posted",
+        delivery_pending: false,
+        return_of: None,
+        lines: lines.collect(),
+        subtotal: net + discount,
+        discount,
+        tax,
+        total: net + tax,
+        spread: 0,
+        warehouse: r.warehouse,
+        club_redeem: 0,
+        club_takes: vec![],
+        doc,
+        taken_over: true,
+    };
+    let id = store(ctx, &d, &number, None).await?;
+    match r.state {
+        "posted" => post_invoice(ctx, id, &number, &d).await?,
+        "void" => {
+            let void = |_: &Record| st::rec(json!({ "state": "void" }));
+            records::modify(ctx, &INVOICE, id, void).await?;
+        }
+        _ => {}
+    }
+    Ok(id)
 }
 
 #[cfg(test)]
