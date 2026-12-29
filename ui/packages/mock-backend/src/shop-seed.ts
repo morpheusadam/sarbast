@@ -24,6 +24,12 @@ export function seedShop(store: Store, handlers: Handlers, empty = false): void 
   for (const a of store.accounts) a.balance = { ...a.balance, minor: iqd(0).minor };
 
   store.companyName = "فروشگاه لوازم خانگی نمونه";
+  Object.assign(store.settings.company, {
+    name: store.companyName,
+    legal_name: "",
+    tax_id: "",
+    address: "خیابان اصلی، پلاک ۱۲",
+  });
   const desk = handlers["core.home.desk"] as (input: never) => object;
   (handlers as Record<string, unknown>)["core.home.desk"] = (input: never) => ({
     ...desk(input),

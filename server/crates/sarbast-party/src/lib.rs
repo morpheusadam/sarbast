@@ -535,7 +535,7 @@ impl sotun_kernel::Plugin for Plugin {
             let run = *run;
             sarbast_posting::strict::capability(
                 r,
-                CapabilityDescriptor::query(*id, *title, strict(keys)),
+                CapabilityDescriptor::query(id, title, strict(keys)),
                 handler(move |ctx: Ctx, input: Value| run(ctx, input)),
             );
         }

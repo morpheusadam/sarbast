@@ -535,6 +535,8 @@ function CompanySection({ settings }: { settings: Settings }) {
 }
 
 function CountrySection({ settings }: { settings: Settings }) {
+  // Toman as a currency of its own belongs to the shop edition; the gold list stays as it was.
+  const toman = useShop() ? ["IRT"] : [];
   const t = useT();
   const [v, setV] = useState<CountryProfile>(settings.profile);
   const save = useSave();
@@ -579,7 +581,7 @@ function CountrySection({ settings }: { settings: Settings }) {
             label={t("core.settings.country.currency")}
             value={v.currency}
             onChange={(c) => custom({ currency: c })}
-            options={["IQD", "USD", "IRR", "IRT"].map((c) => ({
+            options={["IQD", "USD", "IRR", ...toman].map((c) => ({
               value: c,
               label: t(`kit.currency.${c.toLowerCase() as "iqd" | "usd" | "irr" | "irt"}`),
             }))}
@@ -589,7 +591,7 @@ function CountrySection({ settings }: { settings: Settings }) {
           label={t("core.settings.country.second_currency")}
           value={v.second_currency}
           onChange={(c) => custom({ second_currency: c })}
-          options={["USD", "IQD", "IRR", "IRT"].map((c) => ({
+          options={["USD", "IQD", "IRR", ...toman].map((c) => ({
             value: c,
             label: t(`kit.currency.${c.toLowerCase() as "iqd" | "usd" | "irr" | "irt"}`),
           }))}
