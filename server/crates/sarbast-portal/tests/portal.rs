@@ -458,7 +458,7 @@ async fn a_reported_payment_waits_and_becomes_one_receipt() {
             json!({"owner_kind": "portal_claim", "owner_id": claim["id"]}),
         )
         .await;
-    assert_eq!(files["items"].as_array().map(Vec::len), Some(1), "{files}");
+    assert_eq!(files["links"].as_array().map(Vec::len), Some(1), "{files}");
 
     let input = json!({"id": claim["id"], "account_id": s.till});
     let (a, b) = tokio::join!(
