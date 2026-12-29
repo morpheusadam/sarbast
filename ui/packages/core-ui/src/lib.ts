@@ -28,17 +28,30 @@ import {
   useT,
 } from "@sarbast/i18n";
 import { addDaysIso as addDaysCalendar, getWorkingDate, localToday, type Tone } from "@sarbast/ui-kit";
-import { type QueryClient, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  type QueryClient,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 type CoreId = keyof CoreCapabilities & string;
 
 /** Read a core capability through TanStack Query (key = ["cap", id, input]). */
-export function useCoreQuery<K extends CoreId>(id: K, input: CoreCapabilities[K]["input"], enabled = true) {
+export function useCoreQuery<K extends CoreId>(
+  id: K,
+  input: CoreCapabilities[K]["input"],
+  enabled = true,
+  /** Show the last answer while a changed input loads. */
+  keep = false,
+) {
   const t = useT();
   const base = capQuery(useCoreClient(), id, input);
   // seeded system accounts are stored under an English name or the raw key: show them translated
   const select = id === "core.account.list" ? (data: unknown) => localizeAccounts(data as Account[], t) : undefined;
-  return useQuery({ ...base, enabled, select: select as never });
+  return useQuery({ ...base, enabled, select: select as never, placeholderData: keep ? keepPreviousData : undefined });
 }
 
 /**

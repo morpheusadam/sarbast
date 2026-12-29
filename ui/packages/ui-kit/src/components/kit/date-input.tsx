@@ -17,7 +17,7 @@ export interface DateInputLabels {
   invalid?: string;
 }
 
-type InputProps = Omit<ComponentProps<"input">, "value" | "onChange" | "type" | "dir">;
+type InputProps = Omit<ComponentProps<typeof Input>, "value" | "onChange" | "type" | "dir">;
 
 /**
  * One date field for the whole app. The value is always ISO `YYYY-MM-DD`;
