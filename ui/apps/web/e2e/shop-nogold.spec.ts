@@ -47,10 +47,15 @@ function readPage(page: Page): Promise<string> {
       if (!n.parentElement?.closest("script,style")) out.push(n.textContent ?? "");
     }
     // what the test itself typed into the settings search is not the app's text
-    const fields = "[placeholder],[title],[aria-label],[alt],input:not([data-testid=settings-search]),textarea";
+    const fields = "[placeholder],[title],[aria-label],[alt],input,textarea";
     for (const el of document.querySelectorAll(fields)) {
       for (const a of ["placeholder", "title", "aria-label", "alt"]) out.push(el.getAttribute(a) ?? "");
-      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) out.push(el.value);
+      // the settings search box holds the words this test typed itself
+      if (
+        el instanceof HTMLTextAreaElement ||
+        (el instanceof HTMLInputElement && el.dataset.testid !== "settings-search")
+      )
+        out.push(el.value);
     }
     return out.filter((s) => s.trim()).join("\n");
   });
@@ -152,10 +157,10 @@ for (const locale of ["fa", "en"] as const) {
     await page.keyboard.press("F1");
     await page.waitForTimeout(500);
     await read("help sheet");
-    await page.getByRole("dialog").getByRole("button").last().click();
+    await page.getByRole("button", { name: /About, changelog|درباره، تغییرات/ }).click({ timeout: 10_000 });
     await page.waitForTimeout(500);
     await read("about");
-    await page.getByTestId("whats-new-open").click();
+    await page.getByTestId("whats-new-open").click({ timeout: 10_000 });
     await page.waitForTimeout(500);
     await read("release notes");
     await page.keyboard.press("Escape");
@@ -175,6 +180,21 @@ for (const locale of ["fa", "en"] as const) {
       await search.fill(q);
       await page.waitForTimeout(250);
       await read(`settings search "${q}"`);
+    }
+
+    // the printed paper of a sale, which no menu links to
+    const sale = [...seen].map((path) => /^\/sales\/(?!new)([^/?]+)$/.exec(path)?.[1]).find(Boolean);
+    expect(sale, "a sale to print").toBeDefined();
+    await visit(`/print/${sale}`);
+    await read("printed sale");
+
+    // the empty states of a shop that has just opened
+    await page.evaluate(() => localStorage.setItem("sarbast.mock.fresh", "1"));
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    for (const path of SEEDS) {
+      await visit(path);
+      await read(`new shop ${path}`);
     }
 
     expect(seen.size).toBeGreaterThan(SEEDS.length);

@@ -20,7 +20,6 @@ export function seedShop(store: Store, handlers: Handlers, empty = false): void 
   store.levels.clear();
   store.warehouses.splice(1);
   store.settings.rates = [];
-  store.settings.numbering = store.settings.numbering.filter((rule) => !rule.doc_type.startsWith("gold"));
   for (const a of store.moneyAccounts) a.balance = { ...a.balance, minor: iqd(0).minor };
   for (const a of store.accounts) a.balance = { ...a.balance, minor: iqd(0).minor };
   // a shop's books have no account of the gold trade
