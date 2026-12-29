@@ -89,7 +89,7 @@ pub async fn run(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
         Some((label, value)) => json!({ "kind": "bar", "label_key": label, "value_key": value }),
         None => Value::Null,
     };
-    Ok(json!({
+    let mut out = json!({
         "id": input.get("id").and_then(Value::as_str).unwrap_or(key),
         "from": from,
         "to": to,
@@ -97,7 +97,11 @@ pub async fn run(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
         "rows": body.rows,
         "totals": body.totals,
         "chart": chart,
-    }))
+    });
+    if key == "unpaid_invoices" {
+        out["as_of"] = json!(true);
+    }
+    Ok(out)
 }
 
 fn col(key: &str, label: &str, kind: &str) -> Value {
@@ -167,13 +171,25 @@ impl Q<'_> {
         money(self.unit, n)
     }
 
+    /// What the posted returns of invoice `i` took off the debt: their value less what was paid back.
+    fn returned_unpaid(&self) -> String {
+        format!(
+            "coalesce((select sum(r.total_minor - r.paid_minor) from {i} r where r.return_of = i.id \
+               and r.state = 'posted' and r.archived_at is null), 0)",
+            i = self.inv
+        )
+    }
+
     async fn purchases_by_supplier(&self) -> Result<Body> {
         let (i, p) = (&self.inv, &self.parties);
+        // goods sent back and not refunded are no longer owed
+        let credit = self.returned_unpaid();
         let rows = self
             .fetch(format!(
                 "select coalesce(p.name, '') as name, \
                         count(*) filter (where i.kind = 'purchase') as bills, {net} as n, \
-                        sum(case when i.kind = 'purchase' then i.total_minor - i.paid_minor else 0 end)::text as open \
+                        sum(case when i.kind = 'purchase' \
+                            then greatest(i.total_minor - i.paid_minor - {credit}, 0) else 0 end)::text as open \
                  from {i} i left join {p} p on p.id = i.party \
                  where {IN_PERIOD} and i.kind::text in ('purchase', 'purchase_return') \
                  group by i.party, p.name order by sum(case when i.kind = 'purchase' then i.total_minor else -i.total_minor end) desc, name",
@@ -401,23 +417,37 @@ impl Q<'_> {
             _ => "i.kind::text in ('sale_return', 'purchase_return')",
         };
         // goods taken back and not paid back are no longer owed
-        let credit = format!(
-            "coalesce((select sum(r.total_minor - r.paid_minor) from {i} r where r.return_of = i.id \
-               and r.state = 'posted' and r.archived_at is null), 0)"
-        );
+        let credit = self.returned_unpaid();
         let only = if which == "unpaid" {
             format!("{only} and i.total_minor - i.paid_minor > {credit}")
         } else {
             only.to_string()
         };
+        // a debt does not age out of the list: everything up to the end date, whatever `from` says
+        let period = if which == "unpaid" {
+            "i.state = 'posted' and i.archived_at is null and $1::date is not null and i.\"date\" <= $2::date"
+        } else {
+            IN_PERIOD
+        };
+        // what the customer owes on their whole account: money received on account is only there
+        let owes = format!(
+            "coalesce((select sum(l.base_debit_minor - l.base_credit_minor) from {l} l \
+               join {e} e on e.id = l.entry join {a} a on a.id = l.account \
+               where l.party = i.party and a.system_key = 'ar' and e.state in {states} \
+               and e.archived_at is null and l.archived_at is null), 0)",
+            l = sql::table(self.ctx, "ledger", "journal_line")?,
+            e = sql::table(self.ctx, "ledger", "journal_entry")?,
+            a = sql::table(self.ctx, "ledger", "account")?,
+            states = sql::COUNTED_STATES
+        );
         let rows = self
             .fetch(format!(
-                "select {credit}::text as credit, i.id as id, i.kind::text as kind, i.\"date\"::text as d, i.number as number, \
+                "select {owes}::text as owes, {credit}::text as credit, i.id as id, i.kind::text as kind, i.\"date\"::text as d, i.number as number, \
                         i.due_date::text as due, coalesce(p.name, '') as party, \
                         i.total_minor::text as total, i.paid_minor::text as paid, \
                         i.discount_minor::text as discount \
                  from {i} i left join {p} p on p.id = i.party \
-                 where {IN_PERIOD} and {only} order by i.\"date\", i.number"
+                 where {period} and {only} order by i.\"date\", i.number"
             ))
             .await?;
         let (mut total, mut paid, mut discount, mut left) = (0i128, 0i128, 0i128, 0i128);
@@ -435,6 +465,7 @@ impl Q<'_> {
                     "date": text(r, "d"), "number": text(r, "number"), "party": text(r, "party"),
                     "due": text(r, "due"), "kind": kind, "total": self.money(t),
                     "paid": self.money(y), "left": self.money(owed),
+                    "owes": self.money(int(r, "owes")),
                     "gross": self.money(t + c), "discount": self.money(c),
                     "doc_type": doc_type(&kind), "doc_id": r.get::<Uuid, _>("id"),
                 })
@@ -452,6 +483,7 @@ impl Q<'_> {
                     col("total", "total", "money"),
                     col("paid", "paid", "money"),
                     col("left", "unpaid", "money"),
+                    col("owes", "owes_total", "money"),
                 ]);
                 json!({ "total": self.money(total), "paid": self.money(paid),
                         "left": self.money(left) })

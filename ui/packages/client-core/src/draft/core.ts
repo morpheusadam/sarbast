@@ -1513,6 +1513,8 @@ export interface ReportResult {
   chart: { kind: "bar" | "line" | "donut"; label_key: string; value_key: string } | null;
   /** Profit and loss of the shop: the period the "previous" column covers. */
   compared?: { from: IsoDate; to: IsoDate };
+  /** A list of debts: everything up to `to`, however old; `from` does not limit it. */
+  as_of?: boolean;
   /** Sale lines of goods with no known cost: the profit shown is too high. */
   cost_missing?: number;
   /** Some amounts had no exchange rate and are left out of the second currency. */
@@ -2739,7 +2741,16 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   "core.journal.draft_post": CapabilitySpec<{ id: string }, Done>;
   "core.journal.draft_delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "core.ledger.page": CapabilitySpec<
-    { account_id: string; from?: string; to?: string; search?: string; offset?: number; limit?: number },
+    {
+      account_id: string;
+      from?: string;
+      to?: string;
+      search?: string;
+      offset?: number;
+      limit?: number;
+      /** `offset` counts back from the newest line; the rows still come oldest first. */
+      latest?: boolean;
+    },
     LedgerPage
   >;
   "core.journal.post": CapabilitySpec<JournalInput, Done>;

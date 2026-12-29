@@ -160,16 +160,29 @@ export function ledgerShopHandlers(store: Store, base: Base, convert: Convert, f
         return [cols, rows, ["amount"]];
       }
       case "account_balances": {
-        const rows = store.accounts
-          .filter((a) => !a.is_group && (a.type === "asset" || a.type === "liability") && big(a.balance) !== 0n)
-          .map((a) => ({
-            currency: a.balance.unit,
+        const held = store.accounts.filter(
+          (a) => !a.is_group && (a.type === "asset" || a.type === "liability") && big(a.balance) !== 0n,
+        );
+        // what the shop has less what it owes, as the server totals it
+        const signed = (a: (typeof held)[number]) => (a.type === "asset" ? big(a.balance) : -big(a.balance));
+        const money = (unit: string, v: bigint) => ({ unit, minor: intStr(String(v)) });
+        const rows: Row[] = grouped(held, (a) => a.balance.unit).flatMap(([unit, list]) => [
+          ...list.map((a) => ({
+            currency: unit,
             name: a.name,
             kind: a.type,
             balance: a.balance,
             base: a.balance,
             account_id: a.id,
-          }));
+          })),
+          {
+            currency: unit,
+            name: "",
+            style: "sum",
+            balance: money(unit, sum(list, signed)),
+            base: money("IQD", sum(list, signed)),
+          },
+        ]);
         const cols: Col[] = [
           ["currency", "text"],
           ["name", "text", "account"],
@@ -177,7 +190,7 @@ export function ledgerShopHandlers(store: Store, base: Base, convert: Convert, f
           ["balance", "money"],
           ["base", "money", "base_value"],
         ];
-        return [cols, rows, ["base"]];
+        return [cols, rows, []];
       }
       case "expenses_by_category": {
         const rows = grouped(spending(from, to), (p) => `${p.date.slice(0, 7)}|${p.account_name}`).map(
@@ -201,35 +214,41 @@ export function ledgerShopHandlers(store: Store, base: Base, convert: Convert, f
         const rows = grouped(
           docs.filter((i) => i.kind === "purchase"),
           (i) => i.party_name,
-        ).map(([party, list]) => ({
-          party,
+        ).map(([name, list]) => ({
+          name,
           count: String(list.length),
-          bought: iqd(sum(list, (i) => big(i.total))),
-          unpaid: iqd(sum(list, (i) => big(i.total) - big(i.paid))),
+          amount: iqd(sum(list, (i) => big(i.total))),
+          open: iqd(
+            sum(list, (i) => {
+              const back = docs.filter((r) => r.kind === "purchase_return" && r.return_of?.id === i.id);
+              const owed = big(i.total) - big(i.paid) - sum(back, (r) => big(r.total) - big(r.paid));
+              return owed > 0n ? owed : 0n;
+            }),
+          ),
         }));
         return [
           [
-            ["party", "text"],
+            ["name", "text", "party"],
             ["count", "qty"],
-            ["bought", "money"],
-            ["unpaid", "money"],
+            ["amount", "money", "bought"],
+            ["open", "money", "unpaid"],
           ],
           rows,
-          ["bought", "unpaid"],
+          ["amount", "open"],
         ];
       }
       case "purchases_by_item": {
-        const rows = goods("purchase", (l) => l.item_name).map(([item, list]) => {
+        const rows = goods("purchase", (l) => l.item_name).map(([name, list]) => {
           const t = amounts(list);
           const avg = iqd(t.amount / BigInt(Math.max(1, Math.round(Number(t.qty)))));
-          return { item, qty: t.qty, avg_buy: avg, amount: iqd(t.amount) };
+          return { name, qty: t.qty, avg, amount: iqd(t.amount) };
         });
         return [
           [
-            ["item", "text"],
+            ["name", "text", "item"],
             ["qty", "qty"],
-            ["avg_buy", "money"],
-            ["amount", "money"],
+            ["avg", "money", "avg_buy"],
+            ["amount", "money", "bought"],
           ],
           rows,
           ["amount"],
@@ -242,19 +261,33 @@ export function ledgerShopHandlers(store: Store, base: Base, convert: Convert, f
           by === "category" ? (itemOf(l.item_id)?.category ?? "") : (l.seller_name ?? ""),
         );
         const whole = sum(sales, (l) => big(l.total));
-        const rows = groups.map(([name, list]) => {
+        const rows = groups.map(([name, list]): Row => {
           const t = amounts(list);
-          return { [by]: name, qty: t.qty, sold: iqd(t.amount), share: pct(t.amount, whole) };
+          return by === "category"
+            ? { name, qty: t.qty, amount: iqd(t.amount), share: pct(t.amount, whole) }
+            : {
+                name,
+                count: String(new Set(list.map((l) => l.invoice.id)).size),
+                returns: iqd(0n),
+                amount: iqd(t.amount),
+              };
         });
         return [
-          [
-            [by, "text"],
-            ["qty", "qty"],
-            ["sold", "money"],
-            ["share", "pct"],
-          ],
+          by === "category"
+            ? [
+                ["name", "text", "category"],
+                ["qty", "qty"],
+                ["amount", "money", "sold"],
+                ["share", "pct"],
+              ]
+            : [
+                ["name", "text", "seller"],
+                ["count", "qty"],
+                ["returns", "money"],
+                ["amount", "money", "sold"],
+              ],
           rows,
-          ["sold"],
+          by === "category" ? ["amount"] : ["returns", "amount"],
         ];
       }
       case "sales_by_hour":
@@ -267,21 +300,37 @@ export function ledgerShopHandlers(store: Store, base: Base, convert: Convert, f
         )
           .sort(([a], [b]) => a.localeCompare(b))
           .map(([key, l]) => ({
-            [hour ? "hour" : "weekday"]: key,
+            name: key,
             count: String(l.length),
-            sold: iqd(sum(l, (i) => big(i.total))),
+            amount: iqd(sum(l, (i) => big(i.total))),
           }));
-        return [[hour ? ["hour", "text"] : ["weekday", "enum"], ["count", "qty"], ["sold", "money"]], rows, ["sold"]];
+        return [
+          [
+            ["name", hour ? "text" : "enum", hour ? "hour" : "weekday"],
+            ["count", "qty"],
+            ["amount", "money", "sold"],
+          ],
+          rows,
+          ["amount"],
+        ];
       }
       case "unpaid_invoices": {
         const rows = store.invoices
           .filter((i) => i.status === "posted" && i.kind === "sale" && i.date <= to && big(i.total) > big(i.paid))
           .map((i) => ({
             ...invoiceRow(i),
-            due_date: i.due_date ?? "",
+            due: i.due_date ?? "",
             total: i.total,
             paid: i.paid,
-            unpaid: iqd(big(i.total) - big(i.paid)),
+            left: iqd(big(i.total) - big(i.paid)),
+            owes: iqd(
+              sum(
+                store.invoices.filter(
+                  (o) => o.status === "posted" && o.kind === "sale" && o.party_name === i.party_name,
+                ),
+                (o) => big(o.total) - big(o.paid),
+              ),
+            ),
             doc_type: i.kind,
           }));
         return [
@@ -289,13 +338,14 @@ export function ledgerShopHandlers(store: Store, base: Base, convert: Convert, f
             ["date", "date"],
             ["number", "text"],
             ["party", "text"],
-            ["due_date", "date"],
+            ["due", "date", "due_date"],
             ["total", "money"],
             ["paid", "money"],
-            ["unpaid", "money"],
+            ["left", "money", "unpaid"],
+            ["owes", "money", "owes_total"],
           ],
           rows,
-          ["total", "paid", "unpaid"],
+          ["total", "paid", "left"],
         ];
       }
       case "discounts_given": {
@@ -303,9 +353,9 @@ export function ledgerShopHandlers(store: Store, base: Base, convert: Convert, f
           .filter((i) => i.kind === "sale" && big(i.discount) > 0n)
           .map((i) => ({
             ...invoiceRow(i),
-            before_discount: iqd(big(i.total) + big(i.discount)),
+            gross: iqd(big(i.total) + big(i.discount)),
             discount: i.discount,
-            amount: i.total,
+            total: i.total,
             doc_type: i.kind,
           }));
         return [
@@ -313,28 +363,28 @@ export function ledgerShopHandlers(store: Store, base: Base, convert: Convert, f
             ["date", "date"],
             ["number", "text"],
             ["party", "text"],
-            ["before_discount", "money"],
+            ["gross", "money", "before_discount"],
             ["discount", "money"],
-            ["amount", "money"],
+            ["total", "money"],
           ],
           rows,
-          ["before_discount", "discount", "amount"],
+          ["gross", "discount", "total"],
         ];
       }
       case "returns": {
         const rows = docs
           .filter((i) => i.kind.endsWith("_return"))
-          .map((i) => ({ ...invoiceRow(i), kind: i.kind, amount: i.total, doc_type: i.kind }));
+          .map((i) => ({ ...invoiceRow(i), kind: i.kind, total: i.total, doc_type: i.kind }));
         return [
           [
             ["date", "date"],
             ["kind", "enum"],
             ["number", "text"],
             ["party", "text"],
-            ["amount", "money"],
+            ["total", "money", "amount"],
           ],
           rows,
-          ["amount"],
+          ["total"],
         ];
       }
       case "sold_without_cost": {
@@ -342,7 +392,7 @@ export function ledgerShopHandlers(store: Store, base: Base, convert: Convert, f
           .filter((l) => !big(itemOf(l.item_id)?.cost ?? iqd(0)))
           .map((l) => ({
             ...invoiceRow(l.invoice),
-            item: l.item_name,
+            name: l.item_name,
             qty: l.qty,
             amount: l.total,
             doc_type: l.invoice.kind,
@@ -351,9 +401,9 @@ export function ledgerShopHandlers(store: Store, base: Base, convert: Convert, f
           [
             ["date", "date"],
             ["number", "text"],
-            ["item", "text"],
+            ["name", "text", "item"],
             ["qty", "qty"],
-            ["amount", "money"],
+            ["amount", "money", "sold"],
           ],
           rows,
           ["amount"],
@@ -374,8 +424,16 @@ export function ledgerShopHandlers(store: Store, base: Base, convert: Convert, f
     const totals = Object.fromEntries(
       summed.map((key) => [key, iqd(sum(rows, (r) => big((r[key] ?? iqd(0)) as ReturnType<typeof iqd>)))]),
     );
+    if (id === "account_balances") {
+      const net = sum(
+        rows.filter((r) => r.kind),
+        (r) => (r.kind === "asset" ? 1n : -1n) * big((r.base as ReturnType<typeof iqd>) ?? iqd(0)),
+      );
+      totals.base = iqd(net);
+    }
     return {
       ...head,
+      ...(id === "unpaid_invoices" ? { as_of: true } : {}),
       columns: columns(cols),
       rows,
       totals: rows.length ? totals : null,
@@ -393,9 +451,12 @@ export function ledgerShopHandlers(store: Store, base: Base, convert: Convert, f
     const opening = last?.balance ?? iqd(0);
     const word = input.search?.trim().toLowerCase() ?? "";
     const found = inside.filter((l) => !word || `${l.doc_no} ${l.memo}`.toLowerCase().includes(word));
-    const offset = input.offset ?? 0;
+    const limit = input.limit ?? 100;
+    const skip = input.offset ?? 0;
+    const end = input.latest ? Math.max(0, found.length - skip) : Math.min(found.length, skip + limit);
+    const offset = input.latest ? Math.max(0, end - limit) : skip;
     return {
-      rows: found.slice(offset, offset + (input.limit ?? 100)).map((l, n) => ({
+      rows: found.slice(offset, end).map((l, n) => ({
         ...l,
         id: `${l.doc_no}:${offset + n}`,
         doc_id: store.invoices.find((i) => i.number === l.doc_no)?.id ?? "",

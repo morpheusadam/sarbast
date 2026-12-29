@@ -304,4 +304,110 @@ async fn foreign_lines_drafts_and_the_account_ledger() {
         .await;
     assert_eq!(found["total"], 1);
     assert_eq!(found["rows"][0]["balance"]["minor"], "300");
+    // counted back from today: the newest page first, its rows still oldest first
+    let last = s
+        .call(
+            "sb_ledger.ledger.page",
+            json!({ "account_id": cash, "latest": true, "limit": 2 }),
+        )
+        .await;
+    assert_eq!(last["rows"][0]["balance"]["minor"], "300", "{last}");
+    assert_eq!(last["rows"][1]["balance"]["minor"], "600");
+    let earlier = s
+        .call(
+            "sb_ledger.ledger.page",
+            json!({ "account_id": cash, "latest": true, "offset": 2, "limit": 2 }),
+        )
+        .await;
+    assert_eq!(earlier["rows"][0]["balance"]["minor"], "100", "{earlier}");
+
+    // the clearing lines of the dollars do not double the entry in the day book
+    let book = s.report("sb_ledger.report.daybook").await;
+    let owner = book["rows"]
+        .as_array()
+        .expect("rows")
+        .iter()
+        .find(|r| r["memo"] == "owner")
+        .unwrap_or_else(|| panic!("{book}"));
+    assert_eq!(owner["amount"]["minor"], "15000", "{book}");
+}
+
+#[tokio::test]
+async fn costs_read_positive_and_debts_follow_returns_and_age() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    let cash = s.books.account("cash").to_string();
+    let rent = make(
+        &s.h,
+        "ledger",
+        "account",
+        json!({ "code": "5900", "name": "Rent", "type": "expense", "unit": s.books.iqd.to_string() }),
+    )
+    .await;
+    s.call(
+        "sb_ledger.journal.post",
+        json!({ "date": "2026-03-05", "memo": "rent", "lines": [
+        { "account_id": rent, "debit_minor": "300" },
+        { "account_id": cash, "credit_minor": "300" },
+    ] }),
+    )
+    .await;
+    let p = s.report("sb_ledger.report.profit_loss").await;
+    let rows = p["rows"].as_array().expect("rows");
+    let gross = rows
+        .iter()
+        .position(|r| r["name"] == "Gross profit")
+        .expect("gross");
+    assert_eq!(
+        rows[gross - 1]["amount"]["minor"],
+        "1200",
+        "cost of goods: {p}"
+    );
+    assert_eq!(row(&p, "Rent")["amount"]["minor"], "300", "{p}");
+    assert_eq!(row(&p, "Total expenses")["amount"]["minor"], "300");
+    assert_eq!(row(&p, "Net profit")["amount"]["minor"], "3000");
+
+    // bought on credit and all sent back: nothing more is owed for it
+    let supplier = st::find_one(
+        &s.h.ctx(&s.h.admin),
+        "party",
+        "party",
+        json!({ "code": "S-1" }),
+    )
+    .await
+    .expect("read")
+    .expect("supplier");
+    let supplier = st::id_of(&supplier).expect("id").to_string();
+    let cup = st::find_one(
+        &s.h.ctx(&s.h.admin),
+        "stock",
+        "item",
+        json!({ "code": "CUP" }),
+    )
+    .await
+    .expect("read")
+    .expect("cup");
+    let lines = json!([{ "item_id": st::id_of(&cup).expect("id").to_string(), "qty": "1", "unit_price_minor": "100" }]);
+    let bought = s
+        .save(json!({ "kind": "purchase", "party_id": supplier, "date": "2026-03-06", "lines": lines }))
+        .await;
+    s.save(
+        json!({ "kind": "purchase_return", "party_id": supplier, "date": "2026-03-07",
+        "return_of": bought["id"], "lines": lines }),
+    )
+    .await;
+    let by = s.report("sb_trade.report.purchases_by_supplier").await;
+    assert_eq!(row(&by, "Supplier")["amount"]["minor"], "4000", "{by}");
+    assert_eq!(row(&by, "Supplier")["open"]["minor"], "4000", "{by}");
+
+    // an old debt stays on the list, beside what the customer owes on the whole account
+    let due = s
+        .call(
+            "sb_trade.report.unpaid_invoices",
+            json!({ "from": "2026-03-20", "to": "2026-03-31" }),
+        )
+        .await;
+    assert_eq!(due["as_of"], true);
+    assert_eq!(due["totals"]["left"]["minor"], "4500", "{due}");
+    assert_eq!(due["rows"][0]["owes"]["minor"], "4500", "{due}");
 }
