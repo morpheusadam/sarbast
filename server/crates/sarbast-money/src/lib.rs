@@ -219,6 +219,16 @@ impl sotun_kernel::Plugin for Plugin {
                 |ctx: Ctx, input: Value| async move { cash_accounts::save(&ctx, &input).await },
             ),
         );
+        sarbast_posting::strict::atomic(
+            r,
+            CapabilityDescriptor::command(
+                "sb_money.account.delete",
+                "Delete an unused cash box or bank account",
+                Tier::Post, json!({"type":"object","additionalProperties":false,"required":["id"],"properties":{"id":{"type":"string"}}}),
+            )
+            .describe("Removes a cash box or bank that no entry and no document ever named."),
+            handler(|ctx: Ctx, input: Value| async move { cash_accounts::delete(&ctx, &input).await }),
+        );
         sarbast_posting::strict::capability(
             r,
             CapabilityDescriptor::query("sb_money.payment.list", "Receipts and payments", json!({"type":"object","additionalProperties":false,"properties":{"party_id":{"type":"string"},"account_id":{"type":"string"}}}))
@@ -396,7 +406,7 @@ impl sotun_kernel::Plugin for Plugin {
                     "type": "object",
                     "required": ["kind", "reason", "amount_minor"],
                     "additionalProperties": false,
-                    "properties": {"receipt_no":{"type":"string"},"item_id":{"type":["string","null"]},"repeat":{"type":"boolean"},"replaces":{"type":["string","null"]},
+                    "properties": {"receipt_no":{"type":"string"},"item_id":{"type":["string","null"]},"repeat":{"type":"boolean"},"replaces":{"type":["string","null"]},"method":{"type":"string","enum":["cash","card","transfer","cheque"]},
                         "kind": { "type": "string", "enum": ["expense", "income"] },
                         "reason": { "type": "string" },
                         "account_id": { "type": ["string", "null"] },

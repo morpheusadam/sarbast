@@ -266,6 +266,8 @@ export function stockHandlers(store: Store, fail: Fail) {
       if (decIsZero(change)) fail("validation", "change");
       if (decCmp(decAdd(stockAt(store, warehouse, item), change), "0") < 0) fail("insufficient_stock", "change");
       move(store, item, warehouse, "adjust", change, `SC-${today(store)}`, input.date);
+      const made = store.moves[0];
+      if (made && input.reason) made.note = input.reason;
       logCount(store, warehouse, input.reason ?? "", 1);
       return { ok: true };
     },

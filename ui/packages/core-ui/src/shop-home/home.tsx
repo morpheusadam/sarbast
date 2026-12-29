@@ -12,6 +12,8 @@ import {
   BestSellers,
   CashAccounts,
   Counts,
+  LatestInvoices,
+  MoneyFlow,
   MonthCompare,
   Outlook,
   SalesExpenses,
@@ -254,6 +256,10 @@ export function ShopHome({ shortcuts }: { shortcuts?: ReactNode }) {
               <div className="grid gap-3 xl:grid-cols-3">
                 <SalesExpenses data={data} shown={shown} />
                 <StockValue data={data} shown={shown} />
+              </div>
+              <div className="grid gap-3 xl:grid-cols-2">
+                <MoneyFlow data={data} shown={shown} />
+                {data.can.sales ? <LatestInvoices shown={shown} /> : null}
               </div>
               <div className="grid gap-3 xl:grid-cols-2">
                 <Statuses data={data} range={range} shown={shown} />

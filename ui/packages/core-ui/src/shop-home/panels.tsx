@@ -1,7 +1,8 @@
 import type { Money, ShopDashboard, ShopSide, ShopStatus } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
+import { StatusChip } from "@sarbast/ui-kit";
 import { Link } from "@tanstack/react-router";
-import { useCoreQuery } from "../lib";
+import { docStatusTone, useCoreQuery } from "../lib";
 import { rowClass } from "../screens/desk-parts";
 import { warehouseName } from "../shop";
 import { Panel } from "../ui";
@@ -200,6 +201,61 @@ const STATUS_SEARCH: Record<ShopStatus, { view?: string; pay?: string }> = {
   draft: { view: "draft" },
   void: { view: "void" },
 };
+
+export function MoneyFlow({ data, shown }: Data) {
+  const t = useT();
+  const fmt = useFormat();
+  if (!data.flow) return null;
+  return (
+    <Panel title={t("core.shophome.money_flow")} className="min-w-0">
+      <ColumnChart
+        testId="chart-money-flow"
+        shown={shown}
+        columns={data.flow.map((m) => ({
+          key: m.from,
+          label: fmt.month(m.from),
+          tick: fmt.month(m.from),
+          values: [m.in, m.out],
+          go: { to: "/money" },
+        }))}
+        series={[
+          { label: t("core.shophome.money_in"), color: "var(--chart-sales)" },
+          { label: t("core.shophome.money_out"), color: "var(--chart-expense)" },
+        ]}
+      />
+    </Panel>
+  );
+}
+
+/** The newest sales invoices, one query of the invoice list. */
+export function LatestInvoices({ shown }: { shown: Shown }) {
+  const t = useT();
+  const fmt = useFormat();
+  const rows = useCoreQuery("core.invoice.page", { kind: "sale", limit: 8 }).data?.rows ?? [];
+  if (rows.length === 0) return null;
+  return (
+    <Panel title={t("core.shophome.latest")} className="min-w-0">
+      <ul className="flex flex-col" data-testid="latest-invoices">
+        {rows.map((r) => (
+          <li key={r.id}>
+            <Link to={`/sales/${r.id}`} className={rowClass}>
+              <span className="min-w-0 flex-1 truncate">
+                {r.party_name}{" "}
+                <span className="text-caption text-muted-foreground">
+                  <bdi dir="ltr">{r.number}</bdi> · {fmt.date(r.date)}
+                </span>
+              </span>
+              {r.status === "posted" ? null : (
+                <StatusChip tone={docStatusTone[r.status]}>{t(`core.status.${r.status}`)}</StatusChip>
+              )}
+              <span className="font-medium tabular-nums">{shown.full(r.total)}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
 
 export function Statuses({ data, range }: Data & { range: { from: string; to: string } }) {
   const t = useT();

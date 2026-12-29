@@ -1,14 +1,17 @@
-import { type IntStr, isoDate, type ShopExpenseRow } from "@sarbast/client-core";
+import { type IntStr, isoDate, type PayMethod, type ShopExpenseRow } from "@sarbast/client-core";
 import { baseUnit, type MessageKey, minorToDecimal, useT } from "@sarbast/i18n";
 import { Button, Checkbox, lastOr, writeLast } from "@sarbast/ui-kit";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { FxRateBlock, NO_FX, type FxState } from "../fx";
 import { baseEquivalent } from "../fx-math";
 import { useCoreMutation, useCoreQuery, useErrorText, workingDate } from "../lib";
 import { amountError, DateBox, FormDialog, SelectField, TextField, toMinor } from "../ui";
+import { ShopItemPanel } from "./shop-item-panel";
 
 /** The costs a shop meets first; one tap picks the category, making it the first time. */
 const COMMON = ["rent", "wages", "electricity", "water", "internet", "transport", "repairs"] as const;
+const METHODS: readonly PayMethod[] = ["cash", "card", "transfer", "cheque"];
 
 /** The first free account number for a new kind of expense. */
 function freeCode(codes: readonly string[]): string {
@@ -50,6 +53,8 @@ export function ExpenseForm({
   const [date, setDate] = useState<string>(seed?.correct && row ? row.date : workingDate());
   const [note, setNote] = useState(row?.note ?? "");
   const [repeat, setRepeat] = useState(row?.repeat ?? false);
+  const [method, setMethod] = useState<PayMethod | "">(row?.method ?? "");
+  const [newItem, setNewItem] = useState(false);
   const [fx, setFx] = useState<FxState>(NO_FX);
   const [tried, setTried] = useState(false);
 
@@ -72,6 +77,8 @@ export function ExpenseForm({
     open[0];
   const unit = account?.balance.unit ?? baseUnit();
   const foreign = unit !== baseUnit();
+  // what is not said follows the box or bank paid from
+  const paidBy: PayMethod = method || (account?.kind === "bank" ? "transfer" : "cash");
   const chosen = categories.find((a) => a.id === category);
 
   const make = (name: string) => {
@@ -115,6 +122,7 @@ export function ExpenseForm({
         reason: reason.trim() || chosen.name,
         ledger_account_id: chosen.id,
         account_id: account.id,
+        method: paidBy,
         amount_minor: minor,
         date: isoDate(date),
         note: note.trim(),
@@ -135,6 +143,7 @@ export function ExpenseForm({
 
   const error = save.error ?? addAccount.error;
   return (
+    <>
     <FormDialog
       open
       onOpenChange={(o) => !o && onClose()}
@@ -206,10 +215,20 @@ export function ExpenseForm({
       <SelectField
         label={t("core.expense.shop.paid_from")}
         value={account?.id ?? ""}
-        onChange={setFrom}
+          onChange={(id) => {
+            setFrom(id);
+            setMethod("");
+          }}
         options={open.map((a) => ({ value: a.id, label: a.name }))}
         testId="expense-from"
       />
+        <SelectField
+          label={t("core.expense.shop.method")}
+          value={paidBy}
+          onChange={(v) => setMethod(v as PayMethod)}
+          options={METHODS.map((m) => ({ value: m, label: t(`core.method.${m}`) }))}
+          testId="expense-method"
+        />
       {foreign ? (
         <>
           <FxRateBlock unit={unit} date={isoDate(date)} amount={amount} value={fx} onChange={setFx} />
@@ -238,6 +257,10 @@ export function ExpenseForm({
         searchable
         testId="expense-item"
       />
+        <Button type="button" size="sm" variant="ghost" className="self-start" onClick={() => setNewItem(true)}>
+          <Plus aria-hidden />
+          {t("core.expense.shop.new_item")}
+        </Button>
       <TextField
         label={t("core.expense.shop.receipt_no")}
         value={receipt}
@@ -261,5 +284,7 @@ export function ExpenseForm({
         </p>
       ) : null}
     </FormDialog>
+      {newItem ? <ShopItemPanel onClose={() => setNewItem(false)} onCreated={(made) => setItem(made.id)} /> : null}
+    </>
   );
 }

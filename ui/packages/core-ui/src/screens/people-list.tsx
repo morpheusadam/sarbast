@@ -5,6 +5,7 @@ import {
   Button,
   Input,
   QueryState,
+  StatusChip,
   Table,
   TableBody,
   TableCell,
@@ -119,6 +120,21 @@ function PhoneLink({ phone }: { phone: string }) {
     >
       <Phone aria-hidden className="size-4" />
       <bdi dir="ltr">{phone}</bdi>
+    </a>
+  );
+}
+
+function EmailLink({ email }: { email: string | undefined }) {
+  if (!email) return null;
+  return (
+    <a
+      href={`mailto:${email}`}
+      className="inline-flex min-h-11 max-w-64 items-center text-small text-muted-foreground"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <bdi dir="ltr" className="truncate">
+        {email}
+      </bdi>
     </a>
   );
 }
@@ -276,10 +292,14 @@ export function PeopleList() {
               {data.rows.map((p) => (
                 <li key={p.id} className="p-3">
                   <Link to={href(p)} className="flex min-h-11 items-start justify-between gap-3">
-                    <span className="min-w-0 truncate font-medium">{p.name}</span>
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="truncate font-medium">{p.name}</span>
+                      {p.active ? null : <StatusChip tone="neutral">{t("core.people.inactive")}</StatusChip>}
+                    </span>
                     <Balances cells={p.balances ?? []} />
                   </Link>
                   <PhoneLink phone={p.phone} />
+                  <EmailLink email={p.profile?.email} />
                 </li>
               ))}
             </ul>
@@ -290,6 +310,7 @@ export function PeopleList() {
                     <TableHead>{t("core.contact.code")}</TableHead>
                     <TableHead>{t("core.contact.name")}</TableHead>
                     <TableHead>{t("core.contact.phone")}</TableHead>
+                    <TableHead className="max-lg:hidden">{t("core.profile.email")}</TableHead>
                     <TableHead className="text-end">{t("core.contact.balance")}</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -307,9 +328,17 @@ export function PeopleList() {
                         >
                           {p.name}
                         </Link>
+                        {p.active ? null : (
+                          <StatusChip tone="neutral" className="ms-2">
+                            {t("core.people.inactive")}
+                          </StatusChip>
+                        )}
                       </TableCell>
                       <TableCell>
                         <PhoneLink phone={p.phone} />
+                      </TableCell>
+                      <TableCell className="max-lg:hidden">
+                        <EmailLink email={p.profile?.email} />
                       </TableCell>
                       <TableCell className="text-end">
                         <Balances cells={p.balances ?? []} />

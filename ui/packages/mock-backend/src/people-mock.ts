@@ -200,7 +200,14 @@ export function peopleHandlers(store: Store, base: Base) {
     "core.party.documents": (input: In<"core.party.documents">): Out<"core.party.documents"> => {
       const rows = documentsOf(input.id)
         .filter((d) => !input.kind || d.type === input.kind)
-        .filter((d) => !input.status || d.status === input.status)
+        .filter((d) => {
+          const want = input.status;
+          if (!want) return true;
+          if (want === "draft" || want === "posted" || want === "void") return d.status === want;
+          const inv = store.invoices.find((i) => i.id === d.id && (i.kind === "sale" || i.kind === "purchase"));
+          if (!inv || d.status !== "posted") return false;
+          return want === "overdue" ? inv.pay_status !== "paid" && inv.due_date < day() : inv.pay_status === want;
+        })
         .filter((d) => (!input.from || d.date >= input.from) && (!input.to || d.date <= input.to))
         .sort((a, b) => b.date.localeCompare(a.date) || b.number.localeCompare(a.number));
       const offset = input.offset ?? 0;

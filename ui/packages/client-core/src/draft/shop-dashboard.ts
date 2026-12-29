@@ -68,6 +68,12 @@ export interface ShopDashboard {
   month?: { from: IsoDate; last_from: IsoDate; last_to: IsoDate; this: ShopSide; last: ShopSide };
   months?: (ShopSide & { from: IsoDate; to: IsoDate })[];
   statuses?: Record<ShopStatus, number>;
+  /** What all customers owe the shop, netted per contact and currency (who may see sales). */
+  receivable?: { amount: Money; foreign: Money[] };
+  /** What the shop owes all suppliers (who may see money). */
+  payable?: { amount: Money; foreign: Money[] };
+  /** Money into and out of cash and bank per month, oldest first; transfers and openings left out. */
+  flow?: { from: IsoDate; to: IsoDate; in: Money; out: Money }[];
   /** The newest company rate of the dollar (base units for one dollar); null in books kept in dollars. */
   usd_rate?: { rate: DecStr | null; date: IsoDate | null } | null;
 }

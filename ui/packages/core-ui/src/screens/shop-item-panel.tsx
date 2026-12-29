@@ -32,6 +32,7 @@ import { useCoreMutation, useCoreQuery, useErrorText, useFieldErrors } from "../
 import { ITEM_UNITS } from "../shop";
 import { amountError, plainAmount, TextField, toMinor } from "../ui";
 import { smallPicture, usePriceNames } from "./shop-common";
+import { useSeesCost } from "./staff";
 import { WarehousePicker } from "./warehouses";
 
 const decText = (v: DecStr | null | undefined) => (v ? toUserDecimal(v) : "");
@@ -74,6 +75,7 @@ export function ShopItemPanel({
   const notesId = useId();
   const create = useCoreMutation("core.item.create");
   const update = useCoreMutation("core.item.update");
+  const seesCost = useSeesCost();
   const server = useFieldErrors(create.error ?? update.error);
   const itemList = useCoreQuery("core.item.list", {}).data ?? [];
   const accounts = useCoreQuery("core.money.accounts", {}).data ?? [];
@@ -88,7 +90,8 @@ export function ShopItemPanel({
     tracked: item?.tracked ?? true,
     price: price(item?.price),
     priceUnit: item?.price.unit ?? base,
-    cost: "",
+    // an existing item shows its buy price only when it is in the base currency; the field writes base money
+    cost: item && item.cost.unit === base && item.cost.minor !== "0" ? price(item.cost) : "",
     costUnit: base,
     unit: item ? item.unit_label || t(`core.unit.${item.unit}`) : t("core.unit.piece"),
     opening: "",
@@ -111,6 +114,7 @@ export function ShopItemPanel({
   const [colleague, setColleague] = useState(price(item?.colleague_price));
   // undefined: the picture was not touched, so it is not sent
   const [picture, setPicture] = useState<string>();
+  const [firstCost] = useState(f.cost);
   const shownPicture = picture ?? (item as ShopItem | undefined)?.picture ?? "";
   const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
 
@@ -174,6 +178,7 @@ export function ShopItemPanel({
       ...(item || f.priceUnit !== base ? { price_unit: f.priceUnit !== base ? f.priceUnit : "" } : {}),
       ...(!item && f.costUnit !== base ? { cost_unit: f.costUnit } : {}),
     };
+    const buyPrice = seesCost && !counted && f.cost !== firstCost ? minor(f.cost, base) : null;
     const done = (key: "core.item.created_toast" | "core.item.saved_toast") => (saved: Item) => {
       toast.add({ title: t(key, { name: saved.name }), type: "success" });
       onCreated?.(saved);
@@ -181,7 +186,10 @@ export function ShopItemPanel({
     };
     const onError = (e: Parameters<typeof errorText>[0]) => toast.add({ title: errorText(e), type: "error" });
     if (item)
-      update.mutate({ ...input, id: item.id, active: f.active }, { onSuccess: done("core.item.saved_toast"), onError });
+      update.mutate(
+        { ...input, id: item.id, active: f.active, ...(buyPrice ? { buy_price_minor: buyPrice } : {}) },
+        { onSuccess: done("core.item.saved_toast"), onError },
+      );
     else
       create.mutate(
         { ...input, opening_qty: dec(f.opening), warehouse_id: f.warehouse || null },
@@ -257,6 +265,20 @@ export function ShopItemPanel({
                 />
               </div>
             </div>
+            {item && seesCost && !counted ? (
+              <TextField
+                label={t("core.item.buy_price")}
+                value={f.cost}
+                onChange={(v) => set({ cost: v })}
+                inputMode="decimal"
+                entry="money"
+                error={shown("cost") ?? server.buy_price_minor}
+                example={t("core.example.amount")}
+              />
+            ) : null}
+            {item && seesCost && counted ? (
+              <p className="text-sm text-muted-foreground">{t("core.item.buy_price_locked")}</p>
+            ) : null}
             {item ? null : (
               <div className="flex items-start gap-2">
                 <TextField

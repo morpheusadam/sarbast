@@ -314,6 +314,37 @@ async fn the_card_counts_invoices_money_and_the_last_visit() {
     assert_eq!(d["rows"][0]["amount"]["minor"], json!("1500"));
     let d = call!(h, a, "sb_party.party.documents", {"id": dina, "from": "2026-03-01"});
     assert_eq!(d["total"], json!(0), "{d}");
+
+    // by how far an invoice is paid; receipts are never part of it
+    let cara = id_of(&call!(h, a, "sb_party.party.create", {"name": "Cara"}));
+    for (number, paid, due) in [
+        ("P-0", "0", "2999-01-01"),
+        ("P-1", "40", "2026-01-02"),
+        ("P-2", "100", "2026-01-02"),
+    ] {
+        st::create(
+            &ctx,
+            "trade",
+            "invoice",
+            &st::rec(
+                json!({"kind": "sale", "party": cara, "date": "2026-01-01", "number": number,
+                "state": "posted", "total_minor": "100", "paid_minor": paid, "due_date": due}),
+            ),
+            &["state", "total_minor", "paid_minor"],
+        )
+        .await
+        .expect("invoice");
+    }
+    for (status, number) in [
+        ("unpaid", "P-0"),
+        ("partial", "P-1"),
+        ("paid", "P-2"),
+        ("overdue", "P-1"),
+    ] {
+        let d = call!(h, a, "sb_party.party.documents", {"id": cara, "status": status});
+        assert_eq!(d["total"], json!(1), "{status}: {d}");
+        assert_eq!(d["rows"][0]["number"], json!(number), "{status}");
+    }
 }
 
 #[tokio::test]

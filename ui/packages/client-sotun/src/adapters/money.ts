@@ -5,6 +5,7 @@
  * to an `sb_money.*` capability of sarbast-money (docs/decisions/money.md):
  *   - core.money.accounts     -> sb_money.account.list
  *   - core.money.account_save -> sb_money.account.save
+ *   - core.money.account_delete -> sb_money.account.delete
  *   - core.bank.list          -> sb_money.bank.list
  *   - core.bank.save          -> sb_money.bank.save
  *   - core.transfer.save      -> sb_money.transfer.save
@@ -165,6 +166,7 @@ export const adapters: AdapterMap = {
   "core.transfer_read.void": pass("sb_money.transfer_read.void") as Adapter<never, unknown>,
   "core.money.accounts": accounts as Adapter<never, unknown>,
   "core.money.account_save": accountSave as Adapter<never, unknown>,
+  "core.money.account_delete": pass("sb_money.account.delete") as Adapter<never, unknown>,
   "core.bank.list": pass("sb_money.bank.list") as Adapter<never, unknown>,
   "core.bank.save": pass("sb_money.bank.save") as Adapter<never, unknown>,
   "core.transfer.save": transferSave as Adapter<never, unknown>,

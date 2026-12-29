@@ -124,6 +124,11 @@ export function ShopJournal({ itemId, testId }: { itemId?: string; testId: strin
                     </td>
                     <td className={cell}>
                       <KindChip kind={r.kind} />
+                      {r.note ? (
+                        <bdi dir="auto" className="block text-caption text-muted-foreground">
+                          {r.note}
+                        </bdi>
+                      ) : null}
                     </td>
                     <td className={cell}>{warehouseName({ name: r.warehouse_name }, t)}</td>
                     <td className={cell}>

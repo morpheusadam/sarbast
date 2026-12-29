@@ -71,6 +71,8 @@ export interface ExpenseInput {
   unit?: string;
   /** The number printed on the receipt or bill. */
   receipt_no?: string;
+  /** How it was paid; left out, the box or bank says it. */
+  method?: PayMethod;
   /** The goods this cost belongs to. */
   item_id?: string;
   /** Paid every month: offered again as one tap when the next month has none. */
@@ -86,6 +88,8 @@ export interface ShopExpenseRow extends ExpenseRow {
   party_id: string | null;
   party_name: string;
   receipt_no: string;
+  /** "" = booked on credit, nothing was paid yet. */
+  method: PayMethod | "";
   item_id: string | null;
   item_name: string;
   repeat: boolean;
@@ -621,7 +625,8 @@ export type PartyDocumentType = "sale" | "purchase" | "sale_return" | "purchase_
 export interface PartyDocumentsInput {
   id: string;
   kind?: PartyDocumentType;
-  status?: "draft" | "posted" | "void";
+  /** A document state, or how far a sale or purchase is paid. */
+  status?: "draft" | "posted" | "void" | "unpaid" | "partial" | "paid" | "overdue";
   from?: IsoDate;
   to?: IsoDate;
   limit?: number;
@@ -825,6 +830,8 @@ export interface StockMove {
   warehouse_name?: string;
   /** The invoice behind the move, when there is one. */
   invoice_id?: string;
+  /** What was typed on a manual receipt or issue. */
+  note?: string;
 }
 
 export interface StockMoveQuery {
@@ -2713,7 +2720,7 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   "core.backup.mirror": CapabilitySpec<{ folder?: string }, { available: boolean; folder: string; error: string }>;
   "core.item.list": CapabilitySpec<Empty, Item[]>;
   "core.item.create": CapabilitySpec<ItemInput, Item>;
-  "core.item.update": CapabilitySpec<ItemInput & { id: string; active?: boolean }, Item>;
+  "core.item.update": CapabilitySpec<ItemInput & { id: string; active?: boolean; buy_price_minor?: IntStr }, Item>;
   "core.stock.moves": CapabilitySpec<StockMoveQuery, StockMove[]>;
   "core.stock.levels": CapabilitySpec<Empty, StockLevel[]>;
   "core.warehouse.list": CapabilitySpec<Empty, Warehouse[]>;
@@ -2737,6 +2744,8 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   >;
   "core.money.accounts": CapabilitySpec<{ all?: boolean }, MoneyAccount[]>;
   "core.money.account_save": CapabilitySpec<CashAccountInput, { id: string }>;
+  /** Only a box or bank that nothing ever named; anything else is switched off instead. */
+  "core.money.account_delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "core.bank.list": CapabilitySpec<{ all?: boolean }, Bank[]>;
   "core.bank.save": CapabilitySpec<BankInput, { id: string }>;
   "core.transfer.save": CapabilitySpec<TransferInput, Done>;

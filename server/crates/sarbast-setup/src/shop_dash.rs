@@ -349,6 +349,95 @@ async fn received(ctx: &Ctx, b: &Book, since: Date, ask: &Ask) -> Result<Value> 
     }))
 }
 
+/// What all customers owe the shop and what the shop owes all suppliers, netted per contact and
+/// currency the way the contact list shows them.
+async fn balances(ctx: &Ctx, b: &Book) -> Result<(Value, Value)> {
+    let l = sql::table(ctx, "ledger", "journal_line")?;
+    let e = sql::table(ctx, "ledger", "journal_entry")?;
+    let a = sql::table(ctx, "ledger", "account")?;
+    let u = sql::table(ctx, "ledger", "unit")?;
+    let q = format!(
+        "select coalesce(u.code, '') as unit, sum(greatest(x.n, 0))::text as owed, \
+                sum(greatest(-x.n, 0))::text as owing \
+         from (select l.party, l.unit, sum(l.debit_minor - l.credit_minor) as n \
+               from {l} l join {e} e on e.id = l.entry join {a} a on a.id = l.account \
+               where l.party is not null and l.archived_at is null and e.archived_at is null \
+                 and e.state in {states} and a.system_key in ('ar', 'ap') \
+               group by l.party, l.unit) x left join {u} u on u.id = x.unit \
+         group by 1",
+        states = sql::COUNTED_STATES
+    );
+    let rows = fetch(ctx, q, &[]).await?;
+    let side = |column: &str| {
+        let mut total = 0i128;
+        let mut other: BTreeMap<String, i128> = BTreeMap::new();
+        for r in &rows {
+            let (unit, n) = (text(r, "unit"), num(r, column));
+            if unit.is_empty() || unit == b.unit {
+                total += n;
+            } else if n != 0 {
+                other.insert(unit, n);
+            }
+        }
+        json!({ "amount": b.money(total), "foreign": foreign(&other) })
+    };
+    Ok((side("owed"), side("owing")))
+}
+
+/// Money that came into and went out of cash and bank in each of the chart's months, base currency.
+/// An entry counts by what it changed in all money accounts together, so a transfer between two of
+/// them is neither; reversed entries and opening balances are left out.
+async fn money_flow(ctx: &Ctx, b: &Book, ask: &Ask) -> Result<Value> {
+    let ids = util::money_accounts(ctx, false).await?;
+    let l = sql::table(ctx, "ledger", "journal_line")?;
+    let e = sql::table(ctx, "ledger", "journal_entry")?;
+    let a = sql::table(ctx, "ledger", "account")?;
+    let u = sql::table(ctx, "ledger", "unit")?;
+    let q = format!(
+        "select e.\"date\"::text as d, sum(l.debit_minor - l.credit_minor)::text as n \
+         from {l} l join {e} e on e.id = l.entry left join {u} u on u.id = l.unit \
+         where l.account = any($1) and e.state = 'posted' and e.reverses is null \
+           and e.archived_at is null and l.archived_at is null and coalesce(u.code, '') in ('', $4) \
+           and e.\"date\" >= $2::date and e.\"date\" <= $3::date \
+           and not exists (select 1 from {l} x join {a} a on a.id = x.account \
+                           where x.entry = e.id and a.system_key = $5) \
+         group by e.id, e.\"date\""
+    );
+    let first = month_floor(b.today, 1 - MONTHS, ask.jalali);
+    let mut tx = sql::read_tx(ctx).await?;
+    let rows = sqlx::query(sqlx::AssertSqlSafe(q))
+        .bind(&ids)
+        .bind(util::fmt_date(first))
+        .bind(util::fmt_date(b.today))
+        .bind(&b.unit)
+        .bind(sarbast_posting::keys::OPENING_BALANCE)
+        .fetch_all(tx.conn())
+        .await?;
+    tx.commit().await?;
+    let (mut into, mut out) = (Days::default(), Days::default());
+    for r in &rows {
+        let (d, n) = (text(r, "d"), num(r, "n"));
+        if n > 0 {
+            into.add(&d, n);
+        } else {
+            out.add(&d, -n);
+        }
+    }
+    let months: Vec<Value> = (0..MONTHS)
+        .map(|i| {
+            let from = month_floor(b.today, i + 1 - MONTHS, ask.jalali);
+            let to = (month_floor(from, 1, ask.jalali) - Duration::days(1)).min(b.today);
+            json!({
+                "from": util::fmt_date(from),
+                "to": util::fmt_date(to),
+                "in": b.money(into.sum(from, to)),
+                "out": b.money(out.sum(from, to)),
+            })
+        })
+        .collect();
+    Ok(months.into())
+}
+
 /// Cash and bank now and at the end of each day, plus what is held in other currencies.
 async fn cash(ctx: &Ctx, b: &Book, ask: &Ask) -> Result<(Value, i128)> {
     let ids = util::money_accounts(ctx, false).await?;
@@ -976,6 +1065,16 @@ pub async fn shop(ctx: &Ctx, input: &Value) -> Result<Value> {
             );
             part.insert("outlook".into(), outlook(ctx, &b, &bills, now).await?);
             part.insert("usd_rate".into(), usd_rate(ctx, &b).await?);
+            part.insert("flow".into(), money_flow(ctx, &b, &ask).await?);
+        }
+        if can.sales || can.money {
+            let (owed, owing) = balances(ctx, &b).await?;
+            if can.sales {
+                part.insert("receivable".into(), owed);
+            }
+            if can.money {
+                part.insert("payable".into(), owing);
+            }
         }
         Result::<_>::Ok(part)
     };

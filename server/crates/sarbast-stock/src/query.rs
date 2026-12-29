@@ -354,6 +354,7 @@ pub async fn journal(ctx: &Ctx, input: Value) -> Result<Value> {
     let it = sql::table(ctx, "stock", "item")?;
     let wh = sql::table(ctx, "stock", "warehouse")?;
     let inv = sql::table(ctx, "trade", "invoice")?;
+    let count = sql::table(ctx, "stock", "stock_count")?;
     let (size, skip) = page_of(&input, 50);
     let date = |k: &str| -> Result<Option<String>> {
         text(&input, k)
@@ -383,9 +384,10 @@ pub async fn journal(ctx: &Ctx, input: Value) -> Result<Value> {
          select m.id, m.date::text date, m.item, i.name item_name, m.warehouse, w.name warehouse_name, \
                 m.qty::text qty, m.direction::text direction, m.kind, m.unit_cost_minor::text cost, \
                 coalesce(m.doc_no, '') doc_no, coalesce(m.source_kind, '') source_kind, m.created_by, m.balance, \
-                v.id invoice_id, v.kind::text invoice_kind, count(*) over() total \
+                v.id invoice_id, v.kind::text invoice_kind, coalesce(c.reason, '') note, count(*) over() total \
          from m join {it} i on i.id = m.item join {wh} w on w.id = m.warehouse \
          left join {inv} v on m.source_kind like 'trade.invoice%' and v.id::text = split_part(m.source_id, ':', 1) \
+         left join {count} c on m.source_kind = 'stock.count' and c.id::text = split_part(m.source_id, ':', 1) \
          where ($3::date is null or m.date >= $3::date) and ($4::date is null or m.date <= $4::date) \
            and ($5::text is null or m.kind = $5) \
          order by m.date desc, m.created_at desc, m.id desc limit $6 offset $7"
@@ -430,6 +432,7 @@ pub async fn journal(ctx: &Ctx, input: Value) -> Result<Value> {
                 "invoice_id": r.get::<Option<Uuid>, _>("invoice_id").map(|i| i.to_string()).unwrap_or_default(),
                 "invoice_kind": r.get::<Option<String>, _>("invoice_kind").unwrap_or_default(),
                 "kind": kind,
+                "note": r.get::<String, _>("note"),
                 "qty": dec_str(if signed { -qty } else { qty }),
                 "unit_cost": see.then(|| money(&unit, cost)),
                 "value": see.then(|| money(&unit, value_of(qty, cost))),

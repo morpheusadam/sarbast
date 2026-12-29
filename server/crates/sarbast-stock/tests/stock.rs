@@ -365,6 +365,23 @@ async fn items_are_edited_and_the_unit_locks_after_a_move() {
     assert_eq!(out["price"]["minor"], json!("150"));
     assert_eq!(out["cost"]["minor"], json!("40"));
     assert_eq!(out["active"], json!(false));
+    // a counted item's cost is what the books say; a service's is the shop's own default
+    let mut buy = edit("P-1", "gram");
+    buy["buy_price_minor"] = json!("77");
+    let out = h
+        .call(a, "sb_stock.item.update", buy.clone())
+        .await
+        .expect("edit");
+    assert_eq!(out["cost"]["minor"], json!("40"));
+    buy["service"] = json!(true);
+    let out = h
+        .call(a, "sb_stock.item.update", buy.clone())
+        .await
+        .expect("service");
+    assert_eq!(out["cost"]["minor"], json!("77"));
+    buy["service"] = json!(false);
+    buy["tracked"] = json!(true);
+    h.call(a, "sb_stock.item.update", buy).await.expect("back");
     let dup = h
         .call(a, "sb_stock.item.update", edit("C-1", "gram"))
         .await
@@ -562,6 +579,12 @@ async fn warehouses_transfer_and_count_apart() {
     .await
     .expect("quick");
     assert_eq!(at(store).await, 3.0);
+    let moves = json!({"item_id": item.to_string(), "kind": "adjust"});
+    let moves = h.call(a, "sb_stock.stock.journal", moves).await.expect("journal");
+    assert!(
+        moves["rows"].as_array().unwrap().iter().any(|r| r["note"] == json!("broken")),
+        "{moves}"
+    );
     let undo = json!({"id": t["id"], "reason": "wrong shelf"});
     let e = h
         .call(a, "sb_stock.transfer.void", undo)

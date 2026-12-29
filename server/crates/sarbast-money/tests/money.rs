@@ -1032,6 +1032,41 @@ async fn cash_accounts_are_added_edited_and_hidden() {
     assert_eq!(e.errors[0].code, "account.has_balance", "{e}");
 }
 
+#[tokio::test]
+async fn only_an_account_nothing_ever_named_is_deleted() {
+    let Some(h) = Harness::new().await else {
+        return;
+    };
+    let s = setup(&h).await;
+    let a = h.admin.clone();
+    let add = |name: &str| json!({ "name": name, "kind": "bank" });
+    let id_in = |v: Value| v["id"].as_str().unwrap().to_string();
+    let spare = id_in(exec(&h, &a, "sb_money.account.save", add("Spare")).await);
+    let used = id_in(exec(&h, &a, "sb_money.account.save", add("Used")).await);
+    exec(
+        &h,
+        &a,
+        "sb_money.transfer.save",
+        json!({ "from_account_id": s.cash, "to_account_id": used,
+                "amount_minor": "500", "date": "2026-03-10" }),
+    )
+    .await;
+
+    let e = err(&h, "sb_money.account.delete", json!({ "id": used })).await;
+    assert_eq!(e.errors[0].code, "account.used", "{e}");
+
+    exec(&h, &a, "sb_money.account.delete", json!({ "id": spare })).await;
+    let all = exec(&h, &a, "sb_money.account.list", json!({ "all": true })).await;
+    assert!(
+        !all.as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["id"] == json!(spare))
+    );
+    // its chart code is free again for the next one
+    exec(&h, &a, "sb_money.account.save", add("Next")).await;
+}
+
 /// A posted sale of `total` to `party`, as the trade area leaves it.
 async fn sale(h: &Harness, s: &Setup, party: &str, total: i64) -> String {
     let ctx = h.ctx(&h.admin);

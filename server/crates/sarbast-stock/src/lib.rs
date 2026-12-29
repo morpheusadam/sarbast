@@ -128,6 +128,7 @@ impl sotun_kernel::Plugin for Plugin {
                         "category": { "type": ["string", "null"] },
                         "unit": { "type": "string" },
                         "price_minor": { "type": ["string", "integer"] },
+                        "buy_price_minor": { "type": "string" },
                         "cost_minor": { "type": ["string", "integer"] },
                         "price_unit": { "type": ["string", "null"] },
                         "cost_unit": { "type": ["string", "null"] },
