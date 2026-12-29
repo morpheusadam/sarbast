@@ -479,6 +479,22 @@ async fn warehouses_transfer_and_count_apart() {
     let a = &h.admin;
     let ctx = h.ctx(a);
     basic_books(&ctx).await;
+    // the count screen with its stock snapshot is the Sales & Inventory one
+    let company = st::list(&ctx, "setup", "company", None, &[], 1)
+        .await
+        .expect("company")
+        .remove(0);
+    st::update(
+        &ctx,
+        "setup",
+        "company",
+        st::id_of(&company).expect("id"),
+        st::version_of(&company),
+        &st::rec(json!({ "edition_profile": "inventory" })),
+        &[],
+    )
+    .await
+    .expect("edition");
     let shop = h
         .call(a, "sb_stock.warehouse.list", json!({}))
         .await
