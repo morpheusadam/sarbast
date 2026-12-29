@@ -361,3 +361,133 @@ async fn the_desk_keeps_the_shop_money_from_staff() {
     )
     .await;
 }
+
+/// What a seller's and a storekeeper's screens ask, on one shop with a purchase behind it: each
+/// call of the job answers, none of the answers carries the cost or the supplier, and the calls
+/// beside the job are refused.
+#[tokio::test]
+async fn each_job_reads_its_screens_and_nothing_beside_them() {
+    let Some(h) = harness!() else { return };
+    let books = basic_books(&h.ctx(&h.admin)).await;
+    let item = call(
+        &h,
+        &h.admin,
+        "sb_stock.item.create",
+        json!({"name": "Cup", "cost_minor": "7919", "price_minor": "9000", "opening_qty": "5"}),
+    )
+    .await;
+    st::create(
+        &h.ctx(&h.admin),
+        "money",
+        "cash_account",
+        &st::rec(json!({"code": "T1", "name": "Till", "kind": "cash",
+                        "unit": books.iqd.to_string(),
+                        "account": books.account("cash").to_string()})),
+        &[],
+    )
+    .await
+    .expect("till");
+    let supplier = party(&h, "S-1", "Zqsupplier", "supplier").await;
+    let customer = party(&h, "C-1", "Buyer", "customer").await;
+    call(
+        &h,
+        &h.admin,
+        "sb_trade.invoice.save",
+        json!({"kind": "purchase", "party_id": supplier, "post": true,
+               "lines": [{"item_id": item["id"], "qty": "2", "unit_price_minor": "7919"}]}),
+    )
+    .await;
+    let clean = |cap: &str, out: &Value| {
+        let text = out.to_string();
+        assert!(
+            !text.contains("\"7919\"") && !text.contains("Zqsupplier"),
+            "{cap}: {text}"
+        );
+    };
+
+    let seller = h.as_role("shop.seller").await;
+    let accounts = call(&h, &seller, "sb_money.account.list", json!({})).await;
+    let till = accounts
+        .as_array()
+        .expect("accounts")
+        .iter()
+        .find(|a| a["name"] == "Till")
+        .expect("the cash box by name")
+        .clone();
+    clean("sb_money.account.list", &accounts);
+    for (cap, input) in [
+        ("sb_stock.item.query", json!({})),
+        ("sb_stock.item.get", json!({"id": item["id"]})),
+        ("sb_stock.price.levels", json!({})),
+        ("sb_party.party.page", json!({})),
+        ("sb_party.party.card", json!({"id": customer})),
+        ("sb_party.party.documents", json!({"id": customer})),
+        ("sb_party.party.statement", json!({"id": customer})),
+        ("sb_party.party.next_code", json!({"kind": "customer"})),
+        (
+            "sb_party.party.create",
+            json!({"name": "Walk", "kind": "customer"}),
+        ),
+        (
+            "sb_money.payment.record",
+            json!({"kind": "receipt", "party_id": customer, "account_id": till["id"],
+                   "amount_minor": "1000"}),
+        ),
+        ("sb_money.payment.page", json!({})),
+        ("sb_money.payment.list", json!({})),
+        ("sb_money.instalment.list", json!({})),
+    ] {
+        let out = call(&h, &seller, cap, input).await;
+        clean(cap, &out);
+    }
+    for (cap, input) in [
+        ("sb_party.party.card", json!({"id": supplier})),
+        ("sb_party.party.documents", json!({"id": supplier})),
+        ("sb_party.party.statement", json!({"id": supplier})),
+        (
+            "sb_party.party.create",
+            json!({"name": "Other", "kind": "supplier"}),
+        ),
+        (
+            "sb_money.payment.record",
+            json!({"kind": "payment", "party_id": supplier, "account_id": till["id"],
+                   "amount_minor": "1"}),
+        ),
+        (
+            "sb_money.payment.record",
+            json!({"kind": "receipt", "party_id": supplier, "account_id": till["id"],
+                   "amount_minor": "1"}),
+        ),
+        ("sb_stock.item.create", json!({"name": "Mine"})),
+        (
+            "sb_stock.warehouse.goods",
+            json!({"id": item["id"]}),
+        ),
+    ] {
+        refused(&h, &seller, cap, input).await;
+    }
+
+    let keeper = h.as_role("shop.keeper").await;
+    let places = call(&h, &keeper, "sb_stock.warehouse.list", json!({})).await;
+    for (cap, input) in [
+        ("sb_stock.item.query", json!({})),
+        ("sb_stock.item.get", json!({"id": item["id"]})),
+        ("sb_stock.stock.journal", json!({"item_id": item["id"]})),
+        ("sb_stock.warehouse.goods", json!({"id": places[0]["id"]})),
+        ("sb_stock.barcode.assign", json!({"ids": [item["id"]]})),
+        (
+            "sb_stock.count.quick",
+            json!({"item_id": item["id"], "change": "1", "reason": "found"}),
+        ),
+    ] {
+        let out = call(&h, &keeper, cap, input).await;
+        clean(cap, &out);
+    }
+    for cap in [
+        "sb_party.party.page",
+        "sb_money.payment.page",
+        "sb_trade.invoice.get",
+    ] {
+        refused(&h, &keeper, cap, json!({})).await;
+    }
+}

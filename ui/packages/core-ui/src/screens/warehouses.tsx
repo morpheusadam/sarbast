@@ -28,6 +28,7 @@ import { useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, 
 import { useExample, useShop, useUnitName, warehouseName } from "../shop";
 import { amountError, DateBox, FormDialog, ReasonDialog, Screen, SelectField, TextField, toMinor } from "../ui";
 import { useAskDelete } from "./ask-delete";
+import { useSeesCost } from "./staff";
 
 /** The warehouses, and stock per item in each. */
 export function useWarehouses() {
@@ -134,6 +135,8 @@ export function WarehousesScreen() {
   const save = useCoreMutation("core.warehouse.save");
   const remove = useCoreMutation("core.warehouse.delete");
   const shop = useShop();
+  // the storekeeper keeps the goods: no worth of them, and removing a warehouse is the owner's
+  const full = useSeesCost();
   const [askDelete, askDialog] = useAskDelete();
   const [editing, setEditing] = useState<Warehouse | "new" | null>(null);
   const patch = (w: Warehouse, change: { is_default?: boolean; active?: boolean }) =>
@@ -194,12 +197,14 @@ export function WarehousesScreen() {
                     <Amount value={fmt.number(w.items)} />
                   </dd>
                 </div>
-                <div>
-                  <dt className="text-caption text-muted-foreground">{t("core.warehouse.value")}</dt>
-                  <dd className="text-h3">
-                    <Amount value={money.amount(w.value)} />
-                  </dd>
-                </div>
+                {full ? (
+                  <div>
+                    <dt className="text-caption text-muted-foreground">{t("core.warehouse.value")}</dt>
+                    <dd className="text-h3">
+                      <Amount value={money.amount(w.value)} />
+                    </dd>
+                  </div>
+                ) : null}
               </dl>
               <div className="flex flex-wrap gap-1">
                 <Button variant="ghost" size="sm" onClick={() => setEditing(w)}>
@@ -216,7 +221,7 @@ export function WarehousesScreen() {
                     <Button variant="ghost" size="sm" onClick={() => patch(w, { active: !w.active })}>
                       {t(w.active ? "core.warehouse.turn_off" : "core.warehouse.turn_on")}
                     </Button>
-                    {shop ? (
+                    {shop && full ? (
                       <Button
                         variant="ghost"
                         size="sm"

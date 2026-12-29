@@ -181,26 +181,28 @@ export function ShopItemsScreen() {
           <Button size="sm" variant="outline" onClick={labels}>
             {t("core.label.print_these")}
           </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={assign.isPending}
-            onClick={() =>
-              assign.mutate(
-                { ids: [...picked] },
-                {
-                  onSuccess: (r) =>
-                    toast.add({
-                      title: t("core.label.assigned", { count: fmt.number(r.assigned) }),
-                      type: "success",
-                    }),
-                  onError: (e) => toast.add({ title: errorText(e), type: "error" }),
-                },
-              )
-            }
-          >
-            {t("core.label.assign")}
-          </Button>
+          {!reach || reach.commands.has("barcode-manager") ? (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={assign.isPending}
+              onClick={() =>
+                assign.mutate(
+                  { ids: [...picked] },
+                  {
+                    onSuccess: (r) =>
+                      toast.add({
+                        title: t("core.label.assigned", { count: fmt.number(r.assigned) }),
+                        type: "success",
+                      }),
+                    onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+                  },
+                )
+              }
+            >
+              {t("core.label.assign")}
+            </Button>
+          ) : null}
           <Button size="sm" variant="ghost" onClick={() => setPicked([])}>
             {t("core.common.cancel")}
           </Button>

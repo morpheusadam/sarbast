@@ -7,6 +7,7 @@ import { useDeferredValue, useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText, useMoney } from "../lib";
 import { Panel, Screen, SelectField } from "../ui";
 import { ean13Modules } from "./ean13";
+import { useStaffReach } from "./staff";
 
 /** Label sizes in millimetres: common rolls print one label a page, sheets fill an A4 page. */
 const SIZES = {
@@ -130,7 +131,10 @@ export function ShopLabelsScreen() {
   const toast = useToast();
   const errorText = useErrorText();
   const address = useSearch({ strict: false }) as { items?: string };
-  const purchases = useCoreQuery("core.invoice.page", { kind: "purchase", limit: 200 });
+  // purchases are the owner's papers; a seller prints labels but gives no barcodes
+  const reach = useStaffReach();
+  const mayAssign = !reach || reach.commands.has("barcode-manager");
+  const purchases = useCoreQuery("core.invoice.page", { kind: "purchase", limit: 200 }, !reach);
   const assign = useCoreMutation("core.barcode.assign");
   const [copies, setCopies] = useState<ReadonlyMap<string, number>>(
     () =>
@@ -284,7 +288,7 @@ export function ShopLabelsScreen() {
               {t("core.label.too_many", { count: fmt.number(MOST) })}
             </p>
           ) : null}
-          {without.length ? (
+          {mayAssign && without.length ? (
             <div className="flex flex-wrap items-center gap-2 rounded-lg border p-2" data-testid="labels-no-barcode">
               <span className="text-small">{t("core.label.without", { count: fmt.number(without.length) })}</span>
               <Button

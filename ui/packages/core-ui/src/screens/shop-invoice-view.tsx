@@ -8,6 +8,7 @@ import { addDaysIso, useCoreMutation, useCoreQuery, useErrorText, useMoney, useQ
 import { PartyField } from "../party-field";
 import { FormDialog, Panel, TextField } from "../ui";
 import { WALK_IN } from "./shop-invoice";
+import { useSeesCost } from "./staff";
 import {
   type SettleMode,
   ShopSettle,
@@ -168,6 +169,8 @@ export function ShopChequeActions({ cheque }: { cheque: NonNullable<InvoicePayme
   const errorText = useErrorText();
   const move = useCoreMutation("core.cheque.status");
   const [sure, setSure] = useState(false);
+  // a seller sees where a cheque stands; banking it and bouncing it are the owner's
+  const full = useSeesCost();
   const live = ["on_hand", "deposited", "issued"].includes(cheque.status);
   const run = async (steps: readonly ChequeStatus[]) => {
     try {
@@ -185,7 +188,7 @@ export function ShopChequeActions({ cheque }: { cheque: NonNullable<InvoicePayme
       <StatusChip tone={cheque.status === "bounced" ? "loss" : live ? "warning" : "profit"}>
         {t(`core.cheque.status.${cheque.status}`)}
       </StatusChip>
-      {!live ? null : sure ? (
+      {!live || !full ? null : sure ? (
         <>
           <span className="text-caption">{t("core.shop.cheque_bounce_sure")}</span>
           <Button

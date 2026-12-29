@@ -52,10 +52,10 @@ export function MoneyScreen() {
   const [correcting, setCorrecting] = useState<ShopPaymentDoc | null>(null);
   const voided: ShopPaymentDoc | null = voiding;
   const list = useCoreQuery("core.money.list", {}, !shop);
-  const exchange = useCoreQuery("core.exchange.position", {});
-  const [picked, setDialog] = useState<Prefill | null>(null);
   // a seller takes money in; paying, moving and correcting it is for whoever keeps the books
   const full = useSeesCost();
+  const exchange = useCoreQuery("core.exchange.position", {}, full);
+  const [picked, setDialog] = useState<Prefill | null>(null);
   const fromSearch: Prefill | null =
     search.new === "receipt" || (full && search.new === "payment")
       ? {
