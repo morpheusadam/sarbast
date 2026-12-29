@@ -1939,7 +1939,7 @@ pub(crate) async fn void_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
                 }
                 for p in paid {
                     let one = json!({ "id": st::id_of(&p)?.to_string(), "date": date });
-                    Box::pin(sarbast_money::payments::void(ctx, &one)).await?;
+                    Box::pin(sarbast_money::payments::void_part(ctx, &one)).await?;
                 }
                 inv = records::get(ctx, &INVOICE, id).await?;
             }
