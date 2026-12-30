@@ -1330,6 +1330,8 @@
   "shell.login.bad_credentials": "ئیمەیڵ یان وشەی نهێنی دروست نییە.",
   "shell.login.display_name": "ناوی تۆ",
   "shell.login.email": "ئیمەیڵ",
+  "shell.login.username": "ناوی بەکارهێنەر یان ئیمەیڵ",
+  "shell.login.site_down": "پەیوەندی بە ماڵپەڕی سەربەستەوە نەکرا. ئینتەرنێت بپشکنە و دووبارە هەوڵ بدەوە.",
   "shell.login.loading": "بارکردن…",
   "shell.login.logout": "چوونە دەرەوە",
   "shell.login.password": "وشەی نهێنی",

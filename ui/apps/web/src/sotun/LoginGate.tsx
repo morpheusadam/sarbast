@@ -27,7 +27,7 @@ interface Company {
 
 type Phase =
   | { kind: "loading" }
-  | { kind: "anon" }
+  | { kind: "anon"; site: string | null }
   | { kind: "start" }
   | { kind: "pick"; list: Company[] }
   | { kind: "ready" }
@@ -106,7 +106,7 @@ function Gate({ transport, children }: { transport: SotunTransport; children: Re
     if (!me.ok) {
       if (me.error.code !== "auth_required") return { kind: "failed", code: me.error.code };
       setLocked(false);
-      return { kind: "anon" };
+      return { kind: "anon", site: await session.site() };
     }
     localStorage.setItem(SEEN_KEY, "1");
     const list = await session.workspaces();
@@ -169,7 +169,7 @@ function Gate({ transport, children }: { transport: SotunTransport; children: Re
         </Frame>
       );
     case "anon":
-      return <AuthForm transport={transport} errorText={errorText} onDone={refresh} />;
+      return <AuthForm transport={transport} site={phase.site} errorText={errorText} onDone={refresh} />;
     case "start":
       return <StartCompany transport={transport} errorText={errorText} onDone={refresh} onSignOut={signOut} />;
     case "pick":
@@ -320,17 +320,38 @@ function InviteCode({ open: shown, onOpen }: { open: boolean; onOpen: () => void
   );
 }
 
+/** A site account's address on this server. It is only a name here: nothing is ever sent to it. */
+const siteEmail = (username: string) => `${username.toLowerCase()}@site.sarbast.invalid`;
+
+/**
+ * Sign in with a site account. This server is asked first, so the shop opens without internet; the
+ * site is asked when the account is new here, and then the account is made here too.
+ */
+async function siteSignIn(session: SotunTransport["session"], username: string, password: string, totp: string) {
+  const email = siteEmail(username);
+  const here = await session.login(email, password, totp);
+  const reason = here.ok ? undefined : here.error.params?.backend_code;
+  if (here.ok || here.error.code !== "auth_required" || String(reason).startsWith("auth.totp"))
+    return { result: here, isNew: false };
+  const there = await session.siteLogin(username, password);
+  if (!there.ok) return { result: there, isNew: false };
+  return { result: await session.signup(email, password, username), isNew: true };
+}
+
 function AuthForm({
   transport,
+  site,
   errorText,
   onDone,
 }: {
   transport: SotunTransport;
+  /** Where accounts are made, when not here. */
+  site: string | null;
   errorText: (code: string) => string;
   onDone: () => void;
 }) {
   const t = useT();
-  const [signup, setSignup] = useState(() => firstRun(transport));
+  const [signup, setSignup] = useState(() => site === null && firstRun(transport));
   const [askCode, setAskCode] = useState(false);
   const [invited, setInvited] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -347,15 +368,23 @@ function AuthForm({
     const { session } = transport;
     setBusy(true);
     setError(null);
-    const r = signup
-      ? await session.signup(email, password, name)
-      : await session.login(email, password, field("totp"));
+    // accounts from before the site keep signing in with their email
+    const bySite = site !== null && !email.includes("@");
+    const { result: r, isNew } = bySite
+      ? await siteSignIn(session, email, password, field("totp"))
+      : signup
+        ? { result: await session.signup(email, password, name), isNew: true }
+        : { result: await session.login(email, password, field("totp")), isNew: false };
     if (!r.ok) {
       setBusy(false);
       const reason = r.error.params?.backend_code;
       if (reason === "auth.totp_required" || reason === "auth.totp_wrong") {
         setAskCode(true);
         setError(reason === "auth.totp_wrong" ? t("core.error.auth.totp_wrong") : null);
+        return;
+      }
+      if (reason === "site.unreachable") {
+        setError(t("shell.login.site_down"));
         return;
       }
       setError(
@@ -366,7 +395,7 @@ function AuthForm({
     // an invited person joins that company; everybody else who is new gets their own
     let made = null;
     if (token) made = await session.acceptInvite(token);
-    else if (signup) made = await createCompany(transport, name);
+    else if (isNew) made = await createCompany(transport, name);
     if (made?.ok) session.select(made.value.workspace);
     setBusy(false);
     if (made && !made.ok && token) {
@@ -389,14 +418,15 @@ function AuthForm({
             <Input id="login-name" name="display_name" className="min-h-12" autoComplete="name" required />
           </FormField>
         ) : null}
-        <FormField label={t("shell.login.email")} htmlFor="login-email">
+        <FormField label={t(site ? "shell.login.username" : "shell.login.email")} htmlFor="login-email">
           <Input
             id="login-email"
             name="email"
-            type="email"
+            type={site ? "text" : "email"}
             dir="ltr"
             className="min-h-12"
-            autoComplete="email"
+            autoComplete={site ? "username" : "email"}
+            autoCapitalize="none"
             required
           />
         </FormField>
@@ -425,18 +455,29 @@ function AuthForm({
         </Button>
       </form>
       <div className="flex flex-col gap-2 border-t pt-6">
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-12"
-          data-testid="login-switch"
-          onClick={() => {
-            setSignup(!signup);
-            setError(null);
-          }}
-        >
-          {signup ? t("shell.login.to_login") : t("shell.login.to_signup")}
-        </Button>
+        {site ? (
+          <Button
+            variant="outline"
+            className="min-h-12"
+            data-testid="site-signup"
+            render={<a href={`${site}/signup`} target="_blank" rel="noreferrer noopener" />}
+          >
+            {t("shell.login.to_signup")}
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-12"
+            data-testid="login-switch"
+            onClick={() => {
+              setSignup(!signup);
+              setError(null);
+            }}
+          >
+            {signup ? t("shell.login.to_login") : t("shell.login.to_signup")}
+          </Button>
+        )}
         {invited ? null : <InviteCode open={false} onOpen={() => setInvited(true)} />}
       </div>
     </Frame>

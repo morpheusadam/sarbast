@@ -1330,6 +1330,8 @@
   "shell.login.bad_credentials": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
   "shell.login.display_name": "اسمك",
   "shell.login.email": "البريد الإلكتروني",
+  "shell.login.username": "اسم المستخدم أو البريد الإلكتروني",
+  "shell.login.site_down": "تعذّر الوصول إلى موقع سربست. تحقق من الإنترنت وحاول مرة أخرى.",
   "shell.login.loading": "جارٍ التحميل…",
   "shell.login.logout": "تسجيل الخروج",
   "shell.login.password": "كلمة المرور",

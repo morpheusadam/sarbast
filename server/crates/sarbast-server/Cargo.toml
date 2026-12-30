@@ -44,6 +44,8 @@ sotun-files = { workspace = true }
 sotun-model = { workspace = true }
 tokio = { workspace = true }
 axum = { workspace = true }
+reqwest = { workspace = true }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 sqlx = { workspace = true }
 serde_json = { workspace = true }
 tracing = { workspace = true }

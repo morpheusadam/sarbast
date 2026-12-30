@@ -1330,6 +1330,8 @@
   "shell.login.bad_credentials": "ایمیل یا گذرواژه درست نیست.",
   "shell.login.display_name": "نام شما",
   "shell.login.email": "ایمیل",
+  "shell.login.username": "نام کاربری یا ایمیل",
+  "shell.login.site_down": "به سایت سربست وصل نشد. اینترنت را ببینید و دوباره امتحان کنید.",
   "shell.login.loading": "در حال بارگذاری…",
   "shell.login.logout": "خروج",
   "shell.login.password": "گذرواژه",

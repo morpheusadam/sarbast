@@ -18,6 +18,8 @@ use sotun_store::{PgStore, StepKind, StoreHandle};
 use sotun_types::{Door, Error, FieldError, Result};
 use sqlx::PgPool;
 
+mod site;
+
 /// Area keys, in plugin order. Capability ids are `sb_<key>.*`.
 pub const AREAS: [&str; 9] = [
     "party", "ledger", "setup", "stock", "trade", "money", "gold", "import", "portal",
@@ -269,9 +271,12 @@ pub async fn serve(cfg: Config) -> Result<()> {
     .map_err(|e| Error::internal().detail(e.to_string()))
 }
 
-/// Every route this server answers: Sotun's API and web app, and the public customer pages.
+/// Every route this server answers: Sotun's API and web app, the public customer pages, and accounts
+/// from the site.
 pub fn router(state: AppState, limits: Limits) -> axum::Router {
-    router_with(state.clone(), limits).merge(sarbast_portal::router(state))
+    router_with(state.clone(), limits)
+        .merge(sarbast_portal::router(state))
+        .merge(site::router(site::url_from_env()))
 }
 
 #[cfg(test)]

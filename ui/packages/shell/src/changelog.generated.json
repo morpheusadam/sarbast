@@ -1,5 +1,14 @@
 [
   {
+    "id": "version-0-7-0",
+    "title": "Version 0.7.0",
+    "summary": "Date 2026-12-30. Ready for accounts from the Sarbast site.",
+    "items": [
+      "Links open in the computer's own browser instead of a second program window.",
+      "When SARBAST_SITE_URL is set, the program only signs in: new people go to the site, and a site account opens the shop here. It is off in this version, and email accounts keep working."
+    ]
+  },
+  {
     "id": "version-0-6-1",
     "title": "Version 0.6.1",
     "summary": "Date 2026-12-30. The move from Zhmeryar, tried with a larger shop.",

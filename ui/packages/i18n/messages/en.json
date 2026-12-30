@@ -1330,6 +1330,8 @@
   "shell.login.bad_credentials": "The email or password is not right.",
   "shell.login.display_name": "Your name",
   "shell.login.email": "Email",
+  "shell.login.username": "User name or email",
+  "shell.login.site_down": "Could not reach the Sarbast site. Check the internet and try again.",
   "shell.login.loading": "Loading…",
   "shell.login.logout": "Sign out",
   "shell.login.password": "Password",

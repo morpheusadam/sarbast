@@ -71,6 +71,17 @@ export class SessionClient {
     });
   }
 
+  /** The address of Sarbast's site when accounts come from there, else null. */
+  async site(): Promise<string | null> {
+    const r = await this.#http.request<{ url?: string | null }>("GET", "/v1/site");
+    return (r.ok && r.value.url) || null;
+  }
+
+  /** Whether the site knows this name and password (`backend_code: site.unreachable` when it is silent). */
+  siteLogin(username: string, password: string): Promise<Result<{ username: string }>> {
+    return this.#http.request("POST", "/v1/site/login", { body: { username, password } });
+  }
+
   async logout(): Promise<Result<unknown>> {
     const r = await this.#http.request("POST", "/v1/auth/logout");
     this.#workspace = null;

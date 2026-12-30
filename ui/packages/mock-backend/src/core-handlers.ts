@@ -1772,8 +1772,8 @@ export function coreHandlers(store: Store): CoreHandlers {
     }),
     "core.system.update": () => ({
       available: false,
-      version: "0.6.1",
-      current: "0.6.1",
+      version: "0.7.0",
+      current: "0.7.0",
       notes: [],
     }),
     "core.setup.complete": ({ company, profile, gold, edition_profile, coa }) => {

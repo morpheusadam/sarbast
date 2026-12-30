@@ -1330,6 +1330,8 @@
   "shell.login.bad_credentials": "E-posta veya parola hatalı.",
   "shell.login.display_name": "Adınız",
   "shell.login.email": "E-posta",
+  "shell.login.username": "Kullanıcı adı veya e-posta",
+  "shell.login.site_down": "Sarbast sitesine ulaşılamadı. İnterneti kontrol edip yeniden deneyin.",
   "shell.login.loading": "Yükleniyor…",
   "shell.login.logout": "Oturumu kapat",
   "shell.login.password": "Parola",

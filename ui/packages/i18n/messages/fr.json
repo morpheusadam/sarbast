@@ -1330,6 +1330,8 @@
   "shell.login.bad_credentials": "L'e-mail ou le mot de passe n'est pas correct.",
   "shell.login.display_name": "Votre nom",
   "shell.login.email": "E-mail",
+  "shell.login.username": "Nom d'utilisateur ou e-mail",
+  "shell.login.site_down": "Le site Sarbast est injoignable. Vérifiez Internet et réessayez.",
   "shell.login.loading": "Chargement…",
   "shell.login.logout": "Se déconnecter",
   "shell.login.password": "Mot de passe",
