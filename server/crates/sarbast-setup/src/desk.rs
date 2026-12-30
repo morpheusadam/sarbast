@@ -104,15 +104,6 @@ pub async fn home(ctx: &Ctx) -> Result<Value> {
     {
         recent = a;
     }
-    let mut tasks: Vec<Value> = vec![];
-    if !restricted && sees("sb_setup.inbox.list") {
-        tasks = crate::inbox::items(ctx)
-            .await?
-            .into_iter()
-            .filter(|i| i["status"] == "open")
-            .take(TASKS)
-            .collect();
-    }
     let (mut sales, mut count) = (0, 0);
     // the shop's money is not for a restricted role; a storekeeper gets no sales figure either
     let keeper = restricted && !ctx.principal.has_role(sarbast_posting::shop_roles::SELLER);
@@ -126,10 +117,21 @@ pub async fn home(ctx: &Ctx) -> Result<Value> {
         !restricted && sees("sb_party.party.statement"),
     );
     let balances = if see_cash || see_people {
-        sums(ctx, None, Some(&util::fmt_date(d))).await?
+        Some(sums(ctx, None, Some(&util::fmt_date(d))).await?)
     } else {
-        Default::default()
+        None
     };
+    // the inbox checks the cash boxes against the same balances
+    let mut tasks: Vec<Value> = vec![];
+    if !restricted && sees("sb_setup.inbox.list") {
+        tasks = crate::inbox::items(ctx, balances.as_deref())
+            .await?
+            .into_iter()
+            .filter(|i| i["status"] == "open")
+            .take(TASKS)
+            .collect();
+    }
+    let balances = balances.unwrap_or_default();
     let cash = if see_cash {
         let money = util::money_accounts(ctx, false).await?;
         total(&balances, |a| money.contains(&a.id))

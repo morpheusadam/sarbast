@@ -10,6 +10,7 @@ use sotun_kernel::Ctx;
 use sotun_types::Result;
 use uuid::Uuid;
 
+use sarbast_ledger::accounts::AccRow;
 use sarbast_posting::{Code, st};
 use sotun_store::Record;
 
@@ -68,7 +69,8 @@ fn item(r: &Record) -> Value {
 }
 
 /// Every listed item, newest first: the draft reminder (when due) then the stored items.
-pub async fn items(ctx: &Ctx) -> Result<Vec<Value>> {
+/// `balances` are the account sums to the business date, when the caller already has them.
+pub async fn items(ctx: &Ctx, balances: Option<&[AccRow]>) -> Result<Vec<Value>> {
     let stored = st::list(ctx, "setup", "inbox_item", None, &["-created_at"], LIMIT).await?;
     let date = util::fmt_date(sarbast_ledger::close::business_date(ctx).await?);
     let reminder = format!("{DRAFT_REMINDER}{date}");
@@ -90,7 +92,7 @@ pub async fn items(ctx: &Ctx) -> Result<Vec<Value>> {
             }));
         }
     }
-    for odd in crate::oddities::find(ctx).await? {
+    for odd in crate::oddities::find(ctx, balances).await? {
         if !stored
             .iter()
             .any(|r| st::str_of(r, "source") == odd["id"].as_str())
@@ -104,7 +106,7 @@ pub async fn items(ctx: &Ctx) -> Result<Vec<Value>> {
 
 /// `sb_setup.inbox.list`.
 pub async fn list(ctx: &Ctx) -> Result<Value> {
-    Ok(Value::Array(items(ctx).await?))
+    Ok(Value::Array(items(ctx, None).await?))
 }
 
 /// `sb_setup.inbox.resolve`.
@@ -134,7 +136,7 @@ pub async fn resolve(ctx: &Ctx, input: &Value) -> Result<Value> {
         .await?;
     } else if id.starts_with(crate::oddities::PREFIX) {
         // A computed warning: keep what it said, so it stays dismissed and readable.
-        let Some(odd) = crate::oddities::find(ctx)
+        let Some(odd) = crate::oddities::find(ctx, None)
             .await?
             .into_iter()
             .find(|v| v["id"] == id)
