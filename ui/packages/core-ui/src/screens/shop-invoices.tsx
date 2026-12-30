@@ -33,6 +33,7 @@ import { useYearName, useYearRange } from "../years";
 
 type Kind = "sale" | "purchase";
 const base = { sale: "/sales", purchase: "/purchases" } as const;
+const KINDS = ["sale", "purchase"] as const;
 const PAGE = 50;
 const SUMS = ["total", "paid", "open"] as const;
 const VIEWS = ["all", "open", "partial", "paid", "overdue", "draft", "void"] as const;
@@ -186,7 +187,7 @@ export function ShopInvoiceList({ kind }: { kind: Kind }) {
       testId="shop-invoices"
     >
       <nav aria-label={t("core.shopmenu.invoices")} className="flex gap-1 self-start rounded-lg border bg-card p-1">
-        {(["sale", "purchase"] as const).map((k) => (
+        {KINDS.map((k) => (
           <Link
             key={k}
             to={base[k]}
