@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Main window: the opening page and the app served by the local server. Core IPC and events (excel-sync://changed, excel-sync://status), the watcher commands and the native folder picker for the Live Excel Folder.",
+  "description": "Main window: the opening page and the app served by the local server. Core IPC and events (excel-sync://changed, excel-sync://status), the watcher commands and the native folder picker for the Live Excel Folder, and the update commands.",
   "windows": ["main"],
   "remote": { "urls": ["http://127.0.0.1:*"] },
   "permissions": [
@@ -13,6 +13,8 @@
     "allow-excel-watch-set-folder",
     "allow-excel-watch-read-staged",
     "allow-excel-watch-release-staged",
-    "allow-local-failure"
+    "allow-local-failure",
+    "allow-update-check",
+    "allow-update-install"
   ]
 }

@@ -3,8 +3,9 @@
 
 #[cfg(feature = "gui")]
 fn main() {
-    let builder =
-        sarbast_desktop::configure(tauri::Builder::default()).plugin(tauri_plugin_dialog::init());
+    let builder = sarbast_desktop::configure(tauri::Builder::default())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build());
     builder
         .build(tauri::generate_context!())
         .expect("error while building the Sarbast desktop shell")

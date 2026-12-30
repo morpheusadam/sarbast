@@ -60,5 +60,10 @@ and restore in Settings.
 
 The Windows installer is built and tried by `.github/workflows/windows.yml`
 (`desktop/tools/windows-program.ps1`, `desktop/tools/windows-smoke.ps1`). It is not code-signed,
-so Windows SmartScreen warns on the first run. There is no automatic update yet: it needs a
-signing key and a public address for the update files.
+so Windows SmartScreen warns on the first run.
+
+Updates: the installed program looks at `latest.json` of the newest GitHub release at the start and
+every six hours, and offers a newer version at the bottom right. It accepts only an installer signed
+with our key (public half in `tauri.conf.json`, private half in the repository secret
+`TAURI_SIGNING_PRIVATE_KEY`; without that key no installed program can ever be updated, so keep a
+copy). To publish: raise the version, merge, then run `windows.yml` on `main` with "publish" on.

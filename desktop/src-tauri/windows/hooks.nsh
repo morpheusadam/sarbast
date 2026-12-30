@@ -28,3 +28,8 @@
 !macro NSIS_HOOK_PREUNINSTALL
   !insertmacro SARBAST_CLOSE
 !macroend
+
+; A silent installation does not keep the language, and the next update would stop to ask for it.
+!macro NSIS_HOOK_POSTINSTALL
+  WriteRegStr HKCU "${MANUPRODUCTKEY}" "Installer Language" $LANGUAGE
+!macroend
