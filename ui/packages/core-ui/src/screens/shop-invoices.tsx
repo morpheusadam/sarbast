@@ -110,7 +110,12 @@ export function ShopInvoiceList({ kind }: { kind: Kind }) {
   const data = list.data;
   const rows = data?.rows ?? [];
   const pages = Math.max(1, Math.ceil((data?.count ?? 0) / PAGE));
-  const narrowed = view !== "all" || !!pay || !!search || !!from || !!to || returns;
+  // the year the list opens on is not a filter the person chose
+  const narrowed = view !== "all" || !!pay || !!search || returns || pickedPeriod !== "year";
+  // an empty first year is not an empty shop: earlier years may hold documents
+  const askEver = !narrowed && data?.count === 0;
+  const ever = useCoreQuery("core.invoice.page", { kind: listKind, limit: 1, offset: 0 }, askEver);
+  const fresh = askEver && ever.data?.count === 0;
   const pick = (change: () => void) => {
     change();
     setPage(0);
@@ -258,7 +263,7 @@ export function ShopInvoiceList({ kind }: { kind: Kind }) {
       ) : null}
 
       <QueryState
-        pending={list.isPending}
+        pending={list.isPending || (askEver && ever.isPending)}
         error={list.error ? errorText(list.error) : null}
         onRetry={() => list.refetch()}
         rows={8}
@@ -270,14 +275,14 @@ export function ShopInvoiceList({ kind }: { kind: Kind }) {
           >
             <p className="text-muted-foreground">
               {t(
-                narrowed
+                !fresh
                   ? "core.shop.none_match"
                   : kind === "sale"
                     ? "core.shop.no_sales_yet"
                     : "core.shop.no_purchases_yet",
               )}
             </p>
-            {narrowed ? null : (
+            {!fresh ? null : (
               <Button render={<Link to={`${base[kind]}/new`} />}>
                 <Plus aria-hidden />
                 {t(kind === "sale" ? "core.action.new_sale" : "core.action.new_purchase")}
