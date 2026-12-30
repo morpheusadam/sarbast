@@ -3,7 +3,7 @@ import { setAppLocale, translate } from "@sarbast/i18n";
 import { MockTransport } from "@sarbast/mock-backend";
 import { App, usePrefs } from "@sarbast/shell";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { copyAsNewJournal } from "../../../packages/core-ui/src/screens/journal-copy";
 import { useOverlay } from "../../../packages/shell/src/overlays";
 import { modules } from "./composition";
@@ -180,4 +180,20 @@ describe.each(EDITIONS)("the $edition edition", ({ edition, shop }) => {
     await waitFor(() => expect(document.body.textContent).toContain(before));
     expect(screen.queryByTestId("smart-text")).toBeNull();
   });
+});
+
+it("opens no gold home, and asks no outside service, before a new device knows it is a shop", async () => {
+  const asked = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
+  const mt = backend("inventory");
+  const call = mt.call.bind(mt);
+  mt.call = (async (id: string, input: unknown) => {
+    // the edition arrives last
+    if (id === "core.system.hello") await new Promise((r) => setTimeout(r, 1500));
+    return call(id, input);
+  }) as typeof mt.call;
+  mount(mt, "/");
+  await screen.findByTestId("shop-counts", {}, { timeout: 15000 });
+  const outside = asked.mock.calls.map(([to]) => String(to instanceof Request ? to.url : to));
+  asked.mockRestore();
+  expect(outside.filter((to) => to.startsWith("http"))).toEqual([]);
 });
