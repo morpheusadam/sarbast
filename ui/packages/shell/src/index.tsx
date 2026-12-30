@@ -36,3 +36,4 @@ export function App({ transport, modules, history, initialPath }: AppProps) {
     </AppProviders>
   );
 }
+export { FrontDoorUpdateCard } from "./update";

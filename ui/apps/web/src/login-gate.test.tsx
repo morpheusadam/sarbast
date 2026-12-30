@@ -27,11 +27,16 @@ it("the desktop program's very first screen makes an account; later ones ask for
         <p>the app</p>
       </LoginGate>,
     );
-  vi.stubGlobal("__SARBAST_DESKTOP__", {});
+  vi.stubGlobal("__SARBAST_DESKTOP__", {
+    invoke: async () => ({ version: "9.9.9", notes: "" }),
+    listen: async () => () => {},
+  });
   localStorage.clear();
   gate();
   await screen.findByTestId("login-switch");
   expect(document.querySelector("#login-name")).toBeTruthy();
+  // the update note is offered here too, before anybody signs in
+  expect(await screen.findByTestId("desktop-update")).toBeTruthy();
   cleanup();
   localStorage.setItem("sarbast.sotun.seen", "1");
   gate();

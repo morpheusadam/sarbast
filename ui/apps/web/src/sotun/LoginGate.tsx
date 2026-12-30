@@ -7,7 +7,16 @@ import { isLocked, setLocked, windowDesktopBridge } from "@sarbast/client-core";
 import { SotunTransport, type WorkspaceEntry } from "@sarbast/client-sotun";
 import { dirOf, isMessageKey, type Locale, locales, setAppLocale, useLocale, useT } from "@sarbast/i18n";
 import type { Transport } from "@sarbast/sdk";
-import { BrandGlyph, BrandMark, EyeIcon, EyeOffIcon, MoonIcon, SunIcon, usePrefs } from "@sarbast/shell";
+import {
+  BrandGlyph,
+  BrandMark,
+  FrontDoorUpdateCard,
+  EyeIcon,
+  EyeOffIcon,
+  MoonIcon,
+  SunIcon,
+  usePrefs,
+} from "@sarbast/shell";
 import { Button, FormField, Input, NativeSelect } from "@sarbast/ui-kit";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 
@@ -234,6 +243,7 @@ function Frame({ title, subtitle, children }: { title: string; subtitle?: string
           </Button>
         </div>
       </div>
+      <FrontDoorUpdateCard />
     </main>
   );
 }

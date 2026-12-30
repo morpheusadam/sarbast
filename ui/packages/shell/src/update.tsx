@@ -10,7 +10,7 @@ import {
   DialogTitle,
   Progress,
 } from "@sarbast/ui-kit";
-import { useQuery } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Rocket, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { usePrefs } from "./prefs";
@@ -86,6 +86,16 @@ export function DesktopUpdateCard() {
         </div>
       )}
     </div>
+  );
+}
+
+/** The same note on the sign-in page, which stands outside the app and its query client. */
+export function FrontDoorUpdateCard() {
+  const [queries] = useState(() => new QueryClient());
+  return (
+    <QueryClientProvider client={queries}>
+      <DesktopUpdateCard />
+    </QueryClientProvider>
   );
 }
 
