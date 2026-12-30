@@ -4,6 +4,42 @@ import { openApp } from "./helpers";
 /** A shopkeeper's day in the Sales & Inventory edition, in Persian. */
 const open = (page: Page, path: string) => openApp(page, "fa", path, "light", "inventory");
 
+test("a new shop is told where its documents will be listed; an empty year is not an empty shop", async ({ page }) => {
+  await open(page, "/sales");
+  // the sample shop left empty, as on its first day
+  await page.evaluate(() => {
+    localStorage.removeItem("sarbast.mock.demo");
+    localStorage.setItem("sarbast.mock.fresh", "1");
+  });
+  await page.reload();
+  await expect(page.getByTestId("invoice-empty")).toContainText("اولین فروش را ثبت کنید");
+  await page.locator('a[href="/purchases"]').first().click();
+  await expect(page.getByTestId("invoice-empty")).toContainText("اولین خرید را ثبت کنید");
+
+  // a sale of an earlier year only: this year's list is empty, but the shop has sold before
+  await page.locator('a[href="/items"]').first().click();
+  await page.getByTestId("item-new").first().click();
+  const panel = page.getByTestId("item-dialog");
+  await panel.getByLabel("نام", { exact: false }).first().fill("چای لاهیجان");
+  await panel.getByLabel("قیمت فروش").fill("120000");
+  await panel.getByLabel("موجودی فعلی").fill("10");
+  await panel.getByRole("button", { name: "ذخیره" }).click();
+  await expect(panel).toHaveCount(0);
+  await page.locator('a[href="/sales"]').first().click();
+  await page.locator('a[href="/sales/new"]').first().click();
+  await page.getByTestId("goods-search").fill("چای");
+  await page.keyboard.press("Enter");
+  const date = page.getByRole("textbox", { name: "تاریخ", exact: false }).first();
+  await date.fill("1401/03/10");
+  await date.press("Tab");
+  await page.getByTestId("settle-full").click();
+  await page.getByTestId("invoice-post").click();
+  await page.getByTestId("year-ask-yes").click();
+  await expect(page.getByTestId("invoice-edit")).toBeVisible();
+  await page.locator('a[href="/sales"]').first().click();
+  await expect(page.getByTestId("invoice-empty")).toContainText("بازهٔ دیگری");
+});
+
 test("a new item gets its stock, moves to the back store and is corrected", async ({ page }) => {
   await open(page, "/items");
   // the shop list, not the books list shown until the edition is known

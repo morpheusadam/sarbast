@@ -200,6 +200,7 @@ export function PartyPicker<H extends PartyPickerHit, F extends object>({
       onQueryChange={(q) => runner.query(q)}
       hint={hint}
       busy={state.status === "loading" || state.status === "idle"}
+      firstMatch={state.items[0]?.id}
     />
   );
 }
