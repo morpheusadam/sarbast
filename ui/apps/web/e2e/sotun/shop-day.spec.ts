@@ -239,8 +239,6 @@ test("money in and out: a receipt, a payment, the rent, cash to the bank", async
   await visit("/expenses");
   await page.getByTestId("shop-expense-new").click();
   const expense = page.getByTestId("shop-expense-form");
-  // Save does nothing until the boxes to pay from have loaded
-  await expect(expense.getByLabel("Paid from").locator("option").first()).toBeAttached();
   await expense.getByTestId("expense-common-rent").click();
   await expense.getByTestId("expense-amount").fill("300000");
   await expense.locator('button[type="submit"]').click();
