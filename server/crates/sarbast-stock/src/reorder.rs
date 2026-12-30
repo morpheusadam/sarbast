@@ -60,16 +60,18 @@ pub async fn suggest(ctx: &Ctx, _input: Value) -> Result<Value> {
          need as ( \
             select *, case when coalesce(uom, 'pcs') in ('pcs', 'piece', 'box') then ceil(target - on_hand) \
                            else round(target - on_hand, 1) end as raw \
-            from calc where point > 0 and on_hand <= point) \
+            from calc where point > 0 and on_hand <= point), \
+         bought as ( \
+            select distinct on (l.item) l.item, v.party, p.name supplier, l.unit_price_minor::text price \
+            from {line} l join {inv} v on v.id = l.invoice join {party} p on p.id = v.party \
+            where l.item in (select id from need) and v.kind = 'purchase' and v.state = 'posted' \
+              and v.archived_at is null \
+            order by l.item, v.date desc, v.created_at desc) \
          select n.id, n.code, n.name, n.uom, coalesce(n.unit_label, '') unit_label, n.on_hand::text, n.minimum::text, \
                 n.sold::text, round(n.d, 2)::text daily, coalesce(n.rated, false) rated, \
                 (case when n.pack > 1 then ceil(n.raw / n.pack) * n.pack else n.raw end)::text suggested, \
                 b.party supplier_id, b.supplier, b.price \
-         from need n left join lateral ( \
-            select v.party, p.name supplier, l.unit_price_minor::text price \
-            from {line} l join {inv} v on v.id = l.invoice join {party} p on p.id = v.party \
-            where l.item = n.id and v.kind = 'purchase' and v.state = 'posted' and v.archived_at is null \
-            order by v.date desc, v.created_at desc limit 1) b on true \
+         from need n left join bought b on b.item = n.id \
          where n.raw > 0 \
          order by b.supplier nulls last, n.name, n.id limit 500"
     );
