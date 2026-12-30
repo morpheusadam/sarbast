@@ -319,7 +319,13 @@ function PostedView({ id }: { id: string }) {
 export function ClassicEntry() {
   const { id = "" } = useParams({ strict: false }) as { id?: string };
   const drafts = useCoreQuery("core.journal.draft_list", {});
+  const found = drafts.data?.find((d) => d.id === id);
+  // an approved or deleted draft leaves the list just before this page moves on: keep showing it till then
+  const [held, setHeld] = useState(found);
+  if (found && found !== held) setHeld(found);
   if (!drafts.data) return <Missing query={drafts} back="/journal" />;
-  const draft = drafts.data.find((d) => d.id === id);
+  const draft = found ?? (held?.id === id ? held : undefined);
+  // just saved: the list in hand is still the old one, so "not a draft" is not known yet
+  if (!draft && drafts.isFetching && !drafts.isFetchedAfterMount) return null;
   return draft ? <DraftView draft={draft} /> : <PostedView key={id} id={id} />;
 }

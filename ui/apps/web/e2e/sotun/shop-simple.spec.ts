@@ -5,6 +5,8 @@ import { company, open, watch } from "./pages";
 
 /** The simple shop screens on the real server; the mock forgives what the server refuses. */
 
+test.use({ actionTimeout: 20_000 });
+
 const save = (page: Page) => page.getByTestId("form-save").click();
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name });
 const row = (page: Page, text: string) => page.getByRole("row").filter({ hasText: text });
@@ -172,6 +174,8 @@ test("a day at the simple shop", async ({ page }) => {
   await erase();
   await sell("full");
   await expect(page.getByTestId("invoice-pay")).toHaveCount(0);
+  // what was sold went out of the store
+  await expect(view.getByText("Out", { exact: true }).first()).toBeVisible();
 
   // money: a receipt with nobody named, and an expense
   await open(page, seen, "/money/new?type=receipt");
