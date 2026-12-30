@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use rust_decimal::Decimal;
 use sarbast_party::util::{base_unit_code, dec_str, field_err, money, text};
-use sarbast_posting::{sql, st};
+use sarbast_posting::{Code, sql, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use sotun_types::Result;
@@ -151,6 +151,7 @@ pub async fn items(ctx: &Ctx, input: Value) -> Result<Value> {
         Some("code") => "i.code",
         Some("stock") => "coalesce(s.q, 0), i.name",
         Some("price") => "i.sale_price_minor desc, i.name",
+        Some("newest") => "i.created_at desc",
         _ => "i.name",
     };
     let hay = haystack();
@@ -397,6 +398,22 @@ async fn member_names(ctx: &Ctx) -> HashMap<Uuid, String> {
 /// `sb_stock.stock.journal` -> `{rows, total}`, newest first. With `item_id` each row carries the
 /// stock after it.
 pub async fn journal(ctx: &Ctx, input: Value) -> Result<Value> {
+    moves_page(ctx, input, None).await
+}
+
+/// `sb_stock.stock.move_get` `{id}` -> one row of the journal.
+pub async fn move_get(ctx: &Ctx, input: Value) -> Result<Value> {
+    let id = id_input(&input, "id")?
+        .ok_or_else(|| field_err("id", "validation", "choose a movement"))?;
+    let mut page = moves_page(ctx, json!({}), Some(id)).await?;
+    match page["rows"].get_mut(0) {
+        Some(row) => Ok(row.take()),
+        None => Err(Code::NotFound.with("there is no such movement", &[("id", id.to_string())])),
+    }
+}
+
+/// One page of movements, or the single movement `only`.
+async fn moves_page(ctx: &Ctx, input: Value, only: Option<Uuid>) -> Result<Value> {
     let sm = sql::table(ctx, "stock", "stock_move")?;
     let it = sql::table(ctx, "stock", "item")?;
     let wh = sql::table(ctx, "stock", "warehouse")?;
@@ -418,6 +435,8 @@ pub async fn journal(ctx: &Ctx, input: Value) -> Result<Value> {
     } else {
         "null::text"
     };
+    let kind = "case when m.kind = 'adjust' and c.counts -> m.item::text ->> 'change' = 'true' \
+                then m.direction::text else m.kind end";
     let q = format!(
         "with m as ( \
            select id, date, item, warehouse, qty, direction, unit_cost_minor, doc_no, source_id, created_by, created_at, \
@@ -428,15 +447,16 @@ pub async fn journal(ctx: &Ctx, input: Value) -> Result<Value> {
                   source_kind \
            from {sm} where state = 'posted' and archived_at is null \
              and ($1::uuid is null or item = $1) and ($2::uuid is null or warehouse = $2)) \
-         select m.id, m.date::text date, m.item, i.name item_name, m.warehouse, w.name warehouse_name, \
-                m.qty::text qty, m.direction::text direction, m.kind, m.unit_cost_minor::text cost, \
+         select m.id, m.date::text date, m.item, i.name item_name, i.code item_code, m.warehouse, w.name warehouse_name, \
+                m.qty::text qty, m.direction::text direction, {kind} as kind, m.unit_cost_minor::text cost, \
                 coalesce(m.doc_no, '') doc_no, coalesce(m.source_kind, '') source_kind, m.created_by, m.balance, \
-                v.id invoice_id, v.kind::text invoice_kind, coalesce(c.reason, '') note, count(*) over() total \
+                v.id invoice_id, v.kind::text invoice_kind, v.number invoice_number, coalesce(c.reason, '') note, \
+                coalesce(c.counts -> m.item::text ->> 'qty', c.counts ->> m.item::text) counted, count(*) over() total \
          from m join {it} i on i.id = m.item join {wh} w on w.id = m.warehouse \
          left join {inv} v on m.source_kind like 'trade.invoice%' and v.id::text = split_part(m.source_id, ':', 1) \
          left join {count} c on m.source_kind = 'stock.count' and c.id::text = split_part(m.source_id, ':', 1) \
          where ($3::date is null or m.date >= $3::date) and ($4::date is null or m.date <= $4::date) \
-           and ($5::text is null or m.kind = $5) \
+           and ($5::text is null or {kind} = $5) and ($8::uuid is null or m.id = $8) \
          order by m.date desc, m.created_at desc, m.id desc limit $6 offset $7"
     );
     let mut tx = sql::read_tx(ctx).await?;
@@ -448,6 +468,7 @@ pub async fn journal(ctx: &Ctx, input: Value) -> Result<Value> {
         .bind(text(&input, "kind"))
         .bind(size)
         .bind(skip)
+        .bind(only)
         .fetch_all(tx.conn())
         .await?;
     tx.commit().await?;
@@ -467,18 +488,22 @@ pub async fn journal(ctx: &Ctx, input: Value) -> Result<Value> {
                 .get::<Option<Uuid>, _>("created_by")
                 .and_then(|u| names.get(&u).cloned())
                 .unwrap_or_default();
+            let counted = r.get::<Option<String>, _>("counted").filter(|_| kind == "adjust");
             json!({
                 "id": r.get::<Uuid, _>("id").to_string(),
                 "date": r.get::<String, _>("date"),
                 "item_id": r.get::<Uuid, _>("item").to_string(),
                 "item_name": r.get::<String, _>("item_name"),
+                "item_code": r.get::<Option<String>, _>("item_code").unwrap_or_default(),
                 "warehouse_id": r.get::<Uuid, _>("warehouse").to_string(),
                 "warehouse_name": r.get::<String, _>("warehouse_name"),
                 "doc_no": r.get::<String, _>("doc_no"),
                 "source": r.get::<String, _>("source_kind"),
                 "invoice_id": r.get::<Option<Uuid>, _>("invoice_id").map(|i| i.to_string()).unwrap_or_default(),
                 "invoice_kind": r.get::<Option<String>, _>("invoice_kind").unwrap_or_default(),
+                "invoice_number": r.get::<Option<String>, _>("invoice_number").unwrap_or_default(),
                 "kind": kind,
+                "counted": counted,
                 "note": r.get::<String, _>("note"),
                 "qty": dec_str(if signed { -qty } else { qty }),
                 "unit_cost": see.then(|| money(&unit, cost)),

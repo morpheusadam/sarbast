@@ -27,7 +27,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { CalendarRange, History, Lock } from "lucide-react";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { setSaveGuard, useCoreQuery } from "./lib";
-import { useShop } from "./shop";
+import { useClassic, useShop } from "./shop";
 
 /*
  * Fiscal years of the Sales & Inventory edition. The server derives them from the company's year
@@ -95,7 +95,7 @@ export function useYearName(): (year: Pick<FiscalYear, "from" | "to">) => string
 }
 
 /** Look at another year: new documents and relative periods then count from its last day. */
-function useChooseYear() {
+export function useChooseYear() {
   const years = useFiscalYears();
   return useCallback(
     (from: string) => {
@@ -198,6 +198,8 @@ export function YearBanner() {
   const client = useCoreClient();
   const queries = useQueryClient();
   const shop = useShop();
+  const classic = useClassic();
+  const fmt = useFormat();
   const [question, setQuestion] = useState<Question | null>(null);
 
   useEffect(() => {
@@ -230,7 +232,20 @@ export function YearBanner() {
   };
   return (
     <>
-      {selected.from !== current.from || selected.closed ? (
+      {classic ? (
+        // the old program's line: the year being worked in, on every page
+        <p
+          role="status"
+          className="border-b bg-muted px-3 py-1.5 text-small md:px-4"
+          data-testid={selected.from !== current.from || selected.closed ? "year-banner" : "year-line"}
+        >
+          {t(selected.closed ? "core.classic.office.line_closed" : "core.classic.office.line_open", {
+            year: name(selected),
+            from: fmt.date(selected.from),
+            to: fmt.date(selected.to),
+          })}
+        </p>
+      ) : selected.from !== current.from || selected.closed ? (
         <div
           role="status"
           className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b bg-warning/10 px-3 py-2 text-small md:px-4"

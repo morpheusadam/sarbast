@@ -120,6 +120,15 @@ pub fn configure<R: Runtime>(builder: Builder<R>) -> Builder<R> {
                 .title("Sarbast")
                 .inner_size(1280.0, 800.0)
                 .initialization_script(BRIDGE_JS)
+                // a link that leaves the app belongs in the person's own browser
+                .on_new_window(|url, _| {
+                    if matches!(url.scheme(), "http" | "https")
+                        && let Err(e) = open::that_detached(url.as_str())
+                    {
+                        tracing::warn!(error = %e, "could not open the browser");
+                    }
+                    tauri::webview::NewWindowResponse::Deny
+                })
                 .build()?;
             local::start(app.handle())?;
             Ok(())

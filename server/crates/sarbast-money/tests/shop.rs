@@ -507,3 +507,188 @@ async fn a_corrected_expense_keeps_its_file() {
     .expect("links");
     assert_eq!(links.len(), 1);
 }
+
+async fn refused(h: &Harness, cap: &str, input: Value) -> String {
+    let e = h.exec(&h.admin, cap, input).await.expect_err(cap);
+    e.errors[0].code.to_string()
+}
+
+#[tokio::test]
+async fn money_of_nobody_is_other_income_or_a_general_expense() {
+    let Some(h) = harness!() else { return };
+    let s = shop(&h).await;
+    let pay = |kind: &str, amount: &str, method: &str| {
+        json!({"kind": kind, "account_id": s.till, "date": "2026-03-04", "amount_minor": amount,
+               "method": method})
+    };
+    let got = exec(&h, "sb_money.payment.save", pay("receipt", "500", "other")).await;
+    exec(&h, "sb_money.payment.save", pay("payment", "200", "cash")).await;
+    assert_eq!(balance(&h, &s, "cash", s.books.iqd).await, 300);
+    assert_eq!(balance(&h, &s, "ar", s.books.iqd).await, 0);
+    let profit = exec(
+        &h,
+        "sb_ledger.profit.simple",
+        json!({"from": "2026-03-01", "to": "2026-03-31"}),
+    )
+    .await;
+    let of = |key: &str| {
+        let rows = profit["rows"].as_array().expect("rows");
+        let row = rows.iter().find(|r| r["key"] == key);
+        row.map(|r| r["amounts"][0]["minor"].clone())
+            .unwrap_or_default()
+    };
+    assert_eq!(of("other_income"), "500", "{profit}");
+    assert_eq!(of("expenses"), "200", "{profit}");
+    assert_eq!(of("net"), "300", "{profit}");
+
+    // it lists, and goes back like any other
+    let page = exec(&h, "sb_money.payment.page", json!({"kind": "receipt"})).await;
+    assert_eq!(page["rows"][0]["method"], "other", "{page}");
+    exec(
+        &h,
+        "sb_money.payment.void",
+        json!({"id": got["id"], "date": "2026-03-05", "reason": "mistake"}),
+    )
+    .await;
+    assert_eq!(balance(&h, &s, "cash", s.books.iqd).await, -200);
+    exec(
+        &h,
+        "sb_money.transfer.save",
+        json!({"from_account_id": s.till, "to_account_id": s.bank, "amount_minor": "50",
+               "date": "2026-03-06"}),
+    )
+    .await;
+    let all = exec(&h, "sb_money.payment.page", json!({})).await;
+    assert_eq!(all["count"], 3, "{all}");
+    let live = json!({"no_void": true, "no_transfers": true});
+    let live = exec(&h, "sb_money.payment.page", live).await;
+    assert_eq!(live["count"], 1, "{live}");
+    assert_eq!(live["rows"][0]["kind"], "payment", "{live}");
+
+    // a cheque is somebody's
+    let mut cheque = pay("receipt", "500", "cheque");
+    cheque["cheque_due_date"] = json!("2026-04-01");
+    assert_eq!(
+        refused(&h, "sb_money.payment.save", cheque).await,
+        "party.required"
+    );
+}
+
+#[tokio::test]
+async fn a_payment_of_an_invoice_knows_its_contact() {
+    let Some(h) = harness!() else { return };
+    let s = shop(&h).await;
+    let inv = sale(&h, &s, "S-1", "2026-01-01", s.books.iqd, "1000").await;
+    exec(
+        &h,
+        "sb_money.payment.save",
+        json!({"kind": "receipt", "account_id": s.till, "date": "2026-03-04", "amount_minor": "400",
+               "method": "cash", "invoice_id": inv}),
+    )
+    .await;
+    assert_eq!(paid(&h, &inv).await, 400);
+    // more than was owed stays with the same contact
+    exec(
+        &h,
+        "sb_money.payment.record",
+        json!({"kind": "receipt", "account_id": s.till, "date": "2026-03-04", "amount_minor": "700",
+               "method": "cash", "invoice_ids": [inv]}),
+    )
+    .await;
+    assert_eq!(paid(&h, &inv).await, 1_000);
+    assert_eq!(balance(&h, &s, "ar", s.books.iqd).await, -1_100);
+}
+
+#[tokio::test]
+async fn an_expense_needs_no_category() {
+    let Some(h) = harness!() else { return };
+    let s = shop(&h).await;
+    exec(
+        &h,
+        "sb_money.expense.save",
+        json!({"kind": "expense", "reason": "tea", "account_id": s.till, "date": "2026-02-01",
+               "amount_minor": "300", "method": "other"}),
+    )
+    .await;
+    let page = exec(&h, "sb_money.expense.page", json!({"search": "tea"})).await;
+    assert_eq!(page["rows"][0]["method"], "other", "{page}");
+    assert_eq!(balance(&h, &s, "cash", s.books.iqd).await, -300);
+}
+
+#[tokio::test]
+async fn a_typed_balance_posts_the_difference_to_the_opening_balance() {
+    let Some(h) = harness!() else { return };
+    let s = shop(&h).await;
+    let save = |balance: &str| {
+        json!({"id": s.bank, "name": "Main bank", "code": "B-9", "class": "liability",
+               "category": "loans", "balance": balance})
+    };
+    exec(&h, "sb_money.account.save", save("700")).await;
+    exec(&h, "sb_money.account.save", save("300")).await;
+    // the same balance again posts nothing
+    exec(&h, "sb_money.account.save", save("300")).await;
+    assert_eq!(balance(&h, &s, "bank", s.books.iqd).await, 300);
+    assert_eq!(balance(&h, &s, "opening_balance", s.books.iqd).await, -300);
+
+    let list = exec(&h, "sb_money.account.list", json!({"all": true})).await;
+    let rows = list.as_array().expect("accounts");
+    let row = rows.iter().find(|r| r["id"] == s.bank).expect("bank");
+    assert_eq!(row["code"], "B-9", "{row}");
+    assert_eq!(row["class"], "liability", "{row}");
+    assert_eq!(row["category"], "loans", "{row}");
+    assert_eq!(row["balance"]["minor"], "300", "{row}");
+    assert_eq!(
+        row["counts"],
+        json!({"moves": 2, "payments": 0, "expenses": 0})
+    );
+
+    let report = exec(&h, "sb_money.account.report", json!({})).await;
+    let rows = report["rows"].as_array().expect("rows");
+    assert_eq!(rows.len(), 3, "{report}");
+    let row = rows.iter().find(|r| r["id"] == s.bank).expect("bank");
+    assert_eq!(row["opening"]["minor"], "0", "{row}");
+    assert_eq!(row["debit"]["minor"], "700", "{row}");
+    assert_eq!(row["credit"]["minor"], "400", "{row}");
+    assert_eq!(row["balance"]["minor"], "300", "{row}");
+
+    let mut taken = save("300");
+    taken["code"] = json!("C1");
+    assert_eq!(
+        refused(&h, "sb_money.account.save", taken).await,
+        "account.code_taken"
+    );
+    let mut odd = save("900");
+    odd["class"] = json!("gift");
+    assert_eq!(
+        refused(&h, "sb_money.account.save", odd).await,
+        "validation"
+    );
+    // a refused form changes no figure either
+    assert_eq!(balance(&h, &s, "bank", s.books.iqd).await, 300);
+}
+
+#[tokio::test]
+async fn the_bank_report_splits_at_the_first_day() {
+    let Some(h) = harness!() else { return };
+    let s = shop(&h).await;
+    for (date, amount) in [("2026-01-10", "500"), ("2026-02-10", "70")] {
+        exec(
+            &h,
+            "sb_money.payment.save",
+            json!({"kind": "receipt", "party_id": s.customer, "account_id": s.till, "date": date,
+                   "amount_minor": amount, "method": "cash"}),
+        )
+        .await;
+    }
+    let report = exec(
+        &h,
+        "sb_money.account.report",
+        json!({"from": "2026-02-01", "to": "2026-02-28"}),
+    )
+    .await;
+    let rows = report["rows"].as_array().expect("rows");
+    let row = rows.iter().find(|r| r["id"] == s.till).expect("till");
+    assert_eq!(row["opening"]["minor"], "500", "{row}");
+    assert_eq!(row["debit"]["minor"], "70", "{row}");
+    assert_eq!(row["balance"]["minor"], "570", "{row}");
+}

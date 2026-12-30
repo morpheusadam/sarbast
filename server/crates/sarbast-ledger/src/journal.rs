@@ -104,10 +104,13 @@ pub(crate) async fn post_journal_in_unit(ctx: &Ctx, input: &Value) -> Result<Val
             st::get(ctx, "party", "party", p).await?;
             draft = draft.party(p);
         }
-        lines.push(if memo.is_empty() {
+        // a line may say more than the entry does
+        let own = l.get("memo").and_then(Value::as_str).map_or("", str::trim);
+        let note = if own.is_empty() { memo.as_str() } else { own };
+        lines.push(if note.is_empty() {
             draft
         } else {
-            draft.memo(&memo)
+            draft.memo(note)
         });
     }
 

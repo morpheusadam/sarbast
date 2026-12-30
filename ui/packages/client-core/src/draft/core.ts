@@ -7,6 +7,7 @@
 import type { PortalCapabilities } from "./portal";
 import type { CapabilitySpec, DecStr, IntStr, IsoDate, Money } from "./index";
 import type { ShopDashboard, ShopDashboardInput } from "./shop-dashboard";
+import type { ShopBooksTable } from "./shop-books";
 import type { ShopStockTable } from "./shop-stock";
 
 export type DocStatus = "draft" | "posted" | "void";
@@ -23,7 +24,7 @@ export type DocType =
   | "gold";
 /** `employee` is staff: the sellers named on sale lines. */
 export type PartyKind = "customer" | "supplier" | "both" | "employee" | "other";
-export type PayMethod = "cash" | "card" | "transfer" | "cheque";
+export type PayMethod = "cash" | "card" | "transfer" | "cheque" | "other";
 
 export type ListKind =
   | "bank"
@@ -63,6 +64,7 @@ export interface ExpenseInput {
   party_id?: string;
   amount_minor: IntStr;
   date?: IsoDate;
+  /** Its category; left out: the general expenses account (or other income). */
   ledger_account_id?: string;
   note?: string;
   /** Needed when the cash account is not in the base currency. */
@@ -594,7 +596,7 @@ export interface PartyPageInput {
   q?: string;
   tab?: PartyTab;
   /** `debt` = largest balances first (ranked at book value). */
-  sort?: "debt" | "name" | "code";
+  sort?: "debt" | "name" | "code" | "newest";
   kind?: PartyKind | "all";
   staff?: boolean;
   group?: string;
@@ -865,7 +867,7 @@ export interface InvoiceLine {
   seller_id?: string | null;
   seller_name?: string | null;
   has_photo?: boolean;
-  /** What was typed when the line has no item, or the item's own description. */
+  /** What was typed for the line, else the item's name. */
   description?: string | null;
   warehouse_id?: string | null;
   warehouse_name?: string | null;
@@ -929,6 +931,8 @@ export interface InvoicePageQuery {
   search?: string;
   from?: IsoDate;
   to?: IsoDate;
+  /** Sales and purchases only. */
+  no_returns?: boolean;
   limit?: number;
   offset?: number;
 }
@@ -947,6 +951,8 @@ export interface InvoicePayment {
   number: string;
   date: IsoDate;
   method: PayMethod;
+  /** The box or bank it went through. */
+  account_name?: string;
   amount: Money;
   reference?: string;
 }
@@ -955,6 +961,8 @@ export interface Invoice extends InvoiceSummary {
   extra?: { base_minor: IntStr; doc_minor: IntStr | null; account_id: string | null } | null;
   /** The stock movements this invoice made. */
   moves?: {
+    id: string;
+    number: string;
     date: IsoDate;
     item_name: string;
     warehouse_name: string;
@@ -1095,6 +1103,15 @@ export interface MoneyAccount {
   /** true: the account is left out of the pickers of the voucher screens. */
   hide_in_vouchers?: boolean;
   description?: string;
+  /** Number of the box or bank, given by the server on creation. */
+  code: string;
+  /** What the shop calls this account; a label only, the books keep every box and bank as an asset. */
+  class: AccountType;
+  category: string;
+  /** Its account in the chart: what `core.ledger.*` asks for. */
+  ledger_id: string | null;
+  /** What names it: lines of the ledger, receipts and payments, expenses. */
+  counts: { moves: number; payments: number; expenses: number };
 }
 
 /** A bank of the bank list (Tahesab TBANKHA). Hidden banks (`active: false`) are never deleted. */
@@ -1178,6 +1195,14 @@ export interface CashAccountInput {
   /** Currency of a new account; the base currency when left out. */
   unit_id?: string;
   description?: string;
+  /** Left out: the next one on creation, unchanged on an edit. */
+  code?: string;
+  class?: AccountType;
+  category?: string;
+  /** What it holds, in its own currency: the difference to the books is posted against the opening balances. */
+  balance?: IntStr;
+  /** Base units per one of the account's currency, for `balance`; left out, the rate table's. */
+  rate?: string;
 }
 
 export interface AccountInput {
@@ -1264,6 +1289,10 @@ export interface ShopMoneyQuery {
   account_id?: string;
   party_id?: string;
   search?: string;
+  /** Leave out what was voided. */
+  no_void?: boolean;
+  /** Receipts and payments only. */
+  no_transfers?: boolean;
   limit?: number;
   offset?: number;
 }
@@ -1316,7 +1345,8 @@ export interface RateQuote {
 
 export interface PaymentInput {
   kind: "receipt" | "payment";
-  party_id: string;
+  /** Left out: taken from the invoice; with neither, the money is booked as other income or a general expense. */
+  party_id?: string;
   account_id: string;
   date: IsoDate;
   amount_minor: IntStr;
@@ -1387,6 +1417,8 @@ export interface DocumentRow {
   reversed_by?: string | null;
   /** The words of a journal entry, e.g. whose drawer an opening or owner amount went into. */
   memo?: string | null;
+  /** Lines of its ledger entry; 0 when it has none. */
+  lines: number;
 }
 
 export type AccountType = "asset" | "liability" | "equity" | "income" | "expense";
@@ -1425,6 +1457,7 @@ export interface JournalLineInput {
   unit?: string;
   rate?: string;
   base_minor?: IntStr;
+  memo?: string;
 }
 
 export interface JournalInput {
@@ -1557,12 +1590,14 @@ export interface ReportColumn {
 
 export type ReportCell = string | Money;
 
+export type ReportRow = Record<string, ReportCell>;
+
 export interface ReportResult {
   id: string;
   from: IsoDate;
   to: IsoDate;
   columns: ReportColumn[];
-  rows: Record<string, ReportCell>[];
+  rows: ReportRow[];
   totals: Record<string, ReportCell> | null;
   chart: { kind: "bar" | "line" | "donut"; label_key: string; value_key: string } | null;
   /** Profit and loss of the shop: the period the "previous" column covers. */
@@ -1919,6 +1954,24 @@ export interface CompanyEntry {
   current: boolean;
   /** Archived companies are hidden from the switcher; their data is kept (FLOW-6.4). */
   archived?: boolean;
+  email: string;
+  phone: string;
+  status: "active" | "archived";
+}
+
+/** Everything but the name is saved on the company's profile once it is made. */
+export interface CompanyCreateInput {
+  name: string;
+  registration_no?: string;
+  tax_id?: string;
+  /** Code of the base currency; fixed by the first journal entry. */
+  currency?: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  website?: string;
+  /** First day of the fiscal year, MM-DD. */
+  fiscal_start?: string;
 }
 
 /** One edition profile per company (SB-54); more ids can be added by new modules. */
@@ -2045,6 +2098,8 @@ export interface Cheque {
   status: ChequeStatus;
   /** Who the cheque was spent to; empty unless endorsed. */
   endorsed_to: string;
+  /** The receipt or payment that made it; null when it came in another way. */
+  payment_id?: string | null;
 }
 
 export interface InstalmentLine {
@@ -2459,7 +2514,7 @@ type Empty = Record<string, never>;
 type Done = { id: string; number: string };
 
 /** Core capabilities of the v0.1 web UI (mock backend implements all of them). */
-export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities {
+export interface CoreCapabilityTable extends ShopStockTable, ShopBooksTable, PortalCapabilities {
   "core.system.hello": CapabilitySpec<Empty, SystemHello>;
   "core.system.update": CapabilitySpec<Empty, UpdateInfo>;
   "core.session.unlock": CapabilitySpec<{ secret: string }, { ok: boolean }>;
@@ -2504,7 +2559,7 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   /** `all` also returns hidden parties. */
   /** `all` adds hidden parties; `staff` adds employees to `kind: "all"`. */
   "core.party.list": CapabilitySpec<
-    { kind?: PartyKind | "all"; all?: boolean; staff?: boolean; role?: string; born?: boolean },
+    { kind?: PartyKind | "all"; all?: boolean; staff?: boolean; role?: string; born?: boolean; sort?: "newest" },
     Party[]
   >;
   /** Server-side person search, most recently used first. */
@@ -2783,7 +2838,14 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   "core.invoice.page": CapabilitySpec<InvoicePageQuery, InvoicePage>;
   "core.invoice.get": CapabilitySpec<{ id: string }, Invoice>;
   "core.invoice.save": CapabilitySpec<InvoiceDraft, Done>;
-  "core.invoice.void": CapabilitySpec<{ id: string; reason?: string; with_payments?: boolean }, Done>;
+  /**
+   * `with_payments` cancels the payments too. `keep_payments` (Sales & Inventory) leaves them as the contact's credit;
+   * a customer without a name has no account for that and is refused (`invoice.void.walk_in`).
+   */
+  "core.invoice.void": CapabilitySpec<
+    { id: string; reason?: string; with_payments?: boolean; keep_payments?: boolean },
+    Done
+  >;
   /** Posts a draft (proforma); returns a posted, unpaid invoice to a new draft. */
   "core.invoice.deliver": CapabilitySpec<{ id: string; date?: IsoDate }, Done>;
   "core.invoice.set_receiver": CapabilitySpec<{ id: string; name: string }, Done>;
@@ -2935,7 +2997,7 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   /** Hide (or bring back) a company; nothing is deleted. The open company cannot be archived. */
   "core.company.archive": CapabilitySpec<{ slug: string; archived: boolean }, { ok: boolean }>;
   /** A new empty company owned by this login (a test company is just a company with a test name). */
-  "core.company.create": CapabilitySpec<{ name: string }, { slug: string; name: string }>;
+  "core.company.create": CapabilitySpec<CompanyCreateInput, { slug: string; name: string }>;
   /** Make another company the open one; the screen reloads afterwards. */
   "core.company.switch": CapabilitySpec<{ slug: string }, { ok: boolean }>;
   "core.cheque.list": CapabilitySpec<Empty, Cheque[]>;
@@ -3003,7 +3065,7 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
       date?: IsoDate;
       unit_cost_minor?: IntStr;
     },
-    { ok: boolean }
+    { ok: boolean; id: string; number: string }
   >;
   "core.close.get": CapabilitySpec<Empty, CloseState>;
   "core.close.day": CapabilitySpec<Empty, { ok: boolean; next_date: IsoDate }>;

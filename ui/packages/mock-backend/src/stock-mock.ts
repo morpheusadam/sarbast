@@ -70,6 +70,7 @@ export function move(
   by: string,
   doc: string,
   date = today(store),
+  counted?: DecStr,
 ) {
   const qty = decStr(by);
   if (kind !== "transfer") item.on_hand = decStr(decAdd(item.on_hand, qty));
@@ -85,6 +86,7 @@ export function move(
     qty,
     warehouse_id: warehouse,
     warehouse_name: store.warehouses.find((w) => w.id === warehouse)?.name ?? "",
+    ...(counted && { counted }),
   });
 }
 
@@ -251,7 +253,8 @@ export function stockHandlers(store: Store, fail: Fail) {
         store.counted.delete(key(warehouse, item.id));
         items++;
         const diff = decSub(qty, stockAt(store, warehouse, item));
-        if (!decIsZero(diff)) move(store, item, warehouse, "adjust", diff, `SC-${today(store)}`);
+        if (!decIsZero(diff))
+          move(store, item, warehouse, "adjust", diff, `SC-${today(store)}`, today(store), decStr(qty));
       }
       logCount(store, warehouse, "", items);
       return { ok: true };
@@ -265,11 +268,11 @@ export function stockHandlers(store: Store, fail: Fail) {
         : (input.change ?? decStr("0"));
       if (decIsZero(change)) fail("validation", "change");
       if (decCmp(decAdd(stockAt(store, warehouse, item), change), "0") < 0) fail("insufficient_stock", "change");
-      move(store, item, warehouse, "adjust", change, `SC-${today(store)}`, input.date);
+      move(store, item, warehouse, "adjust", change, `SC-${today(store)}`, input.date, input.counted);
       const made = store.moves[0];
       if (made && input.reason) made.note = input.reason;
       logCount(store, warehouse, input.reason ?? "", 1);
-      return { ok: true };
+      return { ok: true, id: made?.id ?? "", number: made?.doc_no ?? "" };
     },
   };
 }

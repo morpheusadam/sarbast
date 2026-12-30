@@ -13,6 +13,7 @@ permit:
       - "sb_setup.art.get" # the logo in the side menu and on every printed paper
       # each block of the shop dashboard is filtered by the caller's roles inside the command
       - "sb_setup.dashboard.shop"
+      - "sb_setup.number.next" # a preview of the next free number, no figures of the business
   # Attachments: everyone reads; anyone who fills a document adds; managers and accountants hide.
   - roles: ["*"]
     capabilities:

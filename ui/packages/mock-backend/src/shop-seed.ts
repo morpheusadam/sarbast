@@ -53,12 +53,16 @@ export function seedShop(store: Store, handlers: Handlers, empty = false): void 
     if (!handler) throw new Error(`the mock cannot seed with ${id}`);
     sent = handler(input as never);
     if (id === "core.money.save")
-      keepCheque(store, input as unknown as CoreCapabilityTable["core.money.save"]["input"]);
+      keepCheque(
+        store,
+        input as unknown as CoreCapabilityTable["core.money.save"]["input"],
+        (sent as { id: string }).id,
+      );
   }
 }
 
 /** The mock keeps cheques apart from the payments that brought them. */
-function keepCheque(store: Store, p: CoreCapabilityTable["core.money.save"]["input"]) {
+function keepCheque(store: Store, p: CoreCapabilityTable["core.money.save"]["input"], payment_id: string) {
   if (p.method !== "cheque" || !p.cheque_due_date) return;
   const received = p.kind === "receipt";
   // old ones have been dealt with; the recent past stays waiting, so there is something overdue
@@ -75,5 +79,6 @@ function keepCheque(store: Store, p: CoreCapabilityTable["core.money.save"]["inp
     direction: received ? "received" : "issued",
     status,
     endorsed_to: "",
+    payment_id,
   });
 }

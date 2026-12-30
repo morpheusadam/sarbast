@@ -214,7 +214,8 @@ impl sotun_kernel::Plugin for Plugin {
                                     "credit_minor": { "type": ["string", "integer"] },
                                     "unit": { "type": "string" },
                                     "rate": { "type": "string" },
-                                    "base_minor": { "type": ["string", "integer"] }
+                                    "base_minor": { "type": ["string", "integer"] },
+                                    "memo": { "type": "string", "maxLength": 300 }
                                 }
                             }
                         }
@@ -375,6 +376,17 @@ impl sotun_kernel::Plugin for Plugin {
             )
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { opening::post(&ctx, &input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query(
+                "sb_ledger.profit.simple",
+                "Short profit and loss",
+                json!({ "type": "object", "additionalProperties": false, "required": ["from", "to"],
+                        "properties": { "from": { "type": "string" }, "to": { "type": "string" } } }),
+            )
+            .describe("Sales, cost, purchases, expenses, exchange result and net profit of a period, in the base and the second currency."),
+            handler(|ctx: Ctx, input: Value| async move { shop::profit_simple(&ctx, &input).await }),
         );
         for key in reports::KEYS {
             let id = format!("sb_ledger.report.{key}");

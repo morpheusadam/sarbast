@@ -16,7 +16,7 @@ use crate::common::*;
 use crate::exchange;
 
 /// The payment methods of the UI contract.
-pub const METHODS: [&str; 4] = ["cash", "card", "transfer", "cheque"];
+pub const METHODS: [&str; 5] = ["cash", "card", "transfer", "cheque", "other"];
 /// `source_kind` of a payment saved with an idempotency key (the key is the `source_id`).
 const SAVE_SOURCE: &str = "money.save";
 
@@ -68,8 +68,19 @@ pub async fn accounts(ctx: &Ctx, input: &Value) -> Result<Value> {
     let mut out = Vec::with_capacity(rows.len());
     // a restricted shop role picks an account to take money into; what it holds is not theirs
     let restricted = sarbast_posting::shop_roles::restricted(ctx);
+    let used = if restricted {
+        crate::cash_accounts::Uses::default()
+    } else {
+        crate::cash_accounts::uses(ctx).await?
+    };
     for r in &rows {
         let a = cash_acc_of(ctx, r, base, &mut units).await?;
+        let (moves, expenses) = a
+            .ledger
+            .zip(a.unit_id)
+            .and_then(|k| used.lines.get(&k))
+            .copied()
+            .unwrap_or_default();
         let balance = if restricted {
             0
         } else {
@@ -77,6 +88,7 @@ pub async fn accounts(ctx: &Ctx, input: &Value) -> Result<Value> {
         };
         out.push(json!({
             "id": a.id,
+            "ledger_id": a.ledger,
             "code": st::str_of(r, "code").unwrap_or(""),
             "name": a.name,
             "kind": a.kind,
@@ -89,6 +101,13 @@ pub async fn accounts(ctx: &Ctx, input: &Value) -> Result<Value> {
             "unit": a.unit,
             "balance": money(&a.unit, balance),
             "active": r.get("active").and_then(Value::as_bool).unwrap_or(true),
+            "class": st::str_of(r, "class").unwrap_or("asset"),
+            "category": st::str_of(r, "category").unwrap_or(""),
+            "counts": {
+                "moves": moves,
+                "payments": used.payments.get(&a.id).copied().unwrap_or(0),
+                "expenses": expenses,
+            },
         }));
     }
     Ok(Value::Array(out))
@@ -542,11 +561,24 @@ async fn save_with_in_unit(
     {
         return done(&r);
     }
-    let party_id = in_uuid(input, "party_id").ok_or_else(party_required)?;
-    let party = match st::get(ctx, "party", "party", party_id).await {
-        Ok(r) => r,
-        Err(e) if is_code(&e, Code::NotFound) => return Err(party_required()),
-        Err(e) => return Err(e),
+    let shop = sarbast_posting::modules::edition_profile(ctx).await? == "inventory";
+    // the shop takes the contact from the invoice, and may record money that settles no debt
+    let party_id = match (in_uuid(input, "party_id"), in_uuid(input, "invoice_id")) {
+        (None, Some(inv)) if shop => st::uuid_of(&records::get(ctx, &INVOICE, inv).await?, "party"),
+        (p, _) => p,
+    };
+    let nameless = shop
+        && in_uuid(input, "invoice_id").is_none()
+        && in_str(input, "method") != Some("cheque")
+        && !sarbast_posting::shop_roles::restricted(ctx);
+    let party = match party_id {
+        None if nameless => None,
+        None => return Err(party_required()),
+        Some(p) => match st::get(ctx, "party", "party", p).await {
+            Ok(r) => Some(r),
+            Err(e) if is_code(&e, Code::NotFound) => return Err(party_required()),
+            Err(e) => return Err(e),
+        },
     };
     // A cheque posts to its holding account, so no box has to be chosen when it is entered
     // (F58): without one it is kept against the default box, which only a later clearing uses.
@@ -619,7 +651,6 @@ async fn save_with_in_unit(
         .iter()
         .any(|k| in_str(input, k).is_some());
     let on_invoice = in_uuid(input, "invoice_id");
-    let shop = sarbast_posting::modules::edition_profile(ctx).await? == "inventory";
     if shop
         && !told
         && let Some(id) = on_invoice
@@ -628,7 +659,10 @@ async fn save_with_in_unit(
         sided["settle_unit_id"] = json!(owed.to_string());
         told = true;
     }
-    let mut cross_unit = if (held && on_invoice.is_none()) || (on_invoice.is_some() && !told) {
+    let mut cross_unit = if party_id.is_none()
+        || (held && on_invoice.is_none())
+        || (on_invoice.is_some() && !told)
+    {
         None
     } else {
         let box_value = base_minor;
@@ -656,14 +690,15 @@ async fn save_with_in_unit(
                 None => (unit_id, amount),
             };
             let s = settle.unwrap_or(s);
-            Some(check_invoice(ctx, id, kind, party_id, unit, base, s).await?)
+            let party = party_id.ok_or_else(party_required)?;
+            Some(check_invoice(ctx, id, kind, party, unit, base, s).await?)
         }
         None => None,
     };
     let counter = match invoice.as_ref().and_then(|i| st::str_of(i, "kind")) {
         Some("purchase" | "purchase_return") => keys::AP,
         Some(_) => keys::AR,
-        None => match st::str_of(&party, "kind") {
+        None => match party.as_ref().and_then(|p| st::str_of(p, "kind")) {
             Some("supplier") => keys::AP,
             Some("customer") => keys::AR,
             _ if kind == "receipt" => keys::AR,
@@ -675,13 +710,15 @@ async fn save_with_in_unit(
 
     let mut draft = st::rec(json!({
         "kind": kind,
-        "party": party_id.to_string(),
         "date": date,
         "cash_account": acc.id.to_string(),
         "unit": unit_id.to_string(),
         "amount_minor": st::minor_json(amount),
         "method": method,
     }));
+    if let Some(p) = party_id {
+        draft.insert("party".into(), json!(p.to_string()));
+    }
     // the foreign amount's frozen facts: base equivalent, rate, where it came from and when
     if frozen.source != "base" {
         draft.insert("base_minor".into(), st::minor_json(base_minor));
@@ -735,12 +772,24 @@ async fn save_with_in_unit(
         }
     };
     let cash = LineDraft::dr(AccountRef::Id(posted_to), &acc.unit, amount).with_base(base_minor);
-    let mut other = LineDraft::cr(AccountRef::key(counter), &acc.unit, amount)
-        .with_base(base_minor)
-        .party(party_id);
-    let mut other_dr = LineDraft::dr(AccountRef::key(counter), &acc.unit, amount)
-        .with_base(base_minor)
-        .party(party_id);
+    // nobody's debt: the money is other income, or a general expense
+    let across = match party_id {
+        Some(_) => AccountRef::key(counter),
+        None => {
+            let side = if kind == "receipt" {
+                "income"
+            } else {
+                "expense"
+            };
+            AccountRef::Id(Box::pin(crate::expense::general_account(ctx, side)).await?)
+        }
+    };
+    let mut other = LineDraft::cr(across.clone(), &acc.unit, amount).with_base(base_minor);
+    let mut other_dr = LineDraft::dr(across, &acc.unit, amount).with_base(base_minor);
+    if let Some(p) = party_id {
+        other = other.party(p);
+        other_dr = other_dr.party(p);
+    }
     if let Some(d) = &value_date {
         other = other.value_date(d);
         other_dr = other_dr.value_date(d);
@@ -754,10 +803,10 @@ async fn save_with_in_unit(
         let foreign = base.is_some() && Some(unit_id) != base;
         foreign.then(|| (unit_id, acc.unit.clone(), amount))
     });
-    let lines = if let Some((su, sc, s)) = &settled {
+    let lines = if let (Some((su, sc, s)), Some(party)) = (&settled, party_id) {
         let cross = exchange::Cross {
             receipt: kind == "receipt",
-            party: party_id,
+            party,
             counter: match (&cross_unit, kind) {
                 (None, _) => counter,
                 _ if invoice.is_some() => counter,
@@ -788,6 +837,15 @@ async fn save_with_in_unit(
         v
     } else if kind == "receipt" {
         vec![cash, other]
+    } else if party_id.is_none() {
+        let mut v = vec![other_dr];
+        v.extend(
+            Box::pin(exchange::relieve(
+                ctx, ledger, unit_id, &acc.unit, amount, base_minor, base, &base_code,
+            ))
+            .await?,
+        );
+        v
     } else {
         vec![
             other_dr,
@@ -848,7 +906,7 @@ async fn save_with_in_unit(
             .unwrap_or(&number);
         let mut c = st::rec(json!({
             "number": cheque_no,
-            "party": party_id.to_string(),
+            "party": party_id.map(|p| p.to_string()),
             "amount_minor": st::minor_json(amount),
             "unit": unit_id.to_string(),
             "due_date": cheque_due,

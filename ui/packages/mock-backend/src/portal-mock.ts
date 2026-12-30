@@ -115,7 +115,7 @@ export function portalHandlers(store: Store, fail: Fail) {
       waiting(allClaims(), id).status = "approved";
       return { payment_id: `claim-payment-${id}`, number: "R-DEMO" };
     },
-    "core.portal.claim_reject": ({ id, reason }: In<"core.portal.claim_reject">) => {
+    "core.portal.claim_reject": ({ id, reason = "" }: In<"core.portal.claim_reject">) => {
       Object.assign(waiting(allClaims(), id), { status: "rejected", reason });
       return { ok: true };
     },

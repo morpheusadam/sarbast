@@ -18,7 +18,7 @@ import { useDrafts } from "./drafts";
 import { useFormFactor } from "./form-factor";
 import { Header, type NavMode } from "./header";
 import { HelpSheet } from "./help";
-import { barNav } from "./nav";
+import { activeMenu, barNav, menuTitle } from "./nav";
 import { SHORTCUTS, useOverlay } from "./overlays";
 import { CommandPalette } from "./palette";
 import { useCompanyIcon } from "./company-icon";
@@ -222,7 +222,12 @@ export function ShellLayout() {
   const matches = useMatches();
   const leaf = matches[matches.length - 1];
   const layout = leaf?.staticData.layout ?? "default";
-  const titleKey = leaf?.staticData.titleKey ?? "shell.not_found.title";
+  // the simple pages are headed like their menu row
+  const menuKey =
+    leaf?.staticData.titleKey && modules.profile?.plainTopbar?.()
+      ? menuTitle(activeMenu(modules) ?? [], leaf.pathname)
+      : undefined;
+  const titleKey = menuKey ?? leaf?.staticData.titleKey ?? "shell.not_found.title";
   const appName = t("shell.app.name");
   const pageTitle = t(titleKey as MessageKey);
 

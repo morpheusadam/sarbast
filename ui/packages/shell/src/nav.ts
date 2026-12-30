@@ -25,6 +25,8 @@ export interface MenuLeaf {
   path: string;
   /** Search params of a route target, so two leaves on one page open different views. */
   search?: Readonly<Record<string, string>>;
+  /** Other paths it lights up on. */
+  also?: readonly string[];
   icon: NavItem["icon"];
   mirrorInRtl?: boolean;
   /** Set for an entry that opens a shell panel instead of navigating (`path` is then empty). */
@@ -72,6 +74,7 @@ export function resolveMenu(profile: EditionProfile, modules: readonly UiModule[
             labelKey: node.labelKey,
             path: target.path,
             ...(target.search ? { search: target.search } : {}),
+            also: node.also,
             icon,
             mirrorInRtl: item?.mirrorInRtl,
             item,
@@ -122,6 +125,16 @@ export function activeMenu(
   if (!profile) return undefined;
   const menu = resolveMenu(profile, registry.enabled);
   return menu.length > 0 ? menu : undefined;
+}
+
+/** Name of the menu row a page belongs to: the row with the longest path the page starts with. */
+export function menuTitle(entries: readonly MenuEntry[], pathname: string): string | undefined {
+  let best: { path: string; labelKey: string } | undefined;
+  for (const { path, also = [], labelKey } of menuLeaves(entries))
+    for (const p of [path, ...also])
+      if (p && (pathname === p || pathname.startsWith(`${p}/`)) && p.length > (best?.path.length ?? 0))
+        best = { path: p, labelKey };
+  return best?.labelKey;
 }
 
 /** One row of a topbar profile's rail: a destination or a divider. */

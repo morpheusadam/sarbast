@@ -14,7 +14,7 @@ use sqlx::Row;
 use time::Date;
 use uuid::Uuid;
 
-use sarbast_posting::{fx, keys, sql, st};
+use sarbast_posting::{Code, fx, keys, sql, st};
 
 use crate::accounts::{
     AccRow, invoice_doc_type, operating_sums, payment_doc_type, source_doc_type,
@@ -383,6 +383,125 @@ pub async fn profit_loss(ctx: &Ctx, unit: &str, from: Date, to: Date) -> Result<
         "compared": { "from": pf, "to": pt },
         "cost_missing": sold_without_cost(ctx, &f, &t).await?,
         "rate_missing": now.missing || before.missing,
+    }))
+}
+
+/// What purchases put into stock less what went back, in the base unit and in the second currency.
+async fn stocked(ctx: &Ctx, second: Option<&Second>, from: &str, to: &str) -> Result<(i128, i128)> {
+    let l = sql::table(ctx, "ledger", "journal_line")?;
+    let e = sql::table(ctx, "ledger", "journal_entry")?;
+    let a = sql::table(ctx, "ledger", "account")?;
+    let u = sql::table(ctx, "ledger", "unit")?;
+    let i = sql::table(ctx, "trade", "invoice")?;
+    let mut tx = sql::read_tx(ctx).await?;
+    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "select e.\"date\"::text as d, case when du.code = $3 then e.rate end as rate, \
+                sum(l.base_debit_minor - l.base_credit_minor)::text as n \
+         from {i} i join {e} e on e.id = i.journal_entry join {l} l on l.entry = e.id \
+         join {a} a on a.id = l.account left join {u} du on du.id = e.doc_unit \
+         where i.state = 'posted' and i.archived_at is null and l.archived_at is null \
+           and i.kind::text in ('purchase', 'purchase_return') and a.system_key = $4 \
+           and e.state in {states} and e.archived_at is null \
+           and e.\"date\" >= $1::date and e.\"date\" <= $2::date \
+         group by 1, 2",
+        states = sql::COUNTED_STATES
+    )))
+    .bind(from)
+    .bind(to)
+    .bind(second.map(|s| s.code.as_str()).unwrap_or(""))
+    .bind(keys::INVENTORY)
+    .fetch_all(tx.conn())
+    .await?;
+    tx.commit().await?;
+    let mut out = (0i128, 0i128);
+    for r in &rows {
+        let n = number(r, "n");
+        out.0 += n;
+        if let Some(s) = second {
+            let rate = r.get::<Option<String>, _>("rate");
+            out.1 += s
+                .value(n, rate.as_deref(), &r.get::<String, _>("d"))
+                .unwrap_or(0);
+        }
+    }
+    Ok(out)
+}
+
+/// `sb_ledger.profit.simple` `{from, to}` -> `{currencies, rows: [{key, amounts}], missing_cost}`:
+/// the profit of a period on one short page. The net agrees with the profit and loss report. The
+/// second currency is left out when some amount has no rate, so no sum is ever short.
+pub async fn profit_simple(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let day = |k: &str| {
+        input
+            .get(k)
+            .and_then(Value::as_str)
+            .and_then(util::parse_date)
+            .map(util::fmt_date)
+            .ok_or_else(|| Code::Validation.with("a date is needed", &[("field", k.to_string())]))
+    };
+    let (from, to) = (day("from")?, day("to")?);
+    let unit = util::base_unit(ctx).await?;
+    let second = Second::read(ctx, &unit).await?;
+    let (by_account, missing) = match &second {
+        Some(s) => second_by_account(ctx, s, &from, &to).await?,
+        None => Default::default(),
+    };
+    let second = second.filter(|_| !missing);
+
+    // sales, cost of goods, purchases without stock, expenses, exchange, other income
+    let mut sums = [(0i128, 0i128); 6];
+    for a in operating_sums(ctx, Some(&from), Some(&to)).await? {
+        if a.is_group || (a.kind != "income" && a.kind != "expense") {
+            continue;
+        }
+        let i: usize = match a.system_key.as_deref() {
+            Some(keys::SALES | keys::SALES_RETURNS) => 0,
+            Some(keys::COGS) => 1,
+            Some(keys::PURCHASES) => 2,
+            Some(keys::FX_GAIN_LOSS) => 4,
+            _ if a.kind == "expense" => 3,
+            _ => 5,
+        };
+        // rows 1 to 3 read as costs, the others as income
+        let sign = if (a.kind == "expense") == (1..=3).contains(&i) {
+            1
+        } else {
+            -1
+        };
+        sums[i].0 += sign * a.balance();
+        sums[i].1 += sign * by_account.get(&a.id).copied().unwrap_or(0);
+    }
+    let [sales, cogs, loose, spent, fx, other] = sums;
+    let net =
+        |f: fn((i128, i128)) -> i128| f(sales) - f(cogs) - f(loose) - f(spent) + f(fx) + f(other);
+    let bought = stocked(ctx, second.as_ref(), &from, &to).await?;
+    let mut rows = Vec::new();
+    for (key, v) in [
+        ("sales", sales),
+        ("purchases_in", bought),
+        ("cogs", cogs),
+        ("purchases_no_stock", loose),
+        ("expenses", spent),
+        ("fx", fx),
+        ("other_income", other),
+        ("net", (net(|v| v.0), net(|v| v.1))),
+    ] {
+        // most shops have none
+        if key == "other_income" && v == (0, 0) {
+            continue;
+        }
+        let mut amounts = vec![util::money(&unit, v.0)];
+        if let Some(s) = &second {
+            amounts.push(util::money(&s.code, v.1));
+        }
+        rows.push(json!({ "key": key, "amounts": amounts }));
+    }
+    let mut currencies = vec![unit];
+    currencies.extend(second.map(|s| s.code));
+    Ok(json!({
+        "currencies": currencies,
+        "rows": rows,
+        "missing_cost": sold_without_cost(ctx, &from, &to).await? > 0,
     }))
 }
 

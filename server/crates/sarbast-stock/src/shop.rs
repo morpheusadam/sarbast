@@ -78,11 +78,18 @@ pub(crate) fn register(r: &mut Registrar) {
     );
     query!(
         r,
+        "sb_stock.stock.move_get",
+        "One stock movement",
+        id(),
+        query::move_get
+    );
+    query!(
+        r,
         "sb_stock.warehouse.goods",
         "The goods of one warehouse",
         schema(
             &["id"],
-            json!({ "id": { "type": "string" }, "search": text(), "page": int() })
+            json!({ "id": { "type": "string" }, "search": text(), "page": int(), "page_size": int() })
         ),
         query::warehouse_goods
     );

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openApp } from "./helpers";
+import { follow, openApp } from "./helpers";
 
 /** Goods, warehouses, prices, labels and ordering in the Sales & Inventory edition, in Persian. */
 const open = (page: Page, path: string) => openApp(page, "fa", path, "light", "inventory");
@@ -74,7 +74,7 @@ test("a customer on the wholesale list is charged the wholesale price", async ({
   await panel.getByRole("button", { name: "ذخیره" }).click();
   await expect(panel).toHaveCount(0);
 
-  await page.locator('a[href="/prices"]').first().click();
+  await follow(page, "/prices");
   const customers = page.getByTestId("price-customers");
   await customers.getByRole("combobox").first().click();
   await page.locator('[role="option"]').filter({ hasText: "کاوه" }).first().click();

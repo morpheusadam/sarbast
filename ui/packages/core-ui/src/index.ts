@@ -1,5 +1,5 @@
 import type { ModuleCommand, ModuleReport, ModuleRoute, NavGroup, NavItem, UiModule } from "@sarbast/sdk";
-import { YearBanner, YearSwitch } from "./years";
+import { YearBanner } from "./years";
 import { useMetalPrice } from "./market/live";
 import {
   CalendarClock,
@@ -49,6 +49,31 @@ import {
   ShoppingBasket,
   Wand2,
 } from "lucide-react";
+import { ClassicItem, ClassicItems } from "./classic/goods";
+import { ClassicItemEdit, ClassicItemNew } from "./classic/goods-form";
+import { ClassicInvoiceEdit, ClassicPurchaseNew, ClassicSaleNew } from "./classic/invoice-form";
+import { ClassicInvoicePrint } from "./classic/invoice-print";
+import { ClassicInvoice } from "./classic/invoice-view";
+import { ClassicInvoices } from "./classic/invoices";
+import { ClassicMovement, ClassicMovementNew, ClassicMovements } from "./classic/movements";
+import { ClassicEntry, ClassicJournal } from "./classic/books";
+import { ClassicJournalEdit, ClassicJournalNew } from "./classic/journal-form";
+import { ClassicBank, ClassicBankEdit, ClassicBankNew, ClassicBanks } from "./classic/banks";
+import { ClassicExpense, ClassicExpenseEdit, ClassicExpenseNew, ClassicExpenses } from "./classic/expenses";
+import { ClassicPayment, ClassicPayments } from "./classic/money";
+import { ClassicPaymentEdit, ClassicPaymentNew } from "./classic/money-form";
+import { classic } from "./classic/pages";
+import { ClassicCompanyEdit, ClassicCompanyNew, ClassicCompanyView } from "./classic/office-companies";
+import { ClassicYears } from "./classic/office-data";
+import { ClassicHome, ShopHeader } from "./classic/office-home";
+import { ClassicSettings } from "./classic/office-pages";
+import { ClassicLedger, classicReport } from "./classic/report-pages";
+import { ClassicDebts } from "./classic/people-debts";
+import { ClassicPeople, ClassicPersonEdit, ClassicPersonNew } from "./classic/people";
+import { ClassicStatement } from "./classic/people-statement";
+import { ClassicPerson, ClassicPersonInvoices } from "./classic/people-view";
+import { ClassicStock, ClassicStockByWarehouse } from "./classic/stock";
+import { ClassicWarehouse, ClassicWarehouseEdit, ClassicWarehouseNew, ClassicWarehouses } from "./classic/warehouses";
 import { AccountsScreen } from "./screens/accounting";
 import { MessagesScreen } from "./screens/messages";
 import { TaxPortalScreen } from "./screens/tax-portal";
@@ -92,7 +117,7 @@ import { ItemScreen, ItemsScreen, StockScreen } from "./screens/items";
 import { StockCountScreen } from "./screens/stock-count";
 import { TransfersScreen, WarehousesScreen } from "./screens/warehouses";
 import { ZhmeryarImportScreen } from "./screens/zhmeryar-import";
-import { MoneyScreen } from "./screens/money";
+import { BanksScreen, MoneyScreen } from "./screens/money";
 import { PortalScreen } from "./screens/portal";
 import { QuickContact, QuickItem, QuickJournal, QuickPayment, QuickReceipt } from "./screens/quick-entry";
 import { InstalmentsScreen } from "./screens/instalments";
@@ -193,7 +218,7 @@ const nav: NavItem[] = [
 ];
 
 const routes: ModuleRoute[] = [
-  { path: "/", component: HomeScreen, titleKey: "core.nav.home" },
+  { path: "/", component: classic(ClassicHome, HomeScreen), titleKey: "core.nav.home" },
   { path: "/dashboard", component: DashboardScreen, titleKey: "core.nav.dashboard" },
   { path: "/club", component: ClubScreen, titleKey: "core.club.title" },
   { path: "/pos", component: PosScreen, titleKey: "core.paylink.pos_title" },
@@ -206,57 +231,160 @@ const routes: ModuleRoute[] = [
   { path: "/widgets-reset", component: WidgetsResetScreen, titleKey: "core.widgets.reset" },
   { path: "/currency-rates", component: CurrencyRatesScreen, titleKey: "core.home.rates" },
   { path: "/inbox", component: InboxScreen, titleKey: "core.nav.inbox" },
-  { path: "/sales", component: SalesListScreen, titleKey: "core.nav.sales", create: "/sales/new" },
-  { path: "/sales/new", component: SaleNewScreen, titleKey: "core.action.new_sale", draft: true },
-  { path: "/sales/$id", component: SaleViewScreen, titleKey: "core.nav.sales", draft: true, create: "/sales/new" },
-  { path: "/sales/$id/edit", component: SaleEditScreen, titleKey: "core.shop.edit", draft: true },
-  { path: "/purchases", component: PurchasesListScreen, titleKey: "core.nav.purchases", create: "/purchases/new" },
-  { path: "/purchases/new", component: PurchaseNewScreen, titleKey: "core.action.new_purchase", draft: true },
+  {
+    path: "/sales",
+    component: classic(ClassicInvoices, SalesListScreen),
+    titleKey: "core.nav.sales",
+    create: "/sales/new",
+  },
+  {
+    path: "/sales/new",
+    component: classic(ClassicSaleNew, SaleNewScreen),
+    titleKey: "core.action.new_sale",
+    draft: true,
+  },
+  {
+    path: "/sales/$id",
+    component: classic(ClassicInvoice, SaleViewScreen),
+    titleKey: "core.nav.sales",
+    draft: true,
+    create: "/sales/new",
+  },
+  {
+    path: "/sales/$id/edit",
+    component: classic(ClassicInvoiceEdit, SaleEditScreen),
+    titleKey: "core.shop.edit",
+    draft: true,
+  },
+  {
+    path: "/purchases",
+    component: classic(ClassicInvoices, PurchasesListScreen),
+    titleKey: "core.nav.purchases",
+    create: "/purchases/new",
+  },
+  {
+    path: "/purchases/new",
+    component: classic(ClassicPurchaseNew, PurchaseNewScreen),
+    titleKey: "core.action.new_purchase",
+    draft: true,
+  },
   {
     path: "/purchases/$id",
-    component: PurchaseViewScreen,
+    component: classic(ClassicInvoice, PurchaseViewScreen),
     titleKey: "core.nav.purchases",
     draft: true,
     create: "/purchases/new",
   },
-  { path: "/purchases/$id/edit", component: PurchaseEditScreen, titleKey: "core.shop.edit", draft: true },
+  {
+    path: "/purchases/$id/edit",
+    component: classic(ClassicInvoiceEdit, PurchaseEditScreen),
+    titleKey: "core.shop.edit",
+    draft: true,
+  },
   { path: "/portal", component: PortalScreen, titleKey: "core.nav.portal" },
-  { path: "/contacts", component: ContactsScreen, titleKey: "core.nav.contacts", create: "/contacts?new=1" },
-  { path: "/contacts/debts", component: DebtsScreen, titleKey: "core.people.debts.title" },
+  {
+    path: "/contacts",
+    component: classic(ClassicPeople, ContactsScreen),
+    titleKey: "core.nav.contacts",
+    create: "/contacts?new=1",
+  },
+  { path: "/contacts/debts", component: classic(ClassicDebts, DebtsScreen), titleKey: "core.people.debts.title" },
   { path: "/contacts/follow-ups", component: FollowUpsScreen, titleKey: "core.people.follow.title" },
-  { path: "/contacts/$id", component: ContactScreen, titleKey: "core.nav.contacts" },
+  { path: "/contacts/new", component: ClassicPersonNew, titleKey: "core.nav.contacts" },
+  { path: "/contacts/$id/edit", component: ClassicPersonEdit, titleKey: "core.nav.contacts" },
+  { path: "/contacts/$id/invoices", component: ClassicPersonInvoices, titleKey: "core.nav.contacts" },
+  { path: "/contacts/$id/statement", component: ClassicStatement, titleKey: "core.nav.contacts" },
+  { path: "/contacts/$id", component: classic(ClassicPerson, ContactScreen), titleKey: "core.nav.contacts" },
   { path: "/messages", component: MessagesScreen, titleKey: "core.nav.messages" },
   { path: "/tax-portal", component: TaxPortalScreen, titleKey: "core.einvoice.title" },
-  { path: "/money", component: MoneyScreen, titleKey: "core.nav.money", create: "/money?new=receipt" },
-  { path: "/items", component: ItemsScreen, titleKey: "core.nav.items", create: "/items?new=1" },
-  { path: "/items/$id", component: ItemScreen, titleKey: "core.nav.items" },
-  { path: "/stock", component: StockScreen, titleKey: "core.nav.stock" },
+  {
+    path: "/money",
+    component: classic(ClassicPayments, MoneyScreen),
+    titleKey: "core.nav.money",
+    create: "/money?new=receipt",
+  },
+  { path: "/money/new", component: ClassicPaymentNew, titleKey: "core.nav.money" },
+  { path: "/money/$id/edit", component: ClassicPaymentEdit, titleKey: "core.nav.money" },
+  { path: "/money/$id", component: ClassicPayment, titleKey: "core.nav.money" },
+  { path: "/items", component: classic(ClassicItems, ItemsScreen), titleKey: "core.nav.items", create: "/items?new=1" },
+  { path: "/items/new", component: ClassicItemNew, titleKey: "core.nav.items" },
+  { path: "/items/$id/edit", component: ClassicItemEdit, titleKey: "core.nav.items" },
+  { path: "/items/$id", component: classic(ClassicItem, ItemScreen), titleKey: "core.nav.items" },
+  { path: "/stock", component: classic(ClassicStock, StockScreen), titleKey: "core.nav.stock" },
+  { path: "/stock/by-warehouse", component: ClassicStockByWarehouse, titleKey: "core.nav.stock" },
+  { path: "/movements", component: ClassicMovements, titleKey: "core.shopmenu.movements" },
+  { path: "/movements/new", component: ClassicMovementNew, titleKey: "core.shopmenu.movements" },
+  { path: "/movements/$id", component: ClassicMovement, titleKey: "core.shopmenu.movements" },
   { path: "/stock/count", component: StockCountScreen, titleKey: "core.nav.stock_count" },
   { path: "/import/zhmeryar", component: ZhmeryarImportScreen, titleKey: "core.zhmeryar.title" },
-  { path: "/warehouses", component: WarehousesScreen, titleKey: "core.nav.warehouses" },
-  { path: "/warehouses/$id", component: WarehouseGoodsScreen, titleKey: "core.nav.warehouses" },
+  { path: "/warehouses", component: classic(ClassicWarehouses, WarehousesScreen), titleKey: "core.nav.warehouses" },
+  { path: "/warehouses/new", component: ClassicWarehouseNew, titleKey: "core.nav.warehouses" },
+  { path: "/warehouses/$id/edit", component: ClassicWarehouseEdit, titleKey: "core.nav.warehouses" },
+  {
+    path: "/warehouses/$id",
+    component: classic(ClassicWarehouse, WarehouseGoodsScreen),
+    titleKey: "core.nav.warehouses",
+  },
   { path: "/prices", component: ShopPricesScreen, titleKey: "core.price.title" },
   { path: "/labels", component: ShopLabelsScreen, titleKey: "core.label.title" },
   { path: "/order", component: ShopOrderScreen, titleKey: "core.order.title" },
   { path: "/stock/transfers", component: TransfersScreen, titleKey: "core.nav.transfers" },
   { path: "/documents", component: DocumentsScreen, titleKey: "core.nav.documents", create: "/journal/new" },
   { path: "/accounts", component: AccountsScreen, titleKey: "core.nav.accounts" },
-  { path: "/ledger", component: LedgerScreen, titleKey: "core.nav.ledger" },
-  { path: "/journal", component: JournalListScreen, titleKey: "core.nav.journal_list", create: "/journal/new" },
-  { path: "/journal/new", component: JournalScreen, titleKey: "core.nav.journal", draft: true },
+  { path: "/ledger", component: classic(ClassicLedger, LedgerScreen), titleKey: "core.nav.ledger" },
+  {
+    path: "/journal",
+    component: classic(ClassicJournal, JournalListScreen),
+    titleKey: "core.nav.journal_list",
+    create: "/journal/new",
+  },
+  {
+    path: "/journal/new",
+    component: classic(ClassicJournalNew, JournalScreen),
+    titleKey: "core.nav.journal",
+    draft: true,
+  },
+  { path: "/journal/$id", component: ClassicEntry, titleKey: "core.nav.journal" },
+  { path: "/journal/$id/edit", component: ClassicJournalEdit, titleKey: "core.nav.journal" },
   { path: "/opening", component: OpeningScreen, titleKey: "core.nav.opening", draft: true },
   { path: "/import-wizard", component: ImportWizardScreen, titleKey: "core.nav.import_wizard" },
   { path: "/cheques", component: ChequesScreen, titleKey: "core.nav.cheques" },
   { path: "/instalments", component: InstalmentsScreen, titleKey: "core.nav.instalments" },
-  { path: "/expenses", component: ExpensesScreen, titleKey: "core.nav.expenses" },
+  { path: "/expenses", component: classic(ClassicExpenses, ExpensesScreen), titleKey: "core.nav.expenses" },
+  { path: "/expenses/new", component: ClassicExpenseNew, titleKey: "core.nav.expenses" },
+  { path: "/expenses/$id/edit", component: ClassicExpenseEdit, titleKey: "core.nav.expenses" },
+  { path: "/expenses/$id", component: ClassicExpense, titleKey: "core.nav.expenses" },
   { path: "/transfer-reading", component: TransferReadingScreen, titleKey: "core.nav.transfer_reading" },
   { path: "/bank-rec", component: BankRecScreen, titleKey: "core.nav.bank_rec" },
   { path: "/cash-count", component: CashCountScreen, titleKey: "core.nav.cash_count" },
-  { path: "/close", component: CloseScreen, titleKey: "core.nav.close" },
+  { path: "/banks", component: classic(ClassicBanks, BanksScreen), titleKey: "core.shopmenu.banks" },
+  { path: "/banks/new", component: ClassicBankNew, titleKey: "core.shopmenu.banks" },
+  { path: "/banks/$id/edit", component: ClassicBankEdit, titleKey: "core.shopmenu.banks" },
+  { path: "/banks/$id", component: ClassicBank, titleKey: "core.shopmenu.banks" },
+  { path: "/close", component: classic(ClassicYears, CloseScreen), titleKey: "core.nav.close" },
   { path: "/reports", component: ReportsHubScreen, titleKey: "core.nav.reports" },
-  { path: "/reports/$id", component: ReportViewScreen, titleKey: "core.nav.reports" },
-  { path: "/settings", component: SettingsScreen, titleKey: "core.nav.settings" },
-  { path: "/settings/$section", component: SettingsScreen, titleKey: "core.nav.settings" },
+  {
+    path: "/reports/$id",
+    component: classic(classicReport(ReportViewScreen), ReportViewScreen),
+    titleKey: "core.nav.reports",
+  },
+  { path: "/settings", component: ClassicSettings, titleKey: "core.nav.settings" },
+  { path: "/settings/$section", component: ClassicSettings, titleKey: "core.nav.settings" },
+  {
+    path: "/settings/companies/new",
+    component: classic(ClassicCompanyNew, SettingsScreen),
+    titleKey: "core.nav.settings",
+  },
+  {
+    path: "/settings/companies/$slug",
+    component: classic(ClassicCompanyView, SettingsScreen),
+    titleKey: "core.nav.settings",
+  },
+  {
+    path: "/settings/companies/$slug/edit",
+    component: classic(ClassicCompanyEdit, SettingsScreen),
+    titleKey: "core.nav.settings",
+  },
   { path: "/audit", component: AuditScreen, titleKey: "core.nav.audit" },
   { path: "/shop-import", component: ShopImportScreen, titleKey: "core.shop_import.title" },
   { path: "/import", component: ImportScreen, titleKey: "core.nav.import" },
@@ -267,7 +395,12 @@ const routes: ModuleRoute[] = [
   { path: "/help", component: HelpScreen, titleKey: "core.nav.help" },
   { path: "/setup", component: SetupScreen, titleKey: "core.setup.title", layout: "bare" },
   { path: "/lock", component: LockScreen, titleKey: "core.lock.title", layout: "bare" },
-  { path: "/print/$id", component: PrintScreen, titleKey: "core.invoice.print", layout: "bare" },
+  {
+    path: "/print/$id",
+    component: classic(ClassicInvoicePrint, PrintScreen),
+    titleKey: "core.invoice.print",
+    layout: "bare",
+  },
 ];
 
 const report = (id: string, groupId: string, icon: ModuleReport["icon"]): ModuleReport => ({
@@ -377,7 +510,7 @@ const commands: ModuleCommand[] = [
 export const coreModule: UiModule = {
   id: "core",
   overlay: SmartLayer,
-  headerSlot: YearSwitch,
+  headerSlot: ShopHeader,
   bannerSlot: YearBanner,
   useMetalPrice,
   labelKey: "core.module.name",

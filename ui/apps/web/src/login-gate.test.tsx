@@ -45,6 +45,40 @@ it("the desktop program's very first screen makes an account; later ones ask for
   vi.unstubAllGlobals();
 });
 
+it("with a site, new people go there and a site account opens a shop here", async () => {
+  const sent: [string, unknown][] = [];
+  let signedIn = false;
+  const server = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input instanceof Request ? input.url : input);
+    sent.push([url, init?.body ? JSON.parse(String(init.body)) : null]);
+    const say = (status: number, body: unknown) =>
+      new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+    if (url.endsWith("/v1/site")) return say(200, { url: "http://site.test" });
+    if (url.endsWith("/v1/site/login")) return say(200, { username: "shop_one" });
+    if (url.endsWith("/v1/auth/signup")) {
+      signedIn = true;
+      return say(200, {});
+    }
+    if (!signedIn) return say(401, { code: "auth.required" });
+    if (url.endsWith("/v1/tenants")) return say(200, { tenant: { id: "t1", slug: "s", name: "n" }, roles: ["owner"] });
+    return say(200, {});
+  };
+  render(
+    <LoginGate transport={new SotunTransport({ fetch: server })}>
+      <p>the app</p>
+    </LoginGate>,
+  );
+  const link = await screen.findByTestId("site-signup");
+  expect(link.getAttribute("href")).toBe("http://site.test/signup");
+  expect(screen.queryByTestId("login-switch")).toBeNull();
+  fireEvent.change(document.querySelector("#login-email") as Element, { target: { value: "Shop_One" } });
+  fireEvent.change(document.querySelector("#login-password") as Element, { target: { value: "long enough" } });
+  fireEvent.submit(document.querySelector("form") as HTMLFormElement);
+  await waitFor(() => expect(sent.some(([u, b]) => u.endsWith("/v1/tenants") && b !== null)).toBe(true));
+  const made = sent.find(([u]) => u.endsWith("/v1/auth/signup"))?.[1];
+  expect(made).toMatchObject({ email: "shop_one@site.sarbast.invalid", display_name: "Shop_One" });
+});
+
 it("the company chooser still takes an invite code", async () => {
   const sent: string[] = [];
   const member = async (input: RequestInfo | URL) => {

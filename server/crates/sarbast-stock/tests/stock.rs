@@ -611,7 +611,7 @@ async fn warehouses_transfer_and_count_apart() {
     .await
     .expect("quick");
     assert_eq!(at(store).await, 3.0);
-    let moves = json!({"item_id": item.to_string(), "kind": "adjust"});
+    let moves = json!({"item_id": item.to_string(), "kind": "out"});
     let moves = h
         .call(a, "sb_stock.stock.journal", moves)
         .await

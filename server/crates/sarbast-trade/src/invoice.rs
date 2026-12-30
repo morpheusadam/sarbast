@@ -133,6 +133,8 @@ pub(crate) struct Line {
     /// None = a line told in words only (delivery, a one-off job): no stock behind it.
     item: Option<Uuid>,
     name: String,
+    /// What was typed for an item instead of its own name; kept for the paper.
+    told: Option<String>,
     tracked: bool,
     qty: Decimal,
     price: i128,
@@ -721,9 +723,10 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
     for (i, l) in raw.iter().enumerate() {
         let item = in_uuid(l, "item_id").and_then(|id| items.get(&id).map(|r| (id, r)));
         // a line may be told in words alone, but an item that is named must exist
-        let words = in_str(l, "description")
+        let told = in_str(l, "description")
             .map(|w| w.chars().take(300).collect::<String>())
-            .filter(|_| shop && in_str(l, "item_id").is_none());
+            .filter(|_| shop);
+        let words = told.clone().filter(|_| in_str(l, "item_id").is_none());
         if item.is_none() && words.is_none() {
             errs.push(FieldError::new(
                 format!("lines.{i}.item_id"),
@@ -966,6 +969,7 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
         lines.push(Line {
             item,
             name,
+            told,
             tracked: rec.is_some_and(tracked),
             qty,
             price,
@@ -1573,7 +1577,8 @@ async fn store(ctx: &Ctx, d: &Draft, number: &str, replaces: Option<(Uuid, i64)>
     let inv = records::create(ctx, &INVOICE, st::rec(head)).await?;
     let id = st::id_of(&inv)?;
     for (i, l) in d.lines.iter().enumerate() {
-        let desc: String = l.name.chars().take(300).collect();
+        let desc = l.told.as_ref().unwrap_or(&l.name);
+        let desc: String = desc.chars().take(300).collect();
         let line = json!({
             "invoice": id.to_string(),
             "seq": i + 1,
@@ -1942,7 +1947,9 @@ async fn entry_already_mirrored(ctx: &Ctx, entry: Uuid) -> Result<bool> {
     Ok(mirror.is_some_and(|m| st::str_of(&m, "state") == Some("posted")))
 }
 
-/// `sb_trade.invoice.void` (`core.invoice.void`): `{id, date?}` -> `{id, number}`.
+/// `sb_trade.invoice.void` (`core.invoice.void`): `{id, date?, reason?, with_payments?,
+/// keep_payments?}` -> `{id, number}`. `with_payments` voids the payments too; `keep_payments`
+/// (Sales & Inventory) leaves them on the contact's account.
 pub async fn void(ctx: &Ctx, input: Value) -> Result<Value> {
     // one transaction: the reversal, the stock moves and the state commit together or not at all
     sotun_engine::unit(ctx, boxed_void(ctx, input)).await
@@ -1998,6 +2005,12 @@ pub(crate) async fn void_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
                     let one = json!({ "id": st::id_of(&p)?.to_string(), "date": date });
                     Box::pin(sarbast_money::payments::void_part(ctx, &one)).await?;
                 }
+                inv = records::get(ctx, &INVOICE, id).await?;
+            }
+            if input.get("keep_payments").and_then(Value::as_bool) == Some(true)
+                && sarbast_posting::shop_roles::shop_edition(ctx).await?
+            {
+                free_payments(ctx, id, &inv).await?;
                 inv = records::get(ctx, &INVOICE, id).await?;
             }
             // the payments of an edited invoice move to its new version
@@ -2089,6 +2102,51 @@ pub(crate) async fn void_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
         sarbast_money::exchange::clear_residue(ctx, party, unit, &date, &source).await?;
     }
     Ok(json!({ "id": id.to_string(), "number": number }))
+}
+
+/// Let go of the payments of an invoice about to be voided. Their entries stand on the contact's
+/// account already, so once the invoice is reversed they are the contact's credit; each can still
+/// be voided on its own.
+async fn free_payments(ctx: &Ctx, id: Uuid, inv: &Record) -> Result<()> {
+    let of = json!({ "invoice": id.to_string() });
+    let mut paid = records::list(ctx, &records::PAYMENT, Some(of.clone()), &[]).await?;
+    paid.retain(|p| matches!(st::str_of(p, "state"), Some("posted" | "pending")));
+    if paid.is_empty() {
+        return Ok(());
+    }
+    let party = match st::uuid_of(inv, "party") {
+        Some(p) => Some(st::get(ctx, "party", "party", p).await?),
+        None => None,
+    };
+    if party.is_none_or(|p| st::str_of(&p, "code") == Some(WALK_IN)) {
+        return Err(field_err(
+            Code::Validation,
+            "keep_payments",
+            "invoice.void.walk_in",
+            "a customer without a name has no account to keep the money on; void the payments too",
+        ));
+    }
+    // an instalment receipt also settles its plan, which ends with the invoice
+    let plans = st::list_all(ctx, "money", "instalment_plan", Some(of), &[]).await?;
+    if plans.iter().any(|p| st::str_of(p, "state") != Some("void")) {
+        return Err(field_err(
+            Code::Validation,
+            "keep_payments",
+            "invoice.void.plan",
+            "this invoice is paid in instalments; void its receipts first",
+        ));
+    }
+    for p in &paid {
+        records::modify(ctx, &records::PAYMENT, st::id_of(p)?, |_| {
+            st::rec(json!({ "invoice": null }))
+        })
+        .await?;
+    }
+    records::modify(ctx, &INVOICE, id, |_| {
+        st::rec(json!({ "paid_minor": "0", "paid_doc_minor": "0" }))
+    })
+    .await?;
+    Ok(())
 }
 
 /// `sb_trade.invoice.deliver` (`core.invoice.deliver`): `{id, date?}` -> `{id, number}`.
@@ -2464,6 +2522,7 @@ async fn stored_draft(ctx: &Ctx, inv: &Record, rows: &[Record]) -> Result<Draft>
                 .or_else(|| st::str_of(l, "description"))
                 .unwrap_or("")
                 .to_string(),
+            told: st::str_of(l, "description").map(str::to_string),
             tracked: rec.is_some_and(tracked),
             qty: dec_of(l, "qty"),
             price: st::minor_of(l, "unit_price_minor"),
@@ -2705,6 +2764,11 @@ pub async fn get(ctx: &Ctx, input: Value) -> Result<Value> {
         &["date"],
     )
     .await?;
+    let box_ids: Vec<Uuid> = pays
+        .iter()
+        .filter_map(|p| st::uuid_of(p, "cash_account"))
+        .collect();
+    let boxes = by_id(ctx, "money", "cash_account", &box_ids).await?;
     let mut units = sarbast_money::common::Units::default();
     let mut codes = Vec::new();
     for p in &pays {
@@ -2744,6 +2808,7 @@ pub async fn get(ctx: &Ctx, input: Value) -> Result<Value> {
                 "number": st::str_of(p, "number").unwrap_or(""),
                 "date": date_part(p, "date"),
                 "method": st::str_of(p, "method").unwrap_or("cash"),
+                "account_name": name_of(&boxes, st::uuid_of(p, "cash_account")),
                 "amount": money(code, st::minor_of(p, "amount_minor")),
                 "reference": st::str_of(p, "reference").unwrap_or(""),
             })
@@ -2806,6 +2871,8 @@ pub async fn get(ctx: &Ctx, input: Value) -> Result<Value> {
         .iter()
         .map(|m| {
             json!({
+                "id": m.get("id"),
+                "number": st::str_of(m, "doc_no").unwrap_or(""),
                 "date": date_part(m, "date"),
                 "item_name": text_of(&items, st::uuid_of(m, "item")),
                 "warehouse_name": text_of(&whs, st::uuid_of(m, "warehouse")),
@@ -2974,6 +3041,7 @@ pub async fn take_over(ctx: &Ctx, r: Ready) -> Result<Uuid> {
     let lines = r.lines.into_iter().map(|l| Line {
         item: l.item,
         name: l.name,
+        told: None,
         tracked: l.moved,
         qty: l.qty,
         price: l.price,

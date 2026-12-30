@@ -42,6 +42,7 @@ export const adapters: AdapterMap = {
   "core.item.picture": (input, api) => api.cap("sb_stock.item.picture", input ?? {}),
   "core.item.delete": (input, api) => api.cap("sb_stock.item.delete", input ?? {}),
   "core.stock.journal": (input, api) => api.cap("sb_stock.stock.journal", input ?? {}),
+  "core.stock.move_get": (input, api) => api.cap("sb_stock.stock.move_get", input ?? {}),
   "core.warehouse.goods": (input, api) => api.cap("sb_stock.warehouse.goods", input ?? {}),
   "core.warehouse.delete": (input, api) => api.cap("sb_stock.warehouse.delete", input ?? {}),
   "core.barcode.assign": (input, api) => api.cap("sb_stock.barcode.assign", input ?? {}),

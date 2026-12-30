@@ -19,10 +19,18 @@ import {
   TooltipTrigger,
 } from "@sarbast/ui-kit";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { Building2, ChevronDown, ChevronsUpDown, Keyboard, Lock, LogOut, Settings, UserRound } from "lucide-react";
 import { CompanyMark } from "./brand";
-import { activeMenu, activeQuickMenu, groupedNav, type MenuEntry, type MenuLeaf, type QuickEntry } from "./nav";
+import {
+  activeMenu,
+  activeQuickMenu,
+  groupedNav,
+  type MenuEntry,
+  type MenuLeaf,
+  menuLeaves,
+  type QuickEntry,
+} from "./nav";
 import { usePrefs } from "./prefs";
 import { SHORTCUTS, useOverlay } from "./overlays";
 
@@ -45,7 +53,10 @@ function NavLink({
   exact = false,
   onNavigate,
 }: {
-  item: Pick<NavItem, "path" | "labelKey" | "icon" | "mirrorInRtl"> & { overlay?: MenuOverlay };
+  item: Pick<NavItem, "path" | "labelKey" | "icon" | "mirrorInRtl"> & {
+    overlay?: MenuOverlay;
+    also?: readonly string[];
+  };
   expanded: boolean;
   badge: number;
   /** Light up only on this exact path (another entry of the same list lives under it). */
@@ -56,6 +67,9 @@ function NavLink({
   const fmt = useFormat();
   const label = t(item.labelKey as MessageKey);
   const show = useOverlay((o) => o.show);
+  const alsoHere = useLocation({
+    select: (l) => item.also?.some((p) => l.pathname === p || l.pathname.startsWith(`${p}/`)) ?? false,
+  });
   const className = cn(
     "relative flex h-9 items-center gap-3 rounded-md px-2.5 text-small text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
     "focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
@@ -97,6 +111,7 @@ function NavLink({
       activeOptions={{ exact: exact || item.path === "/" }}
       onClick={onNavigate}
       aria-label={expanded ? undefined : label}
+      aria-current={alsoHere ? "page" : undefined}
       className={className}
     >
       {content}
@@ -114,12 +129,15 @@ function NavLink({
 /** One level of the active profile's menu: destinations, and nested sections that fold open and shut. */
 function MenuTree({
   entries,
+  leaves,
   depth,
   expanded,
   inbox,
   onNavigate,
 }: {
   entries: readonly MenuEntry[];
+  /** Every destination of the whole menu: a link is exact when another one lies under it. */
+  leaves: readonly MenuLeaf[];
   depth: number;
   expanded: boolean;
   inbox: number;
@@ -139,7 +157,7 @@ function MenuTree({
                 item={leaf}
                 expanded={expanded}
                 badge={leaf.path === "/inbox" ? inbox : 0}
-                exact={entries.some((o) => o.kind === "leaf" && o.path.startsWith(`${leaf.path}/`))}
+                exact={leaves.some((o) => o.path.startsWith(`${leaf.path}/`))}
                 onNavigate={onNavigate}
               />
             </li>
@@ -169,6 +187,7 @@ function MenuTree({
               <div hidden={shut}>
                 <MenuTree
                   entries={entry.children}
+                  leaves={leaves}
                   depth={depth + 1}
                   expanded={expanded}
                   inbox={inbox}
@@ -248,7 +267,14 @@ export function NavSections({
   if (menu) {
     return (
       <nav data-testid="profile-menu" data-profile={registry.profile?.id ?? "general"}>
-        <MenuTree entries={menu} depth={0} expanded={expanded} inbox={inbox} onNavigate={onNavigate} />
+        <MenuTree
+          entries={menu}
+          leaves={menuLeaves(menu)}
+          depth={0}
+          expanded={expanded}
+          inbox={inbox}
+          onNavigate={onNavigate}
+        />
       </nav>
     );
   }

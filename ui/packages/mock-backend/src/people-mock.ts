@@ -140,6 +140,7 @@ export function peopleHandlers(store: Store, base: Base) {
       const rank = (p: Party) => (p.balances ?? []).reduce((s, c) => s + abs(BigInt(c.minor)), 0n);
       const sort = input.sort ?? "debt";
       const rows = found.filter(tabs[input.tab ?? "all"]).sort((a, b) => {
+        if (sort === "newest") return store.parties.indexOf(b) - store.parties.indexOf(a);
         if (sort === "code") return a.code.localeCompare(b.code);
         if (sort === "debt" && rank(a) !== rank(b)) return rank(a) < rank(b) ? 1 : -1;
         return a.name.localeCompare(b.name);

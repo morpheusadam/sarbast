@@ -336,7 +336,7 @@ fn kinds_of(kind: Option<&str>, staff: bool) -> Result<Vec<&'static str>> {
     Ok(kinds)
 }
 
-/// `sb_party.party.list` `{kind?, all?, staff?}` -> `Party[]`. Hidden parties (TP-273) are left
+/// `sb_party.party.list` `{kind?, all?, staff?, sort?: "newest"}` -> `Party[]`. Hidden parties (TP-273) are left
 /// out unless `all` is true; employees come with `kind: "employee"` or `staff: true`.
 pub async fn list(ctx: &Ctx, input: Value) -> Result<Value> {
     let staff = input.get("staff").and_then(Value::as_bool).unwrap_or(false);
@@ -348,7 +348,11 @@ pub async fn list(ctx: &Ctx, input: Value) -> Result<Value> {
     if born {
         only.push_str(" and birth_date is not null");
     }
-    let rows = sql::all_in_order(ctx, "party", "party", &only, "code").await?;
+    let by = match input.get("sort").and_then(Value::as_str) {
+        Some("newest") => "created_at desc",
+        _ => "code",
+    };
+    let rows = sql::all_in_order(ctx, "party", "party", &only, by).await?;
     let role = input
         .get("role")
         .and_then(Value::as_str)

@@ -5,6 +5,7 @@
  *
  * `core.system.hello` falls back to the builtin when there is no workspace or no setup app answer.
  */
+import type { Company, CompanyCreateInput } from "@sarbast/client-core";
 import { type AdapterMap, type Api, builtinAdapters, localToday } from "../registry";
 
 const listItem = (r: Record<string, unknown>) => ({
@@ -43,14 +44,18 @@ const cap =
   async (input: never, api: Api): Promise<unknown> =>
     api.cap(id, input ?? {});
 
-/** The archive flag of one company, read from its settings; a company that cannot be read is shown. */
-async function companyArchived(api: Api, slug: string): Promise<boolean> {
-  try {
-    const s = await api.cap<{ company?: { archived?: boolean } }>("sb_setup.settings.get", {}, { workspace: slug });
-    return s.company?.archived === true;
-  } catch {
-    return false;
-  }
+/** What the list shows of one company, read from its settings; a company that cannot be read is shown as active. */
+async function companyFacts(api: Api, slug: string) {
+  const s = await api
+    .cap<{ company?: Partial<Company> }>("sb_setup.settings.get", {}, { workspace: slug })
+    .catch(() => null);
+  const archived = s?.company?.archived === true;
+  return {
+    archived,
+    status: archived ? "archived" : "active",
+    email: s?.company?.email ?? "",
+    phone: s?.company?.phone ?? "",
+  };
 }
 
 interface TenantRow {
@@ -89,6 +94,11 @@ export const adapters: AdapterMap = {
   "core.setup.complete": cap("sb_setup.setup.complete"),
   "core.home.desk": cap("sb_setup.home.desk"),
   "core.dashboard.get": cap("sb_setup.dashboard.get"),
+  "core.shop.next_number": async (input: { kind: string }, api: Api) => {
+    if (input.kind !== "party") return api.cap("sb_setup.number.next", input);
+    const { code } = await api.cap<{ code: string }>("sb_party.party.next_code", {});
+    return { number: code };
+  },
   "core.dashboard.shop": cap("sb_setup.dashboard.shop"),
   "core.list.list": async (_input: never, api: Api) => {
     const { items } = await api.crud("setup", "list_item").list({ limit: 500, sort: "name" });
@@ -208,7 +218,7 @@ export const adapters: AdapterMap = {
         slug: row.tenant.slug,
         name: row.tenant.name,
         current: row.tenant.slug === open,
-        archived: await companyArchived(api, row.tenant.slug),
+        ...(await companyFacts(api, row.tenant.slug)),
       })),
     );
     return rows.filter((c) => input?.include_archived || !c.archived || c.current);
@@ -229,9 +239,29 @@ export const adapters: AdapterMap = {
     );
     return { ok: true };
   },
-  "core.company.create": async (input: { name: string }, api: Api) => {
+  "core.company.create": async (input: CompanyCreateInput, api: Api) => {
     const name = input.name.trim();
     const r = await api.rest<TenantRow>("/v1/tenants", { slug: companySlug(name), name });
+    // The base currency is left to the new company's setup, which asks for it with the country.
+    const extra = Object.entries({
+      registration_number: input.registration_no,
+      tax_id: input.tax_id,
+      email: input.email,
+      phone: input.phone,
+      address: input.address,
+      website: input.website,
+      fiscal_year_start: input.fiscal_start,
+    }).filter(([, v]) => v?.trim());
+    if (extra.length > 0) {
+      // The company is made by now: an error here would make the user create it twice.
+      await api
+        .cap(
+          "sb_setup.settings.save",
+          { section: "company", value: { name, ...Object.fromEntries(extra) } },
+          { workspace: r.tenant.slug },
+        )
+        .catch((e: unknown) => console.warn("company profile not saved", e));
+    }
     return { slug: r.tenant.slug, name: r.tenant.name };
   },
   "core.company.switch": async (input: { slug: string }, api: Api) => {

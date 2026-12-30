@@ -852,3 +852,168 @@ async fn a_passers_by_return_is_paid_back_from_the_money_the_sale_took() {
     assert_eq!(s.bal("cash").await, 1000);
     s.books_balance().await;
 }
+
+impl Shop {
+    /// The code of the first problem of a void that must fail; "" when no field is named.
+    async fn void_refused(&self, v: Value) -> String {
+        let e = self
+            .h
+            .call(self.admin(), "sb_trade.invoice.void", v)
+            .await
+            .expect_err("must be refused");
+        e.body["errors"][0]["code"]
+            .as_str()
+            .unwrap_or("")
+            .to_string()
+    }
+
+    async fn void(&self, v: Value) {
+        self.h
+            .call(self.admin(), "sb_trade.invoice.void", v)
+            .await
+            .unwrap_or_else(|e| panic!("void: {e} {}", e.body));
+    }
+}
+
+#[tokio::test]
+async fn a_paid_invoice_is_deleted_and_its_money_stays_as_credit() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    let sale = s
+        .save(json!({"kind": "sale", "party_id": s.customer, "post": true,
+            "lines": [s.cups("10", "1000")],
+            "payments": [{"account_id": s.till, "amount_minor": "4000", "method": "cash"}]}))
+        .await;
+    let keep = json!({"id": sale["id"], "keep_payments": true, "reason": "a mistake"});
+    // the other editions keep refusing
+    s.void_refused(keep.clone()).await;
+    s.as_shop_edition().await;
+    s.void_refused(json!({"id": sale["id"], "reason": "a mistake"}))
+        .await;
+    assert_eq!(s.get(&sale["id"]).await["paid"]["minor"], "4000");
+
+    s.void(keep).await;
+    let was = s.get(&sale["id"]).await;
+    assert_eq!(was["status"], "void");
+    assert_eq!(was["paid"]["minor"], "0");
+    assert_eq!(was["payments"].as_array().map(Vec::len), Some(0));
+    assert_eq!(s.stock().await, 100);
+    assert_eq!(s.bal("sales").await, 0);
+    assert_eq!(s.bal("cash").await, 4000);
+    assert_eq!(s.bal("ar").await, -4000);
+    s.books_balance().await;
+    // the receipt lives on and can still be taken back by itself
+    s.void_payment(&sale["payments"][0]["id"]).await;
+    assert_eq!(s.bal("cash").await, 0);
+    assert_eq!(s.bal("ar").await, 0);
+    s.books_balance().await;
+
+    // nobody to owe it to: the money of a passer-by goes back with the invoice
+    let passer = s
+        .save(json!({"kind": "sale", "walk_in": true, "post": true,
+            "lines": [s.cups("1", "1000")],
+            "payments": [{"account_id": s.till, "amount_minor": "1000", "method": "cash"}]}))
+        .await;
+    let code = s
+        .void_refused(json!({"id": passer["id"], "keep_payments": true, "reason": "a mistake"}))
+        .await;
+    assert_eq!(code, "invoice.void.walk_in");
+    assert_eq!(s.get(&passer["id"]).await["paid"]["minor"], "1000");
+    s.void(json!({"id": passer["id"], "with_payments": true, "reason": "a mistake"}))
+        .await;
+    assert_eq!(s.bal("cash").await, 0);
+    assert_eq!(s.stock().await, 100);
+    s.books_balance().await;
+}
+
+#[tokio::test]
+async fn an_unpaid_sale_is_turned_into_a_purchase_and_back() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    let bill = |kind: &str, old: Option<&Value>| {
+        let mut v = json!({"kind": kind, "party_id": s.customer, "post": true,
+                           "lines": [s.cups("10", "400")]});
+        if let Some(id) = old {
+            v["replaces"] = id.clone();
+        }
+        v
+    };
+    let sale = s.save(bill("sale", None)).await;
+    let turned = bill("purchase", Some(&sale["id"]));
+    assert_eq!(s.refused(turned.clone()).await.1, "invoice.edit.kind");
+    s.as_shop_edition().await;
+    let bought = s.save(turned).await;
+    assert_eq!(bought["kind"], "purchase");
+    assert_eq!(bought["replaces"], sale["id"]);
+    // a number of the purchases, not the one of the sale
+    let last = s
+        .page(json!({"kind": "purchase", "party_id": s.supplier}))
+        .await;
+    assert_ne!(bought["number"], last["rows"][0]["number"]);
+    assert_eq!(s.stock().await, 110);
+    assert_eq!(s.bal("ar").await, 0);
+    assert_eq!(s.bal("sales").await, 0);
+    assert_eq!(s.bal("ap").await, -44_000);
+    let again = s.save(bill("sale", Some(&bought["id"]))).await;
+    assert_eq!(s.stock().await, 90);
+    assert_eq!(s.bal("ar").await, 4000);
+    assert_eq!(s.bal("ap").await, -40_000);
+    s.books_balance().await;
+    // money taken for a sale cannot pay a purchase
+    s.pay(
+        json!({"kind": "receipt", "party_id": s.customer, "invoice_id": again["id"],
+                 "date": "2026-03-02", "account_id": s.till, "amount_minor": "500",
+                 "method": "cash"}),
+    )
+    .await;
+    assert_eq!(
+        s.refused(bill("purchase", Some(&again["id"]))).await,
+        ("kind".to_string(), "invoice.edit.kind_paid".to_string())
+    );
+}
+
+#[tokio::test]
+async fn an_item_line_keeps_what_was_typed_and_the_invoice_names_its_moves_and_boxes() {
+    let Some(h) = harness!() else { return };
+    let s = Shop::open(h).await;
+    let mut line = s.cups("2", "1000");
+    line["description"] = json!("Cup, blue");
+    let sale = |line: &Value| {
+        json!({"kind": "sale", "party_id": s.customer, "post": true, "lines": [line],
+            "payments": [{"account_id": s.till, "amount_minor": "500", "method": "cash"}]})
+    };
+    // elsewhere an item is always told by its own name
+    let plain = s.save(sale(&line)).await;
+    assert_eq!(plain["lines"][0]["description"], "Cup");
+    s.as_shop_edition().await;
+    let inv = s.save(sale(&line)).await;
+    assert_eq!(inv["lines"][0]["description"], "Cup, blue");
+    assert_eq!(inv["lines"][0]["item_name"], "Cup");
+    assert_eq!(inv["payments"][0]["account_name"], "Till");
+    assert_eq!(inv["moves"][0]["number"], inv["number"]);
+    assert!(inv["moves"][0]["id"].is_string(), "{}", inv["moves"]);
+    // the edit form sends back what it was given
+    let new = s
+        .save(
+            json!({"kind": "sale", "party_id": s.customer, "post": true, "replaces": inv["id"],
+                     "lines": [inv["lines"][0]["input"]]}),
+        )
+        .await;
+    assert_eq!(new["lines"][0]["description"], "Cup, blue");
+    let untold = s.save(sale(&s.cups("1", "1000"))).await;
+    assert_eq!(untold["lines"][0]["description"], "Cup");
+
+    // the list without what came back
+    let all = s.page(json!({})).await["count"].as_i64();
+    s.save(
+        json!({"kind": "sale_return", "party_id": s.customer, "post": true,
+                 "return_of": untold["id"], "lines": [s.cups("1", "1000")]}),
+    )
+    .await;
+    assert_eq!(
+        s.page(json!({})).await["count"].as_i64(),
+        all.map(|n| n + 1)
+    );
+    let own = s.page(json!({"no_returns": true})).await;
+    assert_eq!(own["count"].as_i64(), all);
+}

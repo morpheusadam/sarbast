@@ -167,6 +167,7 @@ export const adapters: AdapterMap = {
   "core.transfer_read.void": pass("sb_money.transfer_read.void") as Adapter<never, unknown>,
   "core.money.accounts": accounts as Adapter<never, unknown>,
   "core.money.account_save": accountSave as Adapter<never, unknown>,
+  "core.shop.bank_report": pass("sb_money.account.report") as Adapter<never, unknown>,
   "core.money.account_delete": pass("sb_money.account.delete") as Adapter<never, unknown>,
   "core.bank.list": pass("sb_money.bank.list") as Adapter<never, unknown>,
   "core.bank.save": pass("sb_money.bank.save") as Adapter<never, unknown>,

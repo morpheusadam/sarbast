@@ -208,6 +208,10 @@ pub async fn record(ctx: &Ctx, input: &Value) -> Result<Value> {
     for id in ids {
         invoices.push(records::get(ctx, &INVOICE, id).await?);
     }
+    if in_uuid(input, "party_id").is_none() {
+        // also names the part that is more than was owed
+        one["party_id"] = json!(st::uuid_of(&invoices[0], "party"));
+    }
     invoices.sort_by_key(|i| {
         let text = |k| st::str_of(i, k).unwrap_or("").to_string();
         (text("date"), text("number"))
@@ -409,7 +413,7 @@ pub(crate) fn register(r: &mut Registrar<'_>) {
         CapabilityDescriptor::query(
             "sb_money.payment.page",
             "Search receipts and payments",
-            page(json!({ "from": text, "to": text, "kind": text, "method": text, "account_id": text, "party_id": text, "search": text, "limit": { "type": "integer" }, "offset": { "type": "integer" } })),
+            page(json!({ "from": text, "to": text, "kind": text, "method": text, "account_id": text, "party_id": text, "search": text, "no_void": { "type": "boolean" }, "no_transfers": { "type": "boolean" }, "limit": { "type": "integer" }, "offset": { "type": "integer" } })),
         )
         .describe("One page of receipts, payments and transfers with invoice number and cheque state (core.money.page)."),
         handler(|ctx: Ctx, input: Value| async move { crate::shop_list::page(&ctx, &input).await }),

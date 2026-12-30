@@ -1,5 +1,23 @@
 # Sarbast backend: status
 
+## Version 0.8.0
+
+Date 2026-12-30. Sales and Inventory works the way the old shop program did.
+
+- Every page the shop's menu opens has the old program's names, fields, field order, columns and filters, in the look of this program: dashboard, accounts, goods, warehouses, stock and cardex, stock movements, customers, invoices, receipts and payments, expenses, banks and cash boxes, journal entries, six reports and settings.
+- An invoice asks how much was paid when it is saved, takes a new customer or a new item on the spot, and has a page for viewing, printing and correcting it.
+- A deleted invoice can leave its payments on the customer's account; a payment or an expense can be recorded without a customer.
+- The top bar holds the dollar rate and the fiscal year. The fuller screens stay in the program and are not shown in this edition.
+- The Gold edition is unchanged.
+
+## Version 0.7.0
+
+Date 2026-12-30. Ready for accounts from the Sarbast site.
+
+- Links open in the computer's own browser instead of a second program window.
+- When `SARBAST_SITE_URL` is set, the program only signs in: new people go to the site, and a site account opens the shop here. It is off in this version, and email accounts keep working.
+- Sales and inventory: the side menu is short now and follows the old shop program row for row: goods and stock, daily work, six reports, settings. Sales and purchases share one Invoices row, banks and cash boxes have their own page, and the other screens are found with Ctrl+K.
+
 ## Version 0.6.1
 
 Date 2026-12-30. The move from Zhmeryar, tried with a larger shop.

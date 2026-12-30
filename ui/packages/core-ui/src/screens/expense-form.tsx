@@ -167,7 +167,7 @@ export function ExpenseForm({
             : t(cost ? "core.expense.shop.new" : "core.expense.shop.new_income")
         }
         submitLabel={t("core.common.save")}
-        pending={save.isPending || addAccount.isPending || (!!category && !chosen)}
+        pending={save.isPending || addAccount.isPending || boxes.isPending || (!!category && !chosen)}
         onSubmit={submit}
         testId="shop-expense-form"
       >

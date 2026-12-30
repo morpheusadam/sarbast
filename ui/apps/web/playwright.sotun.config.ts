@@ -20,7 +20,15 @@ export default defineConfig({
   retries: 0,
   timeout: 60_000,
   reporter: "list",
-  use: { baseURL: WEB, trace: "retain-on-failure" },
+  use: {
+    baseURL: WEB,
+    trace: "retain-on-failure",
+    // a shop opens on its simple pages; these specs work on the full ones, `shop-simple.spec.ts` on the simple
+    storageState: {
+      cookies: [],
+      origins: [{ origin: WEB, localStorage: [{ name: "sarbast.shop.screens", value: "full" }] }],
+    },
+  },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } } }],
   webServer: [
     {

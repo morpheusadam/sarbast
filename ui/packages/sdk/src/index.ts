@@ -155,6 +155,8 @@ export interface MenuNode {
   /** Optional icon; destinations fall back to the icon of the module nav item with the same path. */
   icon?: IconComponent;
   children?: readonly MenuNode[];
+  /** Other paths this destination also stands for: it lights up there too. */
+  also?: readonly string[];
   target?: MenuTarget;
   /** Kept in the tree but not shown (a profile can hide a node another profile shows). */
   hidden?: boolean;
@@ -172,6 +174,8 @@ export interface EditionProfile {
   labelKey: string;
   descriptionKey?: string;
   menu: readonly MenuNode[];
+  /** Screens the menu leaves out; Ctrl+K still finds them. */
+  searchOnly?: readonly MenuNode[];
   /**
    * `sidebar` (default): the menu tree is the rail. `topbar`: the tree becomes a menu bar across the top
    * (dropdowns with nested sub-menus) and the rail only lists `quickMenu` (plus Home); phones keep the tree.
@@ -181,6 +185,8 @@ export interface EditionProfile {
   quickMenu?: readonly QuickMenuItem[];
   /** Maps a message key to another message key while this profile is active (re-word core labels). */
   messageOverrides?: Readonly<Record<string, string>>;
+  /** True = the top bar keeps only search, notices, theme and what the modules put there. */
+  plainTopbar?: () => boolean;
 }
 /** Profile values of the contact dialog and a patch callback for the fields a module owns. */
 export interface PartyFieldsProps {

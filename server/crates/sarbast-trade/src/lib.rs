@@ -64,7 +64,7 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_trade.invoice.page", "Search invoices", json!({"type":"object","additionalProperties":false,"properties":{"kind":{"type":"string"},"party_id":{"type":"string"},"status":{"type":"string"},"pay":{"type":"string"},"search":{"type":"string"},"from":{"type":"string"},"to":{"type":"string"},"limit":{"type":"integer"},"offset":{"type":"integer"}}}))
+            CapabilityDescriptor::query("sb_trade.invoice.page", "Search invoices", json!({"type":"object","additionalProperties":false,"properties":{"kind":{"type":"string"},"party_id":{"type":"string"},"status":{"type":"string"},"pay":{"type":"string"},"search":{"type":"string"},"from":{"type":"string"},"to":{"type":"string"},"no_returns":{"type":"boolean"},"limit":{"type":"integer"},"offset":{"type":"integer"}}}))
                 .describe("One page of invoices by kind, contact, state, payment, date and words, with the count and sums of all of them (core.invoice.page)."),
             handler(|ctx: Ctx, input: Value| async move { invoice_page::page(&ctx, input).await }),
         );
@@ -102,7 +102,7 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::command("sb_trade.invoice.void", "Void an invoice", Tier::Post, json!({"type":"object","additionalProperties":false,"required":["id"],"properties":{"id":{"type":"string"},"date":{"type":"string"},"reason":{"type":["string","null"]},"with_payments":{"type":"boolean"}}}))
+            CapabilityDescriptor::command("sb_trade.invoice.void", "Void an invoice", Tier::Post, json!({"type":"object","additionalProperties":false,"required":["id"],"properties":{"id":{"type":"string"},"date":{"type":"string"},"reason":{"type":["string","null"]},"with_payments":{"type":"boolean"},"keep_payments":{"type":"boolean"}}}))
                 .describe(
                     "Voids a draft, or reverses a posted unpaid invoice's entry and stock moves                      (core.invoice.void).",
                 ),

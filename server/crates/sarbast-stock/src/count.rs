@@ -291,7 +291,7 @@ async fn save_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
 }
 
 /// `sb_stock.count.quick` `{item_id, change | counted, warehouse_id?, reason?, date?}` ->
-/// `{ok: true}`: correct the stock of one item (damage, a gift, a mistake) without a full count.
+/// `{ok: true, id, number}`: correct the stock of one item (damage, a gift, a mistake) without a full count.
 pub async fn quick(ctx: &Ctx, input: Value) -> Result<Value> {
     sotun_engine::unit(ctx, Box::pin(quick_in_unit(ctx, input))).await
 }
@@ -307,15 +307,18 @@ async fn quick_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
     let warehouse = warehouse_input(ctx, &input, "warehouse_id").await?;
     let date = date_input(ctx, &input).await?;
     let now = on_hand_in(ctx, id, warehouse).await?;
-    let counted = match (
+    let (counted, by_change) = match (
         dec_input(&input, "counted", "counted")?,
         dec_input(&input, "change", "change")?,
     ) {
-        (Some(c), _) if c >= Decimal::ZERO => c,
-        (None, Some(d)) if !d.is_zero() => now + d,
+        (Some(c), _) if c >= Decimal::ZERO => (c, false),
+        (None, Some(d)) if !d.is_zero() => (now + d, true),
         _ => return Err(field_err("change", "validation", "enter a quantity")),
     };
-    let counts = json!({ id.to_string(): { "qty": dec_str(counted), "stock": dec_str(now) } });
+    // the journal lists goods put in or taken out by hand as `in` and `out`, not as a count
+    let counts = json!({ id.to_string(): {
+        "qty": dec_str(counted), "stock": dec_str(now), "change": by_change,
+    } });
     let count = create_count(
         ctx,
         json!({
@@ -339,7 +342,16 @@ async fn quick_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
     };
     let diff = (id, counted - now, cost);
     close(ctx, &count, warehouse, vec![diff]).await?;
-    Ok(json!({ "ok": true }))
+    // the movement it made; a count that changed nothing answers with the count itself
+    let count = st::id_of(&count)?;
+    let source = json!({ "source_kind": COUNT_SOURCE, "source_id": format!("{count}:{id}") });
+    let moved = st::find_one(ctx, "stock", "stock_move", source).await?;
+    let made = moved.as_ref().map(st::id_of).transpose()?.unwrap_or(count);
+    Ok(json!({ "ok": true, "id": made, "number": count_number(&date) }))
+}
+
+fn count_number(date: &str) -> String {
+    format!("SC-{date}")
 }
 
 /// Book the differences of a count and close it.
@@ -351,7 +363,7 @@ async fn close(
 ) -> Result<()> {
     let count_id = st::id_of(count)?;
     let date = st::str_of(count, "date").unwrap_or("").to_string();
-    let doc_no = format!("SC-{date}");
+    let doc_no = count_number(&date);
     let memo = match st::str_of(count, "reason").filter(|r| !r.is_empty()) {
         Some(reason) => format!("Stock count {doc_no}: {reason}"),
         None => format!("Stock count {doc_no}"),

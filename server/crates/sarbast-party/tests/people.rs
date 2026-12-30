@@ -140,6 +140,11 @@ async fn the_page_counts_every_currency_and_puts_the_largest_debt_first() {
     let settled = call!(h, a, "sb_party.party.page", {"tab": "settled"});
     assert_eq!(settled["rows"][0]["name"], json!("Square"), "{settled}");
 
+    let newest = call!(h, a, "sb_party.party.page", {"sort": "newest"});
+    assert_eq!(newest["rows"][0]["name"], json!("Square"), "{newest}");
+    let newest = call!(h, a, "sb_party.party.list", {"sort": "newest"});
+    assert_eq!(newest[0]["name"], json!("Square"), "{newest}");
+
     let found = call!(h, a, "sb_party.party.page", {"q": "0935000"});
     assert_eq!(found["total"], json!(1), "{found}");
     assert_eq!(found["counts"]["all"], json!(1), "{found}");

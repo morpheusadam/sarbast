@@ -34,7 +34,10 @@ describe.each([
   it("points every leaf at a screen, command or report the core module provides", () => {
     for (const n of ls) {
       const t = n.target as MenuTarget;
-      if (t.kind === "route") expect(routes.some((r) => r.path === t.path)).toBe(true);
+      if (t.kind === "route")
+        expect(
+          routes.some((r) => r.path === t.path || r.path === t.path.replace(/^\/settings\/.+/, "/settings/$section")),
+        ).toBe(true);
       if (t.kind === "command") expect(commands.some((c) => c.id === t.id)).toBe(true);
       if (t.kind === "report") expect(reports.some((r) => r.id === t.id)).toBe(true);
     }
@@ -101,36 +104,36 @@ describe("general profile", () => {
 });
 
 describe("inventory profile", () => {
-  const paths = leaves(inventoryProfile.menu).flatMap((n) => {
-    const t = n.target as MenuTarget;
-    return t.kind === "route"
-      ? [t.path]
-      : t.kind === "command"
-        ? [commands.find((c) => c.id === t.id)?.path ?? ""]
-        : [];
+  const pathsOf = (nodes: readonly MenuNode[]) =>
+    leaves(nodes).map((n) => {
+      const t = n.target as MenuTarget;
+      return t.kind === "route"
+        ? t.path
+        : t.kind === "command"
+          ? (commands.find((c) => c.id === t.id)?.path ?? "")
+          : t.id;
+    });
+  it("is the menu of the old shop program, row for row", () => {
+    expect(inventoryProfile.menu.map((s) => pathsOf([s]))).toEqual([
+      ["/", "/settings/companies"],
+      ["/items", "/warehouses", "/stock", "/movements"],
+      ["/contacts", "/sales", "/money", "/expenses", "/banks", "/journal"],
+      ["trial_balance", "/ledger", "daybook", "profit_loss", "account_balances", "/contacts/debts"],
+      ["/settings/rates", "/settings", "/settings/print", "/settings/sms", "/close", "update", "/settings/backup"],
+    ]);
   });
-  const reps = leaves(inventoryProfile.menu).flatMap((n) => (n.target?.kind === "report" ? [n.target.id] : []));
-  it("keeps the stock screens", () => {
-    for (const p of ["/items", "/stock", "/stock/count", "/purchases", "/sales", "/contacts"])
-      expect(paths).toContain(p);
-    expect(reps).toContain("stock_valuation");
-  });
-  it("carries the money, the books and the financial reports a shop needs", () => {
+  it("keeps the other screens within reach of the search", () => {
+    const found = pathsOf(inventoryProfile.searchOnly ?? []);
     for (const p of [
+      "/purchases",
+      "/reports",
       "/pos",
-      "/money",
-      "/money?new=receipt",
-      "/money?new=payment",
       "/cheques",
-      "/expenses",
       "/bank-rec",
       "/cash-count",
       "/accounts",
-      "/ledger",
-      "/journal",
+      "/documents",
     ])
-      expect(paths).toContain(p);
-    for (const r of ["profit_loss", "balance_sheet", "trial_balance", "cash_flow", "aged_receivables", "cheque_status"])
-      expect(reps).toContain(r);
+      expect(found).toContain(p);
   });
 });

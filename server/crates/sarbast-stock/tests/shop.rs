@@ -154,7 +154,8 @@ async fn goods_received_by_hand_keep_their_date_and_price() {
     let moves = call(&h, "sb_stock.stock.journal", json!({"item_id": cup})).await;
     let rows = moves["rows"].as_array().expect("rows");
     assert_eq!(rows[0]["date"], "2026-02-03");
-    assert_eq!(rows[0]["qty"], "-5");
+    assert_eq!(rows[0]["qty"], "5");
+    assert_eq!(rows[0]["kind"], "out");
     assert_eq!(rows[0]["unit_cost"]["minor"], "600");
     assert_eq!(rows[0]["balance"], "15");
 }
@@ -361,4 +362,154 @@ async fn a_rounding_step_in_the_shops_money_leaves_foreign_prices_exact() {
     assert_eq!(done["rows"][2]["new"]["minor"], "1250");
     let card = call(&h, "sb_stock.item.get", json!({"id": cheap})).await;
     assert_eq!(card["price"]["minor"], "110");
+}
+
+#[tokio::test]
+async fn a_quick_correction_names_its_movement() {
+    let Some(h) = harness!() else { return };
+    basic_books(&h.ctx(&h.admin)).await;
+    let cup = item(&h, json!({"name": "Cup"})).await;
+    let made = call(
+        &h,
+        "sb_stock.count.quick",
+        json!({"item_id": cup, "change": "10", "unit_cost_minor": "500", "date": "2026-02-01",
+               "reason": "found"}),
+    )
+    .await;
+    assert_eq!(made["number"], "SC-2026-02-01", "{made}");
+    let one = call(&h, "sb_stock.stock.move_get", json!({"id": made["id"]})).await;
+    assert_eq!(one["id"], made["id"]);
+    assert_eq!(one["item_id"], cup.as_str());
+    assert_eq!(one["qty"], "10");
+    assert_eq!(one["note"], "found");
+    assert_eq!(
+        (&one["kind"], &one["counted"]),
+        (&json!("in"), &json!(null))
+    );
+    let quick = |k: &str, v: &str| json!({"item_id": cup, k: v, "date": "2026-02-01"});
+    for (key, value, kind, qty, counted) in [
+        ("change", "-2", "out", "2", json!(null)),
+        ("counted", "7", "adjust", "-1", json!("7")),
+        ("change", "3", "in", "3", json!(null)),
+    ] {
+        let made = call(&h, "sb_stock.count.quick", quick(key, value)).await;
+        let one = call(&h, "sb_stock.stock.move_get", json!({"id": made["id"]})).await;
+        assert_eq!(one["kind"], kind, "{one}");
+        assert_eq!(one["qty"], qty, "{one}");
+        assert_eq!(one["counted"], counted, "{one}");
+    }
+    assert_ne!(one["item_code"], "");
+
+    let buyer = party(&h, "Buyer", "customer").await;
+    trade(&h, "sale", &buyer, "2026-02-02", &cup, "4", "900").await;
+    let sold = call(
+        &h,
+        "sb_stock.stock.journal",
+        json!({"item_id": cup, "kind": "out"}),
+    )
+    .await;
+    let sold = &sold["rows"][0];
+    let one = call(&h, "sb_stock.stock.move_get", json!({"id": sold["id"]})).await;
+    assert_ne!(one["invoice_number"], "", "{one}");
+    assert_eq!(one["invoice_number"], sold["invoice_number"]);
+
+    let e = h
+        .call(&h.admin, "sb_stock.stock.move_get", json!({"id": cup}))
+        .await
+        .expect_err("not a movement");
+    assert_eq!(e.status.as_u16(), 404, "{e}");
+    let e = h
+        .call(&h.admin, "sb_stock.item.get", json!({"id": made["id"]}))
+        .await
+        .expect_err("not an item");
+    assert_eq!(e.status.as_u16(), 404, "{e}");
+}
+
+#[tokio::test]
+async fn the_newest_goods_come_first_when_asked() {
+    let Some(h) = harness!() else { return };
+    basic_books(&h.ctx(&h.admin)).await;
+    for name in ["B", "C", "A"] {
+        item(&h, json!({"name": name})).await;
+    }
+    let found = call(&h, "sb_stock.item.query", json!({"sort": "newest"})).await;
+    assert_eq!(found["rows"][0]["name"], "A");
+    assert_eq!(found["rows"][2]["name"], "B");
+}
+
+#[tokio::test]
+async fn a_previewed_number_is_the_one_the_record_gets() {
+    let Some(h) = harness!() else { return };
+    basic_books(&h.ctx(&h.admin)).await;
+    let next = async |kind: &str| {
+        call(&h, "sb_setup.number.next", json!({"kind": kind})).await["number"]
+            .as_str()
+            .expect("number")
+            .to_string()
+    };
+    let code = next("item").await;
+    assert_eq!(next("item").await, code, "nothing is taken");
+    let cup = item(&h, json!({"name": "Cup"})).await;
+    let saved = call(&h, "sb_stock.item.get", json!({"id": cup})).await;
+    assert_eq!(saved["code"], code.as_str(), "{saved}");
+    call(
+        &h,
+        "sb_stock.count.quick",
+        json!({"item_id": cup, "change": "5", "unit_cost_minor": "500", "date": "2026-03-01"}),
+    )
+    .await;
+
+    let buyer = party(&h, "Buyer", "customer").await;
+    let number = next("sale").await;
+    trade(&h, "sale", &buyer, "2026-03-02", &cup, "1", "900").await;
+    let moves = call(&h, "sb_stock.stock.journal", json!({"item_id": cup})).await;
+    assert_eq!(moves["rows"][0]["invoice_number"], number.as_str());
+    assert_ne!(next("sale").await, number);
+
+    for kind in [
+        "warehouse",
+        "purchase",
+        "receipt",
+        "payment",
+        "expense",
+        "move",
+        "bank",
+        "journal",
+    ] {
+        assert_ne!(next(kind).await, "", "{kind}");
+    }
+    assert!(
+        h.call(&h.admin, "sb_setup.number.next", json!({"kind": "gift"}))
+            .await
+            .is_err()
+    );
+}
+
+#[tokio::test]
+async fn the_short_profit_page_agrees_with_the_books() {
+    let Some(h) = harness!() else { return };
+    basic_books(&h.ctx(&h.admin)).await;
+    let cup = item(&h, json!({"name": "Cup"})).await;
+    let supplier = party(&h, "Supplier", "supplier").await;
+    let buyer = party(&h, "Buyer", "customer").await;
+    trade(&h, "purchase", &supplier, "2026-03-01", &cup, "10", "600").await;
+    trade(&h, "sale", &buyer, "2026-03-02", &cup, "4", "900").await;
+    let range = json!({"from": "2026-03-01", "to": "2026-03-31"});
+    let page = call(&h, "sb_ledger.profit.simple", range).await;
+    let of = |key: &str| {
+        let rows = page["rows"].as_array().expect("rows");
+        let row = rows.iter().find(|r| r["key"] == key).expect("row");
+        row["amounts"][0]["minor"].clone()
+    };
+    assert_eq!(of("sales"), "3600", "{page}");
+    assert_eq!(of("purchases_in"), "6000", "{page}");
+    assert_eq!(of("cogs"), "2400", "{page}");
+    assert_eq!(of("net"), "1200", "{page}");
+    assert_eq!(page["missing_cost"], false);
+    let bad = json!({"from": "soon", "to": "2026-03-31"});
+    assert!(
+        h.call(&h.admin, "sb_ledger.profit.simple", bad)
+            .await
+            .is_err()
+    );
 }

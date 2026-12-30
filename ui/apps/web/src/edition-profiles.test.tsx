@@ -22,6 +22,8 @@ const profileOf = (id: string): EditionProfile => {
 };
 
 const walk = (nodes: readonly MenuNode[]): MenuNode[] => nodes.flatMap((n) => [n, ...walk(n.children ?? [])]);
+/** Every node of a profile: its menu and the screens only Ctrl+K offers. */
+const nodesOf = (p: EditionProfile): MenuNode[] => walk([...p.menu, ...(p.searchOnly ?? [])]);
 
 describe("edition profile manifests", () => {
   it("are exactly general, inventory and gold, one owner each", () => {
@@ -34,7 +36,7 @@ describe("edition profile manifests", () => {
   it("use only message keys that exist and unique node ids", () => {
     for (const id of ["general", "inventory", "gold"]) {
       const p = profileOf(id);
-      const nodes = walk(p.menu);
+      const nodes = nodesOf(p);
       const keys = [p.labelKey, ...(p.descriptionKey ? [p.descriptionKey] : []), ...nodes.map((n) => n.labelKey)];
       expect(keys.filter((k) => !isMessageKey(k))).toEqual([]);
       const ids = nodes.map((n) => n.id);
@@ -44,7 +46,7 @@ describe("edition profile manifests", () => {
   it("only point at screens some module really provides", () => {
     const routes = new Set(modules.flatMap((m) => m.routes.map((r) => r.path)));
     for (const id of ["general", "inventory", "gold"]) {
-      for (const n of walk(profileOf(id).menu)) {
+      for (const n of nodesOf(profileOf(id))) {
         if (n.target?.kind === "route")
           expect(
             routes.has(n.target.path) || (n.target.path.startsWith("/settings/") && routes.has("/settings/$section")),
@@ -54,7 +56,7 @@ describe("edition profile manifests", () => {
   });
   it("keep the gold screens only in the gold profile", () => {
     const paths = (id: string) =>
-      walk(profileOf(id).menu).flatMap((n) => (n.target?.kind === "route" ? [n.target.path] : []));
+      nodesOf(profileOf(id)).flatMap((n) => (n.target?.kind === "route" ? [n.target.path] : []));
     expect(paths("gold")).toContain("/gold/counter");
     expect(paths("general").some((p) => p.startsWith("/gold"))).toBe(false);
     expect(paths("inventory").some((p) => p.startsWith("/gold"))).toBe(false);
@@ -147,12 +149,14 @@ describe("the shell follows the active profile", () => {
     expect(has("/cheques")).toBe(true);
     expect(has("/gold/counter")).toBe(false);
   });
-  it("renders the sales and inventory tree with stock and treasury screens", async () => {
+  it("renders the sales and inventory tree with the old program's rows only", async () => {
     act(() => usePrefs.getState().setEditionProfile("inventory"));
     mount();
     await screen.findByTestId("profile-menu");
-    expect(has("/stock/count")).toBe(true);
-    expect(has("/cheques")).toBe(true);
+    expect(has("/stock")).toBe(true);
+    expect(has("/banks")).toBe(true);
+    expect(has("/stock/count")).toBe(false);
+    expect(has("/cheques")).toBe(false);
     expect(has("/gold/counter")).toBe(false);
   });
   it("renders the gold edition as a top menu bar with a short quick list", async () => {

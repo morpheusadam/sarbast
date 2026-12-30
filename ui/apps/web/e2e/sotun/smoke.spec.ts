@@ -39,7 +39,7 @@ test.describe("signed out", () => {
     await page.getByLabel("Email").fill(account().email);
     await page.getByLabel("Password", { exact: true }).fill("not-the-password");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("alert")).toContainText("The email or password is not right.");
+    await expect(page.getByRole("alert")).toContainText("The user name, email or password is not right.");
 
     await page.getByLabel("Password", { exact: true }).fill(account().password);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();

@@ -27,7 +27,7 @@ import {
   User,
 } from "lucide-react";
 import { type ComponentType, type KeyboardEvent, useId, useMemo, useState } from "react";
-import { activeMenu, menuLeaves } from "./nav";
+import { activeMenu, menuLeaves, resolveMenu } from "./nav";
 import { SHORTCUTS, useOverlay } from "./overlays";
 import { usePrefs } from "./prefs";
 import { useStaffRoles } from "./staff";
@@ -69,7 +69,12 @@ export function CommandPalette() {
     const go = (path: string) => () => void navigate({ href: path });
     const menu = activeMenu(registry);
     const nav = menu
-      ? menuLeaves(menu)
+      ? menuLeaves([
+          ...menu,
+          ...(registry.profile?.searchOnly
+            ? resolveMenu({ ...registry.profile, menu: registry.profile.searchOnly }, registry.enabled)
+            : []),
+        ])
           .filter((n) => !n.overlay)
           .map((n) => ({
             id: `nav:${n.id}`,

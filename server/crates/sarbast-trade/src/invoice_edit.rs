@@ -28,6 +28,7 @@ const MAX_PAYMENTS: usize = 20;
 pub(crate) struct Edit {
     pub(crate) id: Uuid,
     pub(crate) edits: i64,
+    kind: String,
     number: String,
     date: String,
     /// Posted payments of the old version, moved to the new one at the end.
@@ -57,11 +58,19 @@ pub(crate) async fn start(ctx: &Ctx, old: Uuid, d: &Draft) -> Result<Edit> {
             "only a draft or a posted invoice can be changed",
         );
     }
-    if st::str_of(&inv, "kind") != Some(d.kind.as_str()) {
-        return no(
-            "invoice.edit.kind",
-            "an edit cannot turn a sale into a purchase",
-        );
+    let kind = st::str_of(&inv, "kind").unwrap_or("").to_string();
+    let turned = kind != d.kind;
+    if turned {
+        let plain = |k: &str| matches!(k, "sale" | "purchase");
+        if !plain(&kind)
+            || !plain(&d.kind)
+            || !sarbast_posting::shop_roles::shop_edition(ctx).await?
+        {
+            return no(
+                "invoice.edit.kind",
+                "an edit cannot turn a sale into a purchase",
+            );
+        }
     }
     if state == "posted" && !d.post {
         return no(
@@ -98,6 +107,15 @@ pub(crate) async fn start(ctx: &Ctx, old: Uuid, d: &Draft) -> Result<Edit> {
     let mut posted = of_old;
     posted["state"] = json!("posted");
     let paid = records::list(ctx, &PAYMENT, Some(posted), &["date"]).await?;
+    // a receipt cannot settle a purchase, nor a payment a sale
+    if turned && (!paid.is_empty() || st::minor_of(&inv, "paid_minor") > 0) {
+        return Err(field_err(
+            Code::Validation,
+            "kind",
+            "invoice.edit.kind_paid",
+            "this invoice has payments, so it stays a sale or a purchase",
+        ));
+    }
     if !paid.is_empty() {
         if st::uuid_of(&inv, "party") != Some(d.party) {
             return Err(field_err(
@@ -153,6 +171,7 @@ pub(crate) async fn start(ctx: &Ctx, old: Uuid, d: &Draft) -> Result<Edit> {
     Ok(Edit {
         id: old,
         edits: inv.get("edits").and_then(Value::as_i64).unwrap_or(0),
+        kind,
         number: st::str_of(&inv, "number").unwrap_or("").to_string(),
         date: sarbast_party::util::date_part(&inv, "date"),
         paid,
@@ -162,8 +181,12 @@ pub(crate) async fn start(ctx: &Ctx, old: Uuid, d: &Draft) -> Result<Edit> {
 }
 
 impl Edit {
-    /// The number of the old version, unless the user typed another one.
+    /// The number of the old version, unless the user typed another one or the kind changed: sales
+    /// and purchases count apart.
     pub(crate) fn keeps_number(&self, d: &Draft) -> Option<String> {
+        if self.kind != d.kind {
+            return None;
+        }
         d.manual_number
             .as_ref()
             .is_none_or(|n| *n == self.number)

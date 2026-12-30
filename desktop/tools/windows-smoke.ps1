@@ -87,6 +87,13 @@ if ((Backups) -le $before) { throw "no backup before the update" }
 Get-Process sarbast-desktop | ForEach-Object { $null = $_.CloseMainWindow() }
 Wait-Gone
 
+$env:SARBAST_SITE_URL = "http://127.0.0.1:9445"
+$app = Open-App
+node desktop/tools/windows-site.mjs $Shots | Out-Host
+if ($LASTEXITCODE) { Show-State | Out-Host; throw "the sign-up button did not open the site" }
+$null = $app.CloseMainWindow()
+Wait-Gone
+
 Start-Process "$dir\uninstall.exe" "/S" -Wait
 foreach ($i in 1..30) { if (-not (Test-Path "$dir\sarbast-desktop.exe")) { break }; Start-Sleep 1 }
 if (Test-Path "$dir\sarbast-desktop.exe") { throw "not uninstalled" }

@@ -44,6 +44,7 @@ permit:
       - "sb_stock.price.settings_get"
       - "sb_stock.barcode.assign"
       - "sb_stock.stock.journal"
+      - "sb_stock.stock.move_get"
       - "sb_stock.warehouse.goods"
       - "sb_stock.stock.levels"
       - "sb_stock.stock.moves"

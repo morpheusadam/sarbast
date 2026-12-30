@@ -10,7 +10,7 @@ export interface ItemQuery {
   category?: string;
   stock?: "low" | "out" | "in";
   visibility?: "active" | "hidden" | "all";
-  sort?: "name" | "code" | "stock" | "price";
+  sort?: "name" | "code" | "stock" | "price" | "newest";
   page?: number;
   page_size?: number;
   party_id?: string;
@@ -75,6 +75,14 @@ export interface JournalRow {
   balance: DecStr | null;
 }
 
+/** One movement by itself. */
+export type StockMovement = JournalRow & {
+  item_code: string;
+  invoice_number: string;
+  /** What was counted; null unless `kind` is `adjust`. */
+  counted: DecStr | null;
+};
+
 export interface PriceSettings {
   second_name: string;
   third_name: string;
@@ -137,8 +145,9 @@ export interface ShopStockTable {
   "core.item.picture": CapabilitySpec<{ id: string }, { picture: string }>;
   "core.item.delete": CapabilitySpec<{ id: string }, Ok>;
   "core.stock.journal": CapabilitySpec<JournalQuery, { rows: JournalRow[]; total: number }>;
+  "core.stock.move_get": CapabilitySpec<{ id: string }, StockMovement>;
   "core.warehouse.goods": CapabilitySpec<
-    { id: string; search?: string; page?: number },
+    { id: string; search?: string; page?: number; page_size?: number },
     { rows: ShopItem[]; total: number; value: Money | null }
   >;
   "core.warehouse.delete": CapabilitySpec<{ id: string }, Ok>;
