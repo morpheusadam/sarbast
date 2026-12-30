@@ -46,8 +46,26 @@ pub struct Shop<'a> {
     pub journals: Vec<&'a Journal>,
     pub lines: HashMap<i64, Vec<&'a Transaction>>,
     /// The people of the old shop besides its owner.
-    pub staff: Vec<String>,
+    pub staff: Vec<Staff>,
     pub open_claims: Vec<&'a Claim>,
+}
+
+/// Someone who worked in the old shop. No account and no password comes over: the owner invites them.
+#[derive(Debug, Clone, serde::Serialize, PartialEq, Eq)]
+pub struct Staff {
+    pub name: String,
+    pub email: Option<String>,
+    /// The job suggested here (`STAFF_ROLES` of the screens).
+    pub role: &'static str,
+}
+
+/// Never more than before and never an owner; what is not known gets the job with the fewest rights
+/// (a storekeeper takes no money and sees no cost).
+pub fn suggested_role(old: Option<&str>) -> &'static str {
+    match old {
+        Some("owner" | "admin") => "manager",
+        _ => "storekeeper",
+    }
 }
 
 impl Invoice {
@@ -125,7 +143,11 @@ impl<'a> Shop<'a> {
         let workers: HashSet<i64> = s.movements.iter().filter_map(|m| m.user_id).collect();
         s.staff = (t.users.iter())
             .filter(|u| company.user_id != Some(u.id) && workers.contains(&u.id))
-            .map(|u| u.name.clone())
+            .map(|u| Staff {
+                name: u.name.clone(),
+                email: u.email.clone(),
+                role: suggested_role(u.role.as_deref()),
+            })
             .collect();
         for i in &t.items {
             s.items.entry(i.invoice_id).or_default().push(i);
@@ -267,7 +289,7 @@ impl<'a> Shop<'a> {
     pub fn left_behind(&self) -> Vec<(&'static str, String)> {
         let c = self.company;
         let mut out: Vec<(&'static str, String)> = (self.staff.iter())
-            .map(|n| ("users_not_created", n.clone()))
+            .map(|u| ("users_not_created", u.name.clone()))
             .collect();
         for (note, kind, path) in [
             ("logo_not_taken", "logo", &c.logo),
@@ -374,4 +396,18 @@ pub fn day(s: &str) -> String {
     let b = d.as_bytes();
     let ok = b.len() == 10 && b[4] == b'-' && b[7] == b'-' && d != "0000-00-00";
     if ok { d } else { String::new() }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::suggested_role;
+
+    #[test]
+    fn an_old_job_never_grows() {
+        assert_eq!(suggested_role(Some("owner")), "manager");
+        assert_eq!(suggested_role(Some("admin")), "manager");
+        for unknown in [None, Some(""), Some("boss"), Some("Owner ")] {
+            assert_eq!(suggested_role(unknown), "storekeeper", "{unknown:?}");
+        }
+    }
 }

@@ -6929,5 +6929,7 @@
   "core.shop.entries.undo": "Take it back",
   "core.shop.entries.confirm": "Yes, take it back",
   "core.shop.entries.undone": "Taken back",
-  "core.slip.duplicate_unchecked": "Could not check whether this tracking number was already recorded. Look before you save."
+  "core.slip.duplicate_unchecked": "Could not check whether this tracking number was already recorded. Look before you save.",
+  "core.zhmeryar.staff.title": "People from the old program",
+  "core.zhmeryar.staff.hint": "No account has been made for them. Check the job and press invite: you get a one-time code to hand over, and they set their own new password."
 }

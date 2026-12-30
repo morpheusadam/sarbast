@@ -92,6 +92,28 @@ async fn comes_over(file: &[u8], tag: &str, currency: &str, per_toman: i64) {
     assert_eq!(r["differences"], 0, "{r:#}");
     assert_eq!(s["done"], s["total"]);
 
+    // the one other person who worked there: name, login email and the smallest job, nothing else
+    let staff = h
+        .call(&a, "sb_import.staff.list", json!({}))
+        .await
+        .expect("staff");
+    assert_eq!(
+        staff["items"],
+        json!([{ "name": "Sara \"Staff\" O'Brien", "email": "staff@example.test",
+                 "role": "storekeeper" }])
+    );
+    // only who may invite reads it, and the saved run is no way around that
+    let helper = h
+        .member(&a, &format!("{tag}-help"), &["setup.manager"])
+        .await;
+    for (who, what) in [
+        (&helper, "sb_import.staff.list"),
+        (&a, "setup.import_run.list"),
+    ] {
+        let e = h.call(who, what, json!({})).await.expect_err(what);
+        assert_eq!(e.status, 403, "{what}: {e:?}");
+    }
+
     // the accounts, against what Zhmeryar's own code showed
     let accounts = want["totals"]["accounts"].as_object().unwrap();
     assert_eq!(
