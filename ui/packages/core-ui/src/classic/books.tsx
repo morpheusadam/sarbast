@@ -207,13 +207,14 @@ export const accountLabel = (a: MoneyAccount | Account) => `${a.code} - ${a.name
 function DraftView({ draft }: { draft: JournalDraft }) {
   const t = useT();
   const navigate = useNavigate();
+  const banks = useCoreQuery("core.money.accounts", { all: true }).data ?? [];
   const accounts = useCoreQuery("core.account.list", {}).data ?? [];
   const parties = useCoreQuery("core.party.list", { kind: "all" }).data ?? [];
   const post = useCoreMutation("core.journal.draft_post");
   const remove = useCoreMutation("core.journal.draft_delete");
   const lines: ViewLine[] = draft.lines.map((l) => {
     const party = parties.find((p) => p.id === l.party_id);
-    const account = accounts.find((a) => a.id === l.account_id);
+    const account = banks.find((b) => b.ledger_id === l.account_id) ?? accounts.find((a) => a.id === l.account_id);
     const debit = l.debit_minor ?? "0";
     const credit = l.credit_minor ?? "0";
     const base = BigInt(l.base_minor ?? (debit === "0" ? credit : debit));

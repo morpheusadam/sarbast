@@ -82,7 +82,9 @@ test("correcting stock asks in plain words and refuses more than there is", asyn
   await dialog.getByLabel("چه تعداد").fill("1");
   await dialog.getByRole("button", { name: "ثبت", exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByTestId("item-moves").locator("tbody").getByText("اصلاح").first()).toBeVisible();
+  await expect(
+    page.getByTestId("item-moves").locator("tbody tr").filter({ hasText: "SC-" }).filter({ hasText: "خروج" }).first(),
+  ).toBeVisible();
 });
 
 test("a sale is recorded, paid, corrected and cancelled without an accounting word", async ({ page }) => {

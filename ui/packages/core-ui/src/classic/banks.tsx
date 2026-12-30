@@ -290,7 +290,10 @@ export function ClassicBank() {
   const { id = "" } = useParams({ strict: false }) as { id?: string };
   const list = useBanks();
   const bank = list.data?.find((a) => a.id === id);
-  const moves = useCoreQuery("core.ledger.get", { account_id: id }).data ?? [];
+  const ledger = bank?.ledger_id ?? "";
+  const moves =
+    useCoreQuery("core.ledger.page", { account_id: ledger, latest: true, limit: LATEST }, ledger !== "").data?.rows ??
+    [];
   const payments = useCoreQuery("core.money.page", { account_id: id, limit: LATEST }).data?.rows ?? [];
   const expenses = useAllRows("core.expense.page", { kind: "expense" }).data ?? [];
   if (!bank) return <Missing query={list} back="/banks" />;
@@ -342,17 +345,14 @@ export function ClassicBank() {
       </Panel>
       <Latest
         title={t("core.classic.banks.last_moves")}
-        rows={moves
-          .slice(-LATEST)
-          .reverse()
-          .map((m, i) => {
-            const debit = BigInt(m.debit.minor) !== 0n;
-            return {
-              key: `${m.doc_no}-${i}`,
-              label: t(debit ? "core.classic.banks.debit" : "core.classic.banks.credit"),
-              amount: money.full(debit ? m.debit : m.credit),
-            };
-          })}
+        rows={[...moves].reverse().map((m, i) => {
+          const debit = BigInt(m.debit.minor) !== 0n;
+          return {
+            key: `${m.doc_no}-${i}`,
+            label: t(debit ? "core.classic.banks.debit" : "core.classic.banks.credit"),
+            amount: money.full(debit ? m.debit : m.credit),
+          };
+        })}
       />
       <Latest
         title={t("core.classic.banks.last_payments")}

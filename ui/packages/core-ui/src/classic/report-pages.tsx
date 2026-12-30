@@ -389,8 +389,8 @@ export function ClassicLedger() {
         <DateFilter label={t("core.classic.from")} value={range.value.from} onChange={(from) => range.set({ from })} />
         <DateFilter label={t("core.classic.to")} value={range.value.to} onChange={(to) => range.set({ to })} />
       </Filters>
-      {account ? (
-        <LedgerTable id={account.id} name={accountLabel(account)} range={range.applied} />
+      {account?.ledger_id ? (
+        <LedgerTable id={account.ledger_id} name={accountLabel(account)} range={range.applied} />
       ) : (
         <p className="text-muted-foreground">{t("core.classic.books.pick_bank_first")}</p>
       )}

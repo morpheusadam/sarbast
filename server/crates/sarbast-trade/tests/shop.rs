@@ -884,11 +884,12 @@ async fn a_paid_invoice_is_deleted_and_its_money_stays_as_credit() {
             "lines": [s.cups("10", "1000")],
             "payments": [{"account_id": s.till, "amount_minor": "4000", "method": "cash"}]}))
         .await;
-    let keep = json!({"id": sale["id"], "keep_payments": true});
+    let keep = json!({"id": sale["id"], "keep_payments": true, "reason": "a mistake"});
     // the other editions keep refusing
     s.void_refused(keep.clone()).await;
     s.as_shop_edition().await;
-    s.void_refused(json!({"id": sale["id"]})).await;
+    s.void_refused(json!({"id": sale["id"], "reason": "a mistake"}))
+        .await;
     assert_eq!(s.get(&sale["id"]).await["paid"]["minor"], "4000");
 
     s.void(keep).await;
@@ -914,11 +915,11 @@ async fn a_paid_invoice_is_deleted_and_its_money_stays_as_credit() {
             "payments": [{"account_id": s.till, "amount_minor": "1000", "method": "cash"}]}))
         .await;
     let code = s
-        .void_refused(json!({"id": passer["id"], "keep_payments": true}))
+        .void_refused(json!({"id": passer["id"], "keep_payments": true, "reason": "a mistake"}))
         .await;
     assert_eq!(code, "invoice.void.walk_in");
     assert_eq!(s.get(&passer["id"]).await["paid"]["minor"], "1000");
-    s.void(json!({"id": passer["id"], "with_payments": true}))
+    s.void(json!({"id": passer["id"], "with_payments": true, "reason": "a mistake"}))
         .await;
     assert_eq!(s.bal("cash").await, 0);
     assert_eq!(s.stock().await, 100);

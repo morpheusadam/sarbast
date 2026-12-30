@@ -89,7 +89,7 @@ pub(crate) fn register(r: &mut Registrar) {
         "The goods of one warehouse",
         schema(
             &["id"],
-            json!({ "id": { "type": "string" }, "search": text(), "page": int() })
+            json!({ "id": { "type": "string" }, "search": text(), "page": int(), "page_size": int() })
         ),
         query::warehouse_goods
     );

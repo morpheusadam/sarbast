@@ -64,7 +64,10 @@ function JournalForm({ draft }: { draft?: JournalDraft }) {
   const money = useMoney();
   const navigate = useNavigate();
   const memoId = useId();
-  const banks = useCoreQuery("core.money.accounts", {}).data ?? [];
+  // a line of the books names the chart account behind a bank, not the bank
+  const banks = (useCoreQuery("core.money.accounts", {}).data ?? []).flatMap((b) =>
+    b.ledger_id ? [{ ...b, id: b.ledger_id }] : [],
+  );
   const accounts = useCoreQuery("core.account.list", {}).data ?? [];
   const parties = useCoreQuery("core.party.list", { kind: "all" }).data ?? [];
   const currencies = useCoreQuery("core.currency.list", {}).data ?? [];

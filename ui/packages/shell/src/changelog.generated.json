@@ -1,5 +1,17 @@
 [
   {
+    "id": "version-0-8-0",
+    "title": "Version 0.8.0",
+    "summary": "Date 2026-12-30. Sales and Inventory works the way the old shop program did.",
+    "items": [
+      "Every page the shop's menu opens has the old program's names, fields, field order, columns and filters, in the look of this program: dashboard, accounts, goods, warehouses, stock and cardex, stock movements, customers, invoices, receipts and payments, expenses, banks and cash boxes, journal entries, six reports and settings.",
+      "An invoice asks how much was paid when it is saved, takes a new customer or a new item on the spot, and has a page for viewing, printing and correcting it.",
+      "A deleted invoice can leave its payments on the customer's account; a payment or an expense can be recorded without a customer.",
+      "The top bar holds the dollar rate and the fiscal year. The fuller screens stay in the program and are not shown in this edition.",
+      "The Gold edition is unchanged."
+    ]
+  },
+  {
     "id": "version-0-7-0",
     "title": "Version 0.7.0",
     "summary": "Date 2026-12-30. Ready for accounts from the Sarbast site.",

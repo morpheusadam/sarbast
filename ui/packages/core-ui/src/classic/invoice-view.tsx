@@ -98,6 +98,7 @@ function View({ d }: { d: Invoice }) {
                 run={async () => {
                   await remove.mutateAsync({
                     id: d.id,
+                    reason: t("core.classic.money.void_reason"),
                     ...(moneyGoes ? { with_payments: true } : { keep_payments: true }),
                   });
                   void navigate({ to: "/sales" });

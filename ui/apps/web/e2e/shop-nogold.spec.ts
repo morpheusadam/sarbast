@@ -121,7 +121,7 @@ for (const locale of ["fa", "en"] as const) {
       // follow links, two records of each kind are enough
       for (const href of await page.locator("a[href^='/']").evaluateAll((a) => a.map((x) => x.getAttribute("href")))) {
         if (!href || seen.has(href) || queue.includes(href)) continue;
-        const shape = href.replace(/[0-9a-f]{8}-[0-9a-f-]{27}|\?.*$/g, "*");
+        const shape = href.replace(/\?.*$/, "*").replace(/\/[^/]*\d[^/]*/g, "/*");
         const n = shapes.get(shape) ?? 0;
         if (shape.startsWith("/reports/") || n < 2) {
           shapes.set(shape, n + 1);
@@ -171,7 +171,9 @@ for (const locale of ["fa", "en"] as const) {
     await read("assistant panel");
     await page.keyboard.press("Escape");
 
-    // settings search must not lead to a hidden setting
+    // settings search (on the fuller screens) must not lead to a hidden setting
+    await page.evaluate(() => localStorage.setItem("sarbast.shop.screens", "full"));
+    await visit("/");
     await visit("/settings");
     const search = page.getByTestId("settings-search");
     for (const q of locale === "fa"
@@ -181,6 +183,8 @@ for (const locale of ["fa", "en"] as const) {
       await page.waitForTimeout(250);
       await read(`settings search "${q}"`);
     }
+
+    await page.evaluate(() => localStorage.removeItem("sarbast.shop.screens"));
 
     // the printed paper of a sale, which no menu links to
     const sale = [...seen].map((path) => /^\/sales\/(?!new)([^/?]+)$/.exec(path)?.[1]).find(Boolean);

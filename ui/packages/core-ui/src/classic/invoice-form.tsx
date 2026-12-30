@@ -315,7 +315,7 @@ function InvoiceForm({ start, old, desk }: { start: Kind; old?: Invoice; desk: D
     if (status === "cancelled") {
       if (cancel.isPending) return;
       cancel.mutate(
-        { id: inv.id, keep_payments: true },
+        { id: inv.id, keep_payments: true, reason: t("core.classic.money.void_reason") },
         { onSuccess: () => done(inv.id), onError: (e) => setFormError(errorText(e)) },
       );
       return;

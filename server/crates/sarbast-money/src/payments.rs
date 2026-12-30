@@ -88,6 +88,7 @@ pub async fn accounts(ctx: &Ctx, input: &Value) -> Result<Value> {
         };
         out.push(json!({
             "id": a.id,
+            "ledger_id": a.ledger,
             "code": st::str_of(r, "code").unwrap_or(""),
             "name": a.name,
             "kind": a.kind,

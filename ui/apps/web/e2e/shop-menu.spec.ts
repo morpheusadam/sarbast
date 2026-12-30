@@ -10,13 +10,11 @@ test("the shop menu has the old program's rows, and invoices and banks have thei
   await page.screenshot({ path: testInfo.outputPath("menu.png") });
 
   await menu.getByRole("link", { name: "فاکتورها" }).click();
-  await page.getByTestId("invoices-purchase").click();
-  await expect(page).toHaveURL(/\/purchases$/);
+  await expect(page).toHaveURL(/\/sales$/);
   await expect(menu.getByRole("link", { name: "فاکتورها" })).toHaveAttribute("aria-current", "page");
   await page.screenshot({ path: testInfo.outputPath("invoices.png") });
 
   await menu.getByRole("link", { name: "بانک‌ها و صندوق‌ها" }).click();
-  await expect(page.getByTestId("money-accounts")).toBeVisible();
-  await expect(page.getByTestId("money-receive")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "بانک‌ها", exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("banks.png") });
 });

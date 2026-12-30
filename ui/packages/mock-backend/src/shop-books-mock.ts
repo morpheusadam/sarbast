@@ -53,6 +53,7 @@ function moves(store: Store, id: string): { date: IsoDate; minor: bigint }[] {
 
 export const accountRow = (store: Store, a: MockAccount, n: number): MoneyAccount => ({
   ...a,
+  ledger_id: a.id,
   code: a.code ?? String(n + 1).padStart(3, "0"),
   class: a.class ?? "asset",
   category: a.category ?? "",

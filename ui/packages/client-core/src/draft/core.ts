@@ -1108,6 +1108,8 @@ export interface MoneyAccount {
   /** What the shop calls this account; a label only, the books keep every box and bank as an asset. */
   class: AccountType;
   category: string;
+  /** Its account in the chart: what `core.ledger.*` asks for. */
+  ledger_id: string | null;
   /** What names it: lines of the ledger, receipts and payments, expenses. */
   counts: { moves: number; payments: number; expenses: number };
 }

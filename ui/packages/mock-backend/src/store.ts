@@ -47,7 +47,7 @@ import type {
 import { addDays, between, big, iqd, iso, pad, pick, rng, round, stamp } from "./util";
 
 /** A box or bank as the store keeps it; what the list adds is worked out when it is asked for. */
-export type MockAccount = Omit<MoneyAccount, "code" | "class" | "category" | "counts"> &
+export type MockAccount = Omit<MoneyAccount, "code" | "class" | "category" | "counts" | "ledger_id"> &
   Partial<Pick<MoneyAccount, "code" | "class" | "category">>;
 
 export interface Store {
