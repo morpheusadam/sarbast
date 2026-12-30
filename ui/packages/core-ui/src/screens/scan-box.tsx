@@ -37,7 +37,7 @@ export function ScanBox({
   const [missing, setMissing] = useState<{ code: string; barcode: string } | null>(null);
   const [added, setAdded] = useState("");
   const [camera, setCamera] = useState(false);
-  const [kept, setKept] = useState<string[]>([]);
+  const kept = useRef<string[]>([]);
   const live = useRef({ items, onFound, waiting });
   useEffect(() => {
     live.current = { items, onFound, waiting };
@@ -47,7 +47,7 @@ export function ScanBox({
     const code = raw.trim();
     if (!code) return;
     if (live.current.waiting) {
-      setKept((codes) => [...codes, code]);
+      kept.current.push(code);
       return;
     }
     const result = resolveScan(code, live.current.items, loadScanLayout());
@@ -61,13 +61,12 @@ export function ScanBox({
     }
   }, []);
 
-  // One code per render, so each one lands on the cart the one before it left.
+  // One code per render (each one causes the next), so it lands on the cart the one before it left.
   useEffect(() => {
-    const [first, ...rest] = kept;
-    if (waiting || !first) return;
-    setKept(rest);
-    handle(first);
-  }, [waiting, kept, handle]);
+    if (waiting) return;
+    const code = kept.current.shift();
+    if (code) handle(code);
+  });
 
   useEffect(() => {
     if (codesRef) codesRef.current = handle;
