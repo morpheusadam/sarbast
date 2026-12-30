@@ -23,6 +23,8 @@ use crate::source::{Customer, Expense, Invoice, Item, Journal, Movement, Payment
 
 /// `source_kind` of everything this import books by itself.
 const SOURCE: &str = "import.zhmeryar";
+/// The document of what the stock is corrected by at the end.
+const STOCK_DOC: &str = "ZH-STOCK";
 /// Examples kept for each note of the report.
 const SAMPLES: usize = 20;
 
@@ -835,24 +837,21 @@ impl<'a> Run<'a> {
         Ok(())
     }
 
-    /// Goods in or out by hand, with the entry that explains their value.
-    #[allow(clippy::too_many_arguments)]
-    async fn shift(
+    /// Goods in or out by hand, without the entry. Answers what they are worth, negative going out.
+    async fn put(
         &mut self,
         at: (i64, i64),
         delta: Decimal,
         cost: Option<i128>,
         date: &str,
         doc: &str,
-        memo: String,
-        why: &str,
-    ) -> Result<()> {
+    ) -> Result<i128> {
         let (Some(item), Some(w)) = (self.products.get(&at.0), self.warehouses.get(&at.1)) else {
             self.note("lost_product", doc);
-            return Ok(());
+            return Ok(0);
         };
         if delta.is_zero() {
-            return Ok(());
+            return Ok(0);
         }
         let cost = match cost {
             Some(c) => c,
@@ -872,11 +871,26 @@ impl<'a> Run<'a> {
             doc_no: doc,
             warehouse: Some(*w),
         };
-        let value = if delta > Decimal::ZERO {
+        Ok(if delta > Decimal::ZERO {
             Box::pin(moves::receive(self.ctx, &m)).await?.value_minor
         } else {
             -Box::pin(moves::issue(self.ctx, &m)).await?.value_minor
-        };
+        })
+    }
+
+    /// [`Run::put`] with the entry that explains the value.
+    #[allow(clippy::too_many_arguments)]
+    async fn shift(
+        &mut self,
+        at: (i64, i64),
+        delta: Decimal,
+        cost: Option<i128>,
+        date: &str,
+        doc: &str,
+        memo: String,
+        why: &str,
+    ) -> Result<()> {
+        let value = self.put(at, delta, cost, date, doc).await?;
         if value == 0 {
             return Ok(());
         }
@@ -1047,29 +1061,44 @@ impl<'a> Run<'a> {
         let have = self.stock_now().await?;
         let mut keys: Vec<(i64, i64)> = self.shop.levels.keys().copied().collect();
         keys.extend(have.keys().filter(|k| !self.shop.levels.contains_key(k)));
+        let off: Vec<((i64, i64), Decimal)> = (keys.into_iter())
+            .map(|k| {
+                let want = self.shop.levels.get(&k).copied().unwrap_or_default();
+                (k, want - have.get(&k).copied().unwrap_or_default())
+            })
+            .filter(|(_, delta)| !delta.is_zero())
+            .collect();
+        (self.progress.total).fetch_add(off.len() as u32, Ordering::Relaxed);
+        let names: HashMap<i64, String> = (self.shop.products.iter())
+            .map(|p| (p.id, p.name.clone()))
+            .collect();
         let last = self.last_day();
-        for k in keys {
-            let want = self.shop.levels.get(&k).copied().unwrap_or_default();
-            let delta = want - have.get(&k).copied().unwrap_or_default();
-            if delta.is_zero() {
-                continue;
-            }
-            let name = (self.shop.products.iter().find(|p| p.id == k.0))
-                .map_or_else(|| k.0.to_string(), |p| p.name.clone());
+        let (mut found, mut lost) = (0i128, 0i128);
+        for (k, delta) in off {
+            let name = (names.get(&k.0)).map_or_else(|| k.0.to_string(), Clone::clone);
             self.note("stock_corrected", format!("{name}: {}", delta.normalize()));
-            let memo = format!("{name} · stock");
-            self.shift(
-                k,
-                delta,
-                None,
-                &last,
-                "ZH-STOCK",
-                memo,
-                keys::STOCK_ADJUSTMENT,
-            )
-            .await?;
+            let value = self.put(k, delta, None, &last, STOCK_DOC).await?;
+            if value > 0 {
+                found += value;
+            } else {
+                lost -= value;
+            }
+            self.step();
         }
-        Ok(())
+        // one entry for all of them: each entry takes a number, and a number costs more the more
+        // of them one transaction has taken
+        let base = &self.base.code;
+        let mut lines = Vec::new();
+        for value in [found, -lost].into_iter().filter(|v| *v != 0) {
+            lines.push(Self::side(AccountRef::key(keys::INVENTORY), base, value));
+            lines.push(Self::side(
+                AccountRef::key(keys::STOCK_ADJUSTMENT),
+                base,
+                -value,
+            ));
+        }
+        self.entry(&last, STOCK_DOC.into(), "stock", "levels".into(), lines)
+            .await
     }
 
     /// Stock on hand of the imported items, by Zhmeryar's own ids.
