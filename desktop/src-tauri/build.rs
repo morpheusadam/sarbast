@@ -14,6 +14,10 @@ fn main() {
             "local_failure",
             "update_check",
             "update_install",
+            "phones_status",
+            "phones_set",
+            "phones_link",
+            "phones_forget",
         ]),
     ))
     .expect("tauri build step");

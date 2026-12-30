@@ -9,6 +9,7 @@
 //!
 //! Generic over the Tauri runtime so the wiring is testable on the mock runtime without a webview.
 pub mod local;
+pub mod phones;
 mod update;
 
 use sarbast_excel_watch::ChangedEvent;
@@ -133,6 +134,10 @@ pub fn configure<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             local::local_failure,
             update::update_check,
             update::update_install,
+            phones::phones_status,
+            phones::phones_set,
+            phones::phones_link,
+            phones::phones_forget,
         ])
 }
 

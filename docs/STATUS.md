@@ -1,5 +1,12 @@
 # Sarbast backend: status
 
+## Version 0.5.0
+
+Date 2026-12-30. The shop's phones can open the installed program.
+
+- Settings, Devices: let phones on the shop's own Wi-Fi in. It is off until the owner switches it on.
+- The connection is encrypted, and only a phone that scanned a one-time code on this computer gets in. Any phone can be removed again.
+
 ## Version 0.4.0
 
 Date 2026-12-30. The installed program updates itself.

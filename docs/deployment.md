@@ -53,6 +53,17 @@ The books are in `%LOCALAPPDATA%\Sarbast Data`: `pg/` (database), `files/`, `bac
 closing, every 24 hours while open, and before a new version changes the tables; the newest 30
 are kept), `logs/` and `host.json` (generated passwords). Uninstalling leaves this folder alone.
 
+Phones on the shop's network (`server/crates/sarbast-host/src/phones.rs`): off until the owner or
+manager switches it on in Settings, Devices, on that computer. The server and the database keep
+listening on `127.0.0.1` only; in front of them opens an HTTPS door on port 8743 (or the next free
+one) that takes private IPv4 addresses only and answers 403 to every browser without a pairing
+secret. The QR code pairs one browser, once, within ten minutes; `phones.json` in the data folder
+keeps the certificate and the hashes of the secrets. After that people sign in as usual, and wrong
+passwords are counted per phone. Known limits: the certificate is self-made, so the phone's browser
+warns, and someone who already controls the Wi-Fi could show a false page at that moment; when the
+computer gets another address the phones scan again (reserve its address in the router); Windows asks
+once to let the program use private networks.
+
 A file in `backups/` is the whole database, for repair by hand while the app is open:
 `pg_restore --clean --if-exists -h 127.0.0.1 -p <port in line 4 of pg/postmaster.pid> -U postgres
 -d sarbast <file>`, with `super_pw` from `host.json`. For everyday use the app has its own backup

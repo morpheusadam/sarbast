@@ -2,17 +2,17 @@
 //! the app at the server's address, and makes a backup on the way out.
 
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
-use sarbast_host::{Host, HostError, Layout};
+use sarbast_host::{Host, HostError, Layout, Phones};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, Runtime, State, Url};
 
 const BACKUP_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 
 #[derive(Default)]
-pub struct Local(Mutex<Phase>);
+pub struct Local(Mutex<Phase>, OnceLock<Arc<Phones>>);
 
 #[derive(Default)]
 enum Phase {
@@ -48,6 +48,11 @@ impl From<HostError> for Failure {
 impl Local {
     fn phase(&self) -> std::sync::MutexGuard<'_, Phase> {
         self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Kept beside the phase, which a running backup holds on to.
+    pub fn phones(&self) -> Option<&Phones> {
+        self.1.get().map(Arc::as_ref)
     }
 }
 
@@ -113,6 +118,9 @@ fn run<R: Runtime>(app: &AppHandle<R>, layout: Layout) {
         let mut phase = local.phase();
         if matches!(*phase, Phase::Ended) {
             return; // closed while starting; dropping the host stops the children
+        }
+        if let Some(p) = host.phones() {
+            let _ = local.1.set(p);
         }
         *phase = Phase::Running(Box::new(host));
     }
