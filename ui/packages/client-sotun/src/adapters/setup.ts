@@ -185,6 +185,7 @@ export const adapters: AdapterMap = {
   "core.zhmeryar.read": cap("sb_import.file.read"),
   "core.zhmeryar.commit": cap("sb_import.file.commit"),
   "core.zhmeryar.status": cap("sb_import.file.status"),
+  "core.zhmeryar.staff": cap("sb_import.staff.list"),
   // Sotun routes, not capabilities: passwords and invite tokens never reach idempotency records.
   "core.member.invite": async (input: never, api: Api) =>
     api.rest(`/v1/t/${encodeURIComponent(api.workspace()?.slug ?? "")}/invites`, input),

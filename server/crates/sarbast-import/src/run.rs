@@ -1413,6 +1413,7 @@ impl<'a> Run<'a> {
             "accounts": accounts,
             "trial": trial,
             "notes": notes,
+            "staff": self.shop.staff,
         }))
     }
 

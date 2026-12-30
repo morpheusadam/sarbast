@@ -16,6 +16,10 @@ forbid:
       - "setup.review_mark.delete"
       - "setup.review_mark.restore"
       - "setup.review_mark.import"
+      # it names the people of the old program: read through sb_import.staff.list (owner and admin)
+      - "setup.import_run.list"
+      - "setup.import_run.get"
+      - "setup.import_run.export"
       - "setup.import_run.create"
       - "setup.import_run.update"
       - "setup.import_run.delete"

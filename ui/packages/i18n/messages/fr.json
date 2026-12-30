@@ -6929,5 +6929,7 @@
   "core.shop.entries.undo": "Annuler",
   "core.shop.entries.confirm": "Oui, annuler",
   "core.shop.entries.undone": "Annulé",
-  "core.slip.duplicate_unchecked": "Impossible de vérifier si ce numéro de suivi est déjà enregistré. Vérifiez avant d’enregistrer."
+  "core.slip.duplicate_unchecked": "Impossible de vérifier si ce numéro de suivi est déjà enregistré. Vérifiez avant d’enregistrer.",
+  "core.zhmeryar.staff.title": "Personnes de l’ancien programme",
+  "core.zhmeryar.staff.hint": "Aucun compte n’a été créé pour eux. Vérifiez le poste et appuyez sur « Créer un code d'invitation » : vous obtenez un code à usage unique à remettre, et la personne choisit son nouveau mot de passe."
 }

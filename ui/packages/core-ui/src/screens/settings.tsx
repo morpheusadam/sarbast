@@ -127,6 +127,7 @@ import { PAPERS } from "./print";
 import { CompaniesSection } from "./companies";
 import { ApiKeys } from "./api-keys";
 import { ProfileSection } from "./profile-section";
+import { ImportStaff } from "./import-staff";
 import { RemoveStaff } from "./staff";
 import { AccountSection, InviteUser, ResetPassword, TotpSection, UserAccess } from "./users";
 import { type PickedBackup, RestoreDialog } from "./restore-dialog";
@@ -984,6 +985,7 @@ function UsersSection({ settings }: { settings: Settings }) {
         <p className="text-small text-muted-foreground">{t("core.settings.users.limits")}</p>
       </Panel>
       <InviteUser />
+      <ImportStaff />
       {shop ? null : (
         <Panel title={t("core.settings.users.roles")}>
           <div className="grid gap-3 md:grid-cols-2">

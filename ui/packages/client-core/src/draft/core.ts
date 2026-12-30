@@ -2909,6 +2909,11 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
     { ok: boolean }
   >;
   "core.zhmeryar.status": CapabilitySpec<{ token: string }, ImportStatus>;
+  /** The people the imports found, with the job suggested for each; owner and admin only. */
+  "core.zhmeryar.staff": CapabilitySpec<
+    Record<string, never>,
+    { items: { name: string; email: string | null; role: "manager" | "storekeeper" }[] }
+  >;
   /** A one-time code for that email address, shown once (7 days). */
   "core.member.invite": CapabilitySpec<{ email: string; roles: string[] }, { token: string }>;
   /** An admin sets a new password for a member who belongs to this workspace only. */
