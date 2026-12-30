@@ -22,26 +22,34 @@ export function ScanBox({
   onFound,
   onCreate,
   codesRef,
+  waiting = false,
 }: {
   items: readonly Item[];
   onFound: (found: ScanFound) => void;
   onCreate: (barcode: string) => void;
   /** The screen's own search box takes the codes and hands them over here, so no second box is shown. */
   codesRef?: RefObject<((code: string) => void) | null>;
+  /** The goods are still on their way: codes are kept and looked up once they are here. */
+  waiting?: boolean;
 }) {
   const t = useT();
   const [text, setText] = useState("");
   const [missing, setMissing] = useState<{ code: string; barcode: string } | null>(null);
   const [added, setAdded] = useState("");
   const [camera, setCamera] = useState(false);
-  const live = useRef({ items, onFound });
+  const [kept, setKept] = useState<string[]>([]);
+  const live = useRef({ items, onFound, waiting });
   useEffect(() => {
-    live.current = { items, onFound };
+    live.current = { items, onFound, waiting };
   });
 
   const handle = useCallback((raw: string) => {
     const code = raw.trim();
     if (!code) return;
+    if (live.current.waiting) {
+      setKept((codes) => [...codes, code]);
+      return;
+    }
     const result = resolveScan(code, live.current.items, loadScanLayout());
     if (result.type === "found") {
       setMissing(null);
@@ -52,6 +60,14 @@ export function ScanBox({
       setMissing({ code: result.code, barcode: result.barcode });
     }
   }, []);
+
+  // One code per render, so each one lands on the cart the one before it left.
+  useEffect(() => {
+    const [first, ...rest] = kept;
+    if (waiting || !first) return;
+    setKept(rest);
+    handle(first);
+  }, [waiting, kept, handle]);
 
   useEffect(() => {
     if (codesRef) codesRef.current = handle;

@@ -386,6 +386,7 @@ export function CounterScreen() {
                 <ScanBox
                   items={scannable}
                   codesRef={codesRef}
+                  waiting={items.isPending || quoted.pending}
                   onFound={scanned}
                   onCreate={(barcode) => void navigate({ to: "/items", search: { new: "1", barcode } as never })}
                 />
