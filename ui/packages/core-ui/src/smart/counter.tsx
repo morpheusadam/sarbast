@@ -6,10 +6,12 @@ import { useNavigate } from "@tanstack/react-router";
 import { Minus, Plus, Printer, ShoppingBasket, Star, Trash2, X } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
+import { atPriceList, PACK, withPackCodes } from "../customer-price";
 import { iqdOf, useCoreMutation, useCoreQuery, useErrorText, useQuotedRates, workingDate } from "../lib";
 import { PartyField } from "../party-field";
 import { ScanBox, type ScanFound } from "../screens/scan-box";
-import { convertMinor } from "../shop-invoice-math";
+import { convertMinor, ownPrice } from "../shop-invoice-math";
+import { useShop } from "../shop";
 import { Panel, plainAmount, Screen, toMinor } from "../ui";
 import { type CartLine, cartTotal, type PayWay, split, step, typedQty } from "./counter-math";
 import { setIntake, useIntake } from "./intake";
@@ -55,6 +57,7 @@ export function CounterScreen() {
   const navigate = useNavigate();
   const intake = useIntake();
   const unit = baseUnit();
+  const shop = useShop();
 
   const items = useCoreQuery("core.item.list", {});
   const accounts = useCoreQuery("core.money.accounts", {});
@@ -83,38 +86,63 @@ export function CounterScreen() {
     setSales((all) => all.map((s) => (s.id === sale.id ? { ...s, ...patch } : s)));
   };
 
-  const list = (items.data ?? []).filter((i) => i.active);
+  // In the shop a customer on the wholesale or colleague list is charged from it, as on the invoice form.
+  const priceLists = useCoreQuery("core.price.levels", {}, shop);
+  const level = priceLists.data?.find((l) => l.party_id === sale.party)?.level;
+  const list = (items.data ?? []).filter((i) => i.active).map((i) => atPriceList(i, level));
   const itemOf = (id: string) => list.find((i) => i.id === id);
+  const scannable = shop ? withPackCodes(list) : list;
+
+  const quoted = useQuotedRates(
+    list.flatMap((i) => [i.price.unit, i.pack?.price?.unit ?? unit]).filter((u) => u !== unit),
+    isoDate(workingDate()),
+  );
+  const rateOf = (code: string) => quoted.rows.find((r) => r.code === code)?.rate ?? "";
+  /** The price of one piece or pack in home money at today's rate; null when there is no rate. */
+  const homePrice = (item: Item, pack: boolean) => {
+    const minor = ownPrice(item, "sale", pack, (m, from) => convertMinor(m, from, unit, unit, rateOf));
+    return minor === null ? null : String(minor);
+  };
+  const lines = sale.lines.map((l) => {
+    const item = l.auto ? itemOf(l.item) : undefined;
+    return item ? { ...l, price: homePrice(item, !!l.pack) ?? l.price } : l;
+  });
+  const nameOf = (item: Item | undefined, pack: boolean) =>
+    pack && item?.pack
+      ? `${item.name} (${t("core.shop.by_pack", { pack: item.pack.label || t("core.shop.pack"), n: fmt.number(item.pack.size) })})`
+      : (item?.name ?? "");
+
   const companyTax = settings.data?.profile.tax_rate_pct ?? "0";
-  const rates = sale.lines.map((l) => itemOf(l.item)?.tax_rate ?? companyTax);
-  const total = cartTotal(sale.lines, rates).total;
+  const rates = lines.map((l) => itemOf(l.item)?.tax_rate ?? companyTax);
+  const total = cartTotal(lines, rates).total;
   const given = sale.given.trim() ? toMinor(sale.given, unit) : null;
   const paid = split(total, sale.way, given === null ? null : BigInt(given));
   const money = (minor: bigint) => fmt.money(iqdOf(String(minor)));
 
-  const quoted = useQuotedRates(
-    list.map((i) => i.price.unit).filter((u) => u !== unit),
-    isoDate(workingDate()),
-  );
-  const rateOf = (code: string) => quoted.rows.find((r) => r.code === code)?.rate ?? "";
-  /** The item's price in home money at today's rate; null when there is no rate. */
-  const homePrice = (item: Item) => {
-    const minor = convertMinor(BigInt(item.price.minor), item.price.unit, unit, unit, rateOf);
-    return minor === null ? null : String(minor);
-  };
-
-  const add = (item: Item, qty?: string, priceMinor?: string) => {
-    const price = priceMinor ?? homePrice(item);
+  const add = (found: Item, qty?: string, priceMinor?: string) => {
+    const pack = found.id.endsWith(PACK);
+    const item = pack ? itemOf(found.id.slice(0, -PACK.length)) : found;
+    if (!item) return;
+    const price = priceMinor ?? homePrice(item, pack);
     if (price === null) {
       toast.add({ title: t("core.counter.no_rate", { name: item.name, unit: item.price.unit }), type: "error" });
       return;
     }
-    const found = sale.lines.findIndex((l) => l.item === item.id && l.price === price);
+    const same = lines.findIndex((l) => l.item === item.id && !!l.pack === pack && l.price === price);
     change({
       lines:
-        found >= 0 && !qty
-          ? sale.lines.map((l, n) => (n === found ? { ...l, qty: step(l.qty, 1) } : l))
-          : [...sale.lines, { item: item.id, qty: qty ?? "1", price }],
+        same >= 0 && !qty
+          ? sale.lines.map((l, n) => (n === same ? { ...l, qty: step(l.qty, 1) } : l))
+          : [
+              ...sale.lines,
+              {
+                item: item.id,
+                qty: qty ?? "1",
+                price,
+                ...(pack ? { pack } : {}),
+                ...(shop && priceMinor === undefined ? { auto: true } : {}),
+              },
+            ],
     });
     setSearch("");
     setPick(0);
@@ -131,8 +159,12 @@ export function CounterScreen() {
 
   const needle = foldName(search);
   const hits = needle
-    ? list
-        .filter((i) => foldName(i.name).includes(needle) || i.code.startsWith(needle) || i.barcode === needle)
+    ? scannable
+        .filter(
+          (i) =>
+            i.barcode === needle ||
+            (!i.id.endsWith(PACK) && (foldName(i.name).includes(needle) || i.code.startsWith(needle))),
+        )
         .slice(0, 8)
     : [];
   const favourites = list.filter((i) => stars.includes(i.id));
@@ -170,6 +202,8 @@ export function CounterScreen() {
     (sale.way !== "credit" || !!sale.party) &&
     (paid.cash === 0n || !!till) &&
     (paid.card === 0n || !!bank) &&
+    // the customer's price list is still on its way
+    !(shop && sale.party && priceLists.isPending) &&
     !save.isPending;
 
   const sell = (print: boolean) => {
@@ -194,8 +228,9 @@ export function CounterScreen() {
         notes: "",
         post: true,
         ...(payments.length ? { payments } : {}),
-        lines: sale.lines.map((l) => ({
+        lines: lines.map((l) => ({
           item_id: l.item,
+          ...(l.pack ? { pack: true } : {}),
           qty: decStr(typedQty(l.qty) ?? "0"),
           unit_price_minor: intStr(l.price || "0"),
           discount_minor: intStr("0"),
@@ -314,34 +349,42 @@ export function CounterScreen() {
                 />
                 {hits.length ? (
                   <ul className="divide-y rounded-lg border" data-testid="counter-hits">
-                    {hits.map((i, n) => (
-                      <li key={i.id} className={cn("flex items-center", n === pick && "bg-muted")}>
-                        <button
-                          type="button"
-                          className="flex min-h-11 flex-1 items-center gap-3 px-3 text-start"
-                          onClick={() => add(i)}
-                        >
-                          <span className="min-w-0 flex-1 truncate">{i.name}</span>
-                          <span className="tabular-nums">{fmt.money(i.price)}</span>
-                        </button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="max-md:min-h-11"
-                          aria-pressed={stars.includes(i.id)}
-                          aria-label={t("core.counter.favourite", { name: i.name })}
-                          onClick={() => star(i.id)}
-                        >
-                          <Star aria-hidden className={stars.includes(i.id) ? "fill-current" : ""} />
-                        </Button>
-                      </li>
-                    ))}
+                    {hits.map((i, n) => {
+                      const pack = i.id.endsWith(PACK);
+                      const id = pack ? i.id.slice(0, -PACK.length) : i.id;
+                      const price = pack ? homePrice(itemOf(id) ?? i, true) : null;
+                      const name = nameOf(i, pack);
+                      return (
+                        <li key={i.id} className={cn("flex items-center", n === pick && "bg-muted")}>
+                          <button
+                            type="button"
+                            className="flex min-h-11 flex-1 items-center gap-3 px-3 text-start"
+                            onClick={() => add(i)}
+                          >
+                            <span className="min-w-0 flex-1 truncate">{name}</span>
+                            <span className="tabular-nums">
+                              {price === null ? fmt.money(i.price) : money(BigInt(price))}
+                            </span>
+                          </button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="max-md:min-h-11"
+                            aria-pressed={stars.includes(id)}
+                            aria-label={t("core.counter.favourite", { name })}
+                            onClick={() => star(id)}
+                          >
+                            <Star aria-hidden className={stars.includes(id) ? "fill-current" : ""} />
+                          </Button>
+                        </li>
+                      );
+                    })}
                   </ul>
                 ) : needle ? (
                   <p className="text-small text-muted-foreground">{t("core.counter.no_hit")}</p>
                 ) : null}
                 <ScanBox
-                  items={list}
+                  items={scannable}
                   codesRef={codesRef}
                   onFound={scanned}
                   onCreate={(barcode) => void navigate({ to: "/items", search: { new: "1", barcode } as never })}
@@ -373,8 +416,8 @@ export function CounterScreen() {
             <Panel title={t("core.counter.cart")}>
               {sale.lines.length ? (
                 <ul className="divide-y" data-testid="counter-cart">
-                  {sale.lines.map((l, n) => {
-                    const name = itemOf(l.item)?.name ?? "";
+                  {lines.map((l, n) => {
+                    const name = nameOf(itemOf(l.item), !!l.pack);
                     return (
                       <li key={`${l.item}-${n}`} className="flex flex-wrap items-center gap-2 py-2">
                         <span className="min-w-0 flex-1 basis-40 truncate font-medium">{name}</span>
