@@ -1,5 +1,12 @@
 # Sarbast backend: status
 
+## Version 0.6.1
+
+Date 2026-12-30. The move from Zhmeryar, tried with a larger shop.
+
+- An invoice paid in parts with fractions of a toman is settled here too; before, it could stay open by the last part.
+- Rounding in accounts and customers with many journal lines is no longer reported as a difference.
+
 ## Version 0.6.0
 
 Date 2026-12-30. A new logo and a new front door.
