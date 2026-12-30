@@ -157,3 +157,25 @@ export function desktopUpdater(bridge: DesktopBridge | null = windowDesktopBridg
       bridge.listen<{ done: number; total: number | null }>("update://progress", handler),
   };
 }
+
+/** The door for phones on the shop's network, as this computer keeps it. */
+export interface PhonesStatus {
+  on: boolean;
+  port: number;
+  /** This computer's addresses on private networks; the likeliest first. */
+  addresses: string[];
+  /** `added` is in seconds since 1970. */
+  phones: { id: string; name: string; added: number }[];
+}
+
+/** Letting phones in is done on the computer itself; null everywhere else. */
+export function desktopPhones(bridge: DesktopBridge | null = windowDesktopBridge()) {
+  if (!bridge) return null;
+  return {
+    status: () => bridge.invoke<PhonesStatus>("phones_status"),
+    set: (on: boolean) => bridge.invoke<PhonesStatus>("phones_set", { on }),
+    /** Pairs one phone, once, within ten minutes; `picture` is the same link as a QR code (SVG). */
+    link: (address: string) => bridge.invoke<{ url: string; picture: string }>("phones_link", { address }),
+    forget: (id: string) => bridge.invoke<PhonesStatus>("phones_forget", { id }),
+  };
+}

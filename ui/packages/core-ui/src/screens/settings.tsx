@@ -130,6 +130,7 @@ import { ProfileSection } from "./profile-section";
 import { ImportStaff } from "./import-staff";
 import { RemoveStaff } from "./staff";
 import { AccountSection, InviteUser, ResetPassword, TotpSection, UserAccess } from "./users";
+import { PhonesPanel } from "./settings-phones";
 import { type PickedBackup, RestoreDialog } from "./restore-dialog";
 import { WallpaperPanel } from "./settings-wallpaper";
 import { ZhmeryarImportCard } from "./zhmeryar-import";
@@ -2129,7 +2130,10 @@ export function SettingsScreen() {
       ) : section === "users" ? (
         <UsersSection settings={s} />
       ) : section === "devices" ? (
-        <DevicesSection settings={s} />
+        <>
+          <PhonesPanel />
+          <DevicesSection settings={s} />
+        </>
       ) : section === "backup" ? (
         <BackupSection key={`${s.backup.auto}:${s.backup.keep_count}:${s.backup.interval_hours}`} settings={s} />
       ) : section === "attachments" ? (

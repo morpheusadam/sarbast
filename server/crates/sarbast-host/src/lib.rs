@@ -6,16 +6,21 @@
 //! `pg_dump` archive and checks that it can be read; [`Host::stop`] ends everything in order.
 //!
 //! Everything lives in one data folder: `pg/` (the database), `files/`, `backups/`, `logs/` and
-//! `host.json` (generated passwords and the port; readable by this user only).
+//! `host.json` (generated passwords and the port; readable by this user only). `phones.json` holds
+//! the choice to let phones in ([`Phones`]).
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
+
+pub mod phones;
+pub use phones::Phones;
 
 /// Backups kept in `backups/`; older ones made by this program are removed.
 pub const KEEP_BACKUPS: usize = 30;
@@ -87,6 +92,7 @@ pub struct Host {
     pg_port: u16,
     children: Vec<Child>,
     stopped: bool,
+    phones: Option<Arc<Phones>>,
     /// Held while the program runs; the system lets go of it even after a crash.
     _lock: File,
 }
@@ -112,6 +118,7 @@ impl Host {
             saved,
             children: Vec::new(),
             stopped: false,
+            phones: None,
             _lock: lock,
         };
         host.start_database()?;
@@ -139,6 +146,10 @@ impl Host {
         host.saved.pids = host.children.iter().map(Child::id).collect();
         save(&host.layout.data, &host.saved)?;
         host.wait_until_ready()?;
+        host.phones = Some(Arc::new(Phones::new(
+            &host.layout.data,
+            (Ipv4Addr::LOCALHOST, host.saved.port).into(),
+        )));
         Ok(host)
     }
 
@@ -146,6 +157,12 @@ impl Host {
     #[must_use]
     pub fn url(&self) -> String {
         format!("http://127.0.0.1:{}", self.saved.port)
+    }
+
+    /// The door for phones on the shop's network.
+    #[must_use]
+    pub fn phones(&self) -> Option<Arc<Phones>> {
+        self.phones.clone()
     }
 
     /// Write `backups/sarbast-<time>.dump`, read it back, and drop the oldest beyond
@@ -204,6 +221,9 @@ impl Host {
             return Ok(());
         }
         self.stopped = true;
+        if let Some(p) = &self.phones {
+            p.close();
+        }
         for c in &mut self.children {
             let _ = c.kill();
             let _ = c.wait();
@@ -392,6 +412,8 @@ impl Host {
             .env("SOTUN_DATA_DIR", self.layout.data.join("files"))
             // the server may offer a second backup folder only on the owner's own computer
             .env("SARBAST_DESKTOP", "1")
+            // only this computer reaches the server; the door for phones adds the phone's address
+            .env("SOTUN_TRUST_PROXY", "1")
             .env_remove("SOTUN_SERVE_WITH_OWNER")
             .env_remove("SOTUN_OWNER_DATABASE_URL")
             .stdin(Stdio::null())
