@@ -2880,6 +2880,10 @@ pub async fn get(ctx: &Ctx, input: Value) -> Result<Value> {
             line["returnable_qty"] = json!(dec_str(qty));
         }
     }
+    // only for those who may see cost: the figure is not sent to anyone else
+    if let Some(p) = crate::invoice_profit::of(ctx, &inv, &rows, &items).await? {
+        out["profit"] = money(&unit, p);
+    }
     out["returns"] = Value::Array(returns);
     out["returnable"] = Value::Array(left);
     Ok(out)

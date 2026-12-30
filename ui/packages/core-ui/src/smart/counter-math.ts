@@ -9,6 +9,10 @@ export interface CartLine {
   qty: string;
   /** Minor units. */
   price: string;
+  /** Sold by the pack: the quantity counts packs and the price is one pack's. */
+  pack?: boolean;
+  /** The price is the goods' own, not one read off a label: it follows the customer's price list. */
+  auto?: boolean;
 }
 
 export type PayWay = "cash" | "card" | "mixed" | "credit";

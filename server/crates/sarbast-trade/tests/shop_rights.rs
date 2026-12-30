@@ -504,3 +504,69 @@ async fn a_seller_is_told_about_a_repeated_slip_and_reads_a_customers_papers() {
         403
     );
 }
+
+/// The owner reads what a sale made; a seller is not even sent the figure, and a guess is never shown.
+#[tokio::test]
+async fn one_sale_says_what_it_made_only_to_who_may_see_cost() {
+    let Some(h) = harness!() else { return };
+    let s = shop(&h).await;
+    let seller = h.as_role("shop.seller").await;
+    let save = "sb_trade.invoice.save";
+    let get = async |who: &Actor, doc: &Value| {
+        call(&h, who, "sb_trade.invoice.get", json!({"id": doc["id"]})).await
+    };
+    let made = async |doc: &Value| get(&h.admin, doc).await["profit"]["minor"].clone();
+
+    // 2 × 9000 less 500, 10% tax on top, 2 × 7919 of cost
+    let mut input = invoice(&s, "sale", None);
+    input["lines"][0] = json!({"item_id": s.item, "qty": "2", "unit_price_minor": "9000",
+        "discount_minor": "500", "tax_rate": "10"});
+    let sale = call(&h, &h.admin, save, input.clone()).await;
+    assert_eq!(made(&sale).await, json!("1662"));
+    let theirs = get(&seller, &sale).await;
+    assert!(theirs.get("profit").is_none(), "{theirs}");
+
+    // one of the two comes back at the full 9000: that much leaves the takings, its cost comes back
+    let mut back = invoice(&s, "sale_return", None);
+    back["return_of"] = sale["id"].clone();
+    back["lines"][0]["tax_rate"] = json!("10");
+    let back = call(&h, &h.admin, save, back).await;
+    assert_eq!(made(&sale).await, json!("581"));
+    assert!(made(&back).await.is_null());
+
+    // a draft made nothing yet, and a voided sale made nothing
+    input["post"] = json!(false);
+    let draft = call(&h, &h.admin, save, input.clone()).await;
+    assert!(made(&draft).await.is_null());
+    let one = call(&h, &h.admin, save, invoice(&s, "sale", None)).await;
+    assert_eq!(made(&one).await, json!("1081"));
+
+    // an edit that gives out the last pieces again is not a short sale
+    let mut all = invoice(&s, "sale", None);
+    all["lines"][0]["qty"] = json!("3");
+    let last = call(&h, &h.admin, save, all.clone()).await;
+    all["replaces"] = last["id"].clone();
+    let edited = call(&h, &h.admin, save, all).await;
+    assert_eq!(made(&edited).await, json!("3243"));
+    call(
+        &h,
+        &h.admin,
+        "sb_trade.invoice.void",
+        json!({"id": one["id"], "reason": "test"}),
+    )
+    .await;
+    assert!(made(&one).await.is_null());
+
+    // a line typed by hand has no known cost
+    let mut typed = invoice(&s, "sale", None);
+    typed["lines"] = json!([{"description": "Gift wrap", "qty": "1", "unit_price_minor": "100"}]);
+    let typed = call(&h, &h.admin, save, typed).await;
+    assert!(made(&typed).await.is_null());
+
+    // sold before it came in: the cost was a stand-in
+    set_company(&h, json!({ "allow_negative_stock": true })).await;
+    let mut over = invoice(&s, "sale", None);
+    over["lines"][0]["qty"] = json!("9");
+    let over = call(&h, &h.admin, save, over).await;
+    assert!(made(&over).await.is_null());
+}

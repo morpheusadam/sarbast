@@ -967,6 +967,11 @@ export interface Invoice extends InvoiceSummary {
   subtotal: Money;
   discount: Money;
   tax: Money;
+  /**
+   * Sales & Inventory: what a posted sale made, tax apart and its returns taken off, from the cost posted with it.
+   * Only for those who may see cost, and only when the figure is not a guess.
+   */
+  profit?: Money;
   notes: string;
   payments: InvoicePayment[];
   /** Document currency code when the invoice is told in a foreign currency (the books stay in base). */
