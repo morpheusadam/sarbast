@@ -3,11 +3,20 @@
  * It shows nothing of its own once a session and a company are chosen: the shell is rendered as is.
  * The mock, web and tauri builds never import this file (see composition.ts).
  */
-import { isLocked, setLocked } from "@sarbast/client-core";
+import { isLocked, setLocked, windowDesktopBridge } from "@sarbast/client-core";
 import { SotunTransport, type WorkspaceEntry } from "@sarbast/client-sotun";
 import { dirOf, isMessageKey, type Locale, locales, setAppLocale, useLocale, useT } from "@sarbast/i18n";
 import type { Transport } from "@sarbast/sdk";
-import { BrandMark, EyeIcon, EyeOffIcon, MoonIcon, SunIcon, usePrefs } from "@sarbast/shell";
+import {
+  BrandGlyph,
+  BrandMark,
+  FrontDoorUpdateCard,
+  EyeIcon,
+  EyeOffIcon,
+  MoonIcon,
+  SunIcon,
+  usePrefs,
+} from "@sarbast/shell";
 import { Button, FormField, Input, NativeSelect } from "@sarbast/ui-kit";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 
@@ -67,6 +76,17 @@ async function createCompany(transport: SotunTransport, name: string) {
   return transport.session.createWorkspace(`shop-${random.join("")}`, name);
 }
 
+const SEEN_KEY = "sarbast.sotun.seen";
+
+/** The desktop program starts with no accounts at all, so its first screen makes one instead of asking for one. */
+function firstRun(transport: SotunTransport): boolean {
+  return (
+    windowDesktopBridge() !== null &&
+    localStorage.getItem(SEEN_KEY) === null &&
+    transport.session.rememberedSlug() === null
+  );
+}
+
 function Gate({ transport, children }: { transport: SotunTransport; children: ReactNode }) {
   const t = useT();
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
@@ -88,6 +108,7 @@ function Gate({ transport, children }: { transport: SotunTransport; children: Re
       setLocked(false);
       return { kind: "anon" };
     }
+    localStorage.setItem(SEEN_KEY, "1");
     const list = await session.workspaces();
     if (!list.ok) return { kind: "failed", code: list.error.code };
     const remembered = session.rememberedSlug();
@@ -165,7 +186,7 @@ function Gate({ transport, children }: { transport: SotunTransport; children: Re
   }
 }
 
-/** The front door's frame: the same card, brand and controls on every step, light or dark. */
+/** The front door's frame: the same brand panel, form column and controls on every step, light or dark. */
 function Frame({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   const t = useT();
   const locale = useLocale();
@@ -181,38 +202,48 @@ function Frame({ title, subtitle, children }: { title: string; subtitle?: string
   }, [locale, theme]);
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-muted/40 p-4 text-foreground">
-      <div className="flex w-full max-w-sm flex-col gap-5 rounded-2xl border bg-card p-6 text-card-foreground shadow-sm md:p-8">
-        <div className="flex flex-col items-center gap-2 text-center">
-          <BrandMark className="size-12" />
-          <h1 className="text-h3 font-bold">{title}</h1>
-          {subtitle ? <p className="text-small text-muted-foreground">{subtitle}</p> : null}
+    <main className="grid min-h-dvh bg-card text-foreground lg:grid-cols-2">
+      <aside className="hidden flex-col items-center justify-center gap-8 bg-(--navy-800) p-12 text-center text-(--white) lg:flex">
+        <BrandGlyph className="w-full max-w-72 text-(--gold-300)" />
+        <div className="flex flex-col gap-3">
+          <p className="text-display font-bold">{t("shell.app.name")}</p>
+          <p className="max-w-sm text-h3 text-balance opacity-85">{t("shell.login.lead")}</p>
         </div>
-        {children}
+      </aside>
+      <div className="flex flex-col items-center gap-6 p-6">
+        <div className="my-auto flex w-full max-w-sm flex-col gap-6 py-6">
+          <div className="flex flex-col gap-2">
+            <BrandMark className="mb-2 size-12 lg:hidden" />
+            <h1 className="text-h1 font-bold">{title}</h1>
+            {subtitle ? <p className="text-muted-foreground">{subtitle}</p> : null}
+          </div>
+          {children}
+        </div>
+        <div className="flex items-center gap-2">
+          <NativeSelect
+            aria-label={t("shell.prefs.language")}
+            className="min-h-11"
+            value={locale}
+            onChange={(e) => setAppLocale(e.target.value as Locale)}
+          >
+            {locales.map((l) => (
+              <option key={l} value={l}>
+                {t(`shell.lang.${l}`)}
+              </option>
+            ))}
+          </NativeSelect>
+          <Button
+            type="button"
+            variant="ghost"
+            className="size-11"
+            aria-label={dark ? t("shell.login.theme_light") : t("shell.login.theme_dark")}
+            onClick={() => setTheme(dark ? "light" : "dark")}
+          >
+            {dark ? <SunIcon aria-hidden className="size-5" /> : <MoonIcon aria-hidden className="size-5" />}
+          </Button>
+        </div>
       </div>
-      <div className="flex items-center gap-2">
-        <NativeSelect
-          aria-label={t("shell.prefs.language")}
-          className="min-h-11"
-          value={locale}
-          onChange={(e) => setAppLocale(e.target.value as Locale)}
-        >
-          {locales.map((l) => (
-            <option key={l} value={l}>
-              {t(`shell.lang.${l}`)}
-            </option>
-          ))}
-        </NativeSelect>
-        <Button
-          type="button"
-          variant="ghost"
-          className="size-11"
-          aria-label={dark ? t("shell.login.theme_light") : t("shell.login.theme_dark")}
-          onClick={() => setTheme(dark ? "light" : "dark")}
-        >
-          {dark ? <SunIcon aria-hidden className="size-5" /> : <MoonIcon aria-hidden className="size-5" />}
-        </Button>
-      </div>
+      <FrontDoorUpdateCard />
     </main>
   );
 }
@@ -239,13 +270,14 @@ function PasswordField({ signup }: { signup: boolean }) {
       <label htmlFor="login-password" className="text-small font-medium">
         {t("shell.login.password")}
       </label>
-      <div className="flex gap-1">
+      {/* always left to right, like the password itself, so the eye never covers the text */}
+      <div className="relative" dir="ltr">
         <Input
           id="login-password"
           name="password"
           type={shown ? "text" : "password"}
           dir="ltr"
-          className="min-h-11 min-w-0 flex-1"
+          className="min-h-12 pe-12"
           autoComplete={signup ? "new-password" : "current-password"}
           minLength={signup ? PASSWORD_MIN : undefined}
           value={value}
@@ -254,8 +286,8 @@ function PasswordField({ signup }: { signup: boolean }) {
         />
         <Button
           type="button"
-          variant="outline"
-          className="h-auto min-h-11 w-11 shrink-0 self-stretch"
+          variant="ghost"
+          className="absolute inset-y-0 end-0 h-full w-12 text-muted-foreground"
           aria-label={shown ? t("shell.login.password_hide") : t("shell.login.password_show")}
           aria-pressed={shown}
           onClick={() => setShown(!shown)}
@@ -298,7 +330,7 @@ function AuthForm({
   onDone: () => void;
 }) {
   const t = useT();
-  const [signup, setSignup] = useState(false);
+  const [signup, setSignup] = useState(() => firstRun(transport));
   const [askCode, setAskCode] = useState(false);
   const [invited, setInvited] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -349,21 +381,21 @@ function AuthForm({
   return (
     <Frame
       title={signup ? t("shell.login.signup_title") : t("shell.login.title")}
-      subtitle={signup ? t("shell.login.signup_lead") : t("shell.login.lead")}
+      subtitle={signup ? t("shell.login.signup_lead") : undefined}
     >
-      <form className="flex flex-col gap-3" onSubmit={(e) => void submit(e)}>
+      <form className="flex flex-col gap-4" onSubmit={(e) => void submit(e)}>
         {signup ? (
-          <FormField label={t("shell.login.display_name")} htmlFor="login-name" required>
-            <Input id="login-name" name="display_name" className="min-h-11" autoComplete="name" required />
+          <FormField label={t("shell.login.display_name")} htmlFor="login-name">
+            <Input id="login-name" name="display_name" className="min-h-12" autoComplete="name" required />
           </FormField>
         ) : null}
-        <FormField label={t("shell.login.email")} htmlFor="login-email" required>
+        <FormField label={t("shell.login.email")} htmlFor="login-email">
           <Input
             id="login-email"
             name="email"
             type="email"
             dir="ltr"
-            className="min-h-11"
+            className="min-h-12"
             autoComplete="email"
             required
           />
@@ -371,31 +403,42 @@ function AuthForm({
         <PasswordField signup={signup} />
         {askCode && !signup ? (
           <FormField label={t("shell.login.totp")} hint={t("shell.login.totp_hint")} htmlFor="login-totp" required>
-            <Input id="login-totp" name="totp" autoComplete="one-time-code" dir="ltr" autoFocus required />
+            <Input
+              id="login-totp"
+              name="totp"
+              autoComplete="one-time-code"
+              dir="ltr"
+              className="min-h-12"
+              autoFocus
+              required
+            />
           </FormField>
         ) : null}
-        <InviteCode open={invited} onOpen={() => setInvited(true)} />
+        {invited ? <InviteCode open onOpen={() => {}} /> : null}
         {error ? (
           <p role="alert" className="text-destructive">
             {error}
           </p>
         ) : null}
-        <Button type="submit" className="min-h-11" disabled={busy}>
+        <Button type="submit" className="mt-2 min-h-12 text-body font-semibold" disabled={busy}>
           {signup ? t("shell.login.signup_submit") : t("shell.login.submit")}
         </Button>
       </form>
-      <Button
-        type="button"
-        variant="outline"
-        className="min-h-11"
-        data-testid="login-switch"
-        onClick={() => {
-          setSignup(!signup);
-          setError(null);
-        }}
-      >
-        {signup ? t("shell.login.to_login") : t("shell.login.to_signup")}
-      </Button>
+      <div className="flex flex-col gap-2 border-t pt-6">
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-12"
+          data-testid="login-switch"
+          onClick={() => {
+            setSignup(!signup);
+            setError(null);
+          }}
+        >
+          {signup ? t("shell.login.to_login") : t("shell.login.to_signup")}
+        </Button>
+        {invited ? null : <InviteCode open={false} onOpen={() => setInvited(true)} />}
+      </div>
     </Frame>
   );
 }

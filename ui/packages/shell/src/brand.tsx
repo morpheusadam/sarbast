@@ -3,28 +3,26 @@ import { useModules } from "@sarbast/sdk";
 import { cn } from "@sarbast/ui-kit";
 import { useQuery } from "@tanstack/react-query";
 
-/** The Sarbast mark: a stacked ledger / ingot shape. Decorative; the name is always next to it. */
+/** The Sarbast mark on its own, in the text colour: two halves of one ring held by a pillar, like a book in balance. */
+export function BrandGlyph({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 256 256" aria-hidden className={className} fill="currentColor">
+      <path d="M102 203.08A96 78 0 0 1 114 50.83V83.36A58 46 0 0 0 102 169.12ZM154 52.92A96 78 0 0 1 142 205.17V172.64A58 46 0 0 0 154 86.88ZM92 22H164V42H143V214H164V234H92V214H113V42H92Z" />
+    </svg>
+  );
+}
+
+/** The mark on its navy tile, as in the program icon. Decorative; the name is always next to it. */
 export function BrandMark({ className }: { className?: string }) {
   return (
     <span
       aria-hidden
       className={cn(
-        "flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand text-brand-foreground",
+        "flex size-8 shrink-0 items-center justify-center rounded-lg bg-(--navy-700) text-(--gold-300)",
         className,
       )}
     >
-      <svg
-        viewBox="0 0 24 24"
-        className="size-5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      >
-        <path d="M4 15.5 12 19l8-3.5" />
-        <path d="M4 11.5 12 15l8-3.5" />
-        <path d="M12 4 4 7.5 12 11l8-3.5L12 4Z" fill="currentColor" fillOpacity="0.25" />
-      </svg>
+      <BrandGlyph className="size-[86%]" />
     </span>
   );
 }

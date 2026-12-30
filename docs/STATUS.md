@@ -1,5 +1,13 @@
 # Sarbast backend: status
 
+## Version 0.6.0
+
+Date 2026-12-30. A new logo and a new front door.
+
+- A new logo in the program, its icon and its start screen.
+- A redesigned sign-in page, which also offers a newer version when there is one.
+- A freshly installed program opens on "Create your account".
+
 ## Version 0.5.0
 
 Date 2026-12-30. The shop's phones can open the installed program.
