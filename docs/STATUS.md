@@ -1,5 +1,12 @@
 # Sarbast backend: status
 
+## Version 0.4.0
+
+Date 2026-12-30. The installed program updates itself.
+
+- A note at the bottom right says when a new version is ready; one press backs up, updates and opens the program again.
+- A barcode scanned right after the counter opens is no longer lost while the goods load.
+
 ## Version 0.3.0
 
 Date 2026-12-29. A second edition: Sales and Inventory. The first setup asks which one the business needs.

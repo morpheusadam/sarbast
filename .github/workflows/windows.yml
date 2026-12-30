@@ -4,6 +4,11 @@ name: Windows installer
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish this version: every installed program will offer it"
+        type: boolean
+        default: false
   pull_request:
     paths: ["desktop/**", "server/crates/sarbast-host/**", ".github/workflows/windows.yml"]
 
@@ -56,17 +61,50 @@ jobs:
         run: desktop/tools/windows-program.ps1 -PgVersion $env:PG_VERSION -Cache "${{ runner.temp }}/sarbast-pg"
       - name: Installer
         working-directory: desktop/src-tauri
-        run: pnpm dlx @tauri-apps/cli@2 build --config tauri.installer.conf.json
+        run: |
+          pnpm dlx @tauri-apps/cli@2 build --config tauri.installer.conf.json
+          ../tools/windows-release.ps1 -From target/release/bundle/nsis -To ../../release
+        env:
+          # signs the update; the programs accept nothing without it (public half in tauri.conf.json)
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+      # the same program with a lower number, looking for its update on this computer
+      - name: An older version to update from
+        working-directory: desktop/src-tauri
+        run: pnpm dlx @tauri-apps/cli@2 build --config tauri.installer.conf.json --config ../tools/windows-older.json
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
       - name: Install, open, update, uninstall
         run: |
-          $setup = (Get-ChildItem desktop/src-tauri/target/release/bundle/nsis/*-setup.exe).FullName
-          desktop/tools/windows-smoke.ps1 -Setup $setup
+          $setup = (Get-ChildItem release/*-setup.exe).FullName
+          $older = (Get-ChildItem desktop/src-tauri/target/release/bundle/nsis/*_0.0.1_*-setup.exe).FullName
+          desktop/tools/windows-smoke.ps1 -Setup $setup -Older $older
       - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: windows-installer
           path: |
-            desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+            release/*
             smoke/*.png
           if-no-files-found: ignore
           retention-days: 7
+
+  publish:
+    name: Publish
+    needs: installer
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: windows-installer
+      - run: |
+          version=$(jq -r .version release/latest.json)
+          gh release create "v$version" release/*-setup.exe release/latest.json \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Sarbast $version" --latest \
+            --notes "$(jq -r .notes release/latest.json)"
+        env:
+          GH_TOKEN: ${{ github.token }}

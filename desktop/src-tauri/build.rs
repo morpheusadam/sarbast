@@ -12,6 +12,8 @@ fn main() {
             "excel_watch_read_staged",
             "excel_watch_release_staged",
             "local_failure",
+            "update_check",
+            "update_install",
         ]),
     ))
     .expect("tauri build step");

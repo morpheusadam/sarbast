@@ -1,7 +1,7 @@
 # Installs the built installer on this (throw-away) Windows, opens the app, checks the page and the
 # bridge, imports a made-up shop, closes it, installs over a running app, and uninstalls. The books
-# must survive all of it.
-param([Parameter(Mandatory)][string]$Setup, [string]$Shots = "smoke",
+# must survive all of it. Then the older version updates itself to this one from inside the program.
+param([Parameter(Mandatory)][string]$Setup, [Parameter(Mandatory)][string]$Older, [string]$Shots = "smoke",
   [string]$Shop = "server/crates/sarbast-import/tests/data/shop-export.jsonl.gz")
 $ErrorActionPreference = "Stop"
 $books = "$env:LOCALAPPDATA\Sarbast Data"
@@ -13,7 +13,7 @@ $policy = "HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArgu
 New-Item -Force $policy | Out-Null
 Set-ItemProperty $policy -Name "sarbast-desktop.exe" -Value "--remote-debugging-port=9333"
 
-function Install { $p = Start-Process $Setup "/S" -PassThru -Wait; if ($p.ExitCode) { throw "installer: $($p.ExitCode)" } }
+function Install([string]$File = $Setup) { $p = Start-Process $File "/S" -PassThru -Wait; if ($p.ExitCode) { throw "installer: $($p.ExitCode)" } }
 function Show-State {
   Get-Process sarbast*, postgres, msedgewebview2 -ErrorAction Ignore | Group-Object Name | ForEach-Object { "$($_.Count) x $($_.Name)" }
   Get-NetTCPConnection -State Listen -ErrorAction Ignore | Where-Object { $_.LocalPort -in 8700..8750 -or $_.LocalPort -eq 9333 } | ForEach-Object { "listening: $($_.LocalAddress):$($_.LocalPort)" }
@@ -66,6 +66,26 @@ Test-Shop
 $null = $app.CloseMainWindow()
 Wait-Gone
 "updated over a running app: books open again"
+
+Install $Older
+$null = Open-App
+$before = Backups
+node desktop/tools/windows-update.mjs $Shots (Split-Path $Setup) | Out-Host
+if ($LASTEXITCODE) { Show-State | Out-Host; throw "the program did not update itself" }
+$want = (Get-Content desktop/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+foreach ($i in 1..120) {
+  $now = (Get-Item "$dir\sarbast-desktop.exe" -ErrorAction Ignore).VersionInfo.ProductVersion
+  if ($now -eq $want -and (Get-Process sarbast-desktop -ErrorAction Ignore)) { break }
+  Start-Sleep 1
+}
+if ($now -ne $want) { Show-State | Out-Host; throw "still version $now after the update, expected $want" }
+node desktop/tools/windows-smoke.mjs $Shots | Out-Host
+if ($LASTEXITCODE) { Show-State | Out-Host; throw "the program did not open again after the update" }
+Test-Shop
+if ((Backups) -le $before) { throw "no backup before the update" }
+"updated itself from 0.0.1 to $now, opened again, books there"
+Get-Process sarbast-desktop | ForEach-Object { $null = $_.CloseMainWindow() }
+Wait-Gone
 
 Start-Process "$dir\uninstall.exe" "/S" -Wait
 foreach ($i in 1..30) { if (-not (Test-Path "$dir\sarbast-desktop.exe")) { break }; Start-Sleep 1 }

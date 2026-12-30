@@ -3,11 +3,13 @@
 //! - state: one [`WatcherService`] per app (settings and staged copies live in the app data dir)
 //! - commands: the `excel_watch_*` names the UI adapter (`client-core/src/desktop.ts`) invokes
 //! - events: `excel-sync://changed` and `excel-sync://status` are emitted through [`TauriSink`]
+//! - updates: [`update`] looks for a newer signed version and installs it
 //! - server: [`local`] runs the private database and server the window shows
 //! - bridge: an init script installs `window.__SARBAST_DESKTOP__` (invoke, listen, pickFolder)
 //!
 //! Generic over the Tauri runtime so the wiring is testable on the mock runtime without a webview.
 pub mod local;
+mod update;
 
 use sarbast_excel_watch::ChangedEvent;
 use sarbast_excel_watch::commands;
@@ -129,6 +131,8 @@ pub fn configure<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             excel_watch_read_staged,
             excel_watch_release_staged,
             local::local_failure,
+            update::update_check,
+            update::update_install,
         ])
 }
 
@@ -184,6 +188,11 @@ mod tests {
             serde_json::json!({ "folder": null }),
         )
         .expect("clear");
+        assert!(
+            call(&win, "update_check", serde_json::json!({}))
+                .expect("check")
+                .is_null()
+        );
         let st = call(&win, "excel_watch_status", serde_json::json!({})).expect("status");
         assert_eq!(st["state"], "stopped");
         let bad = call(

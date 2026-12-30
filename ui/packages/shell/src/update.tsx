@@ -1,4 +1,4 @@
-import { capQuery, useCoreClient } from "@sarbast/client-core";
+import { capQuery, desktopUpdater, useCoreClient } from "@sarbast/client-core";
 import { isMessageKey, useT } from "@sarbast/i18n";
 import {
   Button,
@@ -8,11 +8,86 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  Progress,
 } from "@sarbast/ui-kit";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Rocket, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePrefs } from "./prefs";
+
+const LOOK_EVERY = 6 * 60 * 60 * 1000;
+
+/** The newer version of the installed program, looked for at the start and a few times a day. */
+function useDesktopUpdate() {
+  return useQuery({
+    queryKey: ["desktop-update"],
+    // no internet is a normal day: it just asks again later
+    queryFn: async () => (await desktopUpdater()?.check()) ?? null,
+    enabled: desktopUpdater() !== null,
+    networkMode: "always",
+    refetchInterval: LOOK_EVERY,
+    staleTime: LOOK_EVERY,
+    retry: false,
+  });
+}
+
+/** "Update now?" at the bottom right of the installed program. "Later" keeps quiet until the next start. */
+export function DesktopUpdateCard() {
+  const t = useT();
+  const found = useDesktopUpdate().data;
+  const [later, setLater] = useState("");
+  const [state, setState] = useState<"ask" | "busy" | "failed">("ask");
+  const [percent, setPercent] = useState<number | null>(null);
+  useEffect(() => {
+    if (state !== "busy") return;
+    const stop = desktopUpdater()?.onProgress(({ done, total }) => setPercent(total ? (done / total) * 100 : null));
+    return () => void stop?.then((off) => off());
+  }, [state]);
+  if (!found || found.version === later) return null;
+  const install = () => {
+    setPercent(null);
+    setState("busy");
+    desktopUpdater()
+      ?.install()
+      .catch(() => setState("failed"));
+  };
+  return (
+    <div
+      role="region"
+      aria-label={t("shell.update.available", { version: found.version })}
+      // the right-hand corner in every language, where such notes are looked for
+      style={{ right: "1rem" }}
+      className="fixed bottom-4 z-40 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-3 rounded-lg border bg-card p-4 text-small shadow-lg"
+      data-testid="desktop-update"
+    >
+      <div className="flex items-start gap-2">
+        <Rocket aria-hidden className="mt-0.5 size-4 shrink-0 text-info" />
+        <div className="flex min-w-0 flex-col gap-1" aria-live="polite">
+          <strong>{t("shell.update.available", { version: found.version })}</strong>
+          <span className="text-muted-foreground">
+            {state === "busy"
+              ? t("shell.update.installing")
+              : state === "failed"
+                ? t("shell.update.failed")
+                : t("shell.update.ask")}
+          </span>
+        </div>
+      </div>
+      {state === "busy" ? (
+        <Progress value={percent} aria-label={t("shell.update.installing")} />
+      ) : (
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" size="sm" onClick={() => setLater(found.version)}>
+            {t("shell.update.not_now")}
+          </Button>
+          <Button size="sm" onClick={install} data-testid="desktop-update-install">
+            {t("shell.update.install")}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** "A new version is ready" strip with a What's-new dialog; dismissed per version. */
 export function UpdateBanner() {

@@ -2579,7 +2579,7 @@ dependencies = [
 
 [[package]]
 name = "sarbast-agent"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "async-trait",
  "keyring",
@@ -2600,7 +2600,7 @@ dependencies = [
 
 [[package]]
 name = "sarbast-aidraft"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -2644,7 +2644,7 @@ dependencies = [
 
 [[package]]
 name = "sarbast-excel"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "base64 0.22.1",
  "calamine",
@@ -2672,7 +2672,7 @@ dependencies = [
 
 [[package]]
 name = "sarbast-excel-watch"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "notify",
  "sarbast-xlsx",
@@ -2686,7 +2686,7 @@ dependencies = [
 
 [[package]]
 name = "sarbast-gold"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -2723,7 +2723,7 @@ dependencies = [
 
 [[package]]
 name = "sarbast-host"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "getrandom 0.3.4",
  "serde",
@@ -2736,7 +2736,7 @@ dependencies = [
 
 [[package]]
 name = "sarbast-import"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -2772,7 +2772,7 @@ dependencies = [
 
 [[package]]
 name = "sarbast-ledger"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -2806,7 +2806,7 @@ dependencies = [
 
 [[package]]
 name = "sarbast-money"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -2842,7 +2842,7 @@ dependencies = [
 
 [[package]]
 name = "sarbast-nlu"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "sarbast-ledger",
  "sarbast-party",
@@ -2858,7 +2858,7 @@ dependencies = [
 
 [[package]]
 name = "sarbast-party"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -2895,7 +2895,7 @@ dependencies = [
 
 [[package]]
 name = "sarbast-portal"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -2922,7 +2922,7 @@ dependencies = [
 
 [[package]]
 name = "sarbast-posting"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "axum",
  "futures-util",
@@ -2948,7 +2948,7 @@ dependencies = [
 
 [[package]]
 name = "sarbast-server"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "axum",
  "clap",
@@ -2990,7 +2990,7 @@ dependencies = [
 
 [[package]]
 name = "sarbast-setup"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3031,7 +3031,7 @@ dependencies = [
 
 [[package]]
 name = "sarbast-stock"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3067,7 +3067,7 @@ dependencies = [
 
 [[package]]
 name = "sarbast-testkit"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "axum",
  "sarbast-posting",
@@ -3090,7 +3090,7 @@ dependencies = [
 
 [[package]]
 name = "sarbast-trade"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3127,7 +3127,7 @@ dependencies = [
 
 [[package]]
 name = "sarbast-xlsx"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "calamine",
  "rust_xlsxwriter",

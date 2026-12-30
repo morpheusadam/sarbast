@@ -25,7 +25,7 @@ import { useCompanyIcon } from "./company-icon";
 import { usePrefs } from "./prefs";
 import { BrandBlock, NavSections, UserMenu } from "./sidebar";
 import { TopMenuBar } from "./topmenu";
-import { UpdateBanner, UpdateDialog } from "./update";
+import { DesktopUpdateCard, UpdateBanner, UpdateDialog } from "./update";
 import { WhatsNewDialog, WhatsNewToast } from "./whats-new";
 import { WorkingDateButton } from "./working-date";
 
@@ -247,6 +247,7 @@ export function ShellLayout() {
       <CalculatorSheet />
       <ReferencePane />
       <WhatsNewToast />
+      <DesktopUpdateCard />
       <MenuDialogs />
     </>
   );

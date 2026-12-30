@@ -138,3 +138,22 @@ export function onExcelFileChanged(
 ): Promise<Unlisten> {
   return watcher.onFileChanged(handler);
 }
+
+/** A newer signed version of the installed program. */
+export interface DesktopUpdate {
+  version: string;
+  current: string;
+  notes: string | null;
+}
+
+/** Updates of the installed program; null on the web, where there is nothing to install. */
+export function desktopUpdater(bridge: DesktopBridge | null = windowDesktopBridge()) {
+  if (!bridge) return null;
+  return {
+    check: () => bridge.invoke<DesktopUpdate | null>("update_check"),
+    /** Ends the program when it works: the installer opens the new version. */
+    install: () => bridge.invoke<void>("update_install"),
+    onProgress: (handler: (p: { done: number; total: number | null }) => void) =>
+      bridge.listen<{ done: number; total: number | null }>("update://progress", handler),
+  };
+}
