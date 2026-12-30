@@ -185,6 +185,19 @@ export function ShopInvoiceList({ kind }: { kind: Kind }) {
       }
       testId="shop-invoices"
     >
+      <nav aria-label={t("core.shopmenu.invoices")} className="flex gap-1 self-start rounded-lg border bg-card p-1">
+        {(["sale", "purchase"] as const).map((k) => (
+          <Link
+            key={k}
+            to={base[k]}
+            aria-current={k === kind ? "page" : undefined}
+            className="flex min-h-10 items-center rounded-md px-4 text-small text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-foreground"
+            data-testid={`invoices-${k}`}
+          >
+            {t(k === "sale" ? "core.nav.sales" : "core.nav.purchases")}
+          </Link>
+        ))}
+      </nav>
       <div className="flex flex-wrap items-end gap-3">
         <label className="relative min-w-0 flex-1 basis-64">
           <span className="sr-only">{t("core.shop.find_invoice")}</span>

@@ -92,7 +92,7 @@ import { ItemScreen, ItemsScreen, StockScreen } from "./screens/items";
 import { StockCountScreen } from "./screens/stock-count";
 import { TransfersScreen, WarehousesScreen } from "./screens/warehouses";
 import { ZhmeryarImportScreen } from "./screens/zhmeryar-import";
-import { MoneyScreen } from "./screens/money";
+import { BanksScreen, MoneyScreen } from "./screens/money";
 import { PortalScreen } from "./screens/portal";
 import { QuickContact, QuickItem, QuickJournal, QuickPayment, QuickReceipt } from "./screens/quick-entry";
 import { InstalmentsScreen } from "./screens/instalments";
@@ -252,6 +252,7 @@ const routes: ModuleRoute[] = [
   { path: "/transfer-reading", component: TransferReadingScreen, titleKey: "core.nav.transfer_reading" },
   { path: "/bank-rec", component: BankRecScreen, titleKey: "core.nav.bank_rec" },
   { path: "/cash-count", component: CashCountScreen, titleKey: "core.nav.cash_count" },
+  { path: "/banks", component: BanksScreen, titleKey: "core.shopmenu.banks" },
   { path: "/close", component: CloseScreen, titleKey: "core.nav.close" },
   { path: "/reports", component: ReportsHubScreen, titleKey: "core.nav.reports" },
   { path: "/reports/$id", component: ReportViewScreen, titleKey: "core.nav.reports" },

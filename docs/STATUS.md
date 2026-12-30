@@ -6,7 +6,7 @@ Date 2026-12-30. Ready for accounts from the Sarbast site.
 
 - Links open in the computer's own browser instead of a second program window.
 - When `SARBAST_SITE_URL` is set, the program only signs in: new people go to the site, and a site account opens the shop here. It is off in this version, and email accounts keep working.
-- Sales and inventory: the side menu is short now, in the order shop owners know: goods and stock, daily work, six reports, settings. Everything else is folded under "More", and every report is on the Reports page.
+- Sales and inventory: the side menu is short now and follows the old shop program row for row: goods and stock, daily work, six reports, settings. Sales and purchases share one Invoices row, banks and cash boxes have their own page, and the other screens are found with Ctrl+K.
 
 ## Version 0.6.1
 

@@ -104,39 +104,35 @@ describe("general profile", () => {
 });
 
 describe("inventory profile", () => {
-  const paths = leaves(inventoryProfile.menu).flatMap((n) => {
-    const t = n.target as MenuTarget;
-    return t.kind === "route"
-      ? [t.path]
-      : t.kind === "command"
-        ? [commands.find((c) => c.id === t.id)?.path ?? ""]
-        : [];
+  const pathsOf = (nodes: readonly MenuNode[]) =>
+    leaves(nodes).map((n) => {
+      const t = n.target as MenuTarget;
+      return t.kind === "route"
+        ? t.path
+        : t.kind === "command"
+          ? (commands.find((c) => c.id === t.id)?.path ?? "")
+          : t.id;
+    });
+  it("is the menu of the old shop program, row for row", () => {
+    expect(inventoryProfile.menu.map((s) => pathsOf([s]))).toEqual([
+      ["/", "/settings/companies"],
+      ["/items", "/warehouses", "/stock", "stock_movement"],
+      ["/contacts", "/sales", "/money", "/expenses", "/banks", "/documents"],
+      ["trial_balance", "/ledger", "daybook", "profit_loss", "account_balances", "/contacts/debts"],
+      [
+        "/settings/rates",
+        "/settings",
+        "/settings/print",
+        "/settings/alertprefs",
+        "/close",
+        "update",
+        "/settings/backup",
+      ],
+    ]);
   });
-  const reps = leaves(inventoryProfile.menu).flatMap((n) => (n.target?.kind === "report" ? [n.target.id] : []));
-  it("keeps the stock screens", () => {
-    for (const p of ["/items", "/stock", "/stock/count", "/purchases", "/sales", "/contacts"])
-      expect(paths).toContain(p);
-    expect(reps).toContain("stock_movement");
-  });
-  it("carries the money, the books and the financial reports a shop needs", () => {
-    for (const p of [
-      "/pos",
-      "/money",
-      "/cheques",
-      "/expenses",
-      "/bank-rec",
-      "/cash-count",
-      "/accounts",
-      "/ledger",
-      "/journal",
-    ])
-      expect(paths).toContain(p);
-    expect(paths).toContain("/reports");
-    for (const r of ["profit_loss", "trial_balance", "daybook", "account_balances"]) expect(reps).toContain(r);
-  });
-  it("opens short: at most 24 destinations, the rest folded under More", () => {
-    const open = inventoryProfile.menu.filter((n) => !n.startsClosed);
-    expect(leaves(open).length).toBeLessThanOrEqual(24);
-    expect(inventoryProfile.menu.filter((n) => n.startsClosed).map((n) => n.id)).toEqual(["group-more"]);
+  it("keeps the other screens within reach of the search", () => {
+    const found = pathsOf(inventoryProfile.searchOnly ?? []);
+    for (const p of ["/purchases", "/reports", "/pos", "/cheques", "/bank-rec", "/cash-count", "/accounts", "/journal"])
+      expect(found).toContain(p);
   });
 });

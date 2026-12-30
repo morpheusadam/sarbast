@@ -19,7 +19,7 @@ import {
   TooltipTrigger,
 } from "@sarbast/ui-kit";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { Building2, ChevronDown, ChevronsUpDown, Keyboard, Lock, LogOut, Settings, UserRound } from "lucide-react";
 import { CompanyMark } from "./brand";
 import {
@@ -53,7 +53,10 @@ function NavLink({
   exact = false,
   onNavigate,
 }: {
-  item: Pick<NavItem, "path" | "labelKey" | "icon" | "mirrorInRtl"> & { overlay?: MenuOverlay };
+  item: Pick<NavItem, "path" | "labelKey" | "icon" | "mirrorInRtl"> & {
+    overlay?: MenuOverlay;
+    also?: readonly string[];
+  };
   expanded: boolean;
   badge: number;
   /** Light up only on this exact path (another entry of the same list lives under it). */
@@ -64,6 +67,9 @@ function NavLink({
   const fmt = useFormat();
   const label = t(item.labelKey as MessageKey);
   const show = useOverlay((o) => o.show);
+  const alsoHere = useLocation({
+    select: (l) => item.also?.some((p) => l.pathname === p || l.pathname.startsWith(`${p}/`)) ?? false,
+  });
   const className = cn(
     "relative flex h-9 items-center gap-3 rounded-md px-2.5 text-small text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
     "focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
@@ -105,6 +111,7 @@ function NavLink({
       activeOptions={{ exact: exact || item.path === "/" }}
       onClick={onNavigate}
       aria-label={expanded ? undefined : label}
+      aria-current={alsoHere ? "page" : undefined}
       className={className}
     >
       {content}
@@ -156,10 +163,7 @@ function MenuTree({
             </li>
           );
         }
-        // `closed` holds the sections the person switched away from how they start
-        const shut = entry.startsClosed
-          ? !expanded || !closed.includes(entry.id)
-          : expanded && closed.includes(entry.id);
+        const shut = expanded && closed.includes(entry.id);
         return (
           <li key={entry.id} data-testid={`menu-${entry.id}`}>
             <div role="group" aria-label={t(entry.labelKey as MessageKey)}>
@@ -179,7 +183,7 @@ function MenuTree({
               ) : (
                 <span aria-hidden className="mx-auto my-1 block h-px w-6 bg-border" />
               )}
-              {/* The icon rail has no headers, so it shows everything but the folded extras. */}
+              {/* The icon rail has no headers, so it always shows everything. */}
               <div hidden={shut}>
                 <MenuTree
                   entries={entry.children}

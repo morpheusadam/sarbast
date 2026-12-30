@@ -25,6 +25,8 @@ export interface MenuLeaf {
   path: string;
   /** Search params of a route target, so two leaves on one page open different views. */
   search?: Readonly<Record<string, string>>;
+  /** Other paths it lights up on. */
+  also?: readonly string[];
   icon: NavItem["icon"];
   mirrorInRtl?: boolean;
   /** Set for an entry that opens a shell panel instead of navigating (`path` is then empty). */
@@ -37,7 +39,6 @@ export interface MenuLeaf {
 export interface MenuBranch {
   id: string;
   labelKey: string;
-  startsClosed?: boolean;
   children: MenuEntry[];
 }
 
@@ -58,8 +59,7 @@ export function resolveMenu(profile: EditionProfile, modules: readonly UiModule[
       if (node.hidden) return [];
       if (node.children) {
         const children = walk(node.children);
-        const { id, labelKey, startsClosed } = node;
-        return children.length > 0 ? [{ kind: "branch", id, labelKey, startsClosed, children }] : [];
+        return children.length > 0 ? [{ kind: "branch", id: node.id, labelKey: node.labelKey, children }] : [];
       }
       const target = node.target;
       if (!target) return [];
@@ -74,6 +74,7 @@ export function resolveMenu(profile: EditionProfile, modules: readonly UiModule[
             labelKey: node.labelKey,
             path: target.path,
             ...(target.search ? { search: target.search } : {}),
+            also: node.also,
             icon,
             mirrorInRtl: item?.mirrorInRtl,
             item,

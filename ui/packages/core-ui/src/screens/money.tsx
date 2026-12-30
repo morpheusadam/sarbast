@@ -27,8 +27,12 @@ import { METHODS, type Prefill, SettlePanel } from "./settle";
 import { VoiceLauncher } from "../voice/voice-entry";
 import { useSeesCost } from "./staff";
 
+export const MoneyScreen = () => <MoneyPage />;
+/** Only the banks and cash boxes: what each holds, a new one, moving money between them. */
+export const BanksScreen = () => <MoneyPage banksOnly />;
+
 /** Cash and bank: balances, every receipt/payment/transfer, and new money in or out. */
-export function MoneyScreen() {
+function MoneyPage({ banksOnly = false }: { banksOnly?: boolean }) {
   const t = useT();
   const fmt = useFormat();
   const money = useMoney();
@@ -202,38 +206,42 @@ export function MoneyScreen() {
 
   return (
     <Screen
-      title={t("core.money.title")}
-      description={t("core.money.description")}
+      title={t(banksOnly ? "core.shopmenu.banks" : "core.money.title")}
+      description={banksOnly ? undefined : t("core.money.description")}
       actions={
         <>
-          <Button onClick={() => setDialog({ kind: "receipt" })} data-testid="money-receive">
-            <ArrowDownLeft aria-hidden />
-            {t("core.action.receive")}
-          </Button>
-          {full ? (
+          {banksOnly ? null : (
+            <Button onClick={() => setDialog({ kind: "receipt" })} data-testid="money-receive">
+              <ArrowDownLeft aria-hidden />
+              {t("core.action.receive")}
+            </Button>
+          )}
+          {full && !banksOnly ? (
             <Button variant="outline" onClick={() => setDialog({ kind: "payment" })} data-testid="money-pay">
               <ArrowUpRight aria-hidden />
               {t("core.action.pay")}
             </Button>
           ) : null}
-          <VoiceLauncher
-            kinds={full ? ["receipt", "payment"] : ["receipt"]}
-            testId="money-voice"
-            onApply={(v) => {
-              if (v.kind !== "receipt" && !(full && v.kind === "payment")) return;
-              setDialog({
-                kind: v.kind,
-                party: v.partyId || undefined,
-                voice: {
-                  date: v.date,
-                  unit: v.unit,
-                  amountMinor: v.amountMinor,
-                  rate: v.rate,
-                  description: v.description,
-                },
-              });
-            }}
-          />
+          {banksOnly ? null : (
+            <VoiceLauncher
+              kinds={full ? ["receipt", "payment"] : ["receipt"]}
+              testId="money-voice"
+              onApply={(v) => {
+                if (v.kind !== "receipt" && !(full && v.kind === "payment")) return;
+                setDialog({
+                  kind: v.kind,
+                  party: v.partyId || undefined,
+                  voice: {
+                    date: v.date,
+                    unit: v.unit,
+                    amountMinor: v.amountMinor,
+                    rate: v.rate,
+                    description: v.description,
+                  },
+                });
+              }}
+            />
+          )}
           {full ? (
             <>
               <Button
@@ -245,7 +253,7 @@ export function MoneyScreen() {
                 <ArrowLeftRight aria-hidden />
                 {t("core.money.transfer")}
               </Button>
-              {shop ? (
+              {shop && !banksOnly ? (
                 <Button variant="outline" onClick={() => setOwner(true)} data-testid="money-owner">
                   <HandCoins aria-hidden />
                   {t("core.shop.owner.button")}
@@ -264,7 +272,7 @@ export function MoneyScreen() {
         </>
       }
     >
-      <PortalWaiting />
+      {banksOnly ? null : <PortalWaiting />}
       {owner ? <OwnerMoneyDialog accounts={accounts.data ?? []} onClose={() => setOwner(false)} /> : null}
       <QueryState
         pending={accounts.isPending}
@@ -279,8 +287,11 @@ export function MoneyScreen() {
               <div key={a.id} className="relative">
                 <button
                   type="button"
-                  aria-pressed={account === a.id}
-                  onClick={() => setAccount(account === a.id ? "" : a.id)}
+                  aria-pressed={banksOnly ? undefined : account === a.id}
+                  onClick={() => {
+                    if (!banksOnly) setAccount(account === a.id ? "" : a.id);
+                    else if (full) setEditing({ account: a });
+                  }}
                   className={cn(
                     "flex size-full min-h-touch flex-col gap-2 rounded-xl border bg-card p-4 text-start transition-colors hover:bg-accent/60 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none",
                     account === a.id && "border-primary bg-primary/5",
@@ -343,7 +354,7 @@ export function MoneyScreen() {
           </p>
         </section>
       ) : null}
-      {shop ? (
+      {banksOnly ? null : shop ? (
         <ShopMoneyList
           key={`${search.from}|${search.to}|${search.kind}`}
           asked={search}

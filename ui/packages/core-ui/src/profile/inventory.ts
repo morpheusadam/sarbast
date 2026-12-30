@@ -1,18 +1,30 @@
 import type { EditionProfile, MenuNode } from "@sarbast/sdk";
-import { ArrowLeftRight, BellRing, Coins, DatabaseBackup, Printer, Scale, Tags, Truck, Warehouse } from "lucide-react";
+import {
+  ArrowLeftRight,
+  Bell,
+  BellRing,
+  Building2,
+  CalendarRange,
+  Coins,
+  DatabaseBackup,
+  Landmark,
+  Printer,
+  RefreshCw,
+  Scale,
+  Settings,
+  Tags,
+  Truck,
+  Warehouse,
+} from "lucide-react";
 import { cmd, rep, route, section } from "./nodes";
 
-/** A group of the "More" part: folded until the person opens it. */
-const folded = (id: string, labelKey: string, children: MenuNode[]): MenuNode => ({
-  ...section(id, labelKey, children),
-  startsClosed: true,
-});
+/** A row under the name the old program gave it. */
+const named = (node: MenuNode, name: string): MenuNode => ({ ...node, labelKey: `core.shopmenu.${name}` });
 
 /**
- * Sales & inventory (فروش و انبار): the shop edition. The open part is the short menu shop owners know
- * from their old program: goods, daily work, six reports, settings. Everything else waits folded under
- * "More", and every other report is on the reports page. Its id stays `inventory`, so companies set up
- * before the edition grew keep opening.
+ * Sales & inventory (فروش و انبار): the shop edition. Its menu is the one shop owners know from their old
+ * program, row for row; nothing is added to it. The other screens stay reachable through Ctrl+K and the
+ * pages that lead to them. Its id stays `inventory`, so companies set up before the edition grew keep opening.
  */
 export const inventoryProfile: EditionProfile = {
   id: "inventory",
@@ -24,77 +36,71 @@ export const inventoryProfile: EditionProfile = {
     "core.stockcount.description": "core.shop.count.hint",
   },
   menu: [
-    section("overview", "shell.nav.group.overview", [route("home", "/", "core.nav.dashboard")]),
-    section("items", "core.menu.items", [
-      route("items", "/items"),
+    section("overview", "core.shopmenu.main", [
+      route("home", "/", "core.nav.dashboard"),
+      { ...named(route("companies", "/settings/companies"), "companies"), icon: Building2 },
+    ]),
+    section("items", "core.shopmenu.goods", [
+      named(route("items", "/items"), "items"),
       { ...route("warehouses", "/warehouses"), icon: Warehouse },
-      route("stock", "/stock"),
-      rep("stock_movement"),
+      named(route("stock", "/stock"), "stock"),
+      named(rep("stock_movement"), "movements"),
     ]),
     section("operations", "core.menu.operations", [
-      route("contacts", "/contacts"),
-      route("sales", "/sales"),
-      route("purchases", "/purchases"),
+      named(route("contacts", "/contacts"), "customers"),
+      { ...named(route("sales", "/sales"), "invoices"), also: ["/purchases"] },
       route("money", "/money"),
-      route("expenses", "/expenses"),
-      route("documents", "/documents"),
+      named(route("expenses", "/expenses"), "expenses"),
+      { ...named(route("banks", "/banks"), "banks"), icon: Landmark },
+      named(route("documents", "/documents"), "documents"),
     ]),
     section("reports", "core.menu.reports", [
       rep("trial_balance"),
-      route("ledger", "/ledger"),
-      rep("daybook"),
+      named(route("ledger", "/ledger"), "ledger"),
+      named(rep("daybook"), "daybook"),
       rep("profit_loss"),
-      rep("account_balances"),
-      { ...route("debts", "/contacts/debts", "core.people.debts.title"), icon: Scale },
-      route("reports", "/reports", "core.menu.all_reports"),
+      named(rep("account_balances"), "balances"),
+      { ...named(route("debts", "/contacts/debts"), "debts"), icon: Scale },
     ]),
     section("system", "core.nav.settings", [
-      { ...route("rates", "/settings/rates", "core.settings.section.rates"), icon: Coins },
-      route("settings", "/settings"),
-      { ...route("print", "/settings/print", "core.settings.section.print"), icon: Printer },
-      route("close", "/close"),
+      { ...named(route("rates", "/settings/rates"), "currencies"), icon: Coins },
+      { ...named(route("settings", "/settings"), "general"), icon: Settings },
+      { ...named(route("print", "/settings/print"), "print"), icon: Printer },
+      { ...named(route("alerts", "/settings/alertprefs"), "alerts"), icon: Bell },
+      { ...named(route("close", "/close"), "years"), icon: CalendarRange },
+      { id: "update", labelKey: "core.shopmenu.update", icon: RefreshCw, target: { kind: "overlay", id: "update" } },
       { ...route("backup", "/settings/backup", "core.settings.section.backup"), icon: DatabaseBackup },
     ]),
-    folded("more", "shell.nav.more", [
-      folded("more-sales", "core.menu.sales", [
-        route("smart", "/smart"),
-        route("counter", "/counter"),
-        cmd("pos", "core.paylink.pos_title"),
-      ]),
-      folded("more-items", "core.menu.items", [
-        { ...route("transfers", "/stock/transfers"), icon: ArrowLeftRight },
-        route("stock-count", "/stock/count"),
-        { ...route("prices", "/prices", "core.price.title"), icon: Tags },
-        { ...route("labels", "/labels", "core.label.title"), icon: Printer },
-        { ...route("order", "/order", "core.order.title"), icon: Truck },
-        cmd("barcode-manager", "core.barcode.title"),
-      ]),
-      folded("more-parties", "core.menu.parties", [
-        { ...route("follow-ups", "/contacts/follow-ups", "core.people.follow.title"), icon: BellRing },
-        route("portal", "/portal"),
-        cmd("club", "core.club.title"),
-        route("messages", "/messages"),
-      ]),
-      folded("more-treasury", "core.menu.treasury", [
-        route("cheques", "/cheques"),
-        route("instalments", "/instalments"),
-        route("bank-rec", "/bank-rec"),
-        route("cash-count", "/cash-count"),
-      ]),
-      folded("more-accounting", "shell.nav.group.accounting", [
-        route("journal", "/journal"),
-        route("accounts", "/accounts"),
-        route("opening", "/opening"),
-      ]),
-      folded("more-system", "shell.nav.group.system", [
-        route("inbox", "/inbox"),
-        route("audit", "/audit"),
-        route("shop-import", "/shop-import"),
-        route("import", "/import"),
-        route("import-wizard", "/import-wizard"),
-        route("assistant", "/assistant"),
-        route("help", "/help"),
-      ]),
-    ]),
+  ],
+  searchOnly: [
+    route("purchases", "/purchases"),
+    route("reports", "/reports", "core.menu.all_reports"),
+    route("smart", "/smart"),
+    route("counter", "/counter"),
+    cmd("pos", "core.paylink.pos_title"),
+    { ...route("transfers", "/stock/transfers"), icon: ArrowLeftRight },
+    route("stock-count", "/stock/count"),
+    { ...route("prices", "/prices", "core.price.title"), icon: Tags },
+    { ...route("labels", "/labels", "core.label.title"), icon: Printer },
+    { ...route("order", "/order", "core.order.title"), icon: Truck },
+    cmd("barcode-manager", "core.barcode.title"),
+    { ...route("follow-ups", "/contacts/follow-ups", "core.people.follow.title"), icon: BellRing },
+    route("portal", "/portal"),
+    cmd("club", "core.club.title"),
+    route("messages", "/messages"),
+    route("cheques", "/cheques"),
+    route("instalments", "/instalments"),
+    route("bank-rec", "/bank-rec"),
+    route("cash-count", "/cash-count"),
+    route("journal", "/journal"),
+    route("accounts", "/accounts"),
+    route("opening", "/opening"),
+    route("inbox", "/inbox"),
+    route("audit", "/audit"),
+    route("shop-import", "/shop-import"),
+    route("import", "/import"),
+    route("import-wizard", "/import-wizard"),
+    route("assistant", "/assistant"),
+    route("help", "/help"),
   ],
 };
