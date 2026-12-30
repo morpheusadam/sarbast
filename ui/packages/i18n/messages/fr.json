@@ -7756,5 +7756,9 @@
   "core.classic.office.fiscal_start": "Début de l'exercice",
   "core.classic.books.profit.other_income": "Autres produits",
   "core.classic.people.sale_return": "Retour de vente",
-  "core.classic.people.purchase_return": "Retour d'achat"
+  "core.classic.people.purchase_return": "Retour d'achat",
+  "core.error.invoice.edit.kind_paid": "Un paiement est déjà enregistré sur cette facture : elle ne peut pas passer de vente à achat. Annulez d'abord le paiement.",
+  "core.error.invoice.void.walk_in": "Ce client n'a pas de nom : l'argent ne peut pas rester à son crédit. Supprimez la facture depuis sa page ; son argent est annulé avec elle.",
+  "core.error.invoice.void.plan": "Cette facture est payée en plusieurs fois. Annulez d'abord ses encaissements et l'échéancier.",
+  "core.classic.invoice.remove_ask_money": "Voulez-vous vraiment supprimer la facture ? Ce client n'a pas de nom : l'argent enregistré est aussi annulé et sort de la caisse."
 }

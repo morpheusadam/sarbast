@@ -181,6 +181,8 @@ export function shopHandlers(store: Store, base: Base, convert: Convert, fail: F
     if (draft.lines.length === 0) fail("invoice.lines_required", "lines");
     const party = draft.party_id || (draft.walk_in ? walkIn() : "");
     const old = draft.replaces ? byId(draft.replaces) : undefined;
+    if (old?.kind.endsWith("_return")) fail("invoice.edit.kind", "replaces");
+    if (old && old.kind !== draft.kind && big(old.paid) > 0n) fail("invoice.edit.kind_paid", "kind");
     if (old && returnsLeft(old)) fail("invoice.edit.returned", "replaces");
     const owed = draft.owed_in_doc && draft.doc_unit ? draft.doc_unit : "";
     const rate = owed ? (draft.rate ?? store.settings.rates.find((r) => r.code === owed)?.rate ?? "") : "";
@@ -241,7 +243,7 @@ export function shopHandlers(store: Store, base: Base, convert: Convert, fail: F
       old.replaced_by = inv.id;
       inv.replaces = old.id;
       inv.edits = (old.edits ?? 0) + 1;
-      if (!draft.number) inv.number = old.number;
+      if (!draft.number && old.kind === draft.kind) inv.number = old.number;
       inv.payments = old.payments;
       inv.paid = old.paid;
       if (old.paid_doc) inv.paid_doc = old.paid_doc;
@@ -293,6 +295,14 @@ export function shopHandlers(store: Store, base: Base, convert: Convert, fail: F
         const inv = byId(input.id);
         const posted = inv.status === "posted";
         if (input.with_payments) voidPayments(inv);
+        else if (input.keep_payments && inv.payments.length > 0) {
+          if (store.parties.find((p) => p.id === inv.party_id)?.code === WALK_IN)
+            fail("invoice.void.walk_in", "keep_payments");
+          inv.payments = [];
+          inv.paid = iqd(0);
+          inv.pay_status = "unpaid";
+          if (inv.paid_doc) inv.paid_doc = { ...inv.paid_doc, minor: intStr("0") };
+        } else if (posted && big(inv.paid) > 0n) fail("bad_transition");
         const done = call("core.invoice.void", input);
         if (posted) goods(inv, true);
         return done;
@@ -315,6 +325,7 @@ export function shopHandlers(store: Store, base: Base, convert: Convert, fail: F
           !i.replaced_by &&
           (!q.kind || i.kind === q.kind) &&
           (!q.party_id || i.party_id === q.party_id) &&
+          !(q.no_returns && i.kind.endsWith("_return")) &&
           (q.status ? i.status === q.status : i.status !== "void") &&
           (!q.from || i.date >= q.from) &&
           (!q.to || i.date <= q.to) &&

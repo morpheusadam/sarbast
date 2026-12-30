@@ -11,12 +11,14 @@ test("goods are made, viewed, edited, moved and deleted on the simple pages", as
   await expect(form.getByLabel("نام", { exact: false }).first()).toHaveAttribute("aria-invalid", "true");
   await form.getByLabel("نام", { exact: false }).first().fill("چسب آزمایشی");
   await form.getByLabel("قیمت فروش").fill("12000");
+  await form.getByLabel("نرخ مالیات (%)").fill("9");
   await page.getByTestId("form-save").click();
   await expect(page).toHaveURL(/\/items$/);
 
   const row = page.getByRole("row").filter({ hasText: "چسب آزمایشی" });
   await row.getByRole("button", { name: /مشاهده/ }).click();
   await expect(page.getByTestId("classic-item")).toContainText("چسب آزمایشی");
+  await expect(page.getByTestId("classic-item")).toContainText("۹%");
 
   await page.getByRole("button", { name: "ویرایش" }).first().click();
   await page.getByTestId("item-form").getByLabel("نام", { exact: false }).first().fill("چسب نو");
@@ -44,5 +46,5 @@ test("goods are made, viewed, edited, moved and deleted on the simple pages", as
   await expect(renamed).toHaveCount(0);
 
   await page.goto("/items/nothing");
-  await expect(page.getByRole("button", { name: /بازگشت/ })).toBeVisible();
+  await expect(page.getByText("این مورد پیدا نشد.")).toBeVisible();
 });

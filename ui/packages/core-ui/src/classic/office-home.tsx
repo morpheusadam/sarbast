@@ -255,7 +255,7 @@ export function ClassicHome() {
       }
       testId="classic-home"
     >
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" data-testid="shop-counts">
         {all?.sales ? (
           <Card
             label={t("core.classic.office.total_sales")}

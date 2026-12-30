@@ -154,7 +154,8 @@ async fn goods_received_by_hand_keep_their_date_and_price() {
     let moves = call(&h, "sb_stock.stock.journal", json!({"item_id": cup})).await;
     let rows = moves["rows"].as_array().expect("rows");
     assert_eq!(rows[0]["date"], "2026-02-03");
-    assert_eq!(rows[0]["qty"], "-5");
+    assert_eq!(rows[0]["qty"], "5");
+    assert_eq!(rows[0]["kind"], "out");
     assert_eq!(rows[0]["unit_cost"]["minor"], "600");
     assert_eq!(rows[0]["balance"], "15");
 }
@@ -451,6 +452,12 @@ async fn a_previewed_number_is_the_one_the_record_gets() {
     let cup = item(&h, json!({"name": "Cup"})).await;
     let saved = call(&h, "sb_stock.item.get", json!({"id": cup})).await;
     assert_eq!(saved["code"], code.as_str(), "{saved}");
+    call(
+        &h,
+        "sb_stock.count.quick",
+        json!({"item_id": cup, "change": "5", "unit_cost_minor": "500", "date": "2026-03-01"}),
+    )
+    .await;
 
     let buyer = party(&h, "Buyer", "customer").await;
     let number = next("sale").await;

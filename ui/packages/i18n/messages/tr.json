@@ -7756,5 +7756,9 @@
   "core.classic.office.fiscal_start": "Mali yıl başlangıcı",
   "core.classic.books.profit.other_income": "Diğer gelirler",
   "core.classic.people.sale_return": "Satış iadesi",
-  "core.classic.people.purchase_return": "Alış iadesi"
+  "core.classic.people.purchase_return": "Alış iadesi",
+  "core.error.invoice.edit.kind_paid": "Bu faturada ödeme var, bu yüzden satış ile alış arasında değiştirilemez. Önce ödemeyi iptal edin.",
+  "core.error.invoice.void.walk_in": "Bu müşterinin adı yok, para alacak olarak kalamaz. Faturayı kendi sayfasından silin; parası da onunla iptal edilir.",
+  "core.error.invoice.void.plan": "Bu fatura taksitli. Önce tahsilatlarını ve taksit planını iptal edin.",
+  "core.classic.invoice.remove_ask_money": "Faturayı silmek istediğinize emin misiniz? Bu müşterinin adı yok; kayıtlı parası da iptal edilir ve kasadan düşer."
 }

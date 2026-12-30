@@ -42,16 +42,17 @@ function View({ d }: { d: Invoice }) {
   const money = useMoney();
   const navigate = useNavigate();
   const currency = useCurrencyName();
-  const parties = useNamedParties().list;
+  const { list: parties, walkIn } = useNamedParties();
   const remove = useCoreMutation("core.invoice.void");
   const [paying, setPaying] = useState<SettleFor | null>(null);
-  const banks = useCoreQuery("core.money.page", { party_id: d.party_id, limit: 200 }, d.payments.length > 0).data?.rows;
   const state = stateOf(d, todayIso());
   const { total, paid, left } = balanceOf(d);
   const party = parties.find((p) => p.id === d.party_id);
   const sale = d.kind.startsWith("sale");
   const back = d.kind.endsWith("_return");
   const cancelled = state === "cancelled";
+  // a customer without a name has no account the money could stay on
+  const moneyGoes = d.party_id === walkIn && d.payments.length > 0;
   const subtotal = d.doc_subtotal ?? d.subtotal;
   const discount = d.doc_discount ?? d.discount;
   const tax = d.doc_tax ?? d.tax;
@@ -92,10 +93,13 @@ function View({ d }: { d: Invoice }) {
               <DeleteAction
                 name={t("core.classic.invoice.view_title", { number: d.number })}
                 label={t("core.classic.invoice.remove")}
-                question={t("core.classic.invoice.remove_ask")}
+                question={t(moneyGoes ? "core.classic.invoice.remove_ask_money" : "core.classic.invoice.remove_ask")}
                 done={t("core.classic.invoice.removed")}
                 run={async () => {
-                  await remove.mutateAsync({ id: d.id, with_payments: false });
+                  await remove.mutateAsync({
+                    id: d.id,
+                    ...(moneyGoes ? { with_payments: true } : { keep_payments: true }),
+                  });
                   void navigate({ to: "/sales" });
                 }}
                 outlined
@@ -148,7 +152,7 @@ function View({ d }: { d: Invoice }) {
                     {p.reference ? <bdi>{p.reference}</bdi> : null}
                   </span>
                   <span className="text-caption text-muted-foreground">
-                    {[fmt.date(p.date), banks?.find((b) => b.id === p.id)?.account_name].filter(Boolean).join(" · ")}
+                    {[fmt.date(p.date), p.account_name].filter(Boolean).join(" · ")}
                   </span>
                 </div>
                 <Link to={`/money/${p.id}` as never} className="text-primary underline">
@@ -162,9 +166,18 @@ function View({ d }: { d: Invoice }) {
       {d.status !== "draft" && d.moves?.length ? (
         <Panel title={t("core.classic.invoice.moves")}>
           <ListTable
-            rows={d.moves.map((m, n) => ({ ...m, n }))}
-            rowKey={(m) => String(m.n)}
+            rows={d.moves}
+            rowKey={(m) => m.id}
             columns={[
+              {
+                key: "number",
+                label: t("core.classic.goods.move_number"),
+                cell: (m) => (
+                  <Link to={`/movements/${m.id}` as never} className="text-primary underline">
+                    <bdi dir="ltr">{m.number}</bdi>
+                  </Link>
+                ),
+              },
               {
                 key: "kind",
                 label: t("core.classic.kind"),

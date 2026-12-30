@@ -1174,7 +1174,8 @@ function currencyLocked(store: Store): boolean {
 function priceLines(store: Store, draft: In<"core.invoice.save">): InvoiceLine[] {
   return draft.lines.map((l, n) => {
     const item = store.items.find((i) => i.id === l.item_id);
-    const words = l.item_id || editionOf(store) !== "inventory" ? "" : (l.description?.trim() ?? "");
+    const told = editionOf(store) === "inventory" ? (l.description?.trim() ?? "") : "";
+    const words = l.item_id ? "" : told;
     if (!item && !words) fail("invoice.line.item_required", `lines.${n}.item_id`);
     const size = l.pack ? (l.pack_size ?? item?.pack?.size ?? "") : "";
     if (l.pack && !size) fail("invoice.line.no_pack", `lines.${n}.pack_size`);
@@ -1195,7 +1196,7 @@ function priceLines(store: Store, draft: In<"core.invoice.save">): InvoiceLine[]
       ...(seller ? { seller_id: seller.id, seller_name: seller.name } : {}),
       item_id: item?.id ?? "",
       item_name: item?.name ?? words,
-      ...(words ? { description: words } : {}),
+      ...(told ? { description: told } : {}),
       ...(taxRate ? { tax_rate: taxRate } : {}),
       unit: item?.unit ?? "piece",
       ...(size ? inUnits(l, size) : { qty: decStr(l.qty), unit_price: iqd(price) }),
@@ -2734,11 +2735,18 @@ export function coreHandlers(store: Store): CoreHandlers {
         ...inv,
         payments: inv.payments.map((p) => {
           const c = store.cheques.find((x) => x.id === p.cheque?.id);
-          return c ? { ...p, cheque: { id: c.id, status: c.status, direction: c.direction } } : p;
+          const box = store.payments.find((x) => x.id === p.id)?.account_id;
+          return {
+            ...p,
+            account_name: store.moneyAccounts.find((a) => a.id === box)?.name ?? "",
+            ...(c && { cheque: { id: c.id, status: c.status, direction: c.direction } }),
+          };
         }),
         moves: store.moves
           .filter((m) => m.doc_no === inv.number)
           .map((m) => ({
+            id: m.id,
+            number: m.doc_no,
             date: m.date,
             item_name: m.item_name,
             warehouse_name: m.warehouse_name ?? "",

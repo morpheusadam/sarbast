@@ -52,9 +52,13 @@ export const isOpen = (state: InvoiceState) => state === "sent" || state === "pa
 export const baseOf = (kind: string) => (kind.startsWith("sale") ? "/sales" : "/purchases");
 
 /** Everyone who can be named on an invoice: the nameless buyer of the books is not one of them. */
-export function useNamedParties(): { list: Party[]; pending: boolean } {
+export function useNamedParties(): { list: Party[]; walkIn?: string; pending: boolean } {
   const q = useCoreQuery("core.party.list", { kind: "all" });
-  return { list: (q.data ?? []).filter((p) => p.code !== WALK_IN), pending: q.isPending };
+  return {
+    list: (q.data ?? []).filter((p) => p.code !== WALK_IN),
+    walkIn: q.data?.find((p) => p.code === WALK_IN)?.id,
+    pending: q.isPending,
+  };
 }
 
 export function usePayAccounts(): { list: MoneyAccount[]; pending: boolean } {

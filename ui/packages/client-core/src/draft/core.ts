@@ -867,7 +867,7 @@ export interface InvoiceLine {
   seller_id?: string | null;
   seller_name?: string | null;
   has_photo?: boolean;
-  /** What was typed when the line has no item, or the item's own description. */
+  /** What was typed for the line, else the item's name. */
   description?: string | null;
   warehouse_id?: string | null;
   warehouse_name?: string | null;
@@ -931,6 +931,8 @@ export interface InvoicePageQuery {
   search?: string;
   from?: IsoDate;
   to?: IsoDate;
+  /** Sales and purchases only. */
+  no_returns?: boolean;
   limit?: number;
   offset?: number;
 }
@@ -949,6 +951,8 @@ export interface InvoicePayment {
   number: string;
   date: IsoDate;
   method: PayMethod;
+  /** The box or bank it went through. */
+  account_name?: string;
   amount: Money;
   reference?: string;
 }
@@ -957,6 +961,8 @@ export interface Invoice extends InvoiceSummary {
   extra?: { base_minor: IntStr; doc_minor: IntStr | null; account_id: string | null } | null;
   /** The stock movements this invoice made. */
   moves?: {
+    id: string;
+    number: string;
     date: IsoDate;
     item_name: string;
     warehouse_name: string;
@@ -2830,7 +2836,14 @@ export interface CoreCapabilityTable extends ShopStockTable, ShopBooksTable, Por
   "core.invoice.page": CapabilitySpec<InvoicePageQuery, InvoicePage>;
   "core.invoice.get": CapabilitySpec<{ id: string }, Invoice>;
   "core.invoice.save": CapabilitySpec<InvoiceDraft, Done>;
-  "core.invoice.void": CapabilitySpec<{ id: string; reason?: string; with_payments?: boolean }, Done>;
+  /**
+   * `with_payments` cancels the payments too. `keep_payments` (Sales & Inventory) leaves them as the contact's credit;
+   * a customer without a name has no account for that and is refused (`invoice.void.walk_in`).
+   */
+  "core.invoice.void": CapabilitySpec<
+    { id: string; reason?: string; with_payments?: boolean; keep_payments?: boolean },
+    Done
+  >;
   /** Posts a draft (proforma); returns a posted, unpaid invoice to a new draft. */
   "core.invoice.deliver": CapabilitySpec<{ id: string; date?: IsoDate }, Done>;
   "core.invoice.set_receiver": CapabilitySpec<{ id: string; name: string }, Done>;

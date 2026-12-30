@@ -7756,5 +7756,9 @@
   "core.classic.office.fiscal_start": "دەستپێکی ساڵی دارایی",
   "core.classic.books.profit.other_income": "داهاتی تر",
   "core.classic.people.sale_return": "گەڕانەوەی فرۆشتن",
-  "core.classic.people.purchase_return": "گەڕانەوەی کڕین"
+  "core.classic.people.purchase_return": "گەڕانەوەی کڕین",
+  "core.error.invoice.edit.kind_paid": "لەسەر ئەم پسوولەیە پارە تۆمار کراوە و جۆرەکەی (فرۆشتن یان کڕین) ناگۆڕدرێت؛ سەرەتا پارەدانەکە هەڵبوەشێنەوە.",
+  "core.error.invoice.void.walk_in": "ئەم کڕیارە ناوی نییە و پارەکە ناتوانێت لە هەژماری بمێنێتەوە. پسوولەکە لە لاپەڕەی خۆیەوە بسڕەوە؛ پارەکەشی لەگەڵیدا هەڵدەوەشێتەوە.",
+  "core.error.invoice.void.plan": "ئەم پسوولەیە بە قیستە؛ سەرەتا وەرگرتنەکان و قیستەکانی هەڵبوەشێنەوە.",
+  "core.classic.invoice.remove_ask_money": "دڵنیایت لە سڕینەوەی پسوولەکە؟ ئەم کڕیارە ناوی نییە؛ پارە تۆمارکراوەکەشی هەڵدەوەشێتەوە و لە سندوق کەم دەبێتەوە."
 }

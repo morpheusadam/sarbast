@@ -7756,5 +7756,9 @@
   "core.classic.office.fiscal_start": "Fiscal year start",
   "core.classic.books.profit.other_income": "Other income",
   "core.classic.people.sale_return": "Sales return",
-  "core.classic.people.purchase_return": "Purchase return"
+  "core.classic.people.purchase_return": "Purchase return",
+  "core.error.invoice.edit.kind_paid": "Money was already taken on this invoice, so it cannot change between sale and purchase. Undo the payment first.",
+  "core.error.invoice.void.walk_in": "This customer has no name, so the money cannot stay as credit. Delete the invoice from its own page; its money is cancelled with it.",
+  "core.error.invoice.void.plan": "This invoice is paid in instalments. Cancel its receipts and the plan first.",
+  "core.classic.invoice.remove_ask_money": "Are you sure you want to delete the invoice? This customer has no name, so the money recorded on it is cancelled too and leaves the box."
 }

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openApp } from "./helpers";
+import { follow, openApp } from "./helpers";
 
 /** A shopkeeper's day in the Sales & Inventory edition, in Persian. */
 const open = (page: Page, path: string) => openApp(page, "fa", path, "light", "inventory");
@@ -53,7 +53,7 @@ test("a new item gets its stock, moves to the back store and is corrected", asyn
   await panel.getByRole("button", { name: "ذخیره" }).click();
   await expect(panel).toHaveCount(0);
 
-  await page.locator('a[href="/stock/transfers"]').click();
+  await follow(page, "/stock/transfers");
   await page.getByTestId("transfer-new").click();
   const move = page.getByTestId("transfer-dialog");
   await move.getByRole("combobox", { name: "کالا" }).click();
@@ -140,7 +140,7 @@ test("a shop from Zhmeryar is taken over at first setup", async ({ page }) => {
   await page.getByTestId("import-start").click();
   await expect(page.getByTestId("import-done")).toContainText("همهٔ مانده‌ها با ژمیریار یکی است");
   await page.getByTestId("import-open").click();
-  await expect(page.locator('a[href="/stock/transfers"]').first()).toBeVisible();
+  await expect(page.locator('a[href="/warehouses"]').first()).toBeVisible();
 });
 
 test("a finished transfer says what to do next, and a reload finds it again", async ({ page }) => {

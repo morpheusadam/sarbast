@@ -77,7 +77,8 @@ function Guarded({ module, route }: { module: UiModule; route: ModuleRoute }) {
   const registry = useModules();
   const Screen = route.component;
   if (!registry.isEnabled(module.id)) return <ModuleOff moduleKey={module.labelKey ?? route.titleKey} />;
-  if (!route.draft) return <Screen />;
+  // the simple pages open a fresh form each time, without the strip of open documents
+  if (!route.draft || registry.profile?.plainTopbar?.()) return <Screen />;
   return (
     <DraftScreen titleKey={route.titleKey}>
       <Screen />

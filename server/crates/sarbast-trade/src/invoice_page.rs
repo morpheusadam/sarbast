@@ -34,7 +34,7 @@ fn folded(column: &str) -> String {
     format!("replace(translate(lower(coalesce({column}, '')), '{FROM}', '{TO}'), '\u{200c}', '')")
 }
 
-/// `{kind?, party_id?, status?, pay?, search?, from?, to?, limit?, offset?}` ->
+/// `{kind?, party_id?, status?, pay?, search?, from?, to?, no_returns?, limit?, offset?}` ->
 /// `{rows, count, totals}`. `pay` is `unpaid`, `partial`, `paid`, `open` or `overdue`.
 pub async fn page(ctx: &Ctx, input: Value) -> Result<Value> {
     let bad = |path: &str| {
@@ -83,6 +83,11 @@ pub async fn page(ctx: &Ctx, input: Value) -> Result<Value> {
     } else {
         ""
     };
+    let own = if input.get("no_returns").and_then(Value::as_bool) == Some(true) {
+        " and i.kind in ('sale', 'purchase')"
+    } else {
+        ""
+    };
     let inv = sql::table(ctx, APP, "invoice")?;
     let parties = sql::table(ctx, "party", "party")?;
     let party = in_uuid(&input, "party_id")
@@ -103,7 +108,7 @@ pub async fn page(ctx: &Ctx, input: Value) -> Result<Value> {
            and ($4 = '' or i.\"date\" >= nullif($4, '')::date) \
            and ($5 = '' or i.\"date\" <= nullif($5, '')::date) \
            and ($6 = '' or {number} like $6 or {name} like $6 or {notes} like $6) \
-           and $7 <> ''{pay}{side}",
+           and $7 <> ''{pay}{side}{own}",
         number = folded("i.number"),
         name = folded("p.name"),
         notes = folded("i.notes"),

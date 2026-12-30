@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openApp } from "./helpers";
+import { follow, openApp } from "./helpers";
 
 const PACK_CODE = "6260000123457";
 
@@ -19,14 +19,14 @@ test("the counter follows the customer's price list and sells a carton by its ba
   await expect(panel).toHaveCount(0);
 
   // A reload would empty the mock, so move inside the app.
-  await page.locator('a[href="/prices"]').first().click();
+  await follow(page, "/prices");
   const customers = page.getByTestId("price-customers");
   await customers.getByRole("combobox").first().click();
   await page.locator('[role="option"]').filter({ hasText: "کاوه" }).first().click();
   await customers.getByRole("button", { name: "افزودن" }).click();
   await expect(customers.locator("li")).toContainText("کاوه");
 
-  await page.locator('a[href="/counter"]').first().click();
+  await follow(page, "/counter");
   const search = page.getByTestId("counter-search");
   const total = page.getByTestId("counter-total");
   await search.fill("چای عمده");

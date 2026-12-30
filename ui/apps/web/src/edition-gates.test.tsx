@@ -3,12 +3,16 @@ import { setAppLocale, translate } from "@sarbast/i18n";
 import { MockTransport } from "@sarbast/mock-backend";
 import { App, usePrefs } from "@sarbast/shell";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { copyAsNewJournal } from "../../../packages/core-ui/src/screens/journal-copy";
 import { useOverlay } from "../../../packages/shell/src/overlays";
 import { modules } from "./composition";
 
+// these checks are about the full screens; the simple pages have their own specs
+beforeEach(() => localStorage.setItem("sarbast.shop.screens", "full"));
+
 afterEach(() => {
+  localStorage.removeItem("sarbast.shop.screens");
   cleanup();
   act(() => {
     setAppLocale("fa");

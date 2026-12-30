@@ -14,7 +14,9 @@ import { QuickItemDialog } from "./quick-item";
 
 const TONE = { in: "profit", out: "loss", adjust: "draft", transfer: "info" } as const;
 
-const moved = (m: JournalRow) => (m.kind === "out" ? m.qty.replace("-", "") : m.qty);
+/** An adjustment reads as what was counted. The made-up data signs "out"; the server does not. */
+const moved = (m: JournalRow & { counted?: string | null }) =>
+  m.counted ?? (m.kind === "out" ? m.qty.replace("-", "") : m.qty);
 
 function KindName({ kind }: { kind: JournalRow["kind"] }) {
   const t = useT();

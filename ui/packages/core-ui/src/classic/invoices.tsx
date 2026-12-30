@@ -37,6 +37,7 @@ export function ClassicInvoices() {
     {
       ...(year ?? {}),
       ...(filter ? ASK[filter as Filter] : {}),
+      no_returns: true,
       limit: PAGE_SIZE,
       offset: (page - 1) * PAGE_SIZE,
     },
@@ -112,7 +113,7 @@ export function ClassicInvoices() {
               <RowAction to={`${baseOf(r.kind)}/${r.id}`} name={r.number}>
                 {t("core.classic.view")}
               </RowAction>
-              {r.status === "void" || r.kind.endsWith("_return") ? null : (
+              {r.status === "void" ? null : (
                 <RowAction to={`${baseOf(r.kind)}/${r.id}/edit`} name={r.number}>
                   {t("core.classic.edit")}
                 </RowAction>

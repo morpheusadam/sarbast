@@ -148,7 +148,7 @@ function InvoiceForm({ start, old, desk }: { start: Kind; old?: Invoice; desk: D
   const [overLimit, setOverLimit] = useState<{ message: string; confirm: () => void } | null>(null);
   const save = useCoreMutation("core.invoice.save");
   const cancel = useCoreMutation("core.invoice.void");
-  const next = useCoreQuery("core.shop.next_number", { kind }, !old).data?.number;
+  const next = useCoreQuery("core.shop.next_number", { kind }, !old || kind !== start).data?.number;
 
   const items = new Map(desk.items.map((i) => [i.id, i]));
   const foreign = [
@@ -243,7 +243,7 @@ function InvoiceForm({ start, old, desk }: { start: Kind; old?: Invoice; desk: D
           ...(old.warehouse_id ? { warehouse_id: old.warehouse_id } : {}),
           ...(old.delivery_pending ? { delivery_pending: true } : {}),
           ...(whole > 0n ? { discount_minor: intStr(String(whole)) } : {}),
-          ...(old.extra
+          ...(old.extra && kind === "purchase"
             ? {
                 extra_minor: old.extra.account_id
                   ? old.extra.base_minor
@@ -315,7 +315,7 @@ function InvoiceForm({ start, old, desk }: { start: Kind; old?: Invoice; desk: D
     if (status === "cancelled") {
       if (cancel.isPending) return;
       cancel.mutate(
-        { id: inv.id, with_payments: false },
+        { id: inv.id, keep_payments: true },
         { onSuccess: () => done(inv.id), onError: (e) => setFormError(errorText(e)) },
       );
       return;
@@ -365,7 +365,7 @@ function InvoiceForm({ start, old, desk }: { start: Kind; old?: Invoice; desk: D
           <div className="md:col-span-6">
             <AutoField
               label={t("core.classic.invoice.number")}
-              value={old?.number ?? next}
+              value={kind === start ? (old?.number ?? next) : next}
               hint={t("core.classic.auto_hint")}
             />
           </div>

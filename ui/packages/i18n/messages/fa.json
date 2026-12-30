@@ -7239,7 +7239,7 @@
   "core.classic.books.err_lines": "حداقل دو سطر (بدهکار و بستانکار) لازم است.",
   "core.classic.books.err_who": "طرف حساب انتخاب‌شده نامعتبر است.",
   "core.classic.books.err_amount": "مبلغ باید بزرگ‌تر از صفر باشد.",
-  "core.classic.books.err_rate": "سند هم دلار دارد هم {base}؛ نرخ دلار (به {base}) را وارد کنید.",
+  "core.classic.books.err_rate": "سند دو ارز دارد؛ نرخ دلار (به {base}) را وارد کنید.",
   "core.classic.books.err_balance": "جمع بدهکار و بستانکار باید برابر باشد.",
   "core.classic.books.posted": "سند حسابداری با موفقیت ثبت و تایید شد.",
   "core.classic.books.updated": "سند حسابداری با موفقیت به‌روزرسانی شد.",
@@ -7254,7 +7254,7 @@
   "core.classic.books.save": "ذخیره سند",
   "core.classic.books.entry_date": "تاریخ سند",
   "core.classic.books.rate": "نرخ {unit} ({base})",
-  "core.classic.books.rate_hint": "فقط وقتی سند هم تومان دارد هم دلار، جمع‌ها با این نرخ تراز می‌شوند.",
+  "core.classic.books.rate_hint": "فقط وقتی سند هر دو ارز را دارد، جمع‌ها با این نرخ تراز می‌شوند.",
   "core.classic.books.lines": "سطرهای سند (بدهکار / بستانکار)",
   "core.classic.books.lines_short": "سطرهای سند",
   "core.classic.books.add_line": "افزودن سطر",
@@ -7756,5 +7756,9 @@
   "core.classic.office.fiscal_start": "شروع سال مالی",
   "core.classic.books.profit.other_income": "سایر درآمدها",
   "core.classic.people.sale_return": "برگشت از فروش",
-  "core.classic.people.purchase_return": "برگشت از خرید"
+  "core.classic.people.purchase_return": "برگشت از خرید",
+  "core.error.invoice.edit.kind_paid": "روی این فاکتور پول ثبت شده و نوع آن (فروش یا خرید) عوض نمی‌شود؛ اول دریافت یا پرداخت را باطل کنید.",
+  "core.error.invoice.void.walk_in": "این مشتری نام ندارد و پول نمی‌تواند به‌حساب او بماند. فاکتور را از صفحهٔ خودش حذف کنید؛ پول آن هم با آن باطل می‌شود.",
+  "core.error.invoice.void.plan": "این فاکتور قسط‌بندی شده است؛ اول دریافت‌ها و قسط‌های آن را باطل کنید.",
+  "core.classic.invoice.remove_ask_money": "از حذف فاکتور اطمینان دارید؟ این مشتری نام ندارد؛ پول ثبت‌شدهٔ آن هم باطل و از صندوق کم می‌شود."
 }

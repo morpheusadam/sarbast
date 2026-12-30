@@ -5,6 +5,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
 import { type PickedBackup, RestoreDialog } from "../screens/restore-dialog";
+import { ApiKeys } from "../screens/api-keys";
 import { saveFile } from "../screens/settings";
 import { TotpSection } from "../screens/users";
 import { FormDialog, Panel, Screen, SelectField, TextField } from "../ui";
@@ -330,13 +331,20 @@ export function ClassicAccount() {
   const t = useT();
   const me = useCoreQuery("core.session.me", {}).data;
   return (
-    <Screen title={t("core.classic.office.settings")} description={t("core.classic.office.account_hint")} wide={false}>
+    <Screen
+      title={t("core.classic.office.settings")}
+      description={t("core.classic.office.account_hint")}
+      wide={false}
+      testId="settings-account"
+    >
       <p className="text-small text-muted-foreground">
         <CompanyLine />
       </p>
       {me?.can_edit_profile ? <AccountForm key={`${me.display_name}:${me.email}`} me={me} /> : null}
       <h2 className="font-semibold">{t("core.classic.office.login_security")}</h2>
       <TotpSection />
+      {/* the one address these have in the shop */}
+      <ApiKeys />
     </Screen>
   );
 }

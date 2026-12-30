@@ -7756,5 +7756,9 @@
   "core.classic.office.fiscal_start": "بداية السنة المالية",
   "core.classic.books.profit.other_income": "إيرادات أخرى",
   "core.classic.people.sale_return": "مرتجع مبيعات",
-  "core.classic.people.purchase_return": "مرتجع مشتريات"
+  "core.classic.people.purchase_return": "مرتجع مشتريات",
+  "core.error.invoice.edit.kind_paid": "سُجّل مبلغ على هذه الفاتورة، لذلك لا يمكن تغيير نوعها بين بيع وشراء. ألغِ الدفعة أولاً.",
+  "core.error.invoice.void.walk_in": "هذا الزبون بلا اسم، فلا يمكن أن يبقى المبلغ رصيداً له. احذف الفاتورة من صفحتها؛ ويُلغى مبلغها معها.",
+  "core.error.invoice.void.plan": "هذه الفاتورة بالتقسيط. ألغِ مقبوضاتها وخطة الأقساط أولاً.",
+  "core.classic.invoice.remove_ask_money": "هل أنت متأكد من حذف الفاتورة؟ هذا الزبون بلا اسم، لذلك يُلغى المبلغ المسجّل عليها أيضاً ويخرج من الصندوق."
 }

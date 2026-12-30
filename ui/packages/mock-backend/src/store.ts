@@ -206,6 +206,7 @@ function buildAccounts(): Account[] {
     balance: iqd(bal),
     // posted by sales only: never offered as an expense category
     ...(code === "5100" ? { system: true } : {}),
+    ...(code === "1200" ? { key: "ar" } : code === "2100" ? { key: "ap" } : {}),
   }));
 }
 

@@ -72,8 +72,7 @@ function ItemForm({ item }: { item?: ItemCard }) {
   const [tried, setTried] = useState(false);
 
   const companyTax = settings?.profile.tax_rate_pct ?? "0";
-  const taxOn = Number(companyTax) > 0 || settings?.sales?.tax_mode === "invoice" || Boolean(item?.tax_rate);
-  const taxText = tax ?? (item ? "0" : toUserDecimal(companyTax));
+  const taxText = tax ?? toUserDecimal(companyTax);
   // the cost of counted goods is their average, which only purchases and stock entries move
   const costLocked = Boolean(item) && (item?.tracked !== false || currency !== base);
   const costUnit = costLocked && shownCost ? shownCost.unit : currency;
@@ -89,7 +88,7 @@ function ItemForm({ item }: { item?: ItemCard }) {
     unit: unit.trim() ? null : t("core.validation.required"),
     cost: costLocked ? null : badMoney(cost),
     price: badMoney(price),
-    tax: taxOn ? badCount(taxText, false) : null,
+    tax: badCount(taxText, false),
     reorder: badCount(reorder, !item),
     opening: item ? null : badCount(opening, true),
   };
@@ -104,7 +103,8 @@ function ItemForm({ item }: { item?: ItemCard }) {
       price_minor: toMinor(price, currency) ?? intStr("0"),
       reorder_level: quantity(reorder, !item) || decStr("0"),
       description: description.trim() || null,
-      tax_rate: taxOn ? quantity(taxText, false) || decStr("0") : (item?.tax_rate ?? null),
+      // an untouched field leaves an item with no rate of its own following the company's
+      tax_rate: item && tax === null ? (item.tax_rate ?? null) : quantity(taxText, false) || decStr("0"),
     };
     const done = (key: "core.classic.goods.created" | "core.classic.goods.saved") => () => {
       toast.add({ title: t(key), type: "success" });
@@ -228,18 +228,16 @@ function ItemForm({ item }: { item?: ItemCard }) {
         />
       </Pair>
       <Pair>
-        {taxOn ? (
-          <TextField
-            label={t("core.classic.goods.tax_rate")}
-            value={taxText}
-            onChange={setTax}
-            inputMode="decimal"
-            entry="number"
-            dir="ltr"
-            noExample
-            error={shown("tax") ?? server.tax_rate}
-          />
-        ) : null}
+        <TextField
+          label={t("core.classic.goods.tax_rate")}
+          value={taxText}
+          onChange={setTax}
+          inputMode="decimal"
+          entry="number"
+          dir="ltr"
+          noExample
+          error={shown("tax") ?? server.tax_rate}
+        />
         <TextField
           label={t("core.classic.goods.reorder")}
           value={reorder}

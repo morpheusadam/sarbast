@@ -43,3 +43,11 @@ export async function pick(field: Locator, row: number | string | RegExp): Promi
   const rows = field.page().locator('[role="option"]');
   await (typeof row === "number" ? rows.nth(row) : rows.filter({ hasText: row }).first()).click();
 }
+
+/** Opens a page that has no row in the menu, keeping what the demo holds in memory (a reload would reset it). */
+export async function follow(page: Page, path: string): Promise<void> {
+  await page.evaluate((to) => {
+    window.history.pushState({}, "", to);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }, path);
+}

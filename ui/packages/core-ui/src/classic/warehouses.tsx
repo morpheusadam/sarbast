@@ -99,11 +99,7 @@ export function ClassicWarehouseEdit() {
   const { id } = useParams({ strict: false }) as { id?: string };
   const list = useList();
   const found = list.data?.find((w) => w.id === id);
-  return found ? (
-    <WarehouseForm key={found.id} warehouse={found} />
-  ) : (
-    <Missing query={list} back="/warehouses" />
-  );
+  return found ? <WarehouseForm key={found.id} warehouse={found} /> : <Missing query={list} back="/warehouses" />;
 }
 
 function WarehouseForm({ warehouse, first }: { warehouse?: Warehouse; first?: boolean }) {
