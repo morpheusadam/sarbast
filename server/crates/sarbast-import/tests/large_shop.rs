@@ -309,7 +309,9 @@ async fn a_large_shop_stays_quick() {
         .await
         .expect("inventory in the books");
     tx.commit().await.expect("commit");
-    let shelves = call("sb_stock.report.stock_valuation")
+    let until = json!({ "from": "2024-01-01", "to": "2026-12-31" });
+    let shelves = h
+        .call(&a, "sb_stock.report.stock_valuation", until)
         .await
         .expect("value");
     assert_eq!(corrections, 1);
