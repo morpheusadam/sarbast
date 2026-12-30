@@ -1,0 +1,121 @@
+# A work branch's own try-out lane: runs .lab/run.sh of a lab/* commit and hands its output back.
+name: Lab
+
+on:
+  push:
+    branches: ["lab/**"]
+
+concurrency:
+  group: lab-${{ github.ref }}-${{ github.event.head_commit.message }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CI: "true"
+  CARGO_TERM_COLOR: never
+  CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+  PGHOST: 127.0.0.1
+  PGPORT: "5432"
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
+jobs:
+  ui:
+    if: startsWith(github.event.head_commit.message, 'Lab ui')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+      - uses: ./.github/actions/sotun
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: |
+          for b in chromium firefox webkit; do grep -q "^# $b" .lab/run.sh && L="$L $b"; done
+          [ -z "$L" ] || pnpm --filter @sarbast/web exec playwright install --with-deps $L
+          pnpm i18n:compile >/dev/null
+      - run: set +e; mkdir -p /tmp/lab; bash .lab/run.sh > /tmp/lab/out.txt 2>&1; echo $? > /tmp/lab/code.txt; tail -40 /tmp/lab/out.txt; true
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lab
+          path: /tmp/lab
+          retention-days: 1
+
+  server:
+    if: startsWith(github.event.head_commit.message, 'Lab server')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: ci-superuser
+        ports:
+          - 5432:5432
+        options: >-
+          --shm-size 1g
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/sotun
+      - id: k
+        run: |
+          grep -q '^# live' .lab/run.sh && echo live=1 >> "$GITHUB_OUTPUT" || true
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: server
+          save-if: "false"
+      - if: steps.k.outputs.live
+        uses: pnpm/action-setup@v6
+      - if: steps.k.outputs.live
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - if: steps.k.outputs.live
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @sarbast/web exec playwright install --with-deps chromium
+          pnpm i18n:compile >/dev/null
+      - name: Create roles and the test database
+        run: |
+          set -euo pipefail
+          export PGPASSWORD=ci-superuser
+          q() { psql -X -q -v ON_ERROR_STOP=1 -U postgres -d "${2:-postgres}" -tAc "$1"; }
+          q "alter system set max_locks_per_transaction = 4096"
+          q "alter system set max_connections = 300"
+          q "alter system set fsync = off"
+          q "alter system set full_page_writes = off"
+          q "alter system set max_wal_size = '512MB'"
+          docker restart "${{ job.services.postgres.id }}"
+          for _ in $(seq 1 30); do pg_isready -q -U postgres && break; sleep 1; done
+          q "create role sotun_owner with login nobypassrls password 'ci-owner'"
+          q "create role sotun_app with login nobypassrls password 'ci-app'"
+          q "create database sarbast_test_ci owner sotun_owner"
+          q "revoke all on database sarbast_test_ci from public; grant connect on database sarbast_test_ci to sotun_app; revoke create on schema public from public" sarbast_test_ci
+      - env:
+          SARBAST_TEST_DATABASE_URL: postgres://sotun_app:ci-app@127.0.0.1:5432/sarbast_test_ci
+          SARBAST_TEST_OWNER_DATABASE_URL: postgres://sotun_owner:ci-owner@127.0.0.1:5432/sarbast_test_ci
+          SARBAST_REQUIRE_DB: "1"
+        run: set +e; mkdir -p /tmp/lab; bash .lab/run.sh > /tmp/lab/out.txt 2>&1; echo $? > /tmp/lab/code.txt; tail -40 /tmp/lab/out.txt; true
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lab
+          path: /tmp/lab
+          retention-days: 1
