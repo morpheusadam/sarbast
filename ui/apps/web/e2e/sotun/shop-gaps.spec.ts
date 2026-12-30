@@ -38,6 +38,8 @@ test("a shop pays by card, takes the file, deletes an unused account and reads i
   await page.goto("/expenses");
   await page.getByTestId("shop-expense-new").click();
   const form = page.getByTestId("shop-expense-form");
+  // Save does nothing until the boxes to pay from have loaded
+  await expect(form.getByLabel("Paid from").locator("option").first()).toBeAttached();
   await form.getByTestId("expense-common-rent").click();
   await form.getByTestId("expense-amount").fill("10000");
   await form.getByTestId("expense-method").selectOption("card");
