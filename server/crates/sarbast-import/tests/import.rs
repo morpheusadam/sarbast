@@ -518,6 +518,6 @@ async fn rounding_leaves_no_paid_invoice_open_and_raises_no_alarm() {
     assert_eq!(invoices.len(), 2);
     for i in &invoices {
         let total = st::minor_of(i, "total_minor");
-        assert_eq!(st::minor_of(i, "paid_minor"), total, "{i:#}");
+        assert_eq!(st::minor_of(i, "paid_minor"), total, "{i:?}");
     }
 }
