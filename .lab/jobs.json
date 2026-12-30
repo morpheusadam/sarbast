@@ -1,0 +1,6 @@
+[{"n":"sales-new-light","path":"/sales","fresh":true,"w":1280},
+{"n":"sales-new-dark-phone","path":"/sales","fresh":true,"w":390,"t":"dark"},
+{"n":"purchases-new-phone","path":"/purchases","fresh":true,"w":390},
+{"n":"sales-data-dark","path":"/sales","w":1280,"t":"dark"},
+{"n":"sales-data-phone","path":"/sales","w":390},
+{"n":"receipt-nobody","path":"/sales/new","w":1280,"do":["fill:[data-testid=invoice-party]=>zzzz","key:Enter","wait:800","shot:x"]}]

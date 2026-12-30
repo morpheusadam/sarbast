@@ -61,6 +61,7 @@ export function Lookup({
   onQueryChange,
   hint,
   busy,
+  firstMatch,
 }: {
   options: readonly LookupOption[];
   columns: readonly LookupColumn[];
@@ -88,6 +89,8 @@ export function Lookup({
   hint?: ReactNode;
   /** A remote search is still on its way: an Enter pressed now waits for the first row. */
   busy?: boolean;
+  /** The first row of a remote list that answers the typed text; rows that are always shown do not count. */
+  firstMatch?: string;
 }) {
   const listId = useId();
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -143,28 +146,36 @@ export function Lookup({
     setActive(0);
   };
   const choose = (option: LookupOption) => {
+    waiting.current = false;
     onSelect(option.id);
     close();
   };
-  // Enter pressed before the first rows came: take the first row as soon as it is there.
-  const firstRow = remote ? options[0] : undefined;
-  // only the arrival of a first row for the typed text matters
+  // Enter pressed before the answer came: take the first match as soon as it is there, and nothing
+  // at all when the search finds nobody.
+  // only the end of the search for the typed text matters
   useEffect(() => {
-    if (!waiting.current || busy || !firstRow) return;
+    if (!waiting.current || busy || firstMatch === undefined) {
+      // the search is over and found nobody: that Enter is spent
+      if (!busy) waiting.current = false;
+      return;
+    }
     waiting.current = false;
-    onSelect(firstRow.id);
+    onSelect(firstMatch);
     setOpen(false);
     setQuery(null);
     setActive(0);
     // the cursor may have moved on already: then the pick is all that is left to do
     if (document.activeElement === inputRef.current) onNext?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [firstRow?.id, busy]);
+  }, [firstMatch, busy]);
   const runAction = () => {
+    waiting.current = false;
     action?.onRun(query ?? "");
     close();
   };
   const show = () => {
+    // the list starts over with another text: an Enter still waiting must not take from it
+    waiting.current = false;
     setActive(
       remote
         ? 0
