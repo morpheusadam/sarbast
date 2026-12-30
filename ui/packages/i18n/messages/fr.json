@@ -677,6 +677,7 @@
   "core.settings.phones.failed": "Cela n'a pas fonctionné.",
   "core.settings.phones.no_network": "Cet ordinateur n'est pas connecté à un réseau. Connectez-le d'abord au Wi-Fi ou au câble du magasin.",
   "core.settings.phones.firewall": "Si Windows demande si Sarbast peut utiliser le réseau, autorisez-le pour les réseaux privés.",
+  "core.settings.phones.new_address": "Si le routeur donne une autre adresse à cet ordinateur, les téléphones devront scanner à nouveau. Pour l'éviter, réservez l'adresse de cet ordinateur dans le routeur.",
   "core.settings.phones.address": "Adresse de cet ordinateur",
   "core.settings.phones.connect": "Connecter un téléphone",
   "core.settings.phones.new_code": "Nouveau code",

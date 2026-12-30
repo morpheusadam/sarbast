@@ -677,6 +677,7 @@
   "core.settings.phones.failed": "That did not work.",
   "core.settings.phones.no_network": "This computer is not on a network. Connect it to the shop's Wi-Fi or cable first.",
   "core.settings.phones.firewall": "If Windows asks whether Sarbast may use the network, allow it for private networks.",
+  "core.settings.phones.new_address": "If the router gives this computer another address, the phones have to scan again. Reserve this computer's address in the router to avoid that.",
   "core.settings.phones.address": "Address of this computer",
   "core.settings.phones.connect": "Connect a phone",
   "core.settings.phones.new_code": "New code",

@@ -677,6 +677,7 @@
   "core.settings.phones.failed": "انجام نشد.",
   "core.settings.phones.no_network": "این کامپیوتر به شبکه وصل نیست. اول آن را به وای‌فای یا کابل مغازه وصل کنید.",
   "core.settings.phones.firewall": "اگر ویندوز پرسید سربست از شبکه استفاده کند یا نه، برای شبکه‌های خصوصی اجازه بدهید.",
+  "core.settings.phones.new_address": "اگر مودم به این کامپیوتر نشانی دیگری بدهد، گوشی‌ها باید دوباره کد را اسکن کنند. برای پیشگیری، نشانی این کامپیوتر را در مودم ثابت کنید.",
   "core.settings.phones.address": "نشانی این کامپیوتر",
   "core.settings.phones.connect": "وصل‌کردن گوشی",
   "core.settings.phones.new_code": "کد تازه",

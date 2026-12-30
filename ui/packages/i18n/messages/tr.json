@@ -677,6 +677,7 @@
   "core.settings.phones.failed": "İşlem başarısız oldu.",
   "core.settings.phones.no_network": "Bu bilgisayar bir ağa bağlı değil. Önce mağazanın Wi-Fi ağına veya kablosuna bağlayın.",
   "core.settings.phones.firewall": "Windows, Sarbast'ın ağı kullanıp kullanamayacağını sorarsa özel ağlar için izin verin.",
+  "core.settings.phones.new_address": "Yönlendirici bu bilgisayara başka bir adres verirse telefonların kodu yeniden okutması gerekir. Bunu önlemek için bu bilgisayarın adresini yönlendiricide sabitleyin.",
   "core.settings.phones.address": "Bu bilgisayarın adresi",
   "core.settings.phones.connect": "Telefon bağla",
   "core.settings.phones.new_code": "Yeni kod",

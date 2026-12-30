@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use time::OffsetDateTime;
 use tokio::net::TcpListener;
-use tokio::sync::Semaphore;
+use tokio::sync::{Semaphore, watch};
 use tokio_rustls::TlsAcceptor;
 use tokio_rustls::rustls::{self, pki_types::PrivatePkcs8KeyDer};
 
@@ -38,6 +38,8 @@ const PAIR_PATH: &str = "/pair/";
 const CODE_LIFE: Duration = Duration::from_secs(10 * 60);
 const HANDSHAKE_LIMIT: Duration = Duration::from_secs(10);
 const MAX_CONNECTIONS: usize = 128;
+/// One device must not take every place; a browser opens about six.
+const MAX_PER_ADDRESS: usize = 16;
 const MAX_PHONES: usize = 50;
 /// Phones refuse certificates that last longer than 825 days.
 const CERT_DAYS: i64 = 800;
@@ -93,6 +95,12 @@ struct Shared {
     upstream: SocketAddr,
     saved: Mutex<Saved>,
     codes: Mutex<HashMap<String, Instant>>,
+    tls: Mutex<Option<TlsAcceptor>>,
+    /// Told when a phone is removed: every open connection ends, and the others come back by
+    /// themselves.
+    cut: watch::Sender<()>,
+    /// The file is there but could not be read; writing now would lose the paired phones.
+    unread: bool,
 }
 
 type Upstream = Client<HttpConnector, Incoming>;
@@ -100,7 +108,8 @@ type Upstream = Client<HttpConnector, Incoming>;
 /// The door. Dropping it closes it.
 pub struct Phones {
     shared: Arc<Shared>,
-    open: Mutex<Option<tokio::runtime::Runtime>>,
+    /// With the port it really listens on.
+    open: Mutex<Option<(tokio::runtime::Runtime, u16)>>,
 }
 
 impl Phones {
@@ -108,12 +117,19 @@ impl Phones {
     /// never keeps the program from starting: the door stays shut and the log says why.
     pub(crate) fn new(data: &Path, upstream: SocketAddr) -> Self {
         let file = data.join("phones.json");
+        let mut unread = false;
         let saved: Saved = match fs::read(&file) {
             Ok(b) => serde_json::from_slice(&b).unwrap_or_else(|e| {
                 tracing::error!(error = %e, "phones.json cannot be read; phones pair again");
                 Saved::default()
             }),
-            Err(_) => Saved::default(),
+            Err(e) => {
+                unread = e.kind() != std::io::ErrorKind::NotFound;
+                if unread {
+                    tracing::error!(error = %e, "phones.json cannot be opened");
+                }
+                Saved::default()
+            }
         };
         let on = saved.on;
         let phones = Self {
@@ -122,6 +138,9 @@ impl Phones {
                 upstream,
                 saved: Mutex::new(saved),
                 codes: Mutex::default(),
+                tls: Mutex::default(),
+                cut: watch::channel(()).0,
+                unread,
             }),
             open: Mutex::new(None),
         };
@@ -133,10 +152,11 @@ impl Phones {
 
     #[must_use]
     pub fn status(&self) -> Status {
+        let port = self.port();
         let saved = lock(&self.shared.saved);
         Status {
-            on: lock(&self.open).is_some(),
-            port: saved.port,
+            on: port.is_some(),
+            port: port.unwrap_or(saved.port),
             addresses: addresses(),
             phones: saved
                 .phones
@@ -148,6 +168,10 @@ impl Phones {
                 })
                 .collect(),
         }
+    }
+
+    fn port(&self) -> Option<u16> {
+        lock(&self.open).as_ref().map(|o| o.1)
     }
 
     /// Open or close the door; the choice is kept for the next start.
@@ -164,7 +188,11 @@ impl Phones {
     /// (SVG). A new link ends the one before it.
     pub fn link(&self, address: Ipv4Addr) -> Result<(String, String)> {
         let code = secret()?;
-        let port = lock(&self.shared.saved).port;
+        let port = self
+            .port()
+            .ok_or_else(|| io("phones are not let in")(std::io::ErrorKind::NotConnected.into()))?;
+        // a new address needs a new certificate, which phones ask about again: only when it is used
+        self.shared.certify(Some(address))?;
         let url = format!("https://{address}:{port}{PAIR_PATH}{code}");
         let picture = qrcode::QrCode::new(&url)
             .map_err(|e| io("the QR picture")(std::io::Error::other(e)))?
@@ -179,7 +207,9 @@ impl Phones {
 
     /// Take one phone's access back.
     pub fn forget(&self, id: &str) -> Result<()> {
-        self.shared.change(|s| s.phones.retain(|p| p.id != id))
+        self.shared.change(|s| s.phones.retain(|p| p.id != id))?;
+        self.shared.cut.send_replace(());
+        Ok(())
     }
 
     fn open(&self) -> Result<()> {
@@ -192,25 +222,26 @@ impl Phones {
             .enable_all()
             .build()
             .map_err(io("the door for phones"))?;
-        let tls = self.shared.tls()?;
-        let wanted = match lock(&self.shared.saved).port {
-            0 => FIRST_PORT,
-            p => p,
-        };
+        self.shared.certify(None)?;
+        let kept = lock(&self.shared.saved).port;
+        let wanted = if kept == 0 { FIRST_PORT } else { kept };
         let listener = runtime.block_on(listen(wanted))?;
         let port = listener
             .local_addr()
             .map_err(io("the door for phones"))?
             .port();
-        self.shared.change(|s| s.port = port)?;
-        runtime.spawn(serve(listener, tls, Arc::clone(&self.shared)));
-        *open = Some(runtime);
+        // a port taken today may be free tomorrow, and the phones know the first one
+        if kept == 0 {
+            self.shared.change(|s| s.port = port)?;
+        }
+        runtime.spawn(serve(listener, Arc::clone(&self.shared)));
+        *open = Some((runtime, port));
         Ok(())
     }
 
     pub(crate) fn close(&self) {
         lock(&self.shared.codes).clear();
-        if let Some(r) = lock(&self.open).take() {
+        if let Some((r, _)) = lock(&self.open).take() {
             r.shutdown_background();
         }
     }
@@ -224,6 +255,11 @@ impl Drop for Phones {
 
 impl Shared {
     fn change(&self, f: impl FnOnce(&mut Saved)) -> Result<()> {
+        if self.unread {
+            return Err(io("phones.json")(
+                std::io::ErrorKind::PermissionDenied.into(),
+            ));
+        }
         let mut saved = lock(&self.saved);
         let mut next = saved.clone();
         f(&mut next);
@@ -236,21 +272,24 @@ impl Shared {
         Ok(())
     }
 
-    /// The certificate stays the same as long as it fits, so phones ask about it only once.
-    fn tls(&self) -> Result<TlsAcceptor> {
+    /// The certificate stays the same as long as it is valid and names the `needed` address, so
+    /// phones ask about it only once.
+    fn certify(&self, needed: Option<Ipv4Addr>) -> Result<()> {
         let odd = |e: Box<dyn std::error::Error + Send + Sync>| {
             io("the certificate")(std::io::Error::other(e))
         };
-        let (now, here) = (now(), addresses());
+        let now = now();
         let kept = lock(&self.saved).cert.clone();
         let cert = match kept {
             Some(c)
                 if now < c.made + (CERT_DAYS - 30) * 86_400
-                    && here.iter().all(|a| c.addresses.contains(a)) =>
+                    && needed.is_none_or(|a| c.addresses.contains(&a)) =>
             {
                 c
             }
             _ => {
+                let mut here = addresses();
+                here.extend(needed.filter(|a| !here.contains(a)));
                 let key = rcgen::KeyPair::generate().map_err(|e| odd(e.into()))?;
                 let mut p = rcgen::CertificateParams::new(
                     here.iter().map(ToString::to_string).collect::<Vec<_>>(),
@@ -284,7 +323,8 @@ impl Shared {
                 PrivatePkcs8KeyDer::from(cert.key).into(),
             )
             .map_err(|e| odd(e.into()))?;
-        Ok(TlsAcceptor::from(Arc::new(config)))
+        *lock(&self.tls) = Some(TlsAcceptor::from(Arc::new(config)));
+        Ok(())
     }
 
     fn knows(&self, headers: &HeaderMap) -> bool {
@@ -389,6 +429,13 @@ impl Shared {
 }
 
 async fn listen(wanted: u16) -> Result<TcpListener> {
+    // switched off and on again: the old door may need a moment to let go
+    for _ in 0..10 {
+        if let Ok(l) = TcpListener::bind((Ipv4Addr::UNSPECIFIED, wanted)).await {
+            return Ok(l);
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
     let mut error = None;
     for p in wanted..=wanted.saturating_add(50) {
         match TcpListener::bind((Ipv4Addr::UNSPECIFIED, p)).await {
@@ -401,8 +448,9 @@ async fn listen(wanted: u16) -> Result<TcpListener> {
     })))
 }
 
-async fn serve(listener: TcpListener, tls: TlsAcceptor, shared: Arc<Shared>) {
+async fn serve(listener: TcpListener, shared: Arc<Shared>) {
     let room = Arc::new(Semaphore::new(MAX_CONNECTIONS));
+    let mut guests: HashMap<Ipv4Addr, Arc<Semaphore>> = HashMap::new();
     let client: Upstream = Client::builder(TokioExecutor::new()).build_http();
     loop {
         let (stream, peer) = match listener.accept().await {
@@ -417,12 +465,23 @@ async fn serve(listener: TcpListener, tls: TlsAcceptor, shared: Arc<Shared>) {
         if !near(ip) {
             continue;
         }
-        let Ok(place) = Arc::clone(&room).try_acquire_owned() else {
+        guests.retain(|_, s| s.available_permits() < MAX_PER_ADDRESS);
+        let own = guests
+            .entry(ip)
+            .or_insert_with(|| Arc::new(Semaphore::new(MAX_PER_ADDRESS)));
+        let (Ok(own), Ok(place)) = (
+            Arc::clone(own).try_acquire_owned(),
+            Arc::clone(&room).try_acquire_owned(),
+        ) else {
             continue;
         };
-        let (tls, shared, client) = (tls.clone(), Arc::clone(&shared), client.clone());
+        let Some(tls) = lock(&shared.tls).clone() else {
+            continue;
+        };
+        let (shared, client) = (Arc::clone(&shared), client.clone());
         tokio::spawn(async move {
-            let _place = place;
+            let _places = (own, place);
+            let mut cut = shared.cut.subscribe();
             let Ok(Ok(stream)) = tokio::time::timeout(HANDSHAKE_LIMIT, tls.accept(stream)).await
             else {
                 return;
@@ -431,11 +490,14 @@ async fn serve(listener: TcpListener, tls: TlsAcceptor, shared: Arc<Shared>) {
                 let (shared, client) = (Arc::clone(&shared), client.clone());
                 async move { Ok::<_, Infallible>(shared.answer(&client, ip.into(), req).await) }
             });
-            let _ = hyper::server::conn::http1::Builder::new()
+            let talk = hyper::server::conn::http1::Builder::new()
                 .timer(TokioTimer::new())
                 .header_read_timeout(Duration::from_secs(60))
-                .serve_connection(TokioIo::new(stream), service)
-                .await;
+                .serve_connection(TokioIo::new(stream), service);
+            tokio::select! {
+                _ = talk => {}
+                _ = cut.changed() => {}
+            }
         });
     }
 }
@@ -563,6 +625,8 @@ fn page(status: StatusCode, text: &'static str) -> Response<Body> {
         HeaderValue::from_static("text/html; charset=utf-8"),
     );
     h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    // a stranger does not get to hold a place
+    h.insert(header::CONNECTION, HeaderValue::from_static("close"));
     r
 }
 
@@ -684,6 +748,38 @@ mod tests {
         assert!(curl(&base, &["-H", &key]).starts_with("http/1.1 403"));
         phones.set(false).unwrap();
         assert_eq!(curl(&base, &[]), "", "closed");
+    }
+
+    #[test]
+    fn one_device_cannot_take_every_place_and_a_removed_phone_is_cut_off() {
+        let dir = tempfile::tempdir().unwrap();
+        let phones = Phones::new(dir.path(), mirror());
+        phones.set(true).unwrap();
+        let port = phones.status().port;
+        let mut held: Vec<_> = (0..MAX_PER_ADDRESS)
+            .map(|_| std::net::TcpStream::connect((Ipv4Addr::LOCALHOST, port)).unwrap())
+            .collect();
+        let base = format!("https://127.0.0.1:{port}");
+        assert_eq!(curl(&base, &[]), "", "no seventeenth place");
+        held.clear();
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(curl(&base, &[]).contains("connection: close"));
+
+        // an address the certificate does not name yet gets one that does
+        let before = lock(&phones.shared.saved).cert.clone().unwrap().der;
+        let other = "192.168.77.7".parse().unwrap();
+        phones.link(other).unwrap();
+        let after = lock(&phones.shared.saved).cert.clone().unwrap();
+        assert!(after.der != before && after.addresses.contains(&other));
+        phones.link(other).unwrap();
+        assert_eq!(
+            lock(&phones.shared.saved).cert.clone().unwrap().der,
+            after.der
+        );
+
+        let cut = phones.shared.cut.subscribe();
+        phones.forget("x").unwrap();
+        assert!(cut.has_changed().unwrap());
     }
 
     #[test]

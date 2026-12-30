@@ -3,7 +3,7 @@ import { useT } from "@sarbast/i18n";
 import { Button, Switch } from "@sarbast/ui-kit";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Smartphone } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useCoreQuery, useErrorText, useStamp } from "../lib";
 import { Panel, SelectField } from "../ui";
 
@@ -32,6 +32,13 @@ function Phones({ door }: { door: NonNullable<ReturnType<typeof desktopPhones>> 
     // while a code is on the screen: see the phone arrive
     refetchInterval: link.data ? 2000 : false,
   });
+  const { data: code, reset } = link;
+  useEffect(() => {
+    if (!code) return;
+    // the code is spent after ten minutes: take it off the screen
+    const late = setTimeout(reset, 10 * 60_000);
+    return () => clearTimeout(late);
+  }, [code, reset]);
   const s = status.data;
   if (!s) return null;
   const address = s.addresses.includes(picked) ? picked : (s.addresses[0] ?? "");
@@ -62,6 +69,7 @@ function Phones({ door }: { door: NonNullable<ReturnType<typeof desktopPhones>> 
       {s.on && address ? (
         <div className="flex flex-col items-start gap-3">
           <p className="text-caption text-muted-foreground">{t("core.settings.phones.firewall")}</p>
+          <p className="text-caption text-muted-foreground">{t("core.settings.phones.new_address")}</p>
           {s.addresses.length > 1 ? (
             <SelectField
               label={t("core.settings.phones.address")}
