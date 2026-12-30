@@ -1,6 +1,6 @@
 import { SotunTransport } from "@sarbast/client-sotun";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { LoginGate } from "./sotun/LoginGate";
 
 afterEach(cleanup);
@@ -16,6 +16,28 @@ it("a signed-out person sees the sign-in page", async () => {
   );
   expect(await screen.findByTestId("login-switch")).toBeTruthy();
   expect(screen.queryByText("the app")).toBeNull();
+});
+
+it("the desktop program's very first screen makes an account; later ones ask for it", async () => {
+  const signedOut = async () =>
+    new Response('{"code":"auth.required"}', { status: 401, headers: { "content-type": "application/json" } });
+  const gate = () =>
+    render(
+      <LoginGate transport={new SotunTransport({ fetch: signedOut })}>
+        <p>the app</p>
+      </LoginGate>,
+    );
+  vi.stubGlobal("__SARBAST_DESKTOP__", {});
+  localStorage.clear();
+  gate();
+  await screen.findByTestId("login-switch");
+  expect(document.querySelector("#login-name")).toBeTruthy();
+  cleanup();
+  localStorage.setItem("sarbast.sotun.seen", "1");
+  gate();
+  await screen.findByTestId("login-switch");
+  expect(document.querySelector("#login-name")).toBeNull();
+  vi.unstubAllGlobals();
 });
 
 it("the company chooser still takes an invite code", async () => {
