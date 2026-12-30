@@ -1,12 +1,19 @@
 # Sarbast backend: status
 
+## Version 0.6.0
+
+Date 2026-12-30. A new logo and a new front door.
+
+- A new logo in the program, its icon and its start screen.
+- A redesigned sign-in page.
+- A freshly installed program opens on "Create your account".
+
 ## Version 0.5.0
 
 Date 2026-12-30. The shop's phones can open the installed program.
 
 - Settings, Devices: let phones on the shop's own Wi-Fi in. It is off until the owner switches it on.
 - The connection is encrypted, and only a phone that scanned a one-time code on this computer gets in. Any phone can be removed again.
-- A new logo, and a redesigned sign-in page. A freshly installed program now opens on "Create your account".
 
 ## Version 0.4.0
 
