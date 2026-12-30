@@ -92,28 +92,6 @@ async fn comes_over(file: &[u8], tag: &str, currency: &str, per_toman: i64) {
     assert_eq!(r["differences"], 0, "{r:#}");
     assert_eq!(s["done"], s["total"]);
 
-    // the one other person who worked there: name, login email and the smallest job, nothing else
-    let staff = h
-        .call(&a, "sb_import.staff.list", json!({}))
-        .await
-        .expect("staff");
-    assert_eq!(
-        staff["items"],
-        json!([{ "name": "Sara \"Staff\" O'Brien", "email": "staff@example.test",
-                 "role": "storekeeper" }])
-    );
-    // only who may invite reads it, and the saved run is no way around that
-    let helper = h
-        .member(&a, &format!("{tag}-help"), &["setup.manager"])
-        .await;
-    for (who, what) in [
-        (&helper, "sb_import.staff.list"),
-        (&a, "setup.import_run.list"),
-    ] {
-        let e = h.call(who, what, json!({})).await.expect_err(what);
-        assert_eq!(e.status, 403, "{what}: {e:?}");
-    }
-
     // the accounts, against what Zhmeryar's own code showed
     let accounts = want["totals"]["accounts"].as_object().unwrap();
     assert_eq!(
@@ -200,6 +178,68 @@ async fn a_mysql_backup_comes_over_in_rial() {
 #[tokio::test]
 async fn an_export_comes_over() {
     comes_over(EXPORT, "zh-export", "IRT", 1).await;
+}
+
+/// The fixtures with their one other person at work: without a movement of their own, nobody can
+/// tell an account belonged to this shop.
+fn with_a_worker(file: &[u8]) -> Vec<u8> {
+    use std::io::{Read, Write};
+    if !file.starts_with(&[0x1f, 0x8b]) {
+        let sql = std::str::from_utf8(file).expect("sql");
+        let (before, after) = ("'فاکتور inv-000001', 1,", "'فاکتور inv-000001', 3,");
+        assert!(sql.contains(before));
+        return sql.replacen(before, after, 1).into_bytes();
+    }
+    let mut text = String::new();
+    flate2::read::GzDecoder::new(file)
+        .read_to_string(&mut text)
+        .expect("unpack");
+    let worker = json!({ "t": "users", "r": { "id": 3, "name": "Sara \"Staff\" O'Brien",
+                         "email": "staff@example.test", "role": null } });
+    let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    for (n, line) in text.lines().enumerate() {
+        let line = if line.starts_with(r#"{"t":"stock_movements","r":{"id":1,"#) {
+            line.replacen("\"user_id\":1,", "\"user_id\":3,", 1)
+        } else {
+            line.replacen("\"users\":1,", "\"users\":2,", 1)
+        };
+        writeln!(gz, "{line}").expect("write");
+        if n == 0 {
+            writeln!(gz, "{worker}").expect("write");
+        }
+    }
+    gz.finish().expect("finish")
+}
+
+#[tokio::test]
+async fn the_people_of_the_old_shop_wait_for_an_invitation() {
+    let Some(h) = harness!() else { return };
+    for (file, tag) in [(BACKUP, "zh-staff-sql"), (EXPORT, "zh-staff-export")] {
+        let a = shop_owner(&h, tag, "IRT").await;
+        let seen = read(&h, &a, &with_a_worker(file)).await.expect("read");
+        let s = book(&h, &a, &seen["token"], "1").await;
+        assert_eq!(s["state"], "done", "{tag}: {s:#}");
+
+        // name, login email and the smallest job, nothing else
+        let staff = h.call(&a, "sb_import.staff.list", json!({})).await;
+        assert_eq!(
+            staff.expect("staff")["items"],
+            json!([{ "name": "Sara \"Staff\" O'Brien", "email": "staff@example.test",
+                     "role": "storekeeper" }]),
+            "{tag}"
+        );
+        // only who may invite reads it, and the saved run is no way around that
+        let helper = h
+            .member(&a, &format!("{tag}-help"), &["setup.manager"])
+            .await;
+        for (who, what) in [
+            (&helper, "sb_import.staff.list"),
+            (&a, "setup.import_run.list"),
+        ] {
+            let e = h.call(who, what, json!({})).await.expect_err(what);
+            assert_eq!(e.status, 403, "{what}: {e:?}");
+        }
+    }
 }
 
 #[tokio::test]

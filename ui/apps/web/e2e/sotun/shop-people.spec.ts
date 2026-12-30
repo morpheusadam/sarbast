@@ -1,7 +1,24 @@
+import { readFileSync } from "node:fs";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { expect, test } from "@playwright/test";
 import { newClient } from "./seed";
 
 const DATA = "../../../server/crates/sarbast-import/tests/data";
+
+/** The export fixture with one more person who worked there (by itself it holds only the owner). */
+function exportWithStaff(): Buffer {
+  const lines = gunzipSync(readFileSync(`${DATA}/shop-export.jsonl.gz`))
+    .toString()
+    .split("\n")
+    .map((line) =>
+      line.startsWith('{"t":"stock_movements","r":{"id":1,')
+        ? line.replace('"user_id":1,', '"user_id":3,')
+        : line.replace('"users":1,', '"users":2,'),
+    );
+  const worker = { id: 3, name: "Sara Staff", email: "staff@example.test", role: null };
+  lines.splice(1, 0, JSON.stringify({ t: "users", r: worker }));
+  return gzipSync(lines.join("\n"));
+}
 
 /** People against the real server: the books of an imported shop behind the list, the card and the reports. */
 test("the shop's people, one person's page, the report and the follow-ups", async ({
@@ -32,7 +49,9 @@ test("the shop's people, one person's page, the report and the follow-ups", asyn
   await page.getByTestId("setup-next").click();
   await page.getByTestId("setup-edition-inventory").click();
   await page.getByTestId("setup-zhmeryar").click();
-  await page.getByTestId("import-file").setInputFiles(`${DATA}/shop-export.jsonl.gz`);
+  await page
+    .getByTestId("import-file")
+    .setInputFiles({ name: "shop.jsonl.gz", mimeType: "application/gzip", buffer: exportWithStaff() });
   await expect(page.getByTestId("import-preview")).toBeVisible();
   if (await page.getByTestId("import-rate").count()) await page.getByTestId("import-rate").fill("95000");
   await page.getByTestId("import-start").click();
