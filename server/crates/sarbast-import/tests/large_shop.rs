@@ -303,10 +303,12 @@ async fn a_large_shop_stays_quick() {
         table("ledger", "journal_entry"),
         table("ledger", "account"),
     );
+    let mut tx = sarbast_posting::sql::read_tx(&ctx).await.expect("tx");
     let (booked, corrections): (String, i64) = sqlx::query_as(sqlx::AssertSqlSafe(q))
-        .fetch_one(&h.owner)
+        .fetch_one(tx.conn())
         .await
         .expect("inventory in the books");
+    tx.commit().await.expect("commit");
     let shelves = call("sb_stock.report.stock_valuation")
         .await
         .expect("value");
