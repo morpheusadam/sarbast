@@ -36,6 +36,7 @@ sb_import.file.commit
 sb_import.file.read
 sb_import.file.status
 sb_import.health.ping cashier seller keeper accountant viewer
+sb_import.staff.list
 sb_ledger.account.list accountant viewer
 sb_ledger.account.save
 sb_ledger.close.day accountant

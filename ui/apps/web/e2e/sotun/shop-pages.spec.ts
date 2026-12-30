@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { blockPriceHosts, isPriceHost } from "../market-routes";
 import { newClient } from "./seed";
 
 /**
@@ -92,8 +93,8 @@ function watch(page: Page) {
   let where = "start";
   page.on("pageerror", (e) => found.add(`${where}: crash: ${e.message}`));
   page.on("console", (m) => {
-    // the public rate service is not ours and lacks some days; no other outside address is excused
-    const outside = m.location().url.startsWith("https://cdn.jsdelivr.net/");
+    // the public price and time services are blocked here, and the app lives without them
+    const outside = isPriceHost(m.location().url);
     if (m.type() === "error" && !outside) found.add(`${where}: console: ${m.text().slice(0, 300)} ${m.location().url}`);
   });
   page.on("response", async (r) => {
@@ -202,6 +203,7 @@ async function company(page: Page, edition: Record<string, unknown>, name: strin
 test("every page of a shop with the sample data opens cleanly", async ({ page }) => {
   test.setTimeout(900_000);
   await company(page, { edition_profile: "inventory" }, "pages");
+  await blockPriceHosts(page);
   const seen = watch(page);
   await open(page, seen, "/");
   await page.getByTestId("shop-sample").click();
@@ -248,6 +250,7 @@ test("every page of a shop with the sample data opens cleanly", async ({ page })
 test("every page of a gold company opens without an error", async ({ page }) => {
   test.setTimeout(600_000);
   await company(page, { gold: true }, "goldpages");
+  await blockPriceHosts(page);
   const seen = watch(page);
   await open(page, seen, "/");
   const menu = await page
