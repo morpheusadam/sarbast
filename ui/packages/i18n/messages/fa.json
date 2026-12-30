@@ -6929,5 +6929,7 @@
   "core.shop.entries.undo": "برگرداندن",
   "core.shop.entries.confirm": "بله، برگردد",
   "core.shop.entries.undone": "برگشته",
-  "core.slip.duplicate_unchecked": "نشد بررسی کنیم که این شماره پیگیری قبلاً ثبت شده یا نه. پیش از ذخیره خودتان نگاه کنید."
+  "core.slip.duplicate_unchecked": "نشد بررسی کنیم که این شماره پیگیری قبلاً ثبت شده یا نه. پیش از ذخیره خودتان نگاه کنید.",
+  "core.shop.sale_profit": "سود این فروش: {amount}",
+  "core.shop.sale_loss": "ضرر این فروش: {amount}"
 }

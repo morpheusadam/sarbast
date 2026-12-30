@@ -50,3 +50,23 @@ test("the counter follows the customer's price list and sells a carton by its ba
   await page.getByText("کاوه").filter({ visible: true }).first().click();
   await expect(page.getByText(/۱۰٬۴۰۰|10,400/).first()).toBeVisible();
 });
+
+for (const [role, lines] of [
+  ["owner", 1],
+  ["shop.seller", 0],
+] as const) {
+  test(`a sale says what it made only to who may see cost: ${role}`, async ({ page }) => {
+    await openApp(page, "fa", "/counter", "light", "inventory");
+    // openApp clears the store on the first load, so the role is set after it
+    await page.evaluate((r) => localStorage.setItem("sarbast.mock.role", r), role);
+    await page.reload();
+    await page.getByTestId("counter-quick").first().click();
+    await page.getByTestId("counter-sell").click();
+    await expect(page.getByTestId("counter-qty-0")).toHaveCount(0);
+    // a reload would empty the mock, so move inside the app; the newest sale is the first row
+    await page.locator('a[href="/sales"]').first().click();
+    await page.getByTestId("invoice-table").getByRole("row").nth(1).click();
+    await expect(page.getByTestId("invoice-totals-phone")).toBeAttached();
+    await expect(page.getByTestId("invoice-profit")).toHaveCount(lines);
+  });
+}

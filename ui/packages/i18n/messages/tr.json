@@ -6929,5 +6929,7 @@
   "core.shop.entries.undo": "Geri al",
   "core.shop.entries.confirm": "Evet, geri al",
   "core.shop.entries.undone": "Geri alındı",
-  "core.slip.duplicate_unchecked": "Bu takip numarasının daha önce kaydedilip kaydedilmediği denetlenemedi. Kaydetmeden önce kontrol edin."
+  "core.slip.duplicate_unchecked": "Bu takip numarasının daha önce kaydedilip kaydedilmediği denetlenemedi. Kaydetmeden önce kontrol edin.",
+  "core.shop.sale_profit": "Bu satışın kârı: {amount}",
+  "core.shop.sale_loss": "Bu satışın zararı: {amount}"
 }

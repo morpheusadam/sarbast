@@ -6929,5 +6929,7 @@
   "core.shop.entries.undo": "Annuler",
   "core.shop.entries.confirm": "Oui, annuler",
   "core.shop.entries.undone": "Annulé",
-  "core.slip.duplicate_unchecked": "Impossible de vérifier si ce numéro de suivi est déjà enregistré. Vérifiez avant d’enregistrer."
+  "core.slip.duplicate_unchecked": "Impossible de vérifier si ce numéro de suivi est déjà enregistré. Vérifiez avant d’enregistrer.",
+  "core.shop.sale_profit": "Bénéfice sur cette vente : {amount}",
+  "core.shop.sale_loss": "Perte sur cette vente : {amount}"
 }

@@ -6929,5 +6929,7 @@
   "core.shop.entries.undo": "Take it back",
   "core.shop.entries.confirm": "Yes, take it back",
   "core.shop.entries.undone": "Taken back",
-  "core.slip.duplicate_unchecked": "Could not check whether this tracking number was already recorded. Look before you save."
+  "core.slip.duplicate_unchecked": "Could not check whether this tracking number was already recorded. Look before you save.",
+  "core.shop.sale_profit": "Profit on this sale: {amount}",
+  "core.shop.sale_loss": "Loss on this sale: {amount}"
 }
