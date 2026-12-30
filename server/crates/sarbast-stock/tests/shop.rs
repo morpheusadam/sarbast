@@ -269,7 +269,9 @@ async fn what_to_order_and_what_does_not_sell() {
     let buyer = party(&h, "Buyer", "customer").await;
     let fast = item(&h, json!({"name": "Fast", "reorder_level": "5"})).await;
     let slow = item(&h, json!({"name": "Slow"})).await;
-    trade(&h, "purchase", &supplier, "2026-01-01", &fast, "4", "100").await;
+    let before = party(&h, "Supplier before", "supplier").await;
+    trade(&h, "purchase", &supplier, "2026-01-01", &fast, "2", "100").await;
+    trade(&h, "purchase", &before, "2025-12-30", &fast, "2", "100").await;
     trade(&h, "purchase", &supplier, "2026-01-01", &slow, "7", "200").await;
     trade(&h, "sale", &buyer, "2026-01-02", &fast, "1", "150").await;
     let order = call(&h, "sb_stock.reorder.suggest", json!({})).await;
