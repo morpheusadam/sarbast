@@ -262,6 +262,11 @@ async fn a_large_shop_stays_quick() {
     let Some(h) = harness!() else { return };
     let s = size();
     let (a, held) = open(&h, &s).await;
+    // the database does this by itself within a minute of the import
+    sqlx::query("analyze")
+        .execute(&h.owner)
+        .await
+        .expect("analyze");
     // the stock the books hold is the stock the file says
     let call = |capability: &'static str| h.call(&a, capability, json!({}));
     let stores = call("sb_stock.warehouse.list").await.expect("stores");
@@ -285,6 +290,28 @@ async fn a_large_shop_stays_quick() {
     found.sort_unstable();
     expected.sort_unstable();
     assert_eq!(found, expected, "stock after the import");
+    // one entry corrects the stock the file cannot explain, and the books then hold what the
+    // shelves are worth
+    let ctx = h.ctx(&a);
+    let table = |app, model| sarbast_posting::sql::table(&ctx, app, model).expect("table");
+    let q = format!(
+        "select sum(l.debit_minor - l.credit_minor)::text, \
+         count(distinct e.id) filter (where e.memo = 'ZH-STOCK') \
+         from {} l join {} e on e.id = l.entry join {} a on a.id = l.account \
+         where a.system_key = 'inventory' and e.state = 'posted'",
+        table("ledger", "journal_line"),
+        table("ledger", "journal_entry"),
+        table("ledger", "account"),
+    );
+    let (booked, corrections): (String, i64) = sqlx::query_as(sqlx::AssertSqlSafe(q))
+        .fetch_one(&h.owner)
+        .await
+        .expect("inventory in the books");
+    let shelves = call("sb_stock.report.stock_valuation")
+        .await
+        .expect("value");
+    assert_eq!(corrections, 1);
+    assert_eq!(shelves["totals"]["value"]["minor"], json!(booked));
 
     let found = h
         .call(
@@ -433,9 +460,16 @@ async fn a_large_shop_stays_quick() {
         if ms > 3 * target {
             slow.push(format!("{name}: {ms} ms"));
         }
-        // the sale screen and the stock page still take the whole catalogue: not paged yet
-        let whole = ["sb_stock.item.list", "sb_stock.stock.levels"].contains(&capability);
-        if bytes > 400 * 1024 && !whole {
+        // the sale screen and the stock page still take the whole list: not paged yet, so what
+        // counts is how much each row weighs
+        let whole = [
+            "sb_stock.item.list",
+            "sb_stock.stock.levels",
+            "sb_party.party.list",
+        ]
+        .contains(&capability);
+        let most = if whole { 500 * rows(&v) } else { 0 };
+        if bytes > most.max(400 * 1024) {
             slow.push(format!("{name}: {} KB", bytes / 1024));
         }
         if capability.ends_with("trial_balance") {
