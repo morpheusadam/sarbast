@@ -8,14 +8,17 @@ export async function openApp(
   theme: "light" | "dark" = "light",
   /** The demo company's edition, fixed for the company; "unset" = no edition recorded (every screen reachable). */
   edition: "general" | "inventory" | "gold" | "unset" = "unset",
+  /** Sales & Inventory opens with the simple screens; most specs test the fuller ones, which stay in the code. */
+  screens: "full" | "simple" = "full",
 ): Promise<void> {
   await page.addInitScript(
-    ({ l, t, e }) => {
+    ({ l, t, e, s }) => {
       try {
         if (!sessionStorage.getItem("e2e-init")) {
           localStorage.clear();
           localStorage.setItem("sarbast.locale", l);
           localStorage.setItem("sarbast.mock.edition", e);
+          localStorage.setItem("sarbast.shop.screens", s);
           // the specs that use this helper read the rows of the shared demo
           localStorage.setItem("sarbast.mock.demo", "classic");
           localStorage.setItem("sarbast.prefs", JSON.stringify({ state: { theme: t }, version: 0 }));
@@ -25,7 +28,7 @@ export async function openApp(
         /* storage blocked */
       }
     },
-    { l: locale, t: theme, e: edition },
+    { l: locale, t: theme, e: edition, s: screens },
   );
   await page.goto(path);
   await expect(page.locator("html")).toHaveAttribute("lang", locale);

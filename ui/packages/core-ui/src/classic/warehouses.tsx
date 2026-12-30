@@ -16,6 +16,7 @@ import {
   FormPage,
   LinkButton,
   ListTable,
+  Missing,
   PAGE_SIZE,
   RowAction,
 } from "./kit";
@@ -96,8 +97,13 @@ export function ClassicWarehouseNew() {
 
 export function ClassicWarehouseEdit() {
   const { id } = useParams({ strict: false }) as { id?: string };
-  const found = useList().data?.find((w) => w.id === id);
-  return found ? <WarehouseForm key={found.id} warehouse={found} /> : null;
+  const list = useList();
+  const found = list.data?.find((w) => w.id === id);
+  return found ? (
+    <WarehouseForm key={found.id} warehouse={found} />
+  ) : (
+    <Missing query={list} back="/warehouses" />
+  );
 }
 
 function WarehouseForm({ warehouse, first }: { warehouse?: Warehouse; first?: boolean }) {
@@ -167,7 +173,8 @@ export function ClassicWarehouse() {
   const fmt = useFormat();
   const errorText = useErrorText();
   const { id = "" } = useParams({ strict: false }) as { id?: string };
-  const warehouse = useList().data?.find((w) => w.id === id);
+  const list = useList();
+  const warehouse = list.data?.find((w) => w.id === id);
   const [page, setPage] = useState(1);
   const goods = useCoreQuery("core.warehouse.goods", { id, page, page_size: PAGE_SIZE });
   const columns: Column<ShopItem>[] = [
@@ -175,7 +182,7 @@ export function ClassicWarehouse() {
     { key: "code", label: t("core.classic.code"), cell: (i) => i.code },
     { key: "stock", label: t("core.classic.stock"), cell: (i) => fmt.number(i.on_hand), end: true },
   ];
-  if (!warehouse) return null;
+  if (!warehouse) return <Missing query={list} back="/warehouses" />;
   return (
     <Screen
       title={warehouseName(warehouse, t)}

@@ -101,6 +101,7 @@ function journalRows(store: Store) {
     const item = store.items.find((i) => i.id === m.item_id);
     const invoice = store.invoices.find((v) => v.number === m.doc_no);
     const cost = item?.cost ?? iqd(0);
+    const byHand = m.kind === "adjust" && !m.counted;
     return {
       id: m.id,
       date: m.date,
@@ -113,7 +114,7 @@ function journalRows(store: Store) {
       note: m.note ?? "",
       invoice_id: invoice?.id ?? "",
       invoice_kind: invoice?.kind ?? "",
-      kind: m.kind,
+      kind: byHand ? (m.qty.startsWith("-") ? "out" : "in") : m.kind,
       qty: signed(m),
       unit_cost: cost,
       value: iqd(worth((m.qty.startsWith("-") ? m.qty.slice(1) : m.qty) as DecStr, cost)),
@@ -148,7 +149,7 @@ export function stockMovement(store: Store, from: string, to: string): Record<st
 
 export function shopStockHandlers(store: Store, fail: Fail) {
   const extra = () => extraOf(store);
-  const find = (id: string) => store.items.find((i) => i.id === id) ?? fail("validation", "id");
+  const find = (id: string) => store.items.find((i) => i.id === id) ?? fail("not_found", "id");
   return {
     "core.item.query": (q: In<"core.item.query">) => {
       const level = q.party_id ? (extra().levels.get(q.party_id) ?? "retail") : null;
@@ -169,7 +170,9 @@ export function shopStockHandlers(store: Store, fail: Fail) {
           matches(i, q.search)
         );
       });
+      const added = (i: Item) => Number(i.id.replace(/\D/g, ""));
       found.sort((a, b) => {
+        if (q.sort === "newest") return added(b) - added(a);
         if (q.sort === "code") return a.code.localeCompare(b.code);
         if (q.sort === "stock") return decCmp(a.on_hand, b.on_hand);
         if (q.sort === "price") return Number(big(b.price) - big(a.price));
@@ -236,6 +239,15 @@ export function shopStockHandlers(store: Store, fail: Fail) {
         });
       }
       return { rows: slice(rows, q.page, q.page_size), total: rows.length };
+    },
+    "core.stock.move_get": ({ id }: In<"core.stock.move_get">) => {
+      const found = journalRows(store).find((m) => m.id === id) ?? fail("not_found", "id");
+      return {
+        ...found,
+        counted: store.moves.find((m) => m.id === id)?.counted ?? null,
+        item_code: store.items.find((i) => i.id === found.item_id)?.code ?? "",
+        invoice_number: found.invoice_id ? found.doc_no : "",
+      };
     },
     "core.warehouse.goods": (q: In<"core.warehouse.goods">) => {
       const held = store.items

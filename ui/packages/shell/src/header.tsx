@@ -75,7 +75,7 @@ function LanguageMenu() {
   );
 }
 
-function ThemeToggle() {
+function ThemeToggle({ always }: { always?: boolean }) {
   const t = useT();
   const theme = usePrefs((s) => s.theme);
   const setTheme = usePrefs((s) => s.setTheme);
@@ -86,7 +86,7 @@ function ThemeToggle() {
       size="icon"
       onClick={() => setTheme(dark ? "light" : "dark")}
       aria-label={dark ? t("shell.topbar.theme_light") : t("shell.topbar.theme_dark")}
-      className="max-md:group-has-[[data-testid=year-switch]]/top:hidden"
+      className={always ? undefined : "max-md:group-has-[[data-testid=year-switch]]/top:hidden"}
       data-testid="theme-toggle"
     >
       {dark ? <Sun aria-hidden /> : <Moon aria-hidden />}
@@ -180,6 +180,7 @@ export function Header({ title, navMode, compact }: { title: string; navMode: Na
   const railExpanded = usePrefs((s) => s.railExpanded);
   const toggleRail = usePrefs((s) => s.toggleRail);
   const modules = useModules();
+  const plain = modules.profile?.plainTopbar?.() === true;
   return (
     <header
       // on a phone a module's year switch takes the room of the brand mark and the theme button (the
@@ -233,7 +234,7 @@ export function Header({ title, navMode, compact }: { title: string; navMode: Na
         >
           <Search aria-hidden />
         </Button>
-        {compact ? null : (
+        {compact || plain ? null : (
           <Button
             variant="ghost"
             size="icon"
@@ -245,7 +246,7 @@ export function Header({ title, navMode, compact }: { title: string; navMode: Na
             <Sparkles aria-hidden />
           </Button>
         )}
-        {compact ? null : (
+        {compact || plain ? null : (
           <Button
             variant="ghost"
             size="icon"
@@ -258,10 +259,11 @@ export function Header({ title, navMode, compact }: { title: string; navMode: Na
           </Button>
         )}
         <InboxBell />
-        {compact ? null : <LanguageMenu />}
-        <ThemeToggle />
-        <PrefsPanel />
-        <QuickCreate />
+        {compact || plain ? null : <LanguageMenu />}
+        {/* with no display settings in the bar, this is the only way to the theme on a phone */}
+        <ThemeToggle always={plain} />
+        {plain ? null : <PrefsPanel />}
+        {plain ? null : <QuickCreate />}
       </div>
     </header>
   );

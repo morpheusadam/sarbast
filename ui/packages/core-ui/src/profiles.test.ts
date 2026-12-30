@@ -116,23 +116,24 @@ describe("inventory profile", () => {
   it("is the menu of the old shop program, row for row", () => {
     expect(inventoryProfile.menu.map((s) => pathsOf([s]))).toEqual([
       ["/", "/settings/companies"],
-      ["/items", "/warehouses", "/stock", "stock_movement"],
-      ["/contacts", "/sales", "/money", "/expenses", "/banks", "/documents"],
+      ["/items", "/warehouses", "/stock", "/movements"],
+      ["/contacts", "/sales", "/money", "/expenses", "/banks", "/journal"],
       ["trial_balance", "/ledger", "daybook", "profit_loss", "account_balances", "/contacts/debts"],
-      [
-        "/settings/rates",
-        "/settings",
-        "/settings/print",
-        "/settings/alertprefs",
-        "/close",
-        "update",
-        "/settings/backup",
-      ],
+      ["/settings/rates", "/settings", "/settings/print", "/settings/sms", "/close", "update", "/settings/backup"],
     ]);
   });
   it("keeps the other screens within reach of the search", () => {
     const found = pathsOf(inventoryProfile.searchOnly ?? []);
-    for (const p of ["/purchases", "/reports", "/pos", "/cheques", "/bank-rec", "/cash-count", "/accounts", "/journal"])
+    for (const p of [
+      "/purchases",
+      "/reports",
+      "/pos",
+      "/cheques",
+      "/bank-rec",
+      "/cash-count",
+      "/accounts",
+      "/documents",
+    ])
       expect(found).toContain(p);
   });
 });

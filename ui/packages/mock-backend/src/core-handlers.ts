@@ -39,6 +39,7 @@ import { itemExtras, openItem, stockHandlers } from "./stock-mock";
 import { inUnits } from "./shop-mock";
 import { shopAnswer } from "./smart-mock";
 import { saleProfit } from "./shop-profit-mock";
+import { accountRow, addToMoneyAccount, expenseLog, expensesOf, giveBack } from "./shop-books-mock";
 import { type Store, editionOf, nextNumber, today } from "./store";
 import { addDays, big, foldName, iqd, iso, monthStart } from "./util";
 
@@ -163,6 +164,7 @@ type Out<K extends keyof CoreCapabilityTable> = CoreCapabilityTable[K]["output"]
 /** Added by ledger-shop-mock.ts, like the invoice page by shop-mock.ts. */
 type BookId = "core.ledger.page" | `core.journal.draft_${"list" | "save" | "post" | "delete"}`;
 
+type SimpleId = `core.shop.${"next_number" | "bank_report" | "profit_simple"}`;
 /** `core.sms.*` panel settings and the backup history live in `sms-mock.ts`, registered beside these. */
 type SmsId = Exclude<
   keyof ReturnType<typeof smsHandlers>,
@@ -173,7 +175,7 @@ type PeopleId = `core.party.${"page" | "next_code" | "card" | "documents" | "deb
 export type CoreHandlers = {
   [K in Exclude<
     keyof CoreCapabilityTable,
-    "core.invoice.page" | "core.dashboard.shop" | BookId | MoneyMockIds | SmsId | AccessIds | PeopleId
+    "core.invoice.page" | "core.dashboard.shop" | BookId | SimpleId | MoneyMockIds | SmsId | AccessIds | PeopleId
   >]: (input: In<K>) => Out<K>;
 };
 
@@ -256,15 +258,6 @@ const notebook: Out<"core.notebook.list"> = [];
 const occasions: Out<"core.occasion.list"> = [];
 const reviewMarks: Out<"core.review.list"> = [];
 
-function addToMoneyAccount(store: Store, id: string, minor: bigint) {
-  const account = store.moneyAccounts.find((a) => a.id === id);
-  if (account)
-    account.balance = {
-      ...account.balance,
-      minor: String(big(account.balance) + minor) as typeof account.balance.minor,
-    };
-}
-
 function documents(store: Store): DocumentRow[] {
   const inv: DocumentRow[] = store.invoices.map((i) => ({
     id: i.id,
@@ -275,6 +268,7 @@ function documents(store: Store): DocumentRow[] {
     amount: i.total,
     status: i.status,
     created_by: "سامان",
+    lines: 2,
   }));
   const pay: DocumentRow[] = store.payments.map((p) => ({
     id: p.id,
@@ -285,6 +279,7 @@ function documents(store: Store): DocumentRow[] {
     amount: p.amount,
     status: p.status,
     created_by: "هیوا",
+    lines: 2,
   }));
   const jr: DocumentRow[] = store.journals.map((j) => ({
     id: j.id,
@@ -296,6 +291,7 @@ function documents(store: Store): DocumentRow[] {
     amount: iqd(j.total),
     status: j.reversed ? "void" : "posted",
     created_by: "نگار",
+    lines: j.lines?.length ?? 2,
     reversible: !j.reversed && !j.mirror,
     ...(j.reversed_by ? { reversed_by: j.reversed_by } : {}),
   }));
@@ -1400,8 +1396,6 @@ function changesOf(before: Record<string, unknown>, after: Record<string, unknow
 }
 
 /** The contact log of one mock store. */
-type MockExpense = Out<"core.expense.list">[number] & { entry: string };
-const expenseLog = new WeakMap<object, MockExpense[]>();
 
 type ClubRow = {
   id: string;
@@ -1874,14 +1868,16 @@ export function coreHandlers(store: Store): CoreHandlers {
       };
     },
     "core.party.foreign_balances": () => [],
-    "core.party.list": ({ kind, all, staff, role, born }) =>
-      store.parties.filter((p) => {
+    "core.party.list": ({ kind, all, staff, role, born, sort }) => {
+      const rows = store.parties.filter((p) => {
         if (born && !p.profile?.birth_date) return false;
         if (!all && !p.active) return false;
         if (role && !(p.roles ?? []).includes(role)) return false;
         if (!kind || kind === "all") return staff === true || (p.kind !== "employee" && p.kind !== "other");
         return p.kind === kind || (p.kind === "both" && kind !== "employee");
-      }),
+      });
+      return sort === "newest" ? rows.reverse() : rows;
+    },
     "core.party.search": ({ q, limit, kind, staff, role, all, ids }) => {
       const pool = store.parties.filter((p) => {
         if (!all && !p.active) return false;
@@ -1957,30 +1953,40 @@ export function coreHandlers(store: Store): CoreHandlers {
       return { ok: true, count: rows.length };
     },
     "core.expense.list": ({ from, to }) =>
-      (expenseLog.get(store) ?? [])
+      expensesOf(store)
         .filter((e) => (!from || e.date >= from) && (!to || e.date <= to))
-        .map(({ entry, ...e }) => ({
-          ...e,
-          status: store.journals.find((j) => j.id === entry)?.reversed ? ("reversed" as const) : e.status,
+        .map((e) => ({
+          ...omit(e, ["entry", "cash_id"]),
+          status: store.journals.find((j) => j.id === e.entry)?.reversed ? ("reversed" as const) : e.status,
         })),
     "core.expense.save": (input) => {
       const cash = store.moneyAccounts.find((a) => a.id === input.account_id);
       if (!cash && !input.party_id) fail("money.account_required", "account_id");
       const amount = BigInt(input.amount_minor);
       if (amount <= 0n) fail("money.amount_positive", "amount");
-      const chosen = store.accounts.find((a) => a.id === input.ledger_account_id);
+      const chosen =
+        store.accounts.find((a) => a.id === input.ledger_account_id) ??
+        store.accounts.filter((a) => a.type === input.kind && !a.is_group).at(-1);
       const number = nextNumber(store, "journal", "J-");
       const id = `jr-${number}`;
       const date = input.date ?? today(store);
       const base = BigInt(input.base_minor ?? input.amount_minor);
       const unit = cash?.balance.unit ?? iqd(0n).unit;
       const signed = input.kind === "expense" ? -amount : amount;
-      if (cash) cash.balance = { unit, minor: intStr(BigInt(cash.balance.minor) + signed) };
-      store.journals.unshift({ id, number, date, memo: input.reason, total: base });
-      const rows = expenseLog.get(store) ?? [];
+      if (cash) addToMoneyAccount(store, cash.id, signed);
+      store.journals.unshift({
+        id,
+        number,
+        date,
+        memo: input.reason,
+        total: base,
+        ...(cash ? { cash: [{ account_id: cash.id, minor: signed }] } : {}),
+      });
+      const rows = expensesOf(store);
       rows.unshift({
         id,
         entry: id,
+        cash_id: cash?.id ?? "",
         number,
         date,
         kind: input.kind,
@@ -3049,7 +3055,8 @@ export function coreHandlers(store: Store): CoreHandlers {
       logAudit(store, "create", number);
       return { id: copy.id, number };
     },
-    "core.money.accounts": ({ all }) => store.moneyAccounts.filter((a) => all || a.active !== false),
+    "core.money.accounts": ({ all }) =>
+      store.moneyAccounts.map((a, n) => accountRow(store, a, n)).filter((a) => all || a.active !== false),
     "core.money.account_delete": ({ id }) => {
       const at = store.moneyAccounts.findIndex((a) => a.id === id);
       const found = store.moneyAccounts[at];
@@ -3063,11 +3070,31 @@ export function coreHandlers(store: Store): CoreHandlers {
     },
     "core.money.account_save": (input) => {
       if (!input.name.trim()) fail("account.name_required", "name");
+      const code = input.code?.trim();
+      if (code && store.moneyAccounts.some((a, n) => a.id !== input.id && accountRow(store, a, n).code === code))
+        fail("account.code_taken", "code");
+      const labels = {
+        ...(code ? { code } : {}),
+        ...(input.class ? { class: input.class } : {}),
+        ...(input.category !== undefined ? { category: input.category } : {}),
+      };
+      // the books stay append-only: a new balance is one more entry for the difference
+      const setBalance = (account: Store["moneyAccounts"][number]) => {
+        if (input.balance === undefined) return;
+        const minor = BigInt(input.balance) - big(account.balance);
+        if (minor === 0n) return;
+        addToMoneyAccount(store, account.id, minor);
+        const number = nextNumber(store, "journal", "J-");
+        const total = minor < 0n ? -minor : minor;
+        const opening = [{ account_id: account.id, minor }];
+        store.journals.unshift({ id: `jr-${number}`, number, date: today(store), memo: account.name, total, opening });
+      };
       if (input.id) {
         const found = store.moneyAccounts.find((a) => a.id === input.id);
         if (!found) fail("validation", "id");
         if (!input.active && BigInt(found.balance.minor) !== 0n) fail("account.has_balance", "active");
         Object.assign(found, {
+          ...labels,
           name: input.name,
           account_no: input.account_no,
           branch: input.branch ?? "",
@@ -3077,12 +3104,14 @@ export function coreHandlers(store: Store): CoreHandlers {
           ...(input.hide_in_vouchers !== undefined ? { hide_in_vouchers: input.hide_in_vouchers } : {}),
           ...(input.description !== undefined ? { description: input.description } : {}),
         });
+        setBalance(found);
         logAudit(store, "update", found.name);
         return { id: found.id };
       }
       const id = `acc-new-${store.moneyAccounts.length + 1}`;
       const unit = store.currencies.find((c) => c.id === input.unit_id)?.code ?? "IQD";
       store.moneyAccounts.push({
+        ...labels,
         id,
         name: input.name,
         kind: input.kind,
@@ -3093,8 +3122,10 @@ export function coreHandlers(store: Store): CoreHandlers {
         hide_in_vouchers: input.hide_in_vouchers ?? false,
         description: input.description ?? "",
         balance: { ...iqd(0n), unit: unit as ReturnType<typeof iqd>["unit"] },
-        active: true,
+        active: input.active,
       });
+      const made = store.moneyAccounts.at(-1);
+      if (made) setBalance(made);
       logAudit(store, "create", input.name);
       return { id };
     },
@@ -3232,7 +3263,8 @@ export function coreHandlers(store: Store): CoreHandlers {
       return { ok: true };
     },
     "core.money.save": (input) => {
-      const party = partyBy(store, input.party_id);
+      const partyId = input.party_id || store.invoices.find((i) => i.id === input.invoice_id)?.party_id;
+      const party = partyId ? partyBy(store, partyId) : null;
       const account = store.moneyAccounts.find((a) => a.id === input.account_id);
       if (!account) fail("money.account_required", "account_id");
       const amount = BigInt(input.amount_minor);
@@ -3265,8 +3297,8 @@ export function coreHandlers(store: Store): CoreHandlers {
         number,
         kind: input.kind,
         date: input.date,
-        party_id: party.id,
-        party_name: party.name,
+        party_id: party?.id ?? null,
+        party_name: party?.name ?? "",
         account_id: account.id,
         account_name: account.name,
         amount: foreign ? { unit, minor: intStr(amount.toString()) } : iqd(amount),
@@ -3287,7 +3319,7 @@ export function coreHandlers(store: Store): CoreHandlers {
             minor: intStr((BigInt(account.balance.minor) + (input.kind === "receipt" ? amount : -amount)).toString()),
           }
         : iqd(big(account.balance) + (input.kind === "receipt" ? amount : -amount));
-      party.balance = iqd(big(party.balance) + (input.kind === "receipt" ? -inBase : inBase));
+      if (party) party.balance = iqd(big(party.balance) + (input.kind === "receipt" ? -inBase : inBase));
       if (input.invoice_id) {
         const inv = store.invoices.find((i) => i.id === input.invoice_id);
         if (inv) {
@@ -3310,12 +3342,13 @@ export function coreHandlers(store: Store): CoreHandlers {
               ...cheque,
               number: input.reference || number,
               bank: input.cheque_bank ?? "",
-              party_name: party.name,
+              party_name: doc.party_name,
               amount: doc.amount,
               due_date: input.cheque_due_date || doc.date,
               direction: input.kind === "receipt" ? "received" : "issued",
               status: input.kind === "receipt" ? "on_hand" : "issued",
               endorsed_to: "",
+              payment_id: doc.id,
             });
           inv.payments.push({
             ...(cheque ? { cheque: { ...cheque, direction: input.kind === "receipt" ? "received" : "issued" } } : {}),
@@ -3398,7 +3431,27 @@ export function coreHandlers(store: Store): CoreHandlers {
       if (lock && input.date <= lock)
         throw new MockFailure(errorEnvelope("period_closed", "conflict", { params: { date: input.date, lock } }));
       const number = nextNumber(store, "journal", "J-");
-      store.journals.unshift({ id: `jr-${number}`, number, date: input.date, memo: input.memo, total: dr });
+      const money = (unit: string | undefined, minor: string) => ({ unit: unit || baseCode(), minor: intStr(minor) });
+      const cash = input.lines
+        .filter((l) => store.moneyAccounts.some((a) => a.id === l.account_id))
+        .map((l) => ({ account_id: l.account_id, minor: BigInt(l.debit_minor) - BigInt(l.credit_minor) }));
+      for (const l of cash) addToMoneyAccount(store, l.account_id, l.minor);
+      store.journals.unshift({
+        id: `jr-${number}`,
+        number,
+        date: input.date,
+        memo: input.memo,
+        total: dr,
+        cash,
+        lines: input.lines.map((l) => ({
+          account: [...store.moneyAccounts, ...store.accounts].find((a) => a.id === l.account_id)?.name ?? "",
+          party: store.parties.find((p) => p.id === l.party_id)?.name ?? "",
+          debit: money(l.unit, l.debit_minor),
+          credit: money(l.unit, l.credit_minor),
+          memo: l.memo ?? "",
+          ...(l.rate ? { rate: l.rate } : {}),
+        })),
+      });
       logAudit(store, "post", number);
       return { id: `jr-${number}`, number };
     },
@@ -3415,7 +3468,7 @@ export function coreHandlers(store: Store): CoreHandlers {
         memo: entry.memo,
         state: entry.reversed ? "reversed" : "posted",
         // the mock keeps only the entry total: shown as one balanced debit/credit pair
-        lines: [
+        lines: entry.lines ?? [
           { account: "1100", party: "", debit: iqd(entry.total), credit: iqd(0n), memo: entry.memo },
           { account: "3100", party: "", debit: iqd(0n), credit: iqd(entry.total), memo: entry.memo },
         ],
@@ -3425,7 +3478,7 @@ export function coreHandlers(store: Store): CoreHandlers {
       const entry = store.journals.find((j) => j.id === entry_id);
       if (!entry || entry.reversed || entry.mirror) fail("validation", "entry_id");
       entry.reversed = true;
-      for (const l of entry.opening ?? []) addToMoneyAccount(store, l.account_id, -l.minor);
+      giveBack(store, entry);
       const number = nextNumber(store, "journal", "J-");
       entry.reversed_by = number;
       store.journals.unshift({ id: `jr-${number}`, number, date, memo: entry.memo, total: entry.total, mirror: true });
@@ -3437,6 +3490,7 @@ export function coreHandlers(store: Store): CoreHandlers {
       const entry = store.journals.find((j) => j.id === id);
       if (!entry || entry.reversed || entry.mirror) fail("validation", "id");
       entry.reversed = true;
+      giveBack(store, entry);
       const number = nextNumber(store, "journal", "J-");
       entry.reversed_by = number;
       store.journals.unshift({
@@ -3497,14 +3551,23 @@ export function coreHandlers(store: Store): CoreHandlers {
     "core.company.list": (q) => {
       const gone = archivedOf(store);
       const rows = [
-        { slug: "demo", name: store.settings.company.name, current: true, archived: gone.has("demo") },
+        {
+          slug: "demo",
+          name: store.settings.company.name,
+          current: true,
+          archived: gone.has("demo"),
+          email: store.settings.company.email ?? "",
+          phone: store.settings.company.phone,
+        },
         {
           slug: "demo-old",
           name: `${store.settings.company.name} (old)`,
           current: false,
           archived: gone.has("demo-old"),
+          email: "",
+          phone: "",
         },
-      ];
+      ].map((c) => ({ ...c, status: c.archived ? ("archived" as const) : ("active" as const) }));
       return rows.filter((c) => (q as { include_archived?: boolean } | undefined)?.include_archived || !c.archived);
     },
     "core.company.archive": ({ slug, archived }) => {

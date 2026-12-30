@@ -14,4 +14,6 @@ fields:
   bank: { type: string, max: 120, label: { en: Bank, fa: بانک } }
   open_date: { type: date, label: { en: Account open date, fa: تاریخ افتتاح حساب } }
   description: { type: string, max: 300, label: { en: Description, fa: توضیح } }
+  class: { type: enum, values: [asset, liability, equity, income, expense], default: asset, label: { en: Class, fa: نوع حساب } }
+  category: { type: string, max: 120, label: { en: Category, fa: دسته } }
   hide_in_vouchers: { type: bool, default: false, label: { en: Hide in vouchers, fa: عدم نمایش این حساب در ثبت سند } }

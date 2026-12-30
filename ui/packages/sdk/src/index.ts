@@ -185,6 +185,8 @@ export interface EditionProfile {
   quickMenu?: readonly QuickMenuItem[];
   /** Maps a message key to another message key while this profile is active (re-word core labels). */
   messageOverrides?: Readonly<Record<string, string>>;
+  /** True = the top bar keeps only search, notices, theme and what the modules put there. */
+  plainTopbar?: () => boolean;
 }
 /** Profile values of the contact dialog and a patch callback for the fields a module owns. */
 export interface PartyFieldsProps {

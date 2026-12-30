@@ -79,6 +79,7 @@ pub async fn list_page(ctx: &Ctx, input: Value) -> Result<Value> {
         "debt" => "rank desc, name_norm, code",
         "name" => "name_norm, code",
         "code" => "code",
+        "newest" => "created_at desc, code",
         _ => return Err(field_err("sort", "validation", "unknown order")),
     };
     let (limit, offset) = page(&input);
@@ -114,7 +115,7 @@ pub async fn list_page(ctx: &Ctx, input: Value) -> Result<Value> {
              from bal group by party), \
          who as (select p.id, p.code, coalesce(p.name_norm, '') as name_norm, \
              coalesce(per.owes, false) as owes, coalesce(per.we, false) as we, \
-             coalesce(per.rank, 0) as rank \
+             coalesce(per.rank, 0) as rank, p.created_at \
              from {pt} p left join per on per.party = p.id where {cond}) ",
         lines = party_lines(ctx, "")?,
         cond = cond.join(" and ")

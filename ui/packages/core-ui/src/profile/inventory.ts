@@ -30,6 +30,8 @@ export const inventoryProfile: EditionProfile = {
   id: "inventory",
   labelKey: "core.edition.inventory",
   descriptionKey: "core.edition.inventory_hint",
+  // the simple shop's top bar holds only what the old program's did
+  plainTopbar: () => localStorage.getItem("sarbast.shop.screens") !== "full",
   messageOverrides: {
     "core.nav.opening": "core.shop.opening.title",
     "core.stockcount.post": "core.shop.count.post",
@@ -44,7 +46,7 @@ export const inventoryProfile: EditionProfile = {
       named(route("items", "/items"), "items"),
       { ...route("warehouses", "/warehouses"), icon: Warehouse },
       named(route("stock", "/stock"), "stock"),
-      named(rep("stock_movement"), "movements"),
+      { ...named(route("movements", "/movements"), "movements"), icon: ArrowLeftRight },
     ]),
     section("operations", "core.menu.operations", [
       named(route("contacts", "/contacts"), "customers"),
@@ -52,7 +54,7 @@ export const inventoryProfile: EditionProfile = {
       route("money", "/money"),
       named(route("expenses", "/expenses"), "expenses"),
       { ...named(route("banks", "/banks"), "banks"), icon: Landmark },
-      named(route("documents", "/documents"), "documents"),
+      named(route("documents", "/journal"), "documents"),
     ]),
     section("reports", "core.menu.reports", [
       rep("trial_balance"),
@@ -66,7 +68,7 @@ export const inventoryProfile: EditionProfile = {
       { ...named(route("rates", "/settings/rates"), "currencies"), icon: Coins },
       { ...named(route("settings", "/settings"), "general"), icon: Settings },
       { ...named(route("print", "/settings/print"), "print"), icon: Printer },
-      { ...named(route("alerts", "/settings/alertprefs"), "alerts"), icon: Bell },
+      { ...named(route("alerts", "/settings/sms"), "alerts"), icon: Bell },
       { ...named(route("close", "/close"), "years"), icon: CalendarRange },
       { id: "update", labelKey: "core.shopmenu.update", icon: RefreshCw, target: { kind: "overlay", id: "update" } },
       { ...route("backup", "/settings/backup", "core.settings.section.backup"), icon: DatabaseBackup },
@@ -92,7 +94,7 @@ export const inventoryProfile: EditionProfile = {
     route("instalments", "/instalments"),
     route("bank-rec", "/bank-rec"),
     route("cash-count", "/cash-count"),
-    route("journal", "/journal"),
+    route("all-documents", "/documents", "core.nav.documents"),
     route("accounts", "/accounts"),
     route("opening", "/opening"),
     route("inbox", "/inbox"),

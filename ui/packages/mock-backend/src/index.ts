@@ -15,6 +15,7 @@ import { smsHandlers } from "./sms-mock";
 import { peopleHandlers } from "./people-mock";
 import { goldHandlers } from "./gold-handlers";
 import { addBackStore } from "./stock-mock";
+import { shopBooksHandlers } from "./shop-books-mock";
 import { createStore } from "./store";
 
 export { MOCK_BACKEND_MARKER };
@@ -68,7 +69,11 @@ export class MockTransport implements Transport {
       ...ledgerShopHandlers(store, core, mockConvert, fail, options.edition === "inventory"),
     };
     const people = options.edition === "inventory" ? peopleHandlers(store, merged) : {};
-    this.#handlers = { ...merged, ...people } as unknown as Record<string, Handler>;
+    this.#handlers = {
+      ...merged,
+      ...people,
+      ...shopBooksHandlers(store, people),
+    } as unknown as Record<string, Handler>;
     if (options.edition === "inventory" && options.demo === "shop") seedShop(store, this.#handlers, options.fresh);
   }
 

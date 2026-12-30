@@ -27,7 +27,17 @@ const REACH: Record<string, { paths: readonly string[]; commands: readonly strin
     commands: ["new-sale", "pos", "new-contact", "receive"],
   },
   "shop.keeper": {
-    paths: ["/", "/items", "/stock", "/stock/transfers", "/stock/count", "/warehouses", "/settings", "/help"],
+    paths: [
+      "/",
+      "/items",
+      "/stock",
+      "/movements",
+      "/stock/transfers",
+      "/stock/count",
+      "/warehouses",
+      "/settings",
+      "/help",
+    ],
     commands: ["new-item", "barcode-manager"],
   },
 };

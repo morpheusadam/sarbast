@@ -173,3 +173,35 @@ async fn pictures_are_checked_stored_removed_and_backed_up() {
     let got = h.call(&a, "sb_setup.art.get", json!({})).await.unwrap();
     assert_eq!(got["logo"], "");
 }
+
+/// A company made with its details filled in is opened by the wizard, which sends them empty.
+#[tokio::test]
+async fn the_wizard_keeps_what_was_filled_in_before_it() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("cobefore").await;
+    save(
+        &h,
+        &a,
+        json!({ "name": "Paper Co", "tax_id": "T-1", "phone": "0750", "email": "shop@example.test",
+                "fiscal_year_start": "04-01" }),
+    )
+    .await
+    .expect("save");
+    h.call(
+        &a,
+        "sb_setup.setup.complete",
+        json!({ "company": { "name": "Paper Co", "tax_id": "", "phone": "" }, "edition_profile": "inventory",
+                "profile": { "preset": "iran", "currency": "IRR", "calendar": "jalali", "rounding_minor": "1" } }),
+    )
+    .await
+    .expect("complete");
+    let s = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .unwrap();
+    let c = &s["company"];
+    assert_eq!(c["tax_id"], "T-1");
+    assert_eq!(c["phone"], "0750");
+    assert_eq!(c["email"], "shop@example.test");
+    assert_eq!(c["fiscal_year_start"], "04-01");
+}

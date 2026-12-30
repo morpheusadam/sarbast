@@ -91,7 +91,8 @@ pub async fn newest(ctx: &Ctx, number: &str, opening: bool, limit: i64) -> Resul
     let l = sql::table(ctx, "ledger", "journal_line")?;
 
     let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "select docs.*, (select he.id from {e} he where he.id = docs.je and he.state::text = 'draft') as held from ( \
+        "select docs.*, (select count(*) from {l} dl where dl.entry = docs.je and dl.archived_at is null) as lines, \
+                (select he.id from {e} he where he.id = docs.je and he.state::text = 'draft') as held from ( \
            (select i.id, 'invoice' as src, i.kind::text as kind, coalesce(i.number, '') as number, \
                   i.\"date\"::text as d, coalesce(p.name, '') as party_name, u.code as unit, \
                   i.total_minor::text as amount, i.state::text as state, i.created_by, \
@@ -126,7 +127,7 @@ pub async fn newest(ctx: &Ctx, number: &str, opening: bool, limit: i64) -> Resul
                   e.state::text, e.created_by, coalesce(e.source_kind, ''), \
                   coalesce(e.purpose, ''), \
                   e.reverses is null and e.state::text = 'posted' \
-                    and coalesce(e.source_kind, '') in ('', 'ledger.manual', 'ledger.opening', 'gold.sale', 'gold.fixing', 'gold.intake', 'gold.wholesale_tx', 'money.revaluation'), coalesce(e.memo, ''), \
+                    and coalesce(e.source_kind, '') in ('', 'ledger.manual', 'ledger.opening', 'gold.sale', 'gold.fixing', 'gold.intake', 'gold.wholesale_tx', 'money.revaluation', 'money.balance'), coalesce(e.memo, ''), \
                   (select coalesce(sum(wl.debit_minor), 0)::text from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = e.id and wl.archived_at is null and wu.kind::text = 'commodity') , (select min(wu.code) from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = e.id and wl.archived_at is null and wu.kind::text = 'commodity'), \
                   (select rv.number from {e} rv where rv.reverses = e.id and rv.archived_at is null limit 1), e.id  \
            from {e} e \
@@ -220,6 +221,7 @@ pub async fn newest(ctx: &Ctx, number: &str, opening: bool, limit: i64) -> Resul
             "reversible": r.get::<bool, _>("reversible"),
             "reversed_by": r.get::<Option<String>, _>("reversed_by"),
             "memo": r.get::<String, _>("memo"),
+            "lines": r.get::<i64, _>("lines"),
             "weight": match r.get::<Option<String>, _>("wunit") {
                 Some(wu) => util::money(&wu, num(r, "wsum")),
                 None => Value::Null,

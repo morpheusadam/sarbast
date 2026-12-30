@@ -13,5 +13,7 @@ describe("staff roles", () => {
     expect(staffReach(STAFF_ROLES.accountant)).toBeNull();
     expect(staffReach(["shop.seller"])?.paths.has("/purchases")).toBe(false);
     expect(staffReach(["shop.keeper"])?.paths.has("/money")).toBe(false);
+    expect(staffReach(["shop.keeper"])?.paths.has("/movements")).toBe(true);
+    expect(staffReach(["shop.seller"])?.paths.has("/movements")).toBe(false);
   });
 });

@@ -58,6 +58,7 @@ sb_ledger.journal.reverse accountant
 sb_ledger.ledger.get accountant viewer
 sb_ledger.ledger.page accountant viewer
 sb_ledger.opening.post accountant
+sb_ledger.profit.simple accountant viewer
 sb_ledger.report.account_balances accountant viewer
 sb_ledger.report.balance_sheet accountant viewer
 sb_ledger.report.cash_flow accountant viewer
@@ -71,6 +72,7 @@ sb_ledger.year.close
 sb_ledger.year.list cashier seller keeper accountant viewer
 sb_money.account.delete accountant
 sb_money.account.list cashier seller accountant viewer
+sb_money.account.report cashier accountant viewer
 sb_money.account.save accountant
 sb_money.bank.list accountant
 sb_money.bank.save accountant
@@ -218,6 +220,7 @@ sb_setup.home.desk cashier seller keeper accountant viewer
 sb_setup.inbox.list accountant viewer
 sb_setup.inbox.resolve accountant
 sb_setup.inbox.resolve_many
+sb_setup.number.next cashier seller keeper accountant viewer
 sb_setup.rates.fetch
 sb_setup.settings.get seller keeper accountant viewer
 sb_setup.settings.save
@@ -252,6 +255,7 @@ sb_stock.report.stock_movement accountant viewer
 sb_stock.report.stock_valuation accountant viewer
 sb_stock.stock.journal keeper accountant viewer
 sb_stock.stock.levels seller keeper accountant viewer
+sb_stock.stock.move_get keeper accountant viewer
 sb_stock.stock.moves keeper accountant viewer
 sb_stock.transfer.list keeper accountant viewer
 sb_stock.transfer.save keeper

@@ -28,7 +28,7 @@ fields:
     } # ANCHOR
   source_kind: { type: string, max: 60, label: { en: Source kind } } # ANCHOR
   source_id: { type: string, max: 100, index: true, label: { en: Source id } } # ANCHOR
-  method: { type: enum, values: [cash, card, transfer, cheque], default: cash, label: { en: Method } }
+  method: { type: enum, values: [cash, card, transfer, cheque, other], default: cash, label: { en: Method } }
   reference: { type: string, max: 120, label: { en: Reference } }
   invoice: { type: ref, to: trade.invoice, on_delete: set_null, index: true, label: { en: Invoice } }
   # how much of the invoice this settled, in the currency the invoice is owed in

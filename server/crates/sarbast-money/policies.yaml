@@ -9,6 +9,7 @@ permit:
   - roles: [money.viewer]
     capabilities:
       - "sb_money.account.list"
+      - "sb_money.account.report"
       - "sb_money.payment.list"
       - "sb_money.payment.by_reference"
       - "sb_money.rate.quote"

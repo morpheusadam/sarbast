@@ -15,6 +15,7 @@ mod backup_log;
 pub mod desk;
 pub mod exif;
 pub mod inbox;
+pub mod next_number;
 mod oddities;
 pub mod settings;
 pub mod shop_dash;
@@ -280,6 +281,12 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::query("sb_setup.settings.get", "Settings", empty())
                 .describe("Company, country profile, numbering, print layout, users, roles, devices and backup."),
             handler(|ctx: Ctx, _input: Value| async move { settings::get(&ctx).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query("sb_setup.number.next", "Next number of a new record", object(&["kind"], &["kind"]))
+                .describe("The number a new item, warehouse, bank, sale, purchase, receipt, payment, expense, move or journal entry would get; nothing is taken."),
+            handler(|ctx: Ctx, input: Value| async move { next_number::next(&ctx, &input).await }),
         );
         sarbast_posting::strict::capability(
             r,

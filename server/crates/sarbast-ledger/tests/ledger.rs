@@ -1197,3 +1197,48 @@ async fn members_cannot_post_further_back_than_the_company_allows() {
         .await
         .expect("no limit");
 }
+
+#[tokio::test]
+async fn a_line_keeps_its_own_note_and_the_list_counts_the_lines() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("ledgernote").await;
+    let books = basic_books(&h.ctx(&a)).await;
+    let mut noted = line(books.account("cash"), 1000, 0);
+    noted["memo"] = json!("from the drawer");
+    let entry = |first: Value| {
+        json!({ "date": "2026-03-10", "memo": "cash sale",
+                "lines": [first, line(books.account("sales"), 0, 1000)] })
+    };
+    let posted = h
+        .call(&a, "sb_ledger.journal.post", entry(noted.clone()))
+        .await
+        .expect("post");
+    let got = h
+        .call(
+            &a,
+            "sb_ledger.journal.get",
+            json!({ "entry_id": posted["id"] }),
+        )
+        .await
+        .expect("get");
+    let notes: Vec<&str> = got["lines"]
+        .as_array()
+        .expect("lines")
+        .iter()
+        .map(|l| l["memo"].as_str().unwrap_or(""))
+        .collect();
+    assert!(notes.contains(&"from the drawer"), "{got}");
+    assert!(notes.contains(&"cash sale"), "{got}");
+    let docs = h
+        .call(&a, "sb_ledger.document.list", json!({}))
+        .await
+        .expect("documents");
+    assert_eq!(docs[0]["lines"], 2, "{docs}");
+
+    noted["memo"] = json!("x".repeat(301));
+    assert!(
+        h.call(&a, "sb_ledger.journal.post", entry(noted))
+            .await
+            .is_err()
+    );
+}

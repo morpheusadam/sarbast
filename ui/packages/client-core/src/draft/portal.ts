@@ -70,7 +70,8 @@ export interface PortalCapabilities {
     { id: string; account_id: string; on_account?: boolean },
     { payment_id: string; number: string }
   >;
-  "core.portal.claim_reject": CapabilitySpec<{ id: string; reason: string }, Ok>;
+  /** The customer sees the reason, when one is given. */
+  "core.portal.claim_reject": CapabilitySpec<{ id: string; reason?: string }, Ok>;
   "core.portal.registration_list": CapabilitySpec<
     { status: PortalStatus },
     { items: PortalRegistration[]; pending: number }

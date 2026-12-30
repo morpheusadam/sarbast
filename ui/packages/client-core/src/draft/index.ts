@@ -84,6 +84,7 @@ export type CapabilityMap = Record<string, CapabilitySpec<unknown, unknown>>;
 
 export * from "./core";
 export * from "./shop-stock";
+export type * from "./shop-books";
 
 /** Core capabilities known to the v0.1 web UI. */
 export interface CoreCapabilities extends CapabilityMap, CoreCapabilityTable {}

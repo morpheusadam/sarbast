@@ -7,6 +7,7 @@ async function openShop(page: Page, fresh = false) {
     localStorage.clear();
     localStorage.setItem("sarbast.locale", "fa");
     localStorage.setItem("sarbast.mock.edition", "inventory");
+    localStorage.setItem("sarbast.shop.screens", "full");
     if (f) localStorage.setItem("sarbast.mock.fresh", "1");
     sessionStorage.setItem("e2e-init", "1");
   }, fresh);

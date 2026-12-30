@@ -15,7 +15,7 @@ const MAX_LINES: usize = 200;
 const MAX_DRAFTS: u32 = 200;
 
 /// What a stored line may carry: the same keys `journal.post` reads.
-const KEYS: [&str; 7] = [
+const KEYS: [&str; 8] = [
     "account_id",
     "party_id",
     "debit_minor",
@@ -23,6 +23,7 @@ const KEYS: [&str; 7] = [
     "unit",
     "rate",
     "base_minor",
+    "memo",
 ];
 
 /// `sb_ledger.journal.draft_save {id?, version?, date, memo?, lines}`. A draft may be unbalanced

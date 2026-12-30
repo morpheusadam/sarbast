@@ -49,3 +49,51 @@ describe("company archive flag", () => {
     expect(calls.at(-1)?.slug).toBe("b");
   });
 });
+
+describe("company details", () => {
+  const calls: { id: string; slug?: string; input: unknown }[] = [];
+  const api = (failing = false) =>
+    ({
+      workspace: () => ({ id: "1", slug: "a", name: "A" }),
+      rest: async (_path: string, body?: { slug: string; name: string }) =>
+        body ? { tenant: { id: "2", ...body } } : { items: [{ tenant: { id: "1", slug: "a", name: "A" } }] },
+      cap: async (id: string, input: unknown, o?: { workspace?: string }) => {
+        calls.push({ id, slug: o?.workspace, input });
+        if (failing) throw new Error("refused");
+        return id === "sb_party.party.next_code" ? { code: "C-0004" } : { company: { email: "a@example.test" } };
+      },
+    }) as never;
+  const run = (id: string, input: unknown, a = api()) =>
+    (adapters[id] as unknown as (i: unknown, a: never) => Promise<unknown>)(input, a);
+
+  it("lists each company with its contact and state", async () => {
+    expect(await run("core.company.list", {})).toEqual([
+      { slug: "a", name: "A", current: true, archived: false, status: "active", email: "a@example.test", phone: "" },
+    ]);
+  });
+
+  it("saves the filled fields in the new company, not in the open one", async () => {
+    calls.length = 0;
+    const made = (await run("core.company.create", {
+      name: " New ",
+      registration_no: "R-1",
+      email: "",
+      fiscal_start: "04-01",
+    })) as { slug: string };
+    expect(calls).toEqual([
+      {
+        id: "sb_setup.settings.save",
+        slug: made.slug,
+        input: { section: "company", value: { name: "New", registration_number: "R-1", fiscal_year_start: "04-01" } },
+      },
+    ]);
+  });
+
+  it("still answers with the company when only its details were refused", async () => {
+    expect(await run("core.company.create", { name: "New", phone: "1" }, api(true))).toMatchObject({ name: "New" });
+  });
+
+  it("asks the contacts for a contact's number", async () => {
+    expect(await run("core.shop.next_number", { kind: "party" })).toEqual({ number: "C-0004" });
+  });
+});

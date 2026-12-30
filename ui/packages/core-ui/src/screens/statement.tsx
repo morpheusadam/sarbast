@@ -38,7 +38,7 @@ interface Slice {
 }
 
 /** Narrows a full statement to a date range; the opening balance carries everything before it. */
-function slice(st: PartyStatement, from: string, to: string): Slice {
+export function sliceStatement(st: PartyStatement, from: string, to: string): Slice {
   const unit = st.opening.unit;
   const before = from ? st.lines.filter((l) => l.date < from) : [];
   const lines = st.lines.filter((l) => (!from || l.date >= from) && (!to || l.date <= to));
@@ -107,7 +107,7 @@ export function StatementTab({
           : periodStart(workingDate(), period, locale);
   const to = period === "custom" ? custom.to : (fiscal?.to ?? "");
   const shop = useShop();
-  const sliced = slice(statement, from, to);
+  const sliced = sliceStatement(statement, from, to);
   const view = { ...sliced, closing: sliced.lines.at(-1)?.balance ?? sliced.opening };
   const unit = fmt.currency(statement.opening.unit);
   const range = (all: string) => {

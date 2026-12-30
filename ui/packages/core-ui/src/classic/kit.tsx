@@ -72,6 +72,8 @@ export function ListTable<T>({
   total,
   onPage,
   testId,
+  pageSize = PAGE_SIZE,
+  footer,
 }: {
   rows: readonly T[];
   columns: readonly Column<T>[];
@@ -82,6 +84,9 @@ export function ListTable<T>({
   total?: number;
   onPage?: (page: number) => void;
   testId?: string;
+  pageSize?: number;
+  /** Sum rows under the table. */
+  footer?: ReactNode;
 }) {
   const t = useT();
   if (!rows.length)
@@ -121,10 +126,11 @@ export function ListTable<T>({
               </TableRow>
             ))}
           </TableBody>
+          {footer ? <tfoot className="border-t font-medium">{footer}</tfoot> : null}
         </Table>
       </div>
       {page && total !== undefined && onPage ? (
-        <Pager page={page} size={PAGE_SIZE} total={total} onChange={onPage} />
+        <Pager page={page} size={pageSize} total={total} onChange={onPage} />
       ) : null}
     </div>
   );
@@ -168,6 +174,8 @@ export function DeleteAction({
   question,
   label,
   outlined,
+  plain,
+  blocked,
 }: {
   name: string;
   run: () => Promise<unknown>;
@@ -177,6 +185,10 @@ export function DeleteAction({
   label?: string;
   /** On a page's header instead of in a row. */
   outlined?: boolean;
+  /** An action that asks first but destroys nothing. */
+  plain?: boolean;
+  /** Why this one cannot be deleted; said instead of running. */
+  blocked?: string;
 }) {
   const t = useT();
   const toast = useToast();
@@ -185,6 +197,11 @@ export function DeleteAction({
   const [busy, setBusy] = useState(false);
   const text = label ?? t("core.classic.delete");
   const submit = async () => {
+    if (blocked) {
+      toast.add({ title: blocked, type: "error" });
+      setOpen(false);
+      return;
+    }
     setBusy(true);
     try {
       await run();
@@ -201,7 +218,7 @@ export function DeleteAction({
       <Button
         variant={outlined ? "outline" : "ghost"}
         size={outlined ? undefined : "sm"}
-        className="text-destructive"
+        className={plain ? undefined : "text-destructive"}
         onClick={() => setOpen(true)}
         aria-label={outlined ? undefined : `${text}: ${name}`}
       >
@@ -238,6 +255,18 @@ export function AutoField({ label, value, hint }: { label: string; value?: strin
   );
 }
 
+/** Instead of a page's content while its record loads, and when there is no such record (an old link). */
+export function Missing({ query, back }: { query: { isPending: boolean; error: unknown }; back: string }) {
+  const t = useT();
+  const errorText = useErrorText();
+  if (query.isPending) return null;
+  return (
+    <EmptyState title={query.error ? errorText(query.error) : t("core.error.not_found")}>
+      <LinkButton to={back}>{t("core.classic.back")}</LinkButton>
+    </EmptyState>
+  );
+}
+
 /** A create or edit page: the fields one after another, then the save button and "cancel". */
 export function FormPage({
   title,
@@ -247,7 +276,10 @@ export function FormPage({
   onSubmit,
   children,
   testId,
+  subtitle,
 }: {
+  /** In place of the account line. */
+  subtitle?: ReactNode;
   title: string;
   submitLabel: string;
   cancelTo: string;
@@ -262,7 +294,7 @@ export function FormPage({
     onSubmit();
   };
   return (
-    <Screen title={title} description={<CompanyLine />} wide={false} testId={testId}>
+    <Screen title={title} description={subtitle ?? <CompanyLine />} wide={false} testId={testId}>
       <form
         onSubmit={submit}
         onKeyDown={walkFormEnter}

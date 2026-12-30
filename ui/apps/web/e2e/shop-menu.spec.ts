@@ -4,7 +4,7 @@ import { openApp } from "./helpers";
 test("the shop menu has the old program's rows, and invoices and banks have their pages", async ({
   page,
 }, testInfo) => {
-  await openApp(page, "fa", "/", "light", "inventory");
+  await openApp(page, "fa", "/", "light", "inventory", "simple");
   const menu = page.getByTestId("profile-menu");
   await expect(menu.locator("li a, li li button")).toHaveCount(25);
   await page.screenshot({ path: testInfo.outputPath("menu.png") });

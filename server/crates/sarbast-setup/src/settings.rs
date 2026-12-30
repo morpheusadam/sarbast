@@ -537,8 +537,15 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
     }
     fields.insert("setup_done".into(), Value::Bool(true));
     fields.insert("edition_profile".into(), json!(edition));
+    // what was filled in when the company was made is kept where the wizard leaves it empty
+    fields.retain(|_, v| v.as_str() != Some(""));
+    let known = util::company(ctx).await?;
+    let own_year = known
+        .as_ref()
+        .and_then(|c| st::str_of(c, "fiscal_year_start"))
+        .is_some_and(|d| !d.is_empty() && d != "01-01");
     // a Solar Hijri shop's books run from Nowruz unless it says otherwise
-    if edition == "inventory" && text(profile, "calendar") == "jalali" {
+    if edition == "inventory" && !own_year && text(profile, "calendar") == "jalali" {
         fields
             .entry("fiscal_year_start")
             .or_insert_with(|| json!("03-21"));

@@ -127,6 +127,16 @@ export function activeMenu(
   return menu.length > 0 ? menu : undefined;
 }
 
+/** Name of the menu row a page belongs to: the row with the longest path the page starts with. */
+export function menuTitle(entries: readonly MenuEntry[], pathname: string): string | undefined {
+  let best: { path: string; labelKey: string } | undefined;
+  for (const { path, also = [], labelKey } of menuLeaves(entries))
+    for (const p of [path, ...also])
+      if (p && (pathname === p || pathname.startsWith(`${p}/`)) && p.length > (best?.path.length ?? 0))
+        best = { path: p, labelKey };
+  return best?.labelKey;
+}
+
 /** One row of a topbar profile's rail: a destination or a divider. */
 export type QuickEntry = { kind: "divider"; id: string } | ({ kind: "leaf" } & MenuLeaf);
 

@@ -7,4 +7,4 @@ fields:
   receipt_no: { type: string, max: 60, label: { en: Receipt number, fa: شماره رسید } }
   item: { type: ref, to: stock.item, on_delete: set_null, label: { en: Item, fa: کالا } }
   repeat: { type: bool, default: false, label: { en: Repeats every month, fa: هر ماه تکرار می‌شود } }
-  method: { type: enum, values: [cash, card, transfer, cheque], label: { en: Method, fa: روش پرداخت } }
+  method: { type: enum, values: [cash, card, transfer, cheque, other], label: { en: Method, fa: روش پرداخت } }

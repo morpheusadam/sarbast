@@ -113,8 +113,8 @@ pub(crate) fn whole(s: &str) -> i128 {
         .unwrap_or(0)
 }
 
-/// `{from?, to?, kind?, method?, account_id?, party_id?, search?, limit?, offset?}` ->
-/// `{rows, count, totals: {received, paid}}`.
+/// `{from?, to?, kind?, method?, account_id?, party_id?, search?, no_void?, no_transfers?, limit?,
+/// offset?}` -> `{rows, count, totals: {received, paid}}`.
 pub async fn page(ctx: &Ctx, input: &Value) -> Result<Value> {
     let text = |k: &str| in_str(input, k).unwrap_or("").to_string();
     let binds = [
@@ -140,6 +140,14 @@ pub async fn page(ctx: &Ctx, input: &Value) -> Result<Value> {
     } else {
         ("", "")
     };
+    let on = |k: &str| input.get(k).and_then(Value::as_bool) == Some(true);
+    let mut left_out = String::new();
+    if on("no_void") {
+        left_out.push_str(" and state <> 'void'");
+    }
+    if on("no_transfers") {
+        left_out.push_str(" and not moved");
+    }
     let found = format!(
         "with x as ( \
            select p.id, false as moved, p.\"date\" as d, p.number as n, p.created_at as c, \
@@ -161,7 +169,7 @@ pub async fn page(ctx: &Ctx, input: &Value) -> Result<Value> {
            where ($1 = '' or d >= nullif($1, '')::date) and ($2 = '' or d <= nullif($2, '')::date) \
              and ($3 = '' or kind = $3) and ($4 = '' or method = $4) \
              and ($5 = '' or a1 = $5 or a2 = $5) and ($6 = '' or party = $6) \
-             and ($7 = '' or {words} like $7) \
+             and ($7 = '' or {words} like $7){left_out} \
          )",
         words = folded("words"),
     );

@@ -17,6 +17,7 @@ import {
   type InstalmentPlan,
   type TransferRequest,
   type Item,
+  type JournalDetail,
   type IsoDate,
   intStr,
   type MoneyAccount,
@@ -45,6 +46,10 @@ import type {
 } from "@sarbast/client-gold/contract";
 import { addDays, between, big, iqd, iso, pad, pick, rng, round, stamp } from "./util";
 
+/** A box or bank as the store keeps it; what the list adds is worked out when it is asked for. */
+export type MockAccount = Omit<MoneyAccount, "code" | "class" | "category" | "counts"> &
+  Partial<Pick<MoneyAccount, "code" | "class" | "category">>;
+
 export interface Store {
   now: () => Date;
   companyName: string;
@@ -58,7 +63,8 @@ export interface Store {
   closedDays?: IsoDate[];
   parties: Party[];
   items: Item[];
-  moves: StockMove[];
+  /** `counted` is set on a correction made by counting, not by an amount in or out. */
+  moves: (StockMove & { counted?: DecStr })[];
   /** The first one is the default and holds what the others do not. */
   warehouses: Warehouse[];
   /** Stock of the other warehouses by `<warehouse>:<item>`. */
@@ -67,7 +73,7 @@ export interface Store {
   stockCounts: StockCountSummary[];
   invoices: Invoice[];
   payments: PaymentDoc[];
-  moneyAccounts: MoneyAccount[];
+  moneyAccounts: MockAccount[];
   banks: Bank[];
   accounts: Account[];
   currencies: Currency[];
@@ -80,6 +86,9 @@ export interface Store {
     reversed?: boolean;
     /** First-day or owner money: what went into (or out of) which account, so a reversal gives it back. */
     opening?: { account_id: string; minor: bigint }[];
+    /** What an expense or a hand-made entry moved in the boxes and banks. */
+    cash?: { account_id: string; minor: bigint }[];
+    lines?: JournalDetail["lines"];
     /** Number of the reversing entry. */
     reversed_by?: string;
     mirror?: boolean;
@@ -195,6 +204,8 @@ function buildAccounts(): Account[] {
     parent_id: parent ? `acc-${parent}` : null,
     is_group: group,
     balance: iqd(bal),
+    // posted by sales only: never offered as an expense category
+    ...(code === "5100" ? { system: true } : {}),
   }));
 }
 
@@ -275,7 +286,7 @@ export function createStore(now: () => Date): Store {
     },
     { id: "bank-3", name: "بانک تجارت عراق", address: "", phone1: "", phone2: "", phone3: "", active: true },
   ];
-  const moneyAccounts: MoneyAccount[] = [
+  const moneyAccounts: MockAccount[] = [
     { id: "acc-1110", name: "صندوق فروشگاه", kind: "cash", account_no: "", balance: iqd(18_450_000) },
     {
       id: "acc-1120",

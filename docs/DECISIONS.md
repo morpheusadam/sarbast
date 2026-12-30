@@ -210,3 +210,12 @@ Capability ownership of the UI draft contract (adapters):
 - Gold inventory value also replays counter sales: tagged and untagged gold out at average cost, old gold in at the value given for it. On one date vouchers come before counter sales.
 - Voiding a counter sale puts its sold pieces back in stock. Voiding an intake removes its pieces, and is refused once a piece was sold, deleted, corrected or set with stones.
 - Known limits of the gold inventory value, open for a decision: gold received without a price is valued at the average with no cost against it; fixings, wholesale movements and tag intakes do not enter it.
+
+Simple pages of the Sales & Inventory edition (2026-12-30):
+
+- A receipt or payment with no contact and no invoice posts against Other income (4900) or General expenses (6900), the accounts an expense without a category already uses. Only in this edition, never for a cheque, and not for the restricted shop roles; the other editions still answer `party.required`. With an invoice the contact is the invoice's.
+- `balance` in `sb_money.account.save` posts the difference to Opening balance equity (`money.balance` entries, reversible from the document list). Foreign money that leaves goes at its booked value. Where entries wait for approval, this one waits too.
+- `class` of a box or bank is a label: its chart line stays an asset, so the balance sheet does not move.
+- `sb_setup.number.next` only looks. Another save can take the number first, so no form sends it back as the record's number.
+- `sb_ledger.profit.simple` agrees with the profit and loss report. The second currency is left out when an amount has no rate, and `other_income` is a row only when there is some.
+- The setup wizard no longer empties company details that were filled in before it ran.

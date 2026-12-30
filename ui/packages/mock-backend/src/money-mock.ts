@@ -1,6 +1,7 @@
 /** The money capabilities of the shop screens, on top of the core mock handlers. */
 
 import type { CoreCapabilityTable, IntStr, ShopExpenseRow, ShopPaymentDoc } from "@sarbast/client-core";
+import { giveBack } from "./shop-books-mock";
 import type { Store } from "./store";
 import { today } from "./store";
 import { big, foldName, iqd } from "./util";
@@ -93,6 +94,7 @@ export function moneyHandlers(store: Store, core: Core, fail: Fail) {
           direction: input.kind === "receipt" ? "received" : "issued",
           status: input.kind === "receipt" ? "on_hand" : "issued",
           endorsed_to: "",
+          payment_id: doc.id,
         });
         cheques.set(done.id, id);
       }
@@ -127,6 +129,8 @@ export function moneyHandlers(store: Store, core: Core, fail: Fail) {
       const found = docs()
         .filter(
           (p) =>
+            (!q.no_void || p.status !== "void") &&
+            (!q.no_transfers || p.kind !== "transfer") &&
             (!q.from || p.date >= q.from) &&
             (!q.to || p.date <= q.to) &&
             (!q.kind || p.kind === q.kind) &&
@@ -194,7 +198,10 @@ export function moneyHandlers(store: Store, core: Core, fail: Fail) {
     "core.expense.save": (input) => {
       const { replaces } = input;
       const old = store.journals.find((j) => j.id === replaces);
-      if (old) old.reversed = true;
+      if (old) {
+        old.reversed = true;
+        giveBack(store, old);
+      }
       const done = core["core.expense.save"](input);
       details.set(done.id, {
         receipt_no: input.receipt_no ?? "",

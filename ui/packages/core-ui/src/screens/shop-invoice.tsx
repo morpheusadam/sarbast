@@ -96,7 +96,7 @@ type InvoiceTemplate = {
 };
 
 /** The lines of a stored invoice back in the form, as they were typed. */
-function linesOf(inv: Invoice): ShopLine[] {
+export function linesOf(inv: Invoice): ShopLine[] {
   const unit = inv.owed_unit ?? baseUnit();
   return inv.lines.map((l, n) => {
     const as = l.input;

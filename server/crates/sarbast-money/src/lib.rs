@@ -206,13 +206,20 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
+            CapabilityDescriptor::query("sb_money.account.report", "Turnover of cash and bank accounts", json!({"type":"object","additionalProperties":false,"properties":{"from":{"type":["string","null"]},"to":{"type":["string","null"]}}}))
+                .describe("Active cash and bank accounts with opening balance, money in, money out and balance of a period."),
+            handler(|ctx: Ctx, input: Value| async move { cash_accounts::report(&ctx, &input).await }),
+        );
+        sarbast_posting::strict::atomic(
+            r,
             CapabilityDescriptor::command(
                 "sb_money.account.save",
                 "Add or edit a cash box or bank account",
-                Tier::Post, json!({"type":"object","additionalProperties":false,"required":["name"],"properties":{"id":{"type":["string","null"]},"name":{"type":"string"},"kind":{"type":"string","enum":["cash","bank"]},"account_no":{"type":"string"},"branch":{"type":"string"},"bank":{"type":"string"},"open_date":{"type":["string","null"]},"hide_in_vouchers":{"type":"boolean"},"description":{"type":"string"},"unit":{"type":["string","null"]},"unit_id":{"type":["string","null"]},"active":{"type":"boolean"}}}),
+                Tier::Post, json!({"type":"object","additionalProperties":false,"required":["name"],"properties":{"id":{"type":["string","null"]},"name":{"type":"string"},"code":{"type":["string","null"]},"class":{"type":["string","null"]},"category":{"type":["string","null"]},"balance":{"type":["string","integer","null"]},"rate":{"type":["string","number","null"]},"kind":{"type":"string","enum":["cash","bank"]},"account_no":{"type":"string"},"branch":{"type":"string"},"bank":{"type":"string"},"open_date":{"type":["string","null"]},"hide_in_vouchers":{"type":"boolean"},"description":{"type":"string"},"unit":{"type":["string","null"]},"unit_id":{"type":["string","null"]},"active":{"type":"boolean"}}}),
             )
             .describe(
-                "Adds a cash box or bank (with its chart account), or edits one; answers {id}.",
+                "Adds a cash box or bank (with its chart account), or edits one; `balance` posts the \
+                 difference to the opening balance. Answers {id}.",
             )
             .idempotent(),
             handler(
@@ -406,7 +413,7 @@ impl sotun_kernel::Plugin for Plugin {
                     "type": "object",
                     "required": ["kind", "reason", "amount_minor"],
                     "additionalProperties": false,
-                    "properties": {"receipt_no":{"type":"string"},"item_id":{"type":["string","null"]},"repeat":{"type":"boolean"},"replaces":{"type":["string","null"]},"method":{"type":"string","enum":["cash","card","transfer","cheque"]},
+                    "properties": {"receipt_no":{"type":"string"},"item_id":{"type":["string","null"]},"repeat":{"type":"boolean"},"replaces":{"type":["string","null"]},"method":{"type":"string","enum":["cash","card","transfer","cheque","other"]},
                         "kind": { "type": "string", "enum": ["expense", "income"] },
                         "reason": { "type": "string" },
                         "account_id": { "type": ["string", "null"] },
