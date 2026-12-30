@@ -69,13 +69,13 @@ fn num(row: &sqlx::postgres::PgRow, col: &str) -> i128 {
 }
 
 /// `sb_ledger.document.list`.
-pub async fn list(ctx: &Ctx, number: &str) -> Result<Value> {
-    newest(ctx, number, LIMIT).await
+pub async fn list(ctx: &Ctx, number: &str, opening: bool) -> Result<Value> {
+    newest(ctx, number, opening, LIMIT).await
 }
 
 /// The `limit` newest documents. Each branch of the union takes its own newest, so the whole books
-/// are never put in order to show a handful.
-pub async fn newest(ctx: &Ctx, number: &str, limit: i64) -> Result<Value> {
+/// are never put in order to show a handful. `opening` keeps only the first-day and capital entries.
+pub async fn newest(ctx: &Ctx, number: &str, opening: bool, limit: i64) -> Result<Value> {
     let base = util::base_unit(ctx).await?;
     let mut tx = sql::read_tx(ctx).await?;
     // tenant rows look like one row to the planner: a nested loop would add up the whole
@@ -95,23 +95,23 @@ pub async fn newest(ctx: &Ctx, number: &str, limit: i64) -> Result<Value> {
            (select i.id, 'invoice' as src, i.kind::text as kind, coalesce(i.number, '') as number, \
                   i.\"date\"::text as d, coalesce(p.name, '') as party_name, u.code as unit, \
                   i.total_minor::text as amount, i.state::text as state, i.created_by, \
-                  '' as source_kind, '' as purpose, false as reversible, \
+                  '' as source_kind, '' as purpose, false as reversible, '' as memo, \
                   (select coalesce(sum(wl.debit_minor), 0)::text from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = i.journal_entry and wl.archived_at is null and wu.kind::text = 'commodity') as wsum, (select min(wu.code) from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = i.journal_entry and wl.archived_at is null and wu.kind::text = 'commodity') as wunit, \
                   (select rv.number from {e} rv where rv.reverses = i.journal_entry and rv.archived_at is null limit 1) as reversed_by, i.journal_entry as je  \
            from {inv} i left join {party} p on p.id = i.party \
            left join {unit} u on u.id = i.unit \
-           where i.archived_at is null \
+           where i.archived_at is null and not $3 \
              and ($2 = '' or position(lower($2) in lower(coalesce(i.number, ''))) > 0) \
            order by i.\"date\" desc, coalesce(i.number, '') desc limit $1) \
            union all \
            (select m.id, 'payment', m.kind::text, coalesce(m.number, ''), m.\"date\"::text, \
                   coalesce(p.name, ''), u.code, m.amount_minor::text, m.state::text, m.created_by, \
-                  '', '', false, \
+                  '', '', false, '', \
                   (select coalesce(sum(wl.debit_minor), 0)::text from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = m.journal_entry and wl.archived_at is null and wu.kind::text = 'commodity') , (select min(wu.code) from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = m.journal_entry and wl.archived_at is null and wu.kind::text = 'commodity'), \
                   (select rv.number from {e} rv where rv.reverses = m.journal_entry and rv.archived_at is null limit 1), m.journal_entry  \
            from {pay} m left join {party} p on p.id = m.party \
            left join {unit} u on u.id = m.unit \
-           where m.archived_at is null \
+           where m.archived_at is null and not $3 \
              and ($2 = '' or position(lower($2) in lower(coalesce(m.number, ''))) > 0) \
            order by m.\"date\" desc, coalesce(m.number, '') desc limit $1) \
            union all \
@@ -126,11 +126,12 @@ pub async fn newest(ctx: &Ctx, number: &str, limit: i64) -> Result<Value> {
                   e.state::text, e.created_by, coalesce(e.source_kind, ''), \
                   coalesce(e.purpose, ''), \
                   e.reverses is null and e.state::text = 'posted' \
-                    and coalesce(e.source_kind, '') in ('', 'ledger.manual', 'ledger.opening', 'gold.sale', 'gold.fixing', 'gold.intake', 'gold.wholesale_tx', 'money.revaluation'), \
+                    and coalesce(e.source_kind, '') in ('', 'ledger.manual', 'ledger.opening', 'gold.sale', 'gold.fixing', 'gold.intake', 'gold.wholesale_tx', 'money.revaluation'), coalesce(e.memo, ''), \
                   (select coalesce(sum(wl.debit_minor), 0)::text from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = e.id and wl.archived_at is null and wu.kind::text = 'commodity') , (select min(wu.code) from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = e.id and wl.archived_at is null and wu.kind::text = 'commodity'), \
                   (select rv.number from {e} rv where rv.reverses = e.id and rv.archived_at is null limit 1), e.id  \
            from {e} e \
            where e.archived_at is null \
+             and (not $3 or (e.purpose in ('opening', 'capital') and e.reverses is null)) \
              and not exists (select 1 from {inv} i where i.journal_entry = e.id) \
              and not exists (select 1 from {pay} m where m.journal_entry = e.id) \
              and (e.reverses is null or ( \
@@ -144,6 +145,7 @@ pub async fn newest(ctx: &Ctx, number: &str, limit: i64) -> Result<Value> {
     )))
     .bind(limit)
     .bind(number.trim())
+    .bind(opening)
     .fetch_all(tx.conn())
     .await?;
     // the header rate of each document's entry: currency, rate, source and date (D3)
@@ -217,6 +219,7 @@ pub async fn newest(ctx: &Ctx, number: &str, limit: i64) -> Result<Value> {
             "approval_entry_id": r.get::<Option<uuid::Uuid>, _>("held"),
             "reversible": r.get::<bool, _>("reversible"),
             "reversed_by": r.get::<Option<String>, _>("reversed_by"),
+            "memo": r.get::<String, _>("memo"),
             "weight": match r.get::<Option<String>, _>("wunit") {
                 Some(wu) => util::money(&wu, num(r, "wsum")),
                 None => Value::Null,

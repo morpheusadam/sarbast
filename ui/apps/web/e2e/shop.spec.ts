@@ -4,6 +4,42 @@ import { openApp } from "./helpers";
 /** A shopkeeper's day in the Sales & Inventory edition, in Persian. */
 const open = (page: Page, path: string) => openApp(page, "fa", path, "light", "inventory");
 
+test("a new shop is told where its documents will be listed; an empty year is not an empty shop", async ({ page }) => {
+  await open(page, "/sales");
+  // the sample shop left empty, as on its first day
+  await page.evaluate(() => {
+    localStorage.removeItem("sarbast.mock.demo");
+    localStorage.setItem("sarbast.mock.fresh", "1");
+  });
+  await page.reload();
+  await expect(page.getByTestId("invoice-empty")).toContainText("اولین فروش را ثبت کنید");
+  await page.locator('a[href="/purchases"]').first().click();
+  await expect(page.getByTestId("invoice-empty")).toContainText("اولین خرید را ثبت کنید");
+
+  // a sale of an earlier year only: this year's list is empty, but the shop has sold before
+  await page.locator('a[href="/items"]').first().click();
+  await page.getByTestId("item-new").first().click();
+  const panel = page.getByTestId("item-dialog");
+  await panel.getByLabel("نام", { exact: false }).first().fill("چای لاهیجان");
+  await panel.getByLabel("قیمت فروش").fill("120000");
+  await panel.getByLabel("موجودی فعلی").fill("10");
+  await panel.getByRole("button", { name: "ذخیره" }).click();
+  await expect(panel).toHaveCount(0);
+  await page.locator('a[href="/sales"]').first().click();
+  await page.locator('a[href="/sales/new"]').first().click();
+  await page.getByTestId("goods-search").fill("چای");
+  await page.keyboard.press("Enter");
+  const date = page.getByRole("textbox", { name: "تاریخ", exact: false }).first();
+  await date.fill("1401/03/10");
+  await date.press("Tab");
+  await page.getByTestId("settle-full").click();
+  await page.getByTestId("invoice-post").click();
+  await page.getByTestId("year-ask-yes").click();
+  await expect(page.getByTestId("invoice-edit")).toBeVisible();
+  await page.locator('a[href="/sales"]').first().click();
+  await expect(page.getByTestId("invoice-empty")).toContainText("بازهٔ دیگری");
+});
+
 test("a new item gets its stock, moves to the back store and is corrected", async ({ page }) => {
   await open(page, "/items");
   // the shop list, not the books list shown until the edition is known
@@ -139,4 +175,40 @@ test("the gold edition has no Zhmeryar import in Settings", async ({ page }) => 
   await openApp(page, "fa", "/settings/backup", "light", "gold");
   await expect(page.getByText("پشتیبان").first()).toBeVisible();
   await expect(page.getByTestId("import-link")).toHaveCount(0);
+});
+
+test("after a reload the shop's own words are there at once", async ({ page }) => {
+  await open(page, "/stock/count");
+  await expect(page.getByText("موجودی با کم یا زیادِ آن")).toBeVisible();
+  // the header is drawn before the edition is known, and has to catch up
+  await open(page, "/opening");
+  await expect(page.getByTestId("shop-opening")).toBeVisible();
+  await expect(page.getByText("سند افتتاحیه", { exact: true })).toHaveCount(0);
+});
+
+test("the owner takes money out, and takes a wrong entry back", async ({ page }) => {
+  await open(page, "/money");
+  await page.getByTestId("money-owner").click();
+  const dialog = page.getByTestId("owner-money");
+  await dialog.getByTestId("shop-opening-amount").fill("5000");
+  await dialog.locator('button[type="submit"]').click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByTestId("money-owner").click();
+  const entry = dialog.getByTestId("money-entry").filter({ hasText: "برداشت صاحب مغازه" });
+  await entry.getByTestId("money-entry-undo").click();
+  await entry.getByTestId("money-entry-undo").click();
+  await expect(entry).toContainText("برگشته");
+});
+
+test("a passer-by's cheque sale is returned from the drawer the user picks", async ({ page }) => {
+  await open(page, "/sales/new");
+  await page.getByTestId("goods-search").fill("انگشتر");
+  await page.keyboard.press("Enter");
+  await page.getByTestId("tender-0-cheque").click();
+  await page.getByTestId("tender-0-reference").fill("100200");
+  await page.getByTestId("invoice-post").click();
+  await page.getByTestId("invoice-return").click();
+  await expect(page.getByTestId("return-refund-from")).toBeVisible();
+  await page.getByTestId("return-confirm").click();
+  await expect(page).toHaveURL(/sale_return/);
 });

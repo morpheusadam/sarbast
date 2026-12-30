@@ -69,3 +69,24 @@ it("returns goods by quantity alone, at the price and in the currency of the sal
   expect(back.total.minor).toBe("2000");
   expect(back.total.unit).toBe(sold.total.unit);
 });
+
+it("returns the line it is told to when one item was sold at two prices", async () => {
+  const mt = new MockTransport({ latencyMs: 0, edition: "inventory", now: () => new Date(2026, 11, 2, 10, 0, 0) });
+  const call = async <T>(id: string, input: unknown) => ok<T>(await mt.call(id, input));
+  const item = (await call<Item[]>("core.item.list", {})).find((i) => i.active && Number(i.on_hand) > 5) as Item;
+  const [party] = await call<{ id: string }[]>("core.party.list", {});
+  const base = { party_id: party?.id, date: "2026-12-02", due_date: "2026-12-02", notes: "", post: true };
+  const save = async (draft: object) => {
+    const { id } = await call<Invoice>("core.invoice.save", draft);
+    return call<Invoice>("core.invoice.get", { id });
+  };
+  const line = (price: string) => ({ item_id: item.id, qty: "1", unit_price_minor: price, discount_minor: "0" });
+  const sold = await save({ ...base, kind: "sale", lines: [line("1000"), line("100")] });
+  const back = { ...base, kind: "sale_return", return_of: sold.id };
+  const second = await save({ ...back, lines: [{ item_id: item.id, qty: "1", return_seq: 2 }] });
+  expect(second.total.minor).toBe("100");
+  const left = await call<Invoice>("core.invoice.get", { id: sold.id });
+  expect(left.lines.map((l) => l.returnable_qty)).toEqual(["1", "0"]);
+  const again = await mt.call("core.invoice.save", { ...back, lines: [{ item_id: item.id, qty: "1", return_seq: 2 }] });
+  expect(again.ok).toBe(false);
+});

@@ -59,7 +59,7 @@ export function PriceCheckDialog({ onClose }: { onClose: () => void }) {
   const tags = useGoldQuery("gold.tag.list", {});
   const rate = useGoldQuery("gold.rate.today", {});
   const [code, setCode] = useState("");
-  const [found, setFound] = useState<GoldTag | null | undefined>(undefined);
+  const [asked, setAsked] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const [options, setOptions] = useState<PriceOptions>(readPriceOptions);
   const setOption = (patch: Partial<PriceOptions>) =>
@@ -69,13 +69,12 @@ export function PriceCheckDialog({ onClose }: { onClose: () => void }) {
       return next;
     });
 
-  const lookup = useCallback(
-    (value: string) => {
-      if (!value.trim() || !tags.data || !rate.data) return;
-      setFound(findTag(tags.data, value) ?? null);
-    },
-    [tags.data, rate.data],
-  );
+  // a code scanned before the tags and the rate are here is answered when they arrive
+  const lookup = useCallback((value: string) => {
+    if (value.trim()) setAsked(value);
+  }, []);
+  const found: GoldTag | null | undefined =
+    asked && tags.data && rate.data ? (findTag(tags.data, asked) ?? null) : undefined;
   const submit = (e: FormEvent) => {
     e.preventDefault();
     lookup(code);

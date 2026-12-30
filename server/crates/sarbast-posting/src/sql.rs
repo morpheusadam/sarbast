@@ -13,6 +13,7 @@
 //! tx.commit().await?;
 //! ```
 
+use futures_util::{StreamExt, TryStreamExt};
 use sotun_db::Tx;
 use sotun_kernel::Ctx;
 use sotun_store::names::{qt, schema_name};
@@ -52,6 +53,11 @@ pub async fn read_tx(ctx: &Ctx) -> Result<Tx> {
             .execute(tx.conn())
             .await?;
     }
+    // row security hides the row counts from the planner, so its cost guesses on a large shop
+    // start the compiler, which takes seconds for a query that runs in milliseconds
+    sqlx::query("set local jit = off")
+        .execute(tx.conn())
+        .await?;
     Ok(tx)
 }
 
@@ -62,6 +68,53 @@ pub async fn read_tx(ctx: &Ctx) -> Result<Tx> {
 /// hold ends with this call.
 pub async fn hold_books(ctx: &Ctx, alone: bool) -> Result<()> {
     hold(ctx, "books", alone).await
+}
+
+/// Above this many rows at once one hold covers them all: a server's lock table is small
+/// (`max_locks_per_transaction`, 64 by default).
+const MANY_ROWS: usize = 500;
+
+/// Hold these rows (`invoice:<id>`, `item:<id>`) until the unit ends, in the order given.
+pub async fn hold_rows(ctx: &Ctx, rows: &[String]) -> Result<()> {
+    if rows.len() > MANY_ROWS {
+        return hold_all_rows(ctx).await;
+    }
+    if rows.is_empty() || holds_all_rows(ctx).await? {
+        return Ok(());
+    }
+    hold(ctx, "rows", false).await?;
+    for row in rows {
+        hold(ctx, row, true).await?;
+    }
+    Ok(())
+}
+
+/// One hold in place of every [`hold_rows`], for work over a whole file of documents. Take it
+/// before the unit holds any single row.
+pub async fn hold_all_rows(ctx: &Ctx) -> Result<()> {
+    hold(ctx, "rows", true).await
+}
+
+async fn holds_all_rows(ctx: &Ctx) -> Result<bool> {
+    let pool = ctx.resource::<PgPool>()?;
+    let mut tx = sotun_db::begin(&pool, &ctx.principal).await?;
+    let held = sqlx::query_scalar(
+        "select exists(select 1 from pg_locks where locktype = 'advisory' and objsubid = 1 \
+         and pid = pg_backend_pid() and mode = 'ExclusiveLock' \
+         and ((classid::bigint << 32) | objid::bigint) = hashtextextended($1, 0))",
+    )
+    .bind(lock_name(ctx, "rows"))
+    .fetch_one(tx.conn())
+    .await?;
+    tx.commit().await?;
+    Ok(held)
+}
+
+fn lock_name(ctx: &Ctx, what: &str) -> String {
+    format!(
+        "sarbast.{what}:{}",
+        ctx.principal.tenant_id.unwrap_or_default()
+    )
 }
 
 /// Hold `what` for the rest of the caller's transaction, alone or shared; see [`hold_books`].
@@ -76,10 +129,7 @@ pub async fn hold(ctx: &Ctx, what: &str, alone: bool) -> Result<()> {
     sqlx::query(sqlx::AssertSqlSafe(format!(
         "select {f}(hashtextextended($1, 0))"
     )))
-    .bind(format!(
-        "sarbast.{what}:{}",
-        ctx.principal.tenant_id.unwrap_or_default()
-    ))
+    .bind(lock_name(ctx, what))
     .execute(tx.conn())
     .await?;
     tx.commit().await?;
@@ -105,17 +155,40 @@ pub async fn all_in_order(
     .fetch_all(tx.conn())
     .await?;
     tx.commit().await?;
-    let mut out = Vec::with_capacity(order.len());
-    for chunk in order.chunks(sotun_store::MAX_LIMIT as usize) {
-        let f = serde_json::json!({ "id": { "in": chunk } });
-        let found = crate::st::list(ctx, app, model, Some(f), &[], sotun_store::MAX_LIMIT).await?;
-        let mut found: std::collections::HashMap<uuid::Uuid, sotun_store::Record> = found
-            .into_iter()
-            .filter_map(|r| Some((crate::st::id_of(&r).ok()?, r)))
-            .collect();
-        out.extend(chunk.iter().filter_map(|id| found.remove(id)));
-    }
-    Ok(out)
+    // a few pages at once; inside a unit of work they share its one connection, so one at a time
+    let at_once = if sotun_db::in_unit() {
+        1
+    } else {
+        PAGES_AT_ONCE
+    };
+    let pages: Vec<_> = order
+        .chunks(sotun_store::MAX_LIMIT as usize)
+        .map(|ids| page_of(ctx, app, model, ids))
+        .collect();
+    let pages: Vec<Vec<sotun_store::Record>> = futures_util::stream::iter(pages)
+        .buffered(at_once)
+        .try_collect()
+        .await?;
+    Ok(pages.into_iter().flatten().collect())
+}
+
+/// Pages of [`all_in_order`] read side by side, each on its own connection.
+const PAGES_AT_ONCE: usize = 4;
+
+/// The records `ids`, in that order.
+async fn page_of(
+    ctx: &Ctx,
+    app: &str,
+    model: &str,
+    ids: &[uuid::Uuid],
+) -> Result<Vec<sotun_store::Record>> {
+    let f = serde_json::json!({ "id": { "in": ids } });
+    let found = crate::st::list(ctx, app, model, Some(f), &[], sotun_store::MAX_LIMIT).await?;
+    let mut found: std::collections::HashMap<uuid::Uuid, sotun_store::Record> = found
+        .into_iter()
+        .filter_map(|r| Some((crate::st::id_of(&r).ok()?, r)))
+        .collect();
+    Ok(ids.iter().filter_map(|id| found.remove(id)).collect())
 }
 
 /// The code the next record gets: `prefix` and one more than the highest number used with it, at

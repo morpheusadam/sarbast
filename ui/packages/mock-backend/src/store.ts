@@ -78,6 +78,8 @@ export interface Store {
     memo: string;
     total: bigint;
     reversed?: boolean;
+    /** First-day or owner money: what went into (or out of) which account, so a reversal gives it back. */
+    opening?: { account_id: string; minor: bigint }[];
     /** Number of the reversing entry. */
     reversed_by?: string;
     mirror?: boolean;

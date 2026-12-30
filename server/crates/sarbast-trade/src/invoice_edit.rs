@@ -288,37 +288,98 @@ pub(crate) fn payments_input(input: &Value, post: bool) -> Result<Vec<Value>> {
     Ok(rows)
 }
 
-/// What goes back to a walk-in customer: the return's value, out of the money account (and the way)
-/// the sale was paid with. Empty for a named party, or when no money of that currency came in; a
-/// walk-in return is then refused as unpaid.
+/// What goes back to a walk-in customer: the return's value. Without a chosen account it comes out
+/// of the money the sale took (never a cheque, only the return's own currency), each account and way
+/// capped at what it received less what earlier returns paid back out of it; when that does not cover
+/// the value the return is refused and the user picks the account. Empty for a named party.
 pub(crate) async fn walk_in_refund(
     ctx: &Ctx,
     party: Uuid,
     sale: Uuid,
     unit: Option<Uuid>,
     amount: i128,
+    chosen: Option<Uuid>,
 ) -> Result<Vec<Value>> {
     let who = st::get(ctx, "party", "party", party).await?;
     if amount <= 0 || st::str_of(&who, "code") != Some(WALK_IN) {
         return Ok(Vec::new());
     }
-    let of = json!({ "invoice": sale.to_string(), "state": "posted" });
-    let paid = st::list_all(ctx, "money", "payment", Some(of), &["date"]).await?;
-    let from = paid.iter().find_map(|p| {
-        let method = st::str_of(p, "method").unwrap_or("cash");
-        (method != "cheque" && st::uuid_of(p, "unit") == unit)
-            .then(|| st::uuid_of(p, "cash_account").map(|a| (a, method.to_string())))
-            .flatten()
-    });
-    Ok(from
-        .map(|(account, method)| {
-            vec![json!({
-                "account_id": account.to_string(),
-                "amount_minor": amount.to_string(),
-                "method": method,
-            })]
+    let row = |account: Uuid, minor: i128, method: &str| {
+        json!({
+            "account_id": account.to_string(),
+            "amount_minor": minor.to_string(),
+            "method": method,
         })
-        .unwrap_or_default())
+    };
+    if let Some(account) = chosen {
+        let held = st::get(ctx, "money", "cash_account", account).await?;
+        if st::uuid_of(&held, "unit") != unit {
+            return Err(field_err(
+                Code::Validation,
+                "refund_account_id",
+                "invoice.walk_in_refund",
+                "the money goes back in the currency of the return",
+            ));
+        }
+        let method = if st::str_of(&held, "kind") == Some("bank") {
+            "transfer"
+        } else {
+            "cash"
+        };
+        return Ok(vec![row(account, amount, method)]);
+    }
+    // money in by (account, way), less what has already gone back that way
+    let mut held: Vec<((Uuid, String), i128)> = Vec::new();
+    let mut add = |p: &Record, sign: i128| {
+        let method = st::str_of(p, "method").unwrap_or("cash");
+        if method == "cheque" || st::uuid_of(p, "unit") != unit {
+            return;
+        }
+        if let Some(account) = st::uuid_of(p, "cash_account") {
+            let key = (account, method.to_string());
+            let minor = sign * st::minor_of(p, "amount_minor");
+            match held.iter_mut().find(|(k, _)| *k == key) {
+                Some((_, sum)) => *sum += minor,
+                None => held.push((key, minor)),
+            }
+        }
+    };
+    for p in posted_payments(ctx, sale).await? {
+        add(&p, 1);
+    }
+    for back in returns_of(ctx, sale).await? {
+        if let Ok(id) = st::id_of(&back) {
+            for p in posted_payments(ctx, id).await? {
+                add(&p, -1);
+            }
+        }
+    }
+    // a refund from an account the sale never used still counts against the whole
+    let mut free: i128 = held.iter().map(|(_, sum)| sum).sum();
+    let mut left = amount;
+    let mut out = Vec::new();
+    for ((account, method), sum) in held {
+        let take = sum.min(left).min(free);
+        if take > 0 {
+            out.push(row(account, take, &method));
+            left -= take;
+            free -= take;
+        }
+    }
+    if left > 0 {
+        return Err(field_err(
+            Code::Validation,
+            "refund_account_id",
+            "invoice.walk_in_refund",
+            "the money of this sale does not cover the return: choose where to pay it back from",
+        ));
+    }
+    Ok(out)
+}
+
+async fn posted_payments(ctx: &Ctx, invoice: Uuid) -> Result<Vec<Record>> {
+    let of = json!({ "invoice": invoice.to_string(), "state": "posted" });
+    st::list_all(ctx, "money", "payment", Some(of), &["date", "number"]).await
 }
 
 /// Record the payments given with the invoice, in the same transaction. Every one goes through the

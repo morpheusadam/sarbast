@@ -75,7 +75,7 @@ describe.each(EDITIONS)("the $edition edition", ({ edition, shop }) => {
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]?.lines[0]).toEqual(
       shop
-        ? { item_id: item?.id, qty: "2" }
+        ? { item_id: item?.id, return_seq: 1, qty: "2" }
         : expect.objectContaining({ unit_price_minor: "1000", discount_minor: "100" }),
     );
   });

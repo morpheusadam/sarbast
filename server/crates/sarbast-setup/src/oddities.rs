@@ -8,7 +8,7 @@ use sotun_types::Result;
 use sqlx::Row;
 use time::Duration;
 
-use sarbast_ledger::accounts::sums;
+use sarbast_ledger::accounts::{AccRow, sums};
 use sarbast_posting::{modules, sql};
 
 use crate::util;
@@ -28,7 +28,7 @@ struct Found {
 }
 
 /// The open warnings (not yet filtered by what was dismissed). Only the shop edition has them.
-pub async fn find(ctx: &Ctx) -> Result<Vec<Value>> {
+pub async fn find(ctx: &Ctx, balances: Option<&[AccRow]>) -> Result<Vec<Value>> {
     if modules::edition_profile(ctx).await? != "inventory" {
         return Ok(Vec::new());
     }
@@ -82,12 +82,14 @@ pub async fn find(ctx: &Ctx) -> Result<Vec<Value>> {
         }
     }
 
-    // A sale line priced more than 40% away from the item's own price.
+    // A sale line priced more than 40% away from the item's own price. The first condition only
+    // lets the lines of the recent days be found by their index instead of reading them all.
     let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
         "select l.id::text as key, i.id::text as doc, i.number as number, it.name as name, \
          round((l.unit_price_minor - it.sale_price_minor) * 100 / it.sale_price_minor)::text as pct \
          from {line} l join {inv} i on i.id = l.invoice join {it} it on it.id = l.item \
-         where i.kind::text = 'sale' and i.state::text = 'posted' and i.archived_at is null \
+         where l.invoice = any(array(select id from {inv} where \"date\" >= $1::date)) \
+           and i.kind::text = 'sale' and i.state::text = 'posted' and i.archived_at is null \
            and l.archived_at is null and i.\"date\" >= $1::date and it.sale_price_minor > 0 \
            and coalesce(it.price_unit::text, '') = '' and l.unit_price_minor > 0 \
            and coalesce(l.pack_size, 0) = 0 \
@@ -134,7 +136,15 @@ pub async fn find(ctx: &Ctx) -> Result<Vec<Value>> {
     tx.commit().await?;
 
     let cash = util::money_accounts(ctx, true).await?;
-    for a in sums(ctx, None, Some(&util::fmt_date(today))).await? {
+    let summed;
+    let balances = match balances {
+        Some(b) => b,
+        None => {
+            summed = sums(ctx, None, Some(&util::fmt_date(today))).await?;
+            &summed
+        }
+    };
+    for a in balances {
         if !a.is_group && cash.contains(&a.id) && a.balance() < 0 {
             found.push(Found {
                 code: "negative_cash",

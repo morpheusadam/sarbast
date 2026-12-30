@@ -84,6 +84,62 @@ describe("PartyPicker", () => {
     expect(onSelect.mock.calls.map((c) => c[0])).toEqual(["p2"]);
   });
 
+  async function openPeople(extra: object = {}) {
+    const api = {
+      search: async ({ q }: { q: string }) => ({
+        items: q === "" ? [hit(1, "Ali")] : q === "Oma" ? [hit(2, "Omar")] : [],
+        total_matches: 0,
+      }),
+      count: async () => ({ total: 50 }),
+    } as unknown as PartyPickerApi<PartyPickerHit, object>;
+    const onSelect = vi.fn();
+    render(
+      <PartyPicker api={api} filter={{}} texts={texts} value="" label="C" testId="pp" onSelect={onSelect} {...extra} />,
+    );
+    await flush();
+    const input = screen.getByTestId("pp");
+    fireEvent.focus(input);
+    fireEvent.click(input);
+    await flush();
+    const typeAndEnter = (value: string) => {
+      fireEvent.change(input, { target: { value } });
+      fireEvent.keyDown(input, { key: "Enter" });
+    };
+    const comeBack = async () => {
+      fireEvent.blur(input);
+      fireEvent.focus(input);
+      fireEvent.click(input);
+      await flush();
+    };
+    return { onSelect, typeAndEnter, comeBack };
+  }
+
+  it("Enter on a name nobody has picks no one, also after coming back to the box", async () => {
+    const { onSelect, typeAndEnter, comeBack } = await openPeople();
+    typeAndEnter("Nobody");
+    await flush();
+    await comeBack();
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("an Enter still waiting is dropped when the box is opened again", async () => {
+    const { onSelect, typeAndEnter, comeBack } = await openPeople();
+    typeAndEnter("Oma");
+    await comeBack();
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("a waiting Enter takes the match, never a row that is always shown", async () => {
+    const extra = [{ id: "walk-in", label: "Walk-in", cells: ["Walk-in"] }];
+    const { onSelect, typeAndEnter } = await openPeople({ extra });
+    typeAndEnter("Nobody");
+    await flush();
+    expect(onSelect).not.toHaveBeenCalled();
+    typeAndEnter("Oma");
+    await flush();
+    expect(onSelect.mock.calls.map((c) => c[0])).toEqual(["p2"]);
+  });
+
   it("Tab picks the highlighted row and moves on", async () => {
     const { input, onSelect } = setup(50, [hit(1, "Ali")]);
     await flush();

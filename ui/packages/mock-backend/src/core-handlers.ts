@@ -255,6 +255,15 @@ const notebook: Out<"core.notebook.list"> = [];
 const occasions: Out<"core.occasion.list"> = [];
 const reviewMarks: Out<"core.review.list"> = [];
 
+function addToMoneyAccount(store: Store, id: string, minor: bigint) {
+  const account = store.moneyAccounts.find((a) => a.id === id);
+  if (account)
+    account.balance = {
+      ...account.balance,
+      minor: String(big(account.balance) + minor) as typeof account.balance.minor,
+    };
+}
+
 function documents(store: Store): DocumentRow[] {
   const inv: DocumentRow[] = store.invoices.map((i) => ({
     id: i.id,
@@ -282,6 +291,7 @@ function documents(store: Store): DocumentRow[] {
     type: "journal",
     date: j.date,
     party_name: "",
+    memo: j.memo,
     amount: iqd(j.total),
     status: j.reversed ? "void" : "posted",
     created_by: "نگار",
@@ -1184,6 +1194,7 @@ function priceLines(store: Store, draft: In<"core.invoice.save">): InvoiceLine[]
     if (sale && !seller && store.settings.company.seller_required) fail("required", `lines.${n}.seller_id`);
     return {
       seq: n + 1,
+      ...(l.return_seq ? { return_seq: l.return_seq } : {}),
       ...(seller ? { seller_id: seller.id, seller_name: seller.name } : {}),
       item_id: item?.id ?? "",
       item_name: item?.name ?? words,
@@ -1205,13 +1216,17 @@ function asBought(store: Store, draft: In<"core.invoice.save">): In<"core.invoic
   return {
     ...draft,
     lines: draft.lines.map((l) => {
-      if (l.unit_price_minor !== undefined) return l;
-      const was = origin.lines.find((o) => o.item_id === l.item_id);
-      if (!was) return l;
+      const at = origin.lines.findIndex((o, n) =>
+        l.return_seq ? (o.seq ?? n + 1) === l.return_seq : o.item_id === l.item_id,
+      );
+      const was = origin.lines[at];
+      if (!was || was.item_id !== l.item_id) return l;
+      const named = { ...l, return_seq: was.seq ?? at + 1 };
+      if (l.unit_price_minor !== undefined) return named;
       const share = (minor: string) => String(Math.floor((Number(minor) * Number(l.qty)) / Number(was.qty)));
       return {
         ...(was.tax_rate ? { tax_rate: was.tax_rate } : {}),
-        ...l,
+        ...named,
         unit_price_minor: was.unit_price.minor,
         discount_minor: intStr(share(was.discount.minor)),
       };
@@ -1249,6 +1264,22 @@ function returnable(store: Store, invoice: Invoice) {
   return [...left]
     .filter(([, q]) => q > 0)
     .map(([item_id, q]) => ({ item_id, qty: decStr(String(Number(q.toFixed(6)))) }));
+}
+
+/** What returns have not taken of each line: those that name it, then the rest in item order. */
+function leftByLine(store: Store, invoice: Invoice) {
+  const left = invoice.lines.map((l) => Number(l.qty));
+  const given = returnsOf(store, invoice.id).flatMap((r) => r.lines);
+  for (const l of [...given.filter((g) => g.return_seq), ...given.filter((g) => !g.return_seq)]) {
+    let need = Number(l.qty);
+    invoice.lines.forEach((o, n) => {
+      if (o.item_id !== l.item_id || (l.return_seq && (o.seq ?? n + 1) !== l.return_seq)) return;
+      const take = Math.min(need, left[n] ?? 0);
+      left[n] = (left[n] ?? 0) - take;
+      need -= take;
+    });
+  }
+  return left.map((q) => decStr(String(Number(q.toFixed(6)))));
 }
 
 function partyBy(store: Store, id: string): Party {
@@ -2717,6 +2748,7 @@ export function coreHandlers(store: Store): CoreHandlers {
           : null,
         lines: inv.lines.map((l, n) => ({
           ...l,
+          ...(final ? { returnable_qty: leftByLine(store, inv)[n] } : {}),
           item_code: store.items.find((i) => i.id === l.item_id)?.code ?? "",
           unit_label: store.items.find((i) => i.id === l.item_id)?.unit_label,
           seq: l.seq ?? n + 1,
@@ -2789,7 +2821,10 @@ export function coreHandlers(store: Store): CoreHandlers {
         const passed = (Date.parse(draft.date) - Date.parse(origin.date)) / 86_400_000;
         if (draft.kind === "sale_return" && passed > days) fail("invoice.return.period", "return_of");
         const left = new Map(returnable(store, origin).map((r) => [r.item_id, Number(r.qty)]));
+        const byLine = leftByLine(store, origin);
         draft.lines.forEach((l, n) => {
+          const named = origin.lines.findIndex((o, k) => (o.seq ?? k + 1) === l.return_seq);
+          if (l.return_seq && Number(l.qty) > Number(byLine[named] ?? 0)) fail("invoice.return.qty", `lines.${n}.qty`);
           const rest = (left.get(l.item_id) ?? 0) - Number(l.qty);
           if (rest < 0) fail("invoice.return.qty", `lines.${n}.qty`);
           left.set(l.item_id, rest);
@@ -3296,7 +3331,10 @@ export function coreHandlers(store: Store): CoreHandlers {
     },
     "core.document.list": (input) => {
       const wanted = (input.number ?? "").toLowerCase();
-      return documents(store).filter((d) => d.number.toLowerCase().includes(wanted));
+      const first = new Set(store.journals.filter((j) => j.opening).map((j) => j.id));
+      return documents(store).filter(
+        (d) => (!input.opening || first.has(d.id)) && d.number.toLowerCase().includes(wanted),
+      );
     },
     "core.account.list": () => store.accounts,
     "core.account.save": (input) => {
@@ -3385,6 +3423,7 @@ export function coreHandlers(store: Store): CoreHandlers {
       const entry = store.journals.find((j) => j.id === entry_id);
       if (!entry || entry.reversed || entry.mirror) fail("validation", "entry_id");
       entry.reversed = true;
+      for (const l of entry.opening ?? []) addToMoneyAccount(store, l.account_id, -l.minor);
       const number = nextNumber(store, "journal", "J-");
       entry.reversed_by = number;
       store.journals.unshift({ id: `jr-${number}`, number, date, memo: entry.memo, total: entry.total, mirror: true });
@@ -3412,16 +3451,13 @@ export function coreHandlers(store: Store): CoreHandlers {
     "core.opening.post": (input) => {
       if (input.lines.length === 0) fail("validation", "lines");
       const total = input.lines.reduce((s, l) => s + BigInt(l.amount_minor), 0n);
-      for (const l of input.lines) {
-        const acc = "account_id" in l ? store.moneyAccounts.find((a) => a.id === l.account_id) : undefined;
-        if (acc)
-          acc.balance = {
-            ...acc.balance,
-            minor: String(big(acc.balance) + BigInt(l.amount_minor)) as typeof acc.balance.minor,
-          };
-      }
+      const sign = input.kind === "capital_out" ? -1n : 1n;
+      const opening = input.lines.flatMap((l) =>
+        "account_id" in l ? [{ account_id: l.account_id, minor: sign * BigInt(l.amount_minor) }] : [],
+      );
+      for (const l of opening) addToMoneyAccount(store, l.account_id, l.minor);
       const number = nextNumber(store, "journal", "J-");
-      store.journals.unshift({ id: `jr-${number}`, number, date: input.date, memo: input.memo, total });
+      store.journals.unshift({ id: `jr-${number}`, number, date: input.date, memo: input.memo, total, opening });
       logAudit(store, "post", number);
       return { id: `jr-${number}`, number };
     },

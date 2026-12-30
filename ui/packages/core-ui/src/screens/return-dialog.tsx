@@ -1,5 +1,5 @@
 import { decCmp, decStr, type Invoice, intStr, isoDate } from "@sarbast/client-core";
-import { dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
+import { baseUnit, dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
   Button,
   Dialog,
@@ -17,6 +17,7 @@ import { useState } from "react";
 import { workingDate, useCoreMutation, useCoreQuery, useErrorText } from "../lib";
 import { WALK_IN } from "./shop-invoice";
 import { useShop } from "../shop";
+import { SelectField } from "../ui";
 
 /** Persian and Arabic digits (and the decimal mark) typed on a local keyboard. */
 const latin = (s: string) => s.replace(/[۰-۹٠-٩]/g, (c) => String(c.charCodeAt(0) & 0xf)).replace("٫", ".");
@@ -40,16 +41,20 @@ export function ReturnDialog({
   const shop = useShop();
   const parties = useCoreQuery("core.party.list", { kind: "all" }).data ?? [];
   const cashBack = invoice.kind === "sale" && parties.find((p) => p.id === invoice.party_id)?.code === WALK_IN;
-  // what is left per item is shared out over its lines, in order
-  const [rows] = useState(() => {
-    const left = new Map((invoice.returnable ?? []).map((r) => [r.item_id, Number(r.qty)]));
-    return invoice.lines.flatMap((line) => {
-      const max = Math.min(Number(line.qty), left.get(line.item_id) ?? 0);
-      if (max <= 0) return [];
-      left.set(line.item_id, (left.get(line.item_id) ?? 0) - max);
-      return [{ line, max: String(Number(max.toFixed(6))) }];
-    });
-  });
+  // it goes back out of the money the sale took; when that cannot cover it, the user picks the account
+  const unit = invoice.owed_unit ?? baseUnit();
+  const covered = invoice.payments.some((p) => p.method !== "cheque" && p.amount.unit === unit);
+  const [short, setShort] = useState(false);
+  const choose = cashBack && (!covered || short);
+  const accounts = (useCoreQuery("core.money.accounts", {}, choose).data ?? []).filter((a) => a.balance.unit === unit);
+  const [from, setFrom] = useState("");
+  const refundFrom = from || accounts[0]?.id;
+  const [rows] = useState(() =>
+    invoice.lines.flatMap((line) => {
+      const max = line.returnable_qty ?? "0";
+      return Number(max) > 0 ? [{ line, max }] : [];
+    }),
+  );
   const [qty, setQty] = useState(() => rows.map((r) => r.max));
   const clean = qty.map((q) => latin(q).trim() || "0");
   const bad = clean.map((q, n) => !/^\d+(\.\d+)?$/.test(q) || decCmp(q, rows[n]?.max ?? "0") > 0);
@@ -67,6 +72,7 @@ export function ReturnDialog({
         due_date: date,
         notes: "",
         post: true,
+        ...(choose && refundFrom ? { refund_account_id: refundFrom } : {}),
         tax_exempt: Number(invoice.tax.minor) === 0,
         // Sales & Inventory sends no price: the server gives back the line's own part of what was
         // charged, in its currency
@@ -78,6 +84,7 @@ export function ReturnDialog({
           return [
             {
               item_id: line.item_id,
+              return_seq: line.seq,
               ...(line.item_id ? {} : { description: line.description ?? line.item_name }),
               qty: decStr(q),
               ...(shop ? {} : { unit_price_minor: line.unit_price.minor, discount_minor: intStr(String(share)) }),
@@ -91,7 +98,11 @@ export function ReturnDialog({
           onClose();
           onDone(done.id);
         },
-        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+        onError: (e) => {
+          const { envelope } = e as { envelope?: { errors?: { code?: string }[] } };
+          if (envelope?.errors?.some((x) => x.code === "invoice.walk_in_refund")) setShort(true);
+          toast.add({ title: errorText(e), type: "error" });
+        },
       },
     );
   };
@@ -133,7 +144,21 @@ export function ReturnDialog({
               />
             </label>
           ))}
-          {cashBack && <p className="text-small text-muted-foreground">{t("core.invoice.return_cash_back")}</p>}
+          {cashBack && !choose && (
+            <p className="text-small text-muted-foreground">{t("core.invoice.return_cash_back")}</p>
+          )}
+          {choose && (
+            <>
+              <p className="text-small text-muted-foreground">{t("core.error.invoice.walk_in_refund")}</p>
+              <SelectField
+                label={t("core.invoice.return_refund_from")}
+                value={refundFrom ?? ""}
+                onChange={setFrom}
+                options={accounts.map((a) => ({ value: a.id, label: a.name }))}
+                testId="return-refund-from"
+              />
+            </>
+          )}
           <DialogFooter>
             <DialogClose render={<Button variant="outline" type="button" />}>{t("core.common.cancel")}</DialogClose>
             <Button type="submit" disabled={empty || bad.some(Boolean) || save.isPending} data-testid="return-confirm">

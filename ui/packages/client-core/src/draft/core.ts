@@ -858,6 +858,10 @@ export interface InvoiceLine {
   settle_date?: IsoDate | null;
   /** Position of the stored line, from 1. */
   seq?: number;
+  /** On a line of a return: the `seq` of the invoice line it gives back. */
+  return_seq?: number | null;
+  /** On a line of a posted invoice that can be returned: what returns have not taken of it. */
+  returnable_qty?: DecStr;
   seller_id?: string | null;
   seller_name?: string | null;
   has_photo?: boolean;
@@ -994,6 +998,8 @@ export interface Invoice extends InvoiceSummary {
 }
 
 export interface InvoiceDraftLine {
+  /** On a line of a return: the `seq` of the invoice line it gives back; else in item order. */
+  return_seq?: number;
   /** Empty when the line is only words (`description`). */
   item_id: string;
   description?: string;
@@ -1051,6 +1057,8 @@ export interface InvoiceDraft {
   owed_in_doc?: boolean;
   /** Edit: the posted or draft invoice this one takes the place of. */
   replaces?: string;
+  /** A walk-in return: the account to pay it back from, when the sale's own money does not cover it. */
+  refund_account_id?: string;
   /** What is paid at the counter, saved together with the invoice. */
   payments?: InvoiceTender[];
   /** Freight, duty and the like of a purchase, spread into the stock cost: in the lines' currency,
@@ -1372,6 +1380,8 @@ export interface DocumentRow {
   reversible?: boolean;
   /** Number of the reversing document, once this one has been reversed or voided. */
   reversed_by?: string | null;
+  /** The words of a journal entry, e.g. whose drawer an opening or owner amount went into. */
+  memo?: string | null;
 }
 
 export type AccountType = "asset" | "liability" | "equity" | "income" | "expense";
@@ -2809,7 +2819,7 @@ export interface CoreCapabilityTable extends ShopStockTable, PortalCapabilities 
   /** Posts the unrealised exchange gain or loss as a reversible document. */
   "core.fx.revalue": CapabilitySpec<RevalueInput, RevaluePreview & { id: string; number: string }>;
   "core.money.save": CapabilitySpec<PaymentInput, Done>;
-  "core.document.list": CapabilitySpec<{ number?: string }, DocumentRow[]>;
+  "core.document.list": CapabilitySpec<{ number?: string; opening?: boolean }, DocumentRow[]>;
   "core.account.list": CapabilitySpec<Empty, Account[]>;
   "core.account.save": CapabilitySpec<AccountInput, { id: string }>;
   "core.currency.list": CapabilitySpec<Empty, Currency[]>;
