@@ -83,6 +83,7 @@ function BottomNav() {
 function useWorkspaceModules() {
   const hello = useQuery(capQuery(useCoreClient(), "core.system.hello", {}));
   const setProfile = usePrefs((s) => s.setEditionProfile);
+  const remembered = usePrefs((s) => s.editionProfile);
   const me = useQuery(capQuery(useCoreClient(), "core.session.me", {}));
   const roles = me.data?.roles;
   useEffect(() => {
@@ -96,7 +97,9 @@ function useWorkspaceModules() {
     if (profile !== undefined) setProfile(profile);
   }, [profile, setProfile]);
   useCompanyIcon(profile === "inventory");
-  return me.isLoading;
+  // until the edition is known no screen may open: a shop would start with the gold home and its price feeds
+  const editionUnknown = profile === undefined ? !remembered && hello.isLoading : profile !== remembered;
+  return me.isLoading || editionUnknown;
 }
 
 function StatusStrip() {
@@ -209,7 +212,7 @@ export function ShellLayout() {
   const currencies = useQuery(capQuery(useCoreClient(), "core.currency.list", {}));
   const base = (currencies.data ?? []).find((c) => c.base)?.code;
   if (base) setBaseUnit(base);
-  // a screen asks only for what the person's job may, so it waits to be told the job
+  // a screen asks only for what the person's job may, so it waits to be told the job and the edition
   const jobUnknown = useWorkspaceModules();
   const modules = useModules();
   const t = useT();
