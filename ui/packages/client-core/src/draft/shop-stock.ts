@@ -138,7 +138,7 @@ export interface ShopStockTable {
   "core.item.delete": CapabilitySpec<{ id: string }, Ok>;
   "core.stock.journal": CapabilitySpec<JournalQuery, { rows: JournalRow[]; total: number }>;
   "core.warehouse.goods": CapabilitySpec<
-    { id: string; search?: string; page?: number },
+    { id: string; search?: string; page?: number; page_size?: number },
     { rows: ShopItem[]; total: number; value: Money | null }
   >;
   "core.warehouse.delete": CapabilitySpec<{ id: string }, Ok>;

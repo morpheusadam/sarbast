@@ -10,6 +10,14 @@ export function useShop(): boolean {
   return useModules().profile?.id === "inventory";
 }
 
+/**
+ * Sales & Inventory opens with the simple screens in `classic/`, made like the old program shop owners come from.
+ * The fuller screens stay in the code for later; this device key brings them back (the tests of those screens set it).
+ */
+export function useClassic(): boolean {
+  return useShop() && localStorage.getItem("sarbast.shop.screens") !== "full";
+}
+
 /** True in Sales & Inventory for whoever the server sends no cost: the value of stock is left out. */
 export function useCostHidden(): boolean {
   const shop = useShop();

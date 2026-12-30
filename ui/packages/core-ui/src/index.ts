@@ -49,6 +49,8 @@ import {
   ShoppingBasket,
   Wand2,
 } from "lucide-react";
+import { classic } from "./classic/pages";
+import { ClassicWarehouse, ClassicWarehouseEdit, ClassicWarehouseNew, ClassicWarehouses } from "./classic/warehouses";
 import { AccountsScreen } from "./screens/accounting";
 import { MessagesScreen } from "./screens/messages";
 import { TaxPortalScreen } from "./screens/tax-portal";
@@ -233,8 +235,14 @@ const routes: ModuleRoute[] = [
   { path: "/stock", component: StockScreen, titleKey: "core.nav.stock" },
   { path: "/stock/count", component: StockCountScreen, titleKey: "core.nav.stock_count" },
   { path: "/import/zhmeryar", component: ZhmeryarImportScreen, titleKey: "core.zhmeryar.title" },
-  { path: "/warehouses", component: WarehousesScreen, titleKey: "core.nav.warehouses" },
-  { path: "/warehouses/$id", component: WarehouseGoodsScreen, titleKey: "core.nav.warehouses" },
+  { path: "/warehouses", component: classic(ClassicWarehouses, WarehousesScreen), titleKey: "core.nav.warehouses" },
+  { path: "/warehouses/new", component: ClassicWarehouseNew, titleKey: "core.nav.warehouses" },
+  { path: "/warehouses/$id/edit", component: ClassicWarehouseEdit, titleKey: "core.nav.warehouses" },
+  {
+    path: "/warehouses/$id",
+    component: classic(ClassicWarehouse, WarehouseGoodsScreen),
+    titleKey: "core.nav.warehouses",
+  },
   { path: "/prices", component: ShopPricesScreen, titleKey: "core.price.title" },
   { path: "/labels", component: ShopLabelsScreen, titleKey: "core.label.title" },
   { path: "/order", component: ShopOrderScreen, titleKey: "core.order.title" },

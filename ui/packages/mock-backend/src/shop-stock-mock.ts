@@ -243,7 +243,7 @@ export function shopStockHandlers(store: Store, fail: Fail) {
         .filter((x) => !decIsZero(x.qty) && matches(x.i, q.search))
         .sort((a, b) => a.i.name.localeCompare(b.i.name, "fa"));
       return {
-        rows: slice(held, q.page, 50).map((x) => ({ ...row(x.i), on_hand: x.qty })),
+        rows: slice(held, q.page, q.page_size).map((x) => ({ ...row(x.i), on_hand: x.qty })),
         total: held.length,
         value: iqd(held.reduce((v, x) => v + worth(x.qty, x.i.cost), 0n)),
       };
