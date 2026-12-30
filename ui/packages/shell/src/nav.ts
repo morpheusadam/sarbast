@@ -37,6 +37,7 @@ export interface MenuLeaf {
 export interface MenuBranch {
   id: string;
   labelKey: string;
+  startsClosed?: boolean;
   children: MenuEntry[];
 }
 
@@ -57,7 +58,8 @@ export function resolveMenu(profile: EditionProfile, modules: readonly UiModule[
       if (node.hidden) return [];
       if (node.children) {
         const children = walk(node.children);
-        return children.length > 0 ? [{ kind: "branch", id: node.id, labelKey: node.labelKey, children }] : [];
+        const { id, labelKey, startsClosed } = node;
+        return children.length > 0 ? [{ kind: "branch", id, labelKey, startsClosed, children }] : [];
       }
       const target = node.target;
       if (!target) return [];

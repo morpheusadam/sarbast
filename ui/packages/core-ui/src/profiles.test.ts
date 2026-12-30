@@ -34,7 +34,10 @@ describe.each([
   it("points every leaf at a screen, command or report the core module provides", () => {
     for (const n of ls) {
       const t = n.target as MenuTarget;
-      if (t.kind === "route") expect(routes.some((r) => r.path === t.path)).toBe(true);
+      if (t.kind === "route")
+        expect(
+          routes.some((r) => r.path === t.path || r.path === t.path.replace(/^\/settings\/.+/, "/settings/$section")),
+        ).toBe(true);
       if (t.kind === "command") expect(commands.some((c) => c.id === t.id)).toBe(true);
       if (t.kind === "report") expect(reports.some((r) => r.id === t.id)).toBe(true);
     }
@@ -113,14 +116,12 @@ describe("inventory profile", () => {
   it("keeps the stock screens", () => {
     for (const p of ["/items", "/stock", "/stock/count", "/purchases", "/sales", "/contacts"])
       expect(paths).toContain(p);
-    expect(reps).toContain("stock_valuation");
+    expect(reps).toContain("stock_movement");
   });
   it("carries the money, the books and the financial reports a shop needs", () => {
     for (const p of [
       "/pos",
       "/money",
-      "/money?new=receipt",
-      "/money?new=payment",
       "/cheques",
       "/expenses",
       "/bank-rec",
@@ -130,7 +131,12 @@ describe("inventory profile", () => {
       "/journal",
     ])
       expect(paths).toContain(p);
-    for (const r of ["profit_loss", "balance_sheet", "trial_balance", "cash_flow", "aged_receivables", "cheque_status"])
-      expect(reps).toContain(r);
+    expect(paths).toContain("/reports");
+    for (const r of ["profit_loss", "trial_balance", "daybook", "account_balances"]) expect(reps).toContain(r);
+  });
+  it("opens short: at most 24 destinations, the rest folded under More", () => {
+    const open = inventoryProfile.menu.filter((n) => !n.startsClosed);
+    expect(leaves(open).length).toBeLessThanOrEqual(24);
+    expect(inventoryProfile.menu.filter((n) => n.startsClosed).map((n) => n.id)).toEqual(["group-more"]);
   });
 });

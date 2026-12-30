@@ -22,7 +22,15 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Building2, ChevronDown, ChevronsUpDown, Keyboard, Lock, LogOut, Settings, UserRound } from "lucide-react";
 import { CompanyMark } from "./brand";
-import { activeMenu, activeQuickMenu, groupedNav, type MenuEntry, type MenuLeaf, type QuickEntry } from "./nav";
+import {
+  activeMenu,
+  activeQuickMenu,
+  groupedNav,
+  type MenuEntry,
+  type MenuLeaf,
+  menuLeaves,
+  type QuickEntry,
+} from "./nav";
 import { usePrefs } from "./prefs";
 import { SHORTCUTS, useOverlay } from "./overlays";
 
@@ -114,12 +122,15 @@ function NavLink({
 /** One level of the active profile's menu: destinations, and nested sections that fold open and shut. */
 function MenuTree({
   entries,
+  leaves,
   depth,
   expanded,
   inbox,
   onNavigate,
 }: {
   entries: readonly MenuEntry[];
+  /** Every destination of the whole menu: a link is exact when another one lies under it. */
+  leaves: readonly MenuLeaf[];
   depth: number;
   expanded: boolean;
   inbox: number;
@@ -139,13 +150,16 @@ function MenuTree({
                 item={leaf}
                 expanded={expanded}
                 badge={leaf.path === "/inbox" ? inbox : 0}
-                exact={entries.some((o) => o.kind === "leaf" && o.path.startsWith(`${leaf.path}/`))}
+                exact={leaves.some((o) => o.path.startsWith(`${leaf.path}/`))}
                 onNavigate={onNavigate}
               />
             </li>
           );
         }
-        const shut = expanded && closed.includes(entry.id);
+        // `closed` holds the sections the person switched away from how they start
+        const shut = entry.startsClosed
+          ? !expanded || !closed.includes(entry.id)
+          : expanded && closed.includes(entry.id);
         return (
           <li key={entry.id} data-testid={`menu-${entry.id}`}>
             <div role="group" aria-label={t(entry.labelKey as MessageKey)}>
@@ -165,10 +179,11 @@ function MenuTree({
               ) : (
                 <span aria-hidden className="mx-auto my-1 block h-px w-6 bg-border" />
               )}
-              {/* The icon rail has no headers, so it always shows everything. */}
+              {/* The icon rail has no headers, so it shows everything but the folded extras. */}
               <div hidden={shut}>
                 <MenuTree
                   entries={entry.children}
+                  leaves={leaves}
                   depth={depth + 1}
                   expanded={expanded}
                   inbox={inbox}
@@ -248,7 +263,14 @@ export function NavSections({
   if (menu) {
     return (
       <nav data-testid="profile-menu" data-profile={registry.profile?.id ?? "general"}>
-        <MenuTree entries={menu} depth={0} expanded={expanded} inbox={inbox} onNavigate={onNavigate} />
+        <MenuTree
+          entries={menu}
+          leaves={menuLeaves(menu)}
+          depth={0}
+          expanded={expanded}
+          inbox={inbox}
+          onNavigate={onNavigate}
+        />
       </nav>
     );
   }
