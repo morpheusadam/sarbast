@@ -152,6 +152,15 @@ test("a finished transfer says what to do next, and a reload finds it again", as
   await expect(page.getByTestId("import-next")).toContainText("کاربر نمونهٔ یک");
   await page.getByTestId("import-invite").click();
   await expect(page).toHaveURL(/\/settings\/users/);
+
+  // the people of the old shop wait there: one press each, after an address for whoever has none
+  const staff = page.getByTestId("import-staff");
+  await expect(staff).toContainText("کاربر نمونهٔ دو");
+  const second = page.getByTestId("import-staff-1");
+  await expect(second.getByRole("status")).toHaveCount(0);
+  await second.getByRole("textbox").first().fill("staff2@example.test");
+  await second.getByRole("button").last().click();
+  await expect(second.getByRole("status").locator("input")).toHaveValue(/^demo-invite-/);
 });
 
 test("a transfer the server forgot does not spin for ever", async ({ page }) => {

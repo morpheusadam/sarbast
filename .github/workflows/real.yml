@@ -86,6 +86,8 @@ jobs:
         working-directory: server
         env:
           SARBAST_LARGE: "1"
+          # the server lets the import take 64 MiB; the test harness only has the everyday limit
+          SOTUN_BODY_LIMIT_BYTES: "67108864"
         run: cargo test --release -p sarbast-import --test large_shop -- --nocapture
       - run: pnpm test:live
       - if: success() || failure()

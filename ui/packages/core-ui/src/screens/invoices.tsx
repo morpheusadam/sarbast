@@ -65,7 +65,7 @@ import { ReturnDialog } from "./return-dialog";
 import { useShop, warehouseName } from "../shop";
 import { PortalLinkButton } from "./portal-link";
 import { ShopInvoiceEdit, ShopInvoiceNew } from "./shop-invoice";
-import { ShopChequeActions, ShopFinalize, ShopMoves, ShopShare } from "./shop-invoice-view";
+import { ShopChequeActions, ShopFinalize, ShopMoves, ShopProfit, ShopShare } from "./shop-invoice-view";
 import { ShopInvoiceList } from "./shop-invoices";
 import { useSeesCost } from "./staff";
 
@@ -766,6 +766,7 @@ function InvoiceView({ kind }: { kind: Kind }) {
                   ))}
                 </dl>
               ) : null}
+              {d.profit ? <ShopProfit profit={d.profit} /> : null}
               {d.extra?.account_id ? (
                 <p className="mt-2 text-small text-muted-foreground">
                   {t("core.shop.extra_paid_apart", { amount: money.full(iqdOf(d.extra.base_minor)) })}

@@ -1,4 +1,11 @@
-import { type ChequeStatus, type Invoice, type InvoicePayment, isoDate, isOverLimit } from "@sarbast/client-core";
+import {
+  type ChequeStatus,
+  type Invoice,
+  type InvoicePayment,
+  intStr,
+  isoDate,
+  isOverLimit,
+} from "@sarbast/client-core";
 import { baseUnit, useFormat, useT } from "@sarbast/i18n";
 import { Amount, Button, StatusChip, useToast } from "@sarbast/ui-kit";
 import { Share2 } from "lucide-react";
@@ -298,5 +305,18 @@ export function ShopShare({ invoice }: { invoice: Invoice }) {
       <Share2 aria-hidden />
       {t("core.shop.share")}
     </Button>
+  );
+}
+
+/** One quiet line for those who may see cost: the server sends the figure to nobody else. */
+export function ShopProfit({ profit }: { profit: NonNullable<Invoice["profit"]> }) {
+  const t = useT();
+  const money = useMoney();
+  const loss = profit.minor.startsWith("-");
+  const amount = money.full(loss ? { ...profit, minor: intStr(profit.minor.slice(1)) } : profit);
+  return (
+    <p className="mt-2 text-small text-muted-foreground" data-testid="invoice-profit">
+      {t(loss ? "core.shop.sale_loss" : "core.shop.sale_profit", { amount })}
+    </p>
   );
 }

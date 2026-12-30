@@ -6929,5 +6929,9 @@
   "core.shop.entries.undo": "تراجع",
   "core.shop.entries.confirm": "نعم، تراجع",
   "core.shop.entries.undone": "أُلغي",
-  "core.slip.duplicate_unchecked": "تعذّر التحقق مما إذا كان رقم التتبع هذا مسجلاً من قبل. راجع بنفسك قبل الحفظ."
+  "core.slip.duplicate_unchecked": "تعذّر التحقق مما إذا كان رقم التتبع هذا مسجلاً من قبل. راجع بنفسك قبل الحفظ.",
+  "core.shop.sale_profit": "ربح هذه البيعة: {amount}",
+  "core.shop.sale_loss": "خسارة هذه البيعة: {amount}",
+  "core.zhmeryar.staff.title": "موظفو البرنامج السابق",
+  "core.zhmeryar.staff.hint": "لم يُنشأ لهم أي حساب بعد. راجع المهمة واضغط «إنشاء رمز دعوة»: تحصل على رمز لمرة واحدة تسلّمه للشخص، وهو يضع كلمة مروره الجديدة بنفسه."
 }

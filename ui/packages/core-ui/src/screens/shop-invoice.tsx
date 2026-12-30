@@ -1,4 +1,4 @@
-import { atPriceList } from "../customer-price";
+import { atPriceList, PACK, withPackCodes } from "../customer-price";
 import {
   decAdd,
   decCmp,
@@ -86,7 +86,6 @@ import { useAltT, useTemplateLabels } from "./template-hotkey";
 type Kind = "sale" | "purchase";
 const base = { sale: "/sales", purchase: "/purchases" } as const;
 export const WALK_IN = "WALKIN";
-const PACK = ":pack";
 const nextKey = (rows: readonly { key: number }[]) => Math.max(0, ...rows.map((r) => r.key)) + 1;
 
 type InvoiceTemplate = {
@@ -464,9 +463,7 @@ function ShopInvoiceForm({
         ]
       : [single];
   });
-  const scannable = active.flatMap((i) =>
-    i.pack?.barcode ? [i, { ...i, id: i.id + PACK, barcode: i.pack.barcode, code: "" }] : [i],
-  );
+  const scannable = withPackCodes(active);
   const isCode = (text: string) =>
     !!text && scannable.some((i) => i.barcode === text || (!i.id.endsWith(PACK) && i.code === text));
 

@@ -13,6 +13,7 @@ mod extra;
 pub mod invoice;
 mod invoice_edit;
 pub mod invoice_page;
+mod invoice_profit;
 pub mod moadian;
 pub mod moadian_live;
 pub mod reports;

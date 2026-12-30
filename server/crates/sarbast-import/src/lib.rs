@@ -9,7 +9,7 @@ pub mod run;
 pub mod shop;
 pub mod source;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -359,6 +359,29 @@ fn status(ctx: &Ctx, i: &Value) -> Result<Value> {
     }))
 }
 
+/// The people the imports of this company found, for whoever may invite them.
+async fn staff(ctx: &Ctx) -> Result<Value> {
+    if !ctx.principal.is_tenant_admin() {
+        return Err(Error::forbidden("tenant.admin_required"));
+    }
+    let mut seen = HashSet::new();
+    let mut items = Vec::new();
+    for run in st::list_all(ctx, "setup", "import_run", None, &[]).await? {
+        for p in (run.get("report"))
+            .and_then(|r| r["staff"].as_array())
+            .into_iter()
+            .flatten()
+        {
+            // one person once, however many shops they worked in
+            let id = p["email"].as_str().unwrap_or_else(|| text(p, "name"));
+            if seen.insert(id.to_lowercase()) {
+                items.push(p.clone());
+            }
+        }
+    }
+    Ok(json!({ "items": items }))
+}
+
 fn closed(required: &[&str], optional: &[&str]) -> Value {
     let props: serde_json::Map<String, Value> = (required.iter().chain(optional))
         .map(|k| ((*k).to_string(), json!({})))
@@ -425,6 +448,16 @@ impl sotun_kernel::Plugin for Plugin {
             )
             .describe("State, progress and, at the end, the comparison of both sets of books."),
             handler(|ctx: Ctx, i: Value| async move { status(&ctx, &i) }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query(
+                "sb_import.staff.list",
+                "People of the old program",
+                closed(&[], &[]),
+            )
+            .describe("Name, login email and suggested job; no account is made by the import."),
+            handler(|ctx: Ctx, _: Value| async move { staff(&ctx).await }),
         );
         Ok(())
     }

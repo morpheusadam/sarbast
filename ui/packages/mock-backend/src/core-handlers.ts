@@ -38,6 +38,7 @@ import { portalHandlers, SLIP } from "./portal-mock";
 import { itemExtras, openItem, stockHandlers } from "./stock-mock";
 import { inUnits } from "./shop-mock";
 import { shopAnswer } from "./smart-mock";
+import { saleProfit } from "./shop-profit-mock";
 import { type Store, editionOf, nextNumber, today } from "./store";
 import { addDays, big, foldName, iqd, iso, monthStart } from "./util";
 
@@ -2756,6 +2757,7 @@ export function coreHandlers(store: Store): CoreHandlers {
         })),
         return_of: origin ? { id: origin.id, number: origin.number } : null,
         returns: returnsOf(store, id).map(summaryOf),
+        ...saleProfit(store, inv, returnsOf(store, id)),
         returnable: final ? returnable(store, inv) : [],
       };
     },
@@ -3571,6 +3573,12 @@ export function coreHandlers(store: Store): CoreHandlers {
       return { token: "demo", shops: [demoImportShop] };
     },
     "core.zhmeryar.commit": () => ({ ok: true }),
+    "core.zhmeryar.staff": () => ({
+      items: [
+        { name: "کاربر نمونهٔ یک", email: "staff1@example.test", role: "storekeeper" },
+        { name: "کاربر نمونهٔ دو", email: null, role: "storekeeper" },
+      ],
+    }),
     "core.zhmeryar.status": ({ token }) => {
       if (token !== "demo") fail("import.gone");
       importPolls = Math.min(importPolls + 1, 4);

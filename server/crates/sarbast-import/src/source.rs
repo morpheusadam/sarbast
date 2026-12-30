@@ -124,7 +124,11 @@ tables! {
         signature_image: Option<String>, email: Option<String>, website: Option<String>,
         brand_color: Option<String>, usd_to_irr: Decimal, created_at: String,
     }
-    "users" users User { id: i64, name: String }
+    "users" users User {
+        id: i64, name: String, email: Option<String>,
+        // only an export says it; the program itself knows no roles
+        role: Option<String>,
+    }
     "categories" categories Category { id: i64, company_id: i64, name: String }
     "accounts" accounts Account {
         id: i64, company_id: i64, code: String, name: String, r#type: String, balance: Decimal,
