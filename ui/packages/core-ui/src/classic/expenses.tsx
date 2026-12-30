@@ -17,6 +17,7 @@ import {
   Missing,
   PAGE_SIZE,
   RowAction,
+  useKept,
 } from "./kit";
 import { MoneyFields, moneyProblems, NotesField, useAllRows, useMoneyDraft, useWritable } from "./money-common";
 import { QuickItemDialog } from "./quick-item";
@@ -127,7 +128,11 @@ export function ClassicExpenses() {
 function useExpense() {
   const { id } = useParams({ strict: false }) as { id?: string };
   const all = useAllRows("core.expense.page", { kind: "expense" });
-  return { row: all.data?.find((e) => e.id === id), query: all };
+  const row = useKept(
+    id,
+    all.data?.find((e) => e.id === id),
+  );
+  return { row, query: all };
 }
 
 export function ClassicExpense() {

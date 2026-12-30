@@ -177,6 +177,12 @@ test("a day at the simple shop", async ({ page }) => {
   // what was sold went out of the store
   await expect(view.getByText("Out", { exact: true }).first()).toBeVisible();
 
+  // one slow read keeps a save waiting after the lists are fresh, so the edited record is gone before the form is done
+  await page.route(/\/cap\/sb_ledger\.year\.list/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    await route.continue();
+  });
+
   // money: a receipt with nobody named, and an expense
   await open(page, seen, "/money/new?type=receipt");
   await page.getByTestId("money-account").selectOption({ index: 1 });

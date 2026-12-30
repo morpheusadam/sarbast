@@ -7,7 +7,17 @@ import { baseEquivalent } from "../fx-math";
 import { useCoreMutation, useCoreQuery, useErrorText, useMoney, workingDate } from "../lib";
 import { Facts, Screen } from "../ui";
 import { useYearRange } from "../years";
-import { type Column, CompanyLine, DeleteAction, LinkButton, ListTable, Missing, PAGE_SIZE, RowAction } from "./kit";
+import {
+  type Column,
+  CompanyLine,
+  DeleteAction,
+  LinkButton,
+  ListTable,
+  Missing,
+  PAGE_SIZE,
+  RowAction,
+  useKept,
+} from "./kit";
 
 type Status = "draft" | "posted" | "void";
 
@@ -319,12 +329,11 @@ function PostedView({ id }: { id: string }) {
 export function ClassicEntry() {
   const { id = "" } = useParams({ strict: false }) as { id?: string };
   const drafts = useCoreQuery("core.journal.draft_list", {});
-  const found = drafts.data?.find((d) => d.id === id);
-  // an approved or deleted draft leaves the list just before this page moves on: keep showing it till then
-  const [held, setHeld] = useState(found);
-  if (found && found !== held) setHeld(found);
+  const draft = useKept(
+    id,
+    drafts.data?.find((d) => d.id === id),
+  );
   if (!drafts.data) return <Missing query={drafts} back="/journal" />;
-  const draft = found ?? (held?.id === id ? held : undefined);
   // just saved: the list in hand is still the old one, so "not a draft" is not known yet
   if (!draft && drafts.isFetching && !drafts.isFetchedAfterMount) return null;
   return draft ? <DraftView draft={draft} /> : <PostedView key={id} id={id} />;

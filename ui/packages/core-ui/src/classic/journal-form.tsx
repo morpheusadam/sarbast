@@ -9,7 +9,7 @@ import { useCoreMutation, useCoreQuery, useErrorText, useMoney, useQuotedRates, 
 import { contextOfKind, defaultAccountFor } from "../party-account";
 import { DateBox, plainAmount, TextField, toMinor } from "../ui";
 import { accountLabel, partyLabel } from "./books";
-import { AutoField, CheckField, FormPage, Missing } from "./kit";
+import { AutoField, CheckField, FormPage, Missing, useKept } from "./kit";
 import { QuickPartyDialog } from "./quick-party";
 
 type Side = "debit" | "credit";
@@ -53,7 +53,10 @@ export function ClassicJournalNew() {
 export function ClassicJournalEdit() {
   const { id } = useParams({ strict: false }) as { id?: string };
   const drafts = useCoreQuery("core.journal.draft_list", {});
-  const draft = drafts.data?.find((d) => d.id === id);
+  const draft = useKept(
+    id,
+    drafts.data?.find((d) => d.id === id),
+  );
   return draft ? <JournalForm key={draft.id} draft={draft} /> : <Missing query={drafts} back="/journal" />;
 }
 

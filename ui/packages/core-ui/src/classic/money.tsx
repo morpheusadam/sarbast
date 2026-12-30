@@ -7,7 +7,17 @@ import { useCoreMutation, useCoreQuery, useErrorText, useMoney, workingDate } fr
 import { useSeesCost } from "../screens/staff";
 import { Facts, FormDialog, Panel, Screen } from "../ui";
 import { useYearRange } from "../years";
-import { type Column, CompanyLine, DeleteAction, LinkButton, ListTable, Missing, PAGE_SIZE, RowAction } from "./kit";
+import {
+  type Column,
+  CompanyLine,
+  DeleteAction,
+  LinkButton,
+  ListTable,
+  Missing,
+  PAGE_SIZE,
+  RowAction,
+  useKept,
+} from "./kit";
 import { useAllRows, useWritable } from "./money-common";
 
 const WAITING: readonly ChequeStatus[] = ["on_hand", "deposited", "issued"];
@@ -385,7 +395,10 @@ export function ClassicPayment() {
   const all = useAllRows("core.money.page", {});
   const chequeOf = useCheques();
   const account = useCoreQuery("core.money.accounts", { all: true });
-  const p = all.data?.find((x) => x.id === id);
+  const p = useKept(
+    id,
+    all.data?.find((x) => x.id === id),
+  );
   if (!p) return <Missing query={all} back="/money" />;
   const box = account.data?.find((a) => a.id === p.account_id);
   return (

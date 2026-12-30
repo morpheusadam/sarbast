@@ -267,6 +267,16 @@ export function Missing({ query, back }: { query: { isPending: boolean; error: u
   );
 }
 
+/**
+ * The record this page was opened for, also after a save or delete took it off the list: the page stays
+ * till it moves on. A form that disappears earlier loses what it does after the save.
+ */
+export function useKept<T extends { id: string }>(id: string | undefined, found: T | undefined): T | undefined {
+  const [kept, setKept] = useState(found);
+  if (found && found !== kept) setKept(found);
+  return found ?? (kept?.id === id ? kept : undefined);
+}
+
 /** A create or edit page: the fields one after another, then the save button and "cancel". */
 export function FormPage({
   title,

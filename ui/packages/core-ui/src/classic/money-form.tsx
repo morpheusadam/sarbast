@@ -5,7 +5,7 @@ import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText, useMoney, workingDate } from "../lib";
 import { DateBox, plainAmount, SelectField, TextField } from "../ui";
-import { AutoField, FormPage, Missing } from "./kit";
+import { AutoField, FormPage, Missing, useKept } from "./kit";
 import { MoneyFields, moneyProblems, newDraft, NotesField, useAllRows, useMoneyDraft } from "./money-common";
 
 const METHODS: readonly PayMethod[] = ["cash", "card", "transfer", "cheque", "other"];
@@ -52,7 +52,10 @@ export function ClassicPaymentNew() {
 export function ClassicPaymentEdit() {
   const { id } = useParams({ strict: false }) as { id?: string };
   const all = useAllRows("core.money.page", {});
-  const old = all.data?.find((p) => p.id === id);
+  const old = useKept(
+    id,
+    all.data?.find((p) => p.id === id),
+  );
   return old ? <Loaded key={old.id} old={old} preset={{}} /> : <Missing query={all} back="/money" />;
 }
 
