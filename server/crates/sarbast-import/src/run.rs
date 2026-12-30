@@ -51,6 +51,8 @@ struct Booked {
     void: bool,
     /// What is still open, in minor units of its currency; 0 when it cannot be settled.
     open: i128,
+    /// The same as Zhmeryar kept it, with its hundredths.
+    left: Decimal,
 }
 
 pub struct Run<'a> {
@@ -1016,6 +1018,7 @@ impl<'a> Run<'a> {
             cur,
             void: state != "posted",
             open: if state == "posted" { owed } else { 0 },
+            left: i.total,
         };
         self.invoices.insert(i.id, b);
         Ok(())
@@ -1185,8 +1188,19 @@ impl<'a> Run<'a> {
         }
         let on = p.invoice_id.and_then(|i| self.invoices.get(&i));
         let void = on.is_some_and(|b| b.void);
+        let left = on.map_or(Decimal::ZERO, |b| b.left);
         let on = on.map(|b| (b.id, b.party, b.sale, b.cur, b.open));
-        let settled = on.map(|b| self.minor(self.shop.settled(p), b.3).max(0));
+        let exact = self.shop.settled(p);
+        // rounding every payment on its own would leave a paid invoice a toman short or over: a
+        // payment closes what stands between the two rounded remainders
+        let settled = on.map(|(_, _, sale, owed, open)| {
+            let rest = left - exact;
+            if sale == p.is_receipt() && open > 0 && rest >= Decimal::new(-1, 2) {
+                open - self.minor(rest.max(Decimal::ZERO), owed)
+            } else {
+                self.minor(exact, owed).max(0)
+            }
+        });
         let party = match on {
             Some(b) => b.1,
             None => {
@@ -1234,6 +1248,9 @@ impl<'a> Run<'a> {
             }
             if sale == p.is_receipt() && s > 0 && s <= open {
                 v["invoice_id"] = json!(id);
+                if owed == cur {
+                    v["amount_minor"] = json!(s.to_string());
+                }
                 linked = p.invoice_id.map(|i| (i, s));
             } else if void && !p.bounced() {
                 let what = format!("{} · {}", p.payment_number, p.amount.normalize());
@@ -1250,6 +1267,7 @@ impl<'a> Run<'a> {
             && let Some(b) = self.invoices.get_mut(&i)
         {
             b.open -= s;
+            b.left -= exact;
         }
         if let Some(state) = p.cheque()
             && state != "pending"
@@ -1531,6 +1549,11 @@ impl<'a> Run<'a> {
                 *docs.entry(c).or_default() += 2;
             }
         }
+        for l in self.shop.lines.values().flatten() {
+            if let Some(c) = l.customer_id {
+                *docs.entry(c).or_default() += 1;
+            }
+        }
         let mut rows = Vec::new();
         for c in &self.shop.customers {
             for cur in [Cur::Local, Cur::Usd] {
@@ -1603,6 +1626,13 @@ impl<'a> Run<'a> {
         let mut docs: HashMap<i64, i128> = HashMap::new();
         for id in (self.shop.payments.iter().map(|p| p.account_id))
             .chain(self.shop.expenses.iter().map(|e| e.account_id))
+            .chain(
+                self.shop
+                    .lines
+                    .values()
+                    .flatten()
+                    .filter_map(|l| l.account_id),
+            )
         {
             *docs.entry(id).or_default() += 1;
         }

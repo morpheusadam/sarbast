@@ -450,3 +450,74 @@ async fn a_picture_that_cannot_be_kept_is_told_in_the_report() {
     let told = &done["report"]["notes"]["skipped_picture"];
     assert_eq!(told["count"], 1, "{done:#}");
 }
+
+#[tokio::test]
+async fn rounding_leaves_no_paid_invoice_open_and_raises_no_alarm() {
+    let Some(h) = harness!() else { return };
+    let a = shop_owner(&h, "zh-round", "IRT").await;
+    let account = |id: i64, name: &str, kind: &str, balance: &str| {
+        let r = json!({ "id": id, "company_id": 7, "code": id.to_string(), "name": name,
+                        "type": kind, "balance": balance, "is_active": true });
+        ("accounts", r)
+    };
+    let invoice = |id: i64, total: &str| {
+        let r = json!({ "id": id, "company_id": 7, "customer_id": 1,
+                        "invoice_number": format!("S-{id}"), "issue_date": "2026-05-02",
+                        "type": "sales", "status": "paid", "discount": "0", "tax": "0",
+                        "total": total });
+        ("invoices", r)
+    };
+    let payment = |id: i64, invoice: i64, amount: &str| {
+        let r = json!({ "id": id, "company_id": 7, "invoice_id": invoice, "account_id": 1,
+                        "payment_number": format!("R-{id}"), "payment_date": "2026-05-02",
+                        "type": "receipt", "method": "cash", "amount": amount });
+        ("payments", r)
+    };
+    let mut rows = vec![
+        account(1, "Cash", "asset", "301.85"),
+        account(2, "Capital", "equity", "2.00"),
+        (
+            "customers",
+            json!({ "id": 1, "company_id": 7, "name": "Buyer", "credit_limit": "0",
+                    "is_active": true }),
+        ),
+        // each half rounds up: together a toman more than the invoice
+        invoice(1, "101.24"),
+        payment(1, 1, "50.62"),
+        payment(2, 1, "50.62"),
+        // each part rounds down: together a toman less than the invoice
+        invoice(2, "200.61"),
+        payment(3, 2, "100.31"),
+        payment(4, 2, "50.15"),
+        payment(5, 2, "50.15"),
+    ];
+    for id in 1..=4 {
+        rows.push((
+            "journal_entries",
+            json!({ "id": id, "company_id": 7, "entry_number": format!("J-{id}"),
+                    "entry_date": "2026-05-03", "status": "posted" }),
+        ));
+        for (n, account, customer, kind) in
+            [(0, None, Some(1), "debit"), (1, Some(2), None, "credit")]
+        {
+            rows.push((
+                "transactions",
+                json!({ "id": id * 2 + n, "company_id": 7, "journal_entry_id": id,
+                        "account_id": account, "customer_id": customer, "type": kind,
+                        "amount": "0.50" }),
+            ));
+        }
+    }
+    let seen = read(&h, &a, &small_export(&rows)).await.expect("read");
+    let s = book(&h, &a, &seen["token"], "7").await;
+    assert_eq!(s["state"], "done", "{s:#}");
+    let ctx = h.ctx(&a);
+    let invoices = st::list_all(&ctx, "trade", "invoice", None, &[])
+        .await
+        .unwrap();
+    assert_eq!(invoices.len(), 2);
+    for i in &invoices {
+        let total = st::minor_of(i, "total_minor");
+        assert_eq!(st::minor_of(i, "paid_minor"), total, "{i:#}");
+    }
+}
