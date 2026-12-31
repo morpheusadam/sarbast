@@ -707,12 +707,38 @@ async fn mobile_known(ctx: &Ctx, mobile: &str) -> Result<bool> {
     Ok(found)
 }
 
+/// The page of the active customer who has this number, open for a day; `None` when nobody has it.
+/// Only for someone who proved the number with a code.
+pub(crate) async fn log_in(ctx: &Ctx, mobile: &str) -> Result<Option<String>> {
+    let parties = sql::table(ctx, "party", "party")?;
+    let q = format!(
+        "select id from {parties} where archived_at is null and active \
+           and kind::text in ('customer', 'both') \
+           and $1 in (select right(regexp_replace(coalesce(v, ''), '\\D', '', 'g'), 10) \
+                      from (values (phone), (phone2), (phone3), (phone4)) x(v)) \
+         order by created_at limit 1"
+    );
+    let mut tx = sql::read_tx(ctx).await?;
+    let found: Option<(Uuid,)> = sqlx::query_as(sqlx::AssertSqlSafe(q))
+        .bind(tail(mobile))
+        .fetch_optional(tx.conn())
+        .await?;
+    tx.commit().await?;
+    let Some((party,)) = found else {
+        return Ok(None);
+    };
+    let link = staff::new_link(ctx, Some(party), None, Duration::days(1), false).await?;
+    Ok(link["path"].as_str().map(str::to_string))
+}
+
 #[derive(Default)]
 pub(crate) struct SignUpForm {
     pub name: String,
     pub mobile: String,
     pub email: String,
     pub address: String,
+    /// Not a sign-up: a known customer asks for their page with a code.
+    pub login: bool,
 }
 
 /// Whether this secret is the shop's current sign-up link.
@@ -734,6 +760,9 @@ pub(crate) async fn check(
     ctx: &Ctx,
     form: &SignUpForm,
 ) -> Result<std::result::Result<String, Refused>> {
+    if form.login {
+        return Ok(mobile(&form.mobile).ok_or("err_mobile"));
+    }
     let name = cut(&form.name, 200);
     if name.chars().count() < 2 {
         return Ok(Err("err_name"));

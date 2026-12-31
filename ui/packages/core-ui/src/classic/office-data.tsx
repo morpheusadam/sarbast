@@ -111,6 +111,7 @@ export function ClassicBackup() {
   const errorText = useErrorText();
   const settings = useCoreQuery("core.settings.get", {}).data as Settings | undefined;
   const run = useCoreMutation("core.backup.run");
+  const save = useCoreMutation("core.settings.save");
   const get = useCoreMutation("core.backup.get");
   const check = useCoreMutation("core.backup.check");
   const restore = useCoreMutation("core.backup.restore");
@@ -177,6 +178,24 @@ export function ClassicBackup() {
       >
         {t("core.classic.office.backup_make")}
       </Button>
+      {settings ? (
+        <div className="flex flex-col" data-testid="backup-auto">
+          <CheckField
+            label={t("core.settings.backup.auto")}
+            checked={settings.backup.auto}
+            onChange={(auto) =>
+              save.mutate(
+                { section: "backup", value: { ...settings.backup, auto } },
+                {
+                  onSuccess: () => toast.add({ title: t("core.settings.saved_toast"), type: "success" }),
+                  onError: fail,
+                },
+              )
+            }
+          />
+          <p className="text-small text-muted-foreground">{t("core.settings.backup.auto_hint")}</p>
+        </div>
+      ) : null}
       <Panel title={t("core.classic.office.backup_kept")}>
         <ListTable
           testId="backup-files"

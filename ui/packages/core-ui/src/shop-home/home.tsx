@@ -17,6 +17,7 @@ import {
   MoneyFlow,
   MonthCompare,
   Outlook,
+  Pulse,
   SalesExpenses,
   SalesTrend,
   Statuses,
@@ -128,7 +129,7 @@ function StepNumber({ n }: { n: number }) {
 function Loading() {
   return (
     <div className="flex flex-col gap-3" data-testid="shop-loading">
-      <div className="grid grid-cols-2 gap-2 md:gap-3 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 md:gap-3 xl:grid-cols-3">
         {[0, 1, 2, 3].map((i) => (
           <Skeleton key={i} className="h-40 rounded-xl" />
         ))}
@@ -251,6 +252,10 @@ export function ShopHome({ shortcuts }: { shortcuts?: ReactNode }) {
                 <Outlook data={data} shown={shown} />
               </div>
               <div className="grid gap-3 xl:grid-cols-2">
+                <Pulse data={data} shown={shown} />
+                <Statuses data={data} range={range} shown={shown} />
+              </div>
+              <div className="grid gap-3 xl:grid-cols-2">
                 <BestSellers data={data} range={range} shown={shown} />
                 <MonthCompare data={data} shown={shown} />
               </div>
@@ -262,10 +267,7 @@ export function ShopHome({ shortcuts }: { shortcuts?: ReactNode }) {
                 <MoneyFlow data={data} shown={shown} />
                 {data.can.sales ? <LatestInvoices shown={shown} /> : null}
               </div>
-              <div className="grid gap-3 xl:grid-cols-2">
-                <Statuses data={data} range={range} shown={shown} />
-                {data.can.money ? <CashAccounts shown={shown} /> : null}
-              </div>
+              {data.can.money ? <CashAccounts shown={shown} /> : null}
               <Counts counts={data.counts} />
             </>
           )}

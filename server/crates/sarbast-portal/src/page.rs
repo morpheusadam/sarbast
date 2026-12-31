@@ -604,14 +604,32 @@ pub(crate) fn sign_up(
     shop: &Shop,
     base: &str,
     form: &SignUpForm,
+    login: bool,
     error: Option<&str>,
 ) -> String {
     let alert = error.map_or_else(String::new, |e| {
         format!("<div class=\"note bad\" role=\"alert\">{}</div>", l.t(e))
     });
     let title = l.with("j_title", "name", &shop.name);
+    // a known customer comes in with a code instead of a link
+    let enter = if login {
+        format!(
+            "<h2>{}</h2><p class=\"dim\">{}</p>\
+             <form method=\"post\" action=\"{base}?l={}\" enctype=\"multipart/form-data\">\
+             <input type=\"hidden\" name=\"login\" value=\"1\">\
+             <label>{}<input name=\"mobile\" type=\"tel\" required maxlength=\"20\" autocomplete=\"tel\" dir=\"ltr\"></label>\
+             <p><button class=\"wide\">{}</button></p></form>",
+            l.t("l_title"),
+            l.t("l_help"),
+            l.0,
+            l.t("j_mobile"),
+            l.t("l_send"),
+        )
+    } else {
+        String::new()
+    };
     let body = format!(
-        "{}<h2>{}</h2><p class=\"dim\">{}</p>{alert}\
+        "{}{alert}{enter}<h2>{}</h2><p class=\"dim\">{}</p>\
          <form method=\"post\" action=\"{base}?l={}\" enctype=\"multipart/form-data\">\
          <label>{}<input name=\"name\" required maxlength=\"200\" autocomplete=\"name\" value=\"{}\"></label>\
          <label>{}<input name=\"mobile\" type=\"tel\" required maxlength=\"20\" autocomplete=\"tel\" dir=\"ltr\" value=\"{}\"></label>\
@@ -653,6 +671,7 @@ pub(crate) fn sign_code(
         ("mobile", &form.mobile),
         ("email", &form.email),
         ("address", &form.address),
+        ("login", &String::from(if form.login { "1" } else { "" })),
     ]
     .iter()
     .map(|(k, v)| format!("<input type=\"hidden\" name=\"{k}\" value=\"{}\">", esc(v)))
@@ -673,7 +692,7 @@ pub(crate) fn sign_code(
         esc(&title),
         l.0,
         l.t("c_code"),
-        l.t("c_check"),
+        l.t(if form.login { "l_check" } else { "c_check" }),
         l.t("c_resend"),
         l.0,
         l.t("c_change"),

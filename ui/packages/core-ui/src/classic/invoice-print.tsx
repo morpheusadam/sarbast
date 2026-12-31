@@ -1,9 +1,10 @@
-import { decAdd, type Invoice, intStr, type Money, parseUserDecimal } from "@sarbast/client-core";
+import { decAdd, type Invoice, intStr, type Money, parseUserDecimal, type Settings } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
 import { Button } from "@sarbast/ui-kit";
 import { useParams, useSearch } from "@tanstack/react-router";
 import { Fragment, useEffect, useRef } from "react";
 import { useCoreQuery, useMoney } from "../lib";
+import { useCompanyArt } from "../papers/art";
 import { PaperFrame } from "../papers/frame";
 import { usePrintGate, usePrintLocked } from "../print-lock";
 import { savePaperAsPdf } from "../report-print";
@@ -50,7 +51,12 @@ export function ClassicInvoicePrint() {
       </div>
       <div className="px-2 py-6 print:p-0">
         <PaperFrame paper="A4">
-          <Paper d={d} seller={settings.data?.company} buyer={parties.list.find((p) => p.id === d.party_id)} />
+          <Paper
+            d={d}
+            print={settings.data?.print}
+            seller={settings.data?.company}
+            buyer={parties.list.find((p) => p.id === d.party_id)}
+          />
         </PaperFrame>
       </div>
     </div>
@@ -59,8 +65,22 @@ export function ClassicInvoicePrint() {
 
 type Side = { name: string; phone: string; address: string };
 
-function Paper({ d, seller, buyer }: { d: Invoice; seller?: Side; buyer?: Side }) {
+function Paper({ d, print, seller, buyer }: { d: Invoice; print?: Settings["print"]; seller?: Side; buyer?: Side }) {
   const t = useT();
+  const art = useCompanyArt();
+  const logo = print?.show_logo !== false ? art.logo : "";
+  const marks = (
+    [
+      ["signature", print?.show_signatures !== false ? art.signature : ""],
+      ["stamp", print?.show_stamp !== false ? art.stamp : ""],
+    ] as const
+  ).filter(([, src]) => src);
+  const facts = (side?: Side) =>
+    side && {
+      ...side,
+      phone: print?.show_phone !== false ? side.phone : "",
+      address: print?.show_address !== false ? side.address : "",
+    };
   const fmt = useFormat();
   const money = useMoney();
   const { total, paid } = balanceOf(d);
@@ -89,6 +109,7 @@ function Paper({ d, seller, buyer }: { d: Invoice; seller?: Side; buyer?: Side }
   return (
     <article className="flex flex-col gap-4 bg-card p-6 text-small text-card-foreground shadow-sm print:p-0 print:shadow-none">
       <header className="flex items-center justify-between gap-4">
+        {logo ? <img src={logo} alt="" className="max-h-16 max-w-32 object-contain" /> : null}
         <h1 className="text-h2 font-bold">
           {t(d.kind.startsWith("sale") ? "core.classic.invoice.paper.sale" : "core.classic.invoice.paper.purchase")}
         </h1>
@@ -101,9 +122,9 @@ function Paper({ d, seller, buyer }: { d: Invoice; seller?: Side; buyer?: Side }
         <SideBox
           title={t("core.classic.invoice.paper.seller")}
           name={t("core.classic.invoice.paper.name_of_shop")}
-          side={seller}
+          side={facts(seller)}
         />
-        <SideBox title={t("core.classic.invoice.paper.buyer")} name={t("core.classic.name")} side={buyer} />
+        <SideBox title={t("core.classic.invoice.paper.buyer")} name={t("core.classic.name")} side={facts(buyer)} />
       </div>
       <table className="w-full border-collapse" data-testid="paper-rows">
         <thead>
@@ -144,6 +165,14 @@ function Paper({ d, seller, buyer }: { d: Invoice; seller?: Side; buyer?: Side }
         <p className="border-e p-3">{t("core.classic.invoice.paper.paid", { amount: money.full(paid) })}</p>
         <p className="p-3 text-body font-bold">{money.full(total)}</p>
       </div>
+      {marks.length ? (
+        <div className="flex break-inside-avoid justify-end gap-8" data-testid="paper-marks">
+          {marks.map(([kind, src]) => (
+            <img key={kind} src={src} alt={t(`core.papers.${kind}`)} className="h-20 max-w-40 object-contain" />
+          ))}
+        </div>
+      ) : null}
+      {print?.footer_note ? <p className="whitespace-pre-line">{print.footer_note}</p> : null}
       <p className="text-caption text-muted-foreground">{t("core.classic.invoice.paper.note")}</p>
     </article>
   );

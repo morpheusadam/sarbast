@@ -10,6 +10,7 @@ import { ClassicGeneral, ClassicPrint, ClassicRates } from "./office-settings";
 import { ClassicSms } from "./office-sms";
 
 const SECTIONS: Record<string, ComponentType> = {
+  company: ClassicGeneral,
   rates: ClassicRates,
   print: ClassicPrint,
   sms: ClassicSms,
@@ -19,13 +20,12 @@ const SECTIONS: Record<string, ComponentType> = {
 };
 
 /**
- * The settings address in the simple shop: each of the old pages alone, without the long side list; every
- * other section stays the full one. Staff with a limited role get only their own account.
+ * The settings address in the simple shop: the full list of sections, with the old program's forms in the
+ * sections it had. Staff with a limited role get only their own account.
  */
 export function ClassicSettings() {
-  const { section } = useParams({ strict: false }) as { section?: string };
   const classic = useClassic();
   const restricted = staffReach(useCoreQuery("core.session.me", {}).data?.roles ?? []) !== null;
-  const Page = section ? SECTIONS[section] : restricted ? ClassicAccount : ClassicGeneral;
-  return classic && Page && (!restricted || Page === ClassicAccount) ? <Page /> : <SettingsScreen />;
+  if (classic && restricted) return <ClassicAccount />;
+  return <SettingsScreen pages={classic ? SECTIONS : undefined} />;
 }

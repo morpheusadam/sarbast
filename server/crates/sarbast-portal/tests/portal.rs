@@ -881,6 +881,30 @@ async fn a_sign_up_proves_its_number_and_the_shop_answers_by_text() {
     let (_, body) = post("09350000001", &last_code()).await;
     assert!(body.contains("already registered"), "{body}");
 
+    // a known customer comes in with a code; an unknown number learns nothing before it is proven
+    let enter = async |mobile: &str, code: &str| {
+        let fields = [
+            ("login", "1".as_bytes()),
+            ("mobile", mobile.as_bytes()),
+            ("code", code.as_bytes()),
+        ];
+        s.request(Method::POST, &format!("{join}?l=en"), &fields)
+            .await
+    };
+    let (status, _, body) = enter("09350000009", "").await;
+    assert!(
+        status == StatusCode::OK && body.contains("Code from the text message"),
+        "{body}"
+    );
+    let (_, _, body) = enter("09350000009", &last_code()).await;
+    assert!(body.contains("No customer has this number"), "{body}");
+    let (status, _, body) = enter("09350000001", "").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let (status, _, body) = enter("09350000001", wrong(&last_code())).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+    let (status, _, body) = enter("09350000001", &last_code()).await;
+    assert_eq!(status, StatusCode::SEE_OTHER, "{body}");
+
     // codes are not kept where staff read messages
     let log = s.call("sb_party.sms.log", json!({})).await;
     assert_eq!(log["total"], 0, "{log}");

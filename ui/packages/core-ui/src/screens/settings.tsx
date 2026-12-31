@@ -102,7 +102,7 @@ import { MarketSection } from "./settings-market";
 import { SmsSection } from "./settings-sms";
 import { useAskDelete } from "./ask-delete";
 import { BackupExtras, BackupSafety } from "./backup-safety";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ComponentType, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { clockDriftSeconds, useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useStamp } from "../lib";
 import { resetHomeLayout } from "../home/layout";
 import { liveRateFiatCodes, useLiveRates } from "../home/live-rates";
@@ -343,7 +343,7 @@ function SaveBar({ onSave, pending, dirty }: { onSave: () => void; pending: bool
 }
 
 /** Empty (= 01-01) or a real MM-DD day of a leap year. */
-function isMonthDay(s: string): boolean {
+export function isMonthDay(s: string): boolean {
   if (s === "") return true;
   const m = /^(\d{2})-(\d{2})$/.exec(s);
   if (!m) return false;
@@ -1969,7 +1969,8 @@ const HIGHLIGHT = ["ring-2", "ring-primary", "rounded-lg", "transition-shadow", 
 /** The settings that belong to the person, not to the shop. */
 const OWN_SECTIONS = ["account", "appearance", "lookprefs"];
 
-export function SettingsScreen() {
+/** `pages` replaces the form of a section, e.g. with the simple shop's own page; the list and search stay. */
+export function SettingsScreen({ pages = {} }: { pages?: Record<string, ComponentType> }) {
   const t = useT();
   const dt = useDynamicT();
   const navigate = useNavigate();
@@ -2105,70 +2106,72 @@ export function SettingsScreen() {
     const s = settings.data;
     // Remount each form when the server copy changes so drafts start from saved values.
     const k = (v: unknown) => JSON.stringify(v);
-    body =
-      section === ESSENTIALS_SECTION ? (
-        <EssentialsSection settings={s} onEdit={open} />
-      ) : section === "company" ? (
-        <CompanySection key={k(s.company)} settings={s} />
-      ) : section === "country" ? (
-        <>
-          <CountrySection key={k(s.profile)} settings={s} />
-          {shop ? <SalesSection settings={s} /> : null}
-        </>
-      ) : section === "rates" ? (
-        <RatesSection key={k(s.rates)} settings={s} />
-      ) : section === "lists" ? (
-        <ListsSection />
-      ) : section === "numbering" ? (
-        <NumberingSection key={k(s.numbering)} settings={s} />
-      ) : section === "print" ? (
-        shop ? (
-          <PapersSection key={k(s.print)} settings={s} />
-        ) : (
-          <PrintSection key={k(s.print)} settings={s} />
-        )
-      ) : section === "users" ? (
-        <UsersSection settings={s} />
-      ) : section === "devices" ? (
-        <>
-          <PhonesPanel />
-          <DevicesSection settings={s} />
-        </>
-      ) : section === "backup" ? (
-        <BackupSection key={`${s.backup.auto}:${s.backup.keep_count}:${s.backup.interval_hours}`} settings={s} />
-      ) : section === "attachments" ? (
-        <AttachmentsSection key={`${s.attachments.max_mb}:${s.attachments.max_files}`} settings={s} />
-      ) : section === "appearance" ? (
-        <AppearanceSection />
-      ) : section === "preferences" ? (
-        <PreferencesSection />
-      ) : section === "setupprefs" ? (
-        <SetupPrefsSection />
-      ) : section === "alertprefs" ? (
-        <AlertPrefsSection />
-      ) : section === "printprefs" ? (
-        <PrintPrefsSection />
-      ) : section === "lookprefs" ? (
-        <LookPrefsSection />
-      ) : section === "inputprefs" ? (
-        <InputPrefsSection />
-      ) : section === "sheetprefs" ? (
-        <SheetPrefsSection />
-      ) : section === "scanprefs" ? (
-        <ScanPrefsSection />
-      ) : section === "ownerprefs" ? (
-        <OwnerPrefsSection />
-      ) : section === "modules" ? (
-        <ModulesSection />
-      ) : section === "market" ? (
-        <MarketSection />
-      ) : section === "sms" ? (
-        <SmsSection />
-      ) : section === "ai" ? (
-        <AiSection />
-      ) : page ? (
-        <page.component />
-      ) : null;
+    const Own = pages[section];
+    body = Own ? (
+      <Own />
+    ) : section === ESSENTIALS_SECTION ? (
+      <EssentialsSection settings={s} onEdit={open} />
+    ) : section === "company" ? (
+      <CompanySection key={k(s.company)} settings={s} />
+    ) : section === "country" ? (
+      <>
+        <CountrySection key={k(s.profile)} settings={s} />
+        {shop ? <SalesSection settings={s} /> : null}
+      </>
+    ) : section === "rates" ? (
+      <RatesSection key={k(s.rates)} settings={s} />
+    ) : section === "lists" ? (
+      <ListsSection />
+    ) : section === "numbering" ? (
+      <NumberingSection key={k(s.numbering)} settings={s} />
+    ) : section === "print" ? (
+      shop ? (
+        <PapersSection key={k(s.print)} settings={s} />
+      ) : (
+        <PrintSection key={k(s.print)} settings={s} />
+      )
+    ) : section === "users" ? (
+      <UsersSection settings={s} />
+    ) : section === "devices" ? (
+      <>
+        <PhonesPanel />
+        <DevicesSection settings={s} />
+      </>
+    ) : section === "backup" ? (
+      <BackupSection key={`${s.backup.auto}:${s.backup.keep_count}:${s.backup.interval_hours}`} settings={s} />
+    ) : section === "attachments" ? (
+      <AttachmentsSection key={`${s.attachments.max_mb}:${s.attachments.max_files}`} settings={s} />
+    ) : section === "appearance" ? (
+      <AppearanceSection />
+    ) : section === "preferences" ? (
+      <PreferencesSection />
+    ) : section === "setupprefs" ? (
+      <SetupPrefsSection />
+    ) : section === "alertprefs" ? (
+      <AlertPrefsSection />
+    ) : section === "printprefs" ? (
+      <PrintPrefsSection />
+    ) : section === "lookprefs" ? (
+      <LookPrefsSection />
+    ) : section === "inputprefs" ? (
+      <InputPrefsSection />
+    ) : section === "sheetprefs" ? (
+      <SheetPrefsSection />
+    ) : section === "scanprefs" ? (
+      <ScanPrefsSection />
+    ) : section === "ownerprefs" ? (
+      <OwnerPrefsSection />
+    ) : section === "modules" ? (
+      <ModulesSection />
+    ) : section === "market" ? (
+      <MarketSection />
+    ) : section === "sms" ? (
+      <SmsSection />
+    ) : section === "ai" ? (
+      <AiSection />
+    ) : page ? (
+      <page.component />
+    ) : null;
   }
 
   const renderGroup = (group: string, list: typeof found) => (
