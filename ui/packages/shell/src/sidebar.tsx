@@ -173,7 +173,7 @@ function MenuTree({
                   onClick={() => toggle(entry.id)}
                   aria-expanded={!shut}
                   className={cn(
-                    "flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-start text-caption font-semibold text-muted-foreground/80 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                    "flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-start text-caption font-semibold text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
                     depth === 0 && "mt-3",
                   )}
                 >

@@ -7671,6 +7671,8 @@
   "core.classic.office.backup_note": "La sauvegarde contient toutes les données. La restauration remplace les données actuelles.",
   "core.classic.office.backup_make": "Créer et garder une sauvegarde",
   "core.classic.office.backup_made": "Sauvegarde créée et enregistrée.",
+  "core.classic.office.backup_sql": "Télécharger en SQL",
+  "core.classic.office.backup_sql_note": "Le fichier SQL sert à lire les données dans d'autres outils. Pour restaurer, utilisez le fichier de sauvegarde.",
   "core.classic.office.backup_kept": "Sauvegardes enregistrées",
   "core.classic.office.backup_none": "Aucune sauvegarde enregistrée.",
   "core.classic.office.file_name": "Nom du fichier",

@@ -7671,6 +7671,8 @@
   "core.classic.office.backup_note": "تحتوي النسخة على كل البيانات. الاستعادة تستبدل البيانات الحالية.",
   "core.classic.office.backup_make": "إنشاء وحفظ نسخة احتياطية",
   "core.classic.office.backup_made": "تم إنشاء النسخة وحفظها.",
+  "core.classic.office.backup_sql": "تنزيل SQL",
+  "core.classic.office.backup_sql_note": "ملف SQL لقراءة البيانات في أدوات أخرى. للاستعادة استخدم ملف النسخة الاحتياطية.",
   "core.classic.office.backup_kept": "النسخ المحفوظة",
   "core.classic.office.backup_none": "لا توجد نسخ محفوظة بعد.",
   "core.classic.office.file_name": "اسم الملف",

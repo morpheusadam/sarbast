@@ -7671,6 +7671,8 @@
   "core.classic.office.backup_note": "فایل پشتیبان شامل تمام جداول و داده‌ها است. بازیابی، داده‌های فعلی را جایگزین می‌کند.",
   "core.classic.office.backup_make": "ایجاد و ذخیره پشتیبان",
   "core.classic.office.backup_made": "پشتیبان با موفقیت ایجاد و ذخیره شد.",
+  "core.classic.office.backup_sql": "دانلود SQL",
+  "core.classic.office.backup_sql_note": "فایل SQL برای خواندن داده‌ها در ابزارهای دیگر است. برای بازیابی، از فایل پشتیبان استفاده کنید.",
   "core.classic.office.backup_kept": "پشتیبان‌های ذخیره‌شده",
   "core.classic.office.backup_none": "هنوز پشتیبانی ذخیره نشده است.",
   "core.classic.office.file_name": "نام فایل",

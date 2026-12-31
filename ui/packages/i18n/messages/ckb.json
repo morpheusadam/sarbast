@@ -7671,6 +7671,8 @@
   "core.classic.office.backup_note": "فایلی پاڵپشت هەموو داتاکان دەگرێتەوە. گەڕاندنەوە داتای ئێستا دەگۆڕێت.",
   "core.classic.office.backup_make": "دروستکردن و پاشەکەوتی پاڵپشت",
   "core.classic.office.backup_made": "پاڵپشت دروست کرا و پاشەکەوت کرا.",
+  "core.classic.office.backup_sql": "داگرتنی SQL",
+  "core.classic.office.backup_sql_note": "فایلی SQL بۆ خوێندنەوەی داتاکانە لە ئامرازەکانی تردا. بۆ گەڕاندنەوە، فایلی پاشەکەوت بەکاربهێنە.",
   "core.classic.office.backup_kept": "پاڵپشتە پاشەکەوتکراوەکان",
   "core.classic.office.backup_none": "هێشتا هیچ پاڵپشتێک پاشەکەوت نەکراوە.",
   "core.classic.office.file_name": "ناوی فایل",

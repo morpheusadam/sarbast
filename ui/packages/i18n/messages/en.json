@@ -7671,6 +7671,8 @@
   "core.classic.office.backup_note": "A backup holds all the data. Restoring replaces the current data.",
   "core.classic.office.backup_make": "Make and keep a backup",
   "core.classic.office.backup_made": "Backup made and saved.",
+  "core.classic.office.backup_sql": "Download as SQL",
+  "core.classic.office.backup_sql_note": "The SQL file is for reading the data in other tools. To restore, use the backup file.",
   "core.classic.office.backup_kept": "Saved backups",
   "core.classic.office.backup_none": "No backup saved yet.",
   "core.classic.office.file_name": "File name",

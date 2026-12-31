@@ -1,7 +1,8 @@
 import { useFormat, useT } from "@sarbast/i18n";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@sarbast/ui-kit";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText, todayIso } from "../lib";
+import { useCompanyArt } from "../papers/art";
 import { useClassic } from "../shop";
 import { TextField } from "../ui";
 import { YearSwitch } from "../years";
@@ -66,6 +67,14 @@ function ClassicRate() {
 
 export function ShopHeader() {
   const classic = useClassic();
+  const { logo } = useCompanyArt();
+  // the browser tab carries the shop's own logo, and ours again without one
+  useEffect(() => {
+    const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!icon) return;
+    icon.type = logo ? "" : "image/svg+xml";
+    icon.href = logo || "/icon.svg";
+  }, [logo]);
   return (
     <>
       {classic ? <ClassicRate /> : null}

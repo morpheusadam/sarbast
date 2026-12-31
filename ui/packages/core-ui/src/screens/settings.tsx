@@ -2101,12 +2101,12 @@ export function SettingsScreen({ pages = {} }: { pages?: Record<string, Componen
     navigate({ to: "/settings/$section", params: { section: id } });
   };
 
+  const Own = pages[section];
   let body: ReactNode = null;
   if (settings.data) {
     const s = settings.data;
     // Remount each form when the server copy changes so drafts start from saved values.
     const k = (v: unknown) => JSON.stringify(v);
-    const Own = pages[section];
     body = Own ? (
       <Own />
     ) : section === ESSENTIALS_SECTION ? (
@@ -2307,7 +2307,7 @@ export function SettingsScreen({ pages = {} }: { pages?: Record<string, Componen
           )}
         </div>
         <div className="flex min-w-0 flex-col gap-4" data-testid={`settings-${section}`}>
-          {section === "account" ? (
+          {section === "account" && !Own ? (
             <>
               <ProfileSection />
               <AccountSection />
@@ -2315,8 +2315,13 @@ export function SettingsScreen({ pages = {} }: { pages?: Record<string, Componen
               {shop ? <ApiKeys /> : null}
             </>
           ) : null}
-          {section === "companies" ? <CompaniesSection /> : null}
-          {section === "account" || section === "companies" ? null : (
+          {section === "companies" && !Own ? <CompaniesSection /> : null}
+          {/* these two load their own data, so they do not wait for the settings */}
+          {section === "account" || section === "companies" ? (
+            Own ? (
+              <Own />
+            ) : null
+          ) : (
             <QueryState
               pending={settings.isPending}
               error={settings.error ? errorText(settings.error) : null}

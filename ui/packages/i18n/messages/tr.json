@@ -7671,6 +7671,8 @@
   "core.classic.office.backup_note": "Yedek tüm verileri içerir. Geri yükleme mevcut verinin yerini alır.",
   "core.classic.office.backup_make": "Yedek oluştur ve sakla",
   "core.classic.office.backup_made": "Yedek oluşturuldu ve kaydedildi.",
+  "core.classic.office.backup_sql": "SQL olarak indir",
+  "core.classic.office.backup_sql_note": "SQL dosyası, verileri başka araçlarda okumak içindir. Geri yüklemek için yedek dosyasını kullanın.",
   "core.classic.office.backup_kept": "Kayıtlı yedekler",
   "core.classic.office.backup_none": "Henüz kayıtlı yedek yok.",
   "core.classic.office.file_name": "Dosya adı",
