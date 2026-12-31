@@ -302,7 +302,7 @@ export function ShellLayout() {
         <main
           id="main"
           tabIndex={-1}
-          className="min-h-0 flex-1 overflow-auto bg-cover bg-center outline-none"
+          className="relative min-h-0 flex-1 overflow-auto bg-cover bg-center outline-none"
           data-geo="main"
           style={backgroundImage ? { backgroundImage: `url("${backgroundImage}")` } : undefined}
         >
