@@ -1,5 +1,4 @@
 import { staffReach } from "@sarbast/client-core";
-import { useParams } from "@tanstack/react-router";
 import type { ComponentType } from "react";
 import { useCoreQuery } from "../lib";
 import { SettingsScreen } from "../screens/settings";

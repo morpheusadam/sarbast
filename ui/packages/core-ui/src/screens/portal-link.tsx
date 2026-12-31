@@ -99,6 +99,7 @@ function LinkDialog({ partyId, onClose }: { partyId: string; onClose: () => void
   const revoke = useCoreMutation("core.portal.link_revoke");
   const [days, setDays] = useState(FOREVER);
   const [url, setUrl] = useState("");
+  const [now] = useState(Date.now);
   const party = statement.data?.party;
   const reachable = Boolean(settings.data?.public_url);
   const items = links.data?.items ?? [];
@@ -186,7 +187,7 @@ function LinkDialog({ partyId, onClose }: { partyId: string; onClose: () => void
             {items.map((l) => (
               <li key={l.id} className="flex items-center justify-between gap-2 py-1" data-testid="portal-link-row">
                 <span className="text-caption">
-                  {Date.parse(l.expires_at) - Date.now() > 2 * YEAR_MS
+                  {Date.parse(l.expires_at) - now > 2 * YEAR_MS
                     ? t("core.portal.permanent")
                     : t("core.portal.until", { date: stamp(l.expires_at) })}
                   {" · "}

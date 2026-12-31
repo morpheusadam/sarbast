@@ -28,6 +28,11 @@ await page.getByTestId("desktop-update").waitFor({ timeout: 60_000 });
 await page.screenshot({ path: `${shots}/update-note.png` });
 const gone = new Promise((ok) => browser.on("disconnected", ok));
 await page.getByTestId("desktop-update-install").click();
+// from 0.8.1 on it warns first that the program will close and open again
+await page
+  .getByTestId("desktop-update-confirm")
+  .click({ timeout: 10_000 })
+  .catch(() => console.log("no warning before the update"));
 const late = setTimeout(async () => {
   console.error(`the program is still open; installer sent: ${sent}`);
   await page.screenshot({ path: `${shots}/update-stuck.png` }).catch(() => {});

@@ -275,7 +275,7 @@ export function Pulse({ data, shown }: Data) {
 export function LatestInvoices({ shown }: { shown: Shown }) {
   const t = useT();
   const fmt = useFormat();
-  const rows = useCoreQuery("core.invoice.page", { kind: "sale", limit: 6 }).data?.rows ?? [];
+  const rows = useCoreQuery("core.invoice.page", { kind: "sale", limit: 8 }).data?.rows ?? [];
   if (rows.length === 0) return null;
   return (
     <Panel title={t("core.shophome.latest")} className="min-w-0">

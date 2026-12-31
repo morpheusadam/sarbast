@@ -283,15 +283,13 @@ export function Donut({
   testId: string;
 }) {
   const sum = rows.reduce((n, r) => n + r.value, 0) || 1;
-  let at = 0;
   return (
     <div className="flex flex-wrap items-center justify-center gap-4" data-testid={testId}>
       <div className="relative size-40 shrink-0">
         <svg aria-hidden viewBox="0 0 42 42" className="size-full -rotate-90">
-          {rows.map((r) => {
+          {rows.map((r, i) => {
             const part = (r.value / sum) * 100;
-            const start = at;
-            at += part;
+            const start = (rows.slice(0, i).reduce((n, x) => n + x.value, 0) / sum) * 100;
             return (
               <circle
                 key={r.key}
