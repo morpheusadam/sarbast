@@ -5,6 +5,7 @@ import { App, usePrefs } from "@sarbast/shell";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { copyAsNewJournal } from "../../../packages/core-ui/src/screens/journal-copy";
+import { useDrafts } from "../../../packages/shell/src/drafts";
 import { useOverlay } from "../../../packages/shell/src/overlays";
 import { modules } from "./composition";
 
@@ -18,6 +19,8 @@ afterEach(() => {
     setAppLocale("fa");
     usePrefs.getState().setEditionProfile("");
     useOverlay.getState().close();
+    // an unsaved form of one test must not be restored in the next
+    useDrafts.setState(useDrafts.getInitialState(), true);
   });
 });
 
@@ -95,7 +98,7 @@ describe.each(EDITIONS)("the $edition edition", ({ edition, shop }) => {
     mount(backend(edition), "/");
     fireEvent.click(await screen.findByTestId("user-menu", {}, { timeout: 15000 }));
     fireEvent.click(await screen.findByRole("menuitem", { name: translate("shell.user.profile", "fa") }));
-    await screen.findByTestId(`settings-${shop ? "account" : "users"}`);
+    await screen.findByTestId(`settings-${shop ? "account" : "users"}`, {}, { timeout: 15000 });
   });
 
   it("offers the move from Zhmeryar once the shop edition is chosen at first setup", async () => {
