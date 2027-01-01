@@ -117,7 +117,7 @@ pub fn configure<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         .setup(|app| {
             setup_watcher(app.handle())?;
             WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
-                .title("Sarbast")
+                .title("Zmeryar Desktop")
                 .inner_size(1280.0, 800.0)
                 .initialization_script(BRIDGE_JS)
                 // a link that leaves the app belongs in the person's own browser

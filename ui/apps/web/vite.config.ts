@@ -50,9 +50,9 @@ export default defineConfig(({ mode }) => {
       injectRegister: false,
       includeAssets: ["icon.svg", "feature-check.js"],
       manifest: {
-        name: "Sarbast",
-        short_name: "Sarbast",
-        description: "Accounting for gold shops",
+        name: "Zmeryar Desktop",
+        short_name: "Zmeryar Desktop",
+        description: "Books for shops",
         lang: "fa",
         dir: "rtl",
         start_url: "/",

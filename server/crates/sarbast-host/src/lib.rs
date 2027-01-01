@@ -42,7 +42,7 @@ pub enum HostError {
     Program { what: String, detail: String },
     #[error("the database was made by PostgreSQL {found}, this program carries {expected}")]
     DatabaseVersion { found: String, expected: String },
-    #[error("Sarbast is already open on this computer")]
+    #[error("Zmeryar Desktop is already open on this computer")]
     AlreadyRunning,
     #[error("the server did not answer in time; see {log}")]
     NoAnswer { log: String },

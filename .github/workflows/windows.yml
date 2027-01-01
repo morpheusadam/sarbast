@@ -79,7 +79,10 @@ jobs:
         run: |
           $setup = (Get-ChildItem release/*-setup.exe).FullName
           $older = (Get-ChildItem desktop/src-tauri/target/release/bundle/nsis/*_0.0.1_*-setup.exe).FullName
-          desktop/tools/windows-smoke.ps1 -Setup $setup -Older $older
+          gh release download v0.8.1 --repo $env:GITHUB_REPOSITORY --pattern "*-setup.exe" --dir released
+          desktop/tools/windows-smoke.ps1 -Setup $setup -Older $older -Released (Get-ChildItem released/*-setup.exe).FullName
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@v6
         if: always()
         with:
@@ -104,7 +107,7 @@ jobs:
       - run: |
           version=$(jq -r .version release/latest.json)
           gh release create "v$version" release/*-setup.exe release/latest.json \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Sarbast $version" --latest \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Zmeryar Desktop $version" --latest \
             --notes "$(jq -r .notes release/latest.json)"
         env:
           GH_TOKEN: ${{ github.token }}

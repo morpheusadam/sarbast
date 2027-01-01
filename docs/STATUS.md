@@ -1,5 +1,13 @@
 # Sarbast backend: status
 
+## Version 0.8.2
+
+Date 2027-01-01. The program is now called Zmeryar Desktop.
+
+- The new name is on the window, the sign-in page, the phone pages, the shortcuts and the list of installed apps.
+- It is the same program with the same books: it updates in place, and nothing has to be moved or set again.
+- A new Excel export goes into a folder called Zmeryar-Excel; an older export stays where it is.
+
 ## Version 0.8.1
 
 Date 2027-01-01. A fuller home page for Sales and Inventory, and an update that finishes by itself.

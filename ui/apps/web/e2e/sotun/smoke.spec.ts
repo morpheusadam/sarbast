@@ -18,7 +18,7 @@ test.describe("signed in (saved session)", () => {
     await page.goto("/");
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await expectShell(page);
-    await expect(page.getByRole("heading", { name: "Sign in to Sarbast" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Sign in to Zmeryar Desktop" })).toHaveCount(0);
   });
 });
 
@@ -34,7 +34,7 @@ test.describe("signed out", () => {
       }
     });
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "Sign in to Sarbast" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sign in to Zmeryar Desktop" })).toBeVisible();
 
     await page.getByLabel("Email").fill(account().email);
     await page.getByLabel("Password", { exact: true }).fill("not-the-password");
