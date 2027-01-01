@@ -215,6 +215,10 @@ function random(seed: number) {
 
 const addDays = (iso: string, days: number) => new Date(Date.parse(iso) + days * 86_400_000).toJSON().slice(0, 10);
 
+/** How many days back the sample shop's books begin. */
+const OPENED = 182;
+/** First day (MM-DD) of a fiscal year that holds all of them: lists show one year, and would be empty early in a new one. */
+export const shopDemoYearStart = (today: string) => `${addDays(today, -OPENED).slice(5, 7)}-01`;
 interface Good {
   id: string;
   price: bigint;
@@ -317,7 +321,7 @@ export function* shopDemo(today: string, base: string, scale: number): DemoRun {
   yield {
     id: "core.opening.post",
     input: {
-      date: day(182),
+      date: day(OPENED),
       memo: "سرمایه‌ی اول کار",
       kind: "capital_in",
       lines: [

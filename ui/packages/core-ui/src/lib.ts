@@ -129,7 +129,13 @@ const HEAVY_READS: Partial<Record<string, RegExp>> = {
  * Every cached read is stale after a change and is fetched again. The call stays pending only for
  * those its screen reads next; an unrelated heavy read reloads behind it.
  */
-function refreshAfter(queryClient: QueryClient, mutation: string): Promise<void> {
+export async function refreshAfter(queryClient: QueryClient, mutation: string): Promise<void> {
+  // invalidating does not restart a first load: its answer may predate the change and would count as fresh
+  await queryClient.cancelQueries({
+    queryKey: ["cap"],
+    fetchStatus: "fetching",
+    predicate: (q) => q.state.data === undefined && q.isActive(),
+  });
   const behind = (key: readonly unknown[]) => {
     const own = HEAVY_READS[String(key[1])];
     return own !== undefined && !own.test(mutation);

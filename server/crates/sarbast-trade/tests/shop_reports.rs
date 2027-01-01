@@ -248,6 +248,10 @@ async fn foreign_lines_drafts_and_the_account_ledger() {
         .await;
     assert_eq!(page["closing"]["minor"], "15000", "{page}");
     assert_eq!(
+        page["rows"][0]["own"],
+        json!({ "unit": "USD", "minor": "1000" })
+    );
+    assert_eq!(
         page["holdings"][0],
         json!({ "unit": "USD", "minor": "1000" })
     );

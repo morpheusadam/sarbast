@@ -90,6 +90,9 @@ const PAGED = [
 async function walk(page: Page, seen: ReturnType<typeof watch>, pages: Record<string, string | null>) {
   for (const [path, records] of Object.entries(pages)) {
     await open(page, seen, path);
+    // the shop's expenses open on this month, which is empty in its first days
+    const month = page.getByTestId("expense-month");
+    if (records && (await month.count())) await month.selectOption("");
     if (records)
       await expect(
         page

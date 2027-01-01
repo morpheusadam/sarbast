@@ -1478,7 +1478,13 @@ export interface JournalDraft {
 }
 
 export interface LedgerPage {
-  rows: (LedgerLine & { id: string; doc_id: string; party: string })[];
+  rows: (LedgerLine & {
+    id: string;
+    doc_id: string;
+    party: string;
+    /** The amount as it was entered, for a line in another currency. */
+    own?: Money | null;
+  })[];
   /** Rows of the period that match the search. */
   total: number;
   opening: Money;

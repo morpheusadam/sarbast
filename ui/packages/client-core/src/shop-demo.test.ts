@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runShopDemo, shopDemo, shopDemoSteps } from "./shop-demo";
+import { runShopDemo, shopDemo, shopDemoSteps, shopDemoYearStart } from "./shop-demo";
 
 /** A server that keeps what was made, replays documents by their key and can fail once. */
 function server(failAt: number) {
@@ -54,6 +54,23 @@ describe("the sample shop on a server", () => {
       await fill(broken);
       for (const [id, rows] of Object.entries(whole.made)) expect(broken.made[id], id).toHaveLength(rows.length);
       expect(broken.documents.size).toBe(whole.documents.size);
+    }
+  });
+});
+
+describe("the sample shop's fiscal year", () => {
+  it("holds every document, also on the first day of a calendar year", async () => {
+    for (const today of ["2027-01-01", "2027-03-22", "2026-12-31", "2028-02-29"]) {
+      const start = shopDemoYearStart(today);
+      const year = Number(today.slice(0, 4)) - (start > today.slice(5) ? 1 : 0);
+      const dates: string[] = [];
+      const s = server(0);
+      await runShopDemo(shopDemo(today, "IRT", 0), "shop-sample:demo", (id, input, key) => {
+        if (typeof input.date === "string") dates.push(input.date);
+        return s.call(id, input, key);
+      });
+      expect(dates.length).toBeGreaterThan(50);
+      expect(dates.filter((d) => d < `${year}-${start}` || d > today)).toEqual([]);
     }
   });
 });

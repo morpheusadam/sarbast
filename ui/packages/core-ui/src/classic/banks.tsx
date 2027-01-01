@@ -350,7 +350,7 @@ export function ClassicBank() {
           return {
             key: `${m.doc_no}-${i}`,
             label: t(debit ? "core.classic.banks.debit" : "core.classic.banks.credit"),
-            amount: money.full(debit ? m.debit : m.credit),
+            amount: money.full(m.own ?? (debit ? m.debit : m.credit)),
           };
         })}
       />

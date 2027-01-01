@@ -1,4 +1,12 @@
-import { capCall, isoDate, runShopDemo, shopDemo, shopDemoSteps, useCoreClient } from "@sarbast/client-core";
+import {
+  capCall,
+  isoDate,
+  runShopDemo,
+  shopDemo,
+  shopDemoSteps,
+  shopDemoYearStart,
+  useCoreClient,
+} from "@sarbast/client-core";
 import { currencyScale, baseUnit, useFormat, useT } from "@sarbast/i18n";
 import { Button, Input, useToast } from "@sarbast/ui-kit";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -40,7 +48,10 @@ export function useCreateSample() {
   const toast = useToast();
   const errorText = useErrorText();
   const setUp = async () => {
-    const made = await create.mutateAsync({ name: t("core.sample.company_name") });
+    const made = await create.mutateAsync({
+      name: t("core.sample.company_name"),
+      ...(shop ? { fiscal_start: shopDemoYearStart(workingDate()) } : {}),
+    });
     // a new company has no edition yet: the shop's sample is set up like the one it was asked from
     const mine = shop ? await capCall(client, "core.settings.get", {}) : null;
     await open.mutateAsync({ slug: made.slug });
