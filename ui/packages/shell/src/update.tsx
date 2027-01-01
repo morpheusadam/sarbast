@@ -36,7 +36,7 @@ export function DesktopUpdateCard() {
   const t = useT();
   const found = useDesktopUpdate().data;
   const [later, setLater] = useState("");
-  const [state, setState] = useState<"ask" | "busy" | "failed">("ask");
+  const [state, setState] = useState<"ask" | "warn" | "busy" | "failed">("ask");
   const [percent, setPercent] = useState<number | null>(null);
   useEffect(() => {
     if (state !== "busy") return;
@@ -80,11 +80,27 @@ export function DesktopUpdateCard() {
           <Button variant="ghost" size="sm" onClick={() => setLater(found.version)}>
             {t("shell.update.not_now")}
           </Button>
-          <Button size="sm" onClick={install} data-testid="desktop-update-install">
+          <Button size="sm" onClick={() => setState("warn")} data-testid="desktop-update-install">
             {t("shell.update.install")}
           </Button>
         </div>
       )}
+      <Dialog open={state === "warn"} onOpenChange={(open) => (open ? undefined : setState("ask"))}>
+        <DialogContent closeLabel={t("kit.close")} data-testid="desktop-update-warning">
+          <DialogHeader>
+            <DialogTitle>{t("shell.update.warn_title")}</DialogTitle>
+            <DialogDescription>{t("shell.update.warn")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setState("ask")}>
+              {t("shell.update.not_now")}
+            </Button>
+            <Button onClick={install} data-testid="desktop-update-confirm">
+              {t("shell.update.confirm")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

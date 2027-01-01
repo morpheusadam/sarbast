@@ -2,7 +2,17 @@ import type { Money, ShopDashboard } from "@sarbast/client-core";
 import { baseUnit, currencyScale, useFormat, useT } from "@sarbast/i18n";
 import { cn } from "@sarbast/ui-kit";
 import { Link } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Banknote,
+  HandCoins,
+  Landmark,
+  Receipt,
+  ShoppingCart,
+  TrendingUp,
+  Wallet,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { type Go, type Shown, Spark } from "./charts";
 import { change, dollarCents } from "./period";
@@ -35,10 +45,13 @@ interface TileProps {
   spark?: Money[];
   foreign?: Money[];
   children?: ReactNode;
+  icon: typeof Wallet;
+  /** A CSS colour token: the badge and the small line. */
+  color: string;
   testId: string;
 }
 
-function Tile({ label, value, go, shown, rate, wide, spark, foreign, children, testId }: TileProps) {
+function Tile({ icon: Icon, color, label, value, go, shown, rate, wide, spark, foreign, children, testId }: TileProps) {
   const t = useT();
   const cents = rate && !shown.hidden ? dollarCents(value.minor, rate, currencyScale(baseUnit())) : null;
   return (
@@ -46,11 +59,20 @@ function Tile({ label, value, go, shown, rate, wide, spark, foreign, children, t
       {...go}
       data-testid={testId}
       className={cn(
-        "flex min-w-0 flex-col gap-1 rounded-xl border bg-card p-3 hover:border-primary/60 md:p-4",
+        "flex min-w-0 flex-col gap-1 rounded-xl border bg-card p-3 shadow-sm transition hover:border-primary/60 hover:shadow-md md:p-4",
         wide && "col-span-2 md:col-span-1",
       )}
     >
-      <span className="text-small text-muted-foreground">{label}</span>
+      <span className="flex items-center gap-2 text-small text-muted-foreground">
+        <span
+          aria-hidden
+          className="grid size-8 shrink-0 place-items-center rounded-lg"
+          style={{ color, background: `color-mix(in oklab, ${color} 14%, transparent)` }}
+        >
+          <Icon className="size-4" />
+        </span>
+        {label}
+      </span>
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-1">
         <span className="truncate text-h2 font-bold tabular-nums">{shown.amount(value)}</span>
         <span className="text-small text-muted-foreground">{shown.unit(value)}</span>
@@ -68,7 +90,7 @@ function Tile({ label, value, go, shown, rate, wide, spark, foreign, children, t
       {children ? <span className="flex flex-col gap-0.5 text-small">{children}</span> : null}
       {spark ? (
         <span className="mt-auto pt-1">
-          <Spark values={spark} />
+          <Spark values={spark} color={color} />
         </span>
       ) : null}
     </Link>
@@ -88,7 +110,7 @@ export function HeadTiles({
   const fmt = useFormat();
   const rate = data.usd_rate?.rate ?? null;
   const search = { period: "custom", from: range.from, to: range.to };
-  const { sales, received, cash, profit } = data;
+  const { sales, received, cash, profit, expenses } = data;
   const owed = (
     [
       ["tile-receivable", "core.shophome.receivable", "/reports/aged_receivables", data.receivable],
@@ -98,10 +120,15 @@ export function HeadTiles({
     total && (total.amount.minor !== "0" || total.foreign.length > 0) ? [{ testId, label, to, total }] : [],
   );
   return (
-    <div className="grid grid-cols-2 gap-2 md:gap-3 xl:grid-cols-4" data-testid="shop-tiles">
+    <div
+      className="grid grid-cols-2 gap-2 md:gap-3 xl:flex xl:flex-wrap xl:[&>*]:grow xl:[&>*]:basis-[22%]"
+      data-testid="shop-tiles"
+    >
       {sales ? (
         <Tile
           testId="tile-sales"
+          icon={ShoppingCart}
+          color="var(--chart-sales)"
           wide
           label={t("core.shophome.sales")}
           value={sales.amount}
@@ -120,6 +147,8 @@ export function HeadTiles({
       {received ? (
         <Tile
           testId="tile-received"
+          icon={HandCoins}
+          color="var(--chart-profit)"
           label={t("core.shophome.received")}
           value={received.amount}
           go={{ to: "/money", search: { from: range.from, to: range.to, kind: "receipt" } }}
@@ -139,6 +168,8 @@ export function HeadTiles({
       {cash ? (
         <Tile
           testId="tile-cash"
+          icon={Landmark}
+          color="var(--chart-sales)"
           label={t("core.shophome.cash")}
           value={cash.amount}
           go={{ to: "/reports/bank_accounts" }}
@@ -153,6 +184,8 @@ export function HeadTiles({
       {profit ? (
         <Tile
           testId="tile-profit"
+          icon={TrendingUp}
+          color="var(--chart-profit)"
           wide
           label={t("core.shophome.profit")}
           value={profit.amount}
@@ -170,10 +203,26 @@ export function HeadTiles({
           {profit.missing_cost ? <span className="text-warning">{t("core.shophome.incomplete")}</span> : null}
         </Tile>
       ) : null}
+      {expenses ? (
+        <Tile
+          testId="tile-expenses"
+          icon={Banknote}
+          color="var(--chart-expense)"
+          label={t("core.shophome.expenses")}
+          value={expenses.amount}
+          go={{ to: "/expenses", search: { from: range.from, to: range.to } }}
+          shown={shown}
+          rate={rate}
+        >
+          <Change amount={expenses.amount} prev={expenses.prev} />
+        </Tile>
+      ) : null}
       {owed.map((o) => (
         <Tile
           key={o.testId}
           testId={o.testId}
+          icon={o.testId === "tile-payable" ? Receipt : Wallet}
+          color="var(--chart-expense)"
           label={t(o.label)}
           value={o.total.amount}
           go={{ to: o.to }}

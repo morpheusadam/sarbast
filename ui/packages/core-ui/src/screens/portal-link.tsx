@@ -81,6 +81,10 @@ export function ShareText({ text, url, phone }: { text: string; url?: string; ph
   );
 }
 
+/** The longest life the server gives, ten years: shown as "permanent". */
+const FOREVER = "3650";
+const YEAR_MS = 365 * 24 * 3600 * 1000;
+
 function LinkDialog({ partyId, onClose }: { partyId: string; onClose: () => void }) {
   const t = useT();
   const toast = useToast();
@@ -93,8 +97,9 @@ function LinkDialog({ partyId, onClose }: { partyId: string; onClose: () => void
   const create = useCoreMutation("core.portal.link_create");
   const preview = useCoreMutation("core.portal.link_create");
   const revoke = useCoreMutation("core.portal.link_revoke");
-  const [days, setDays] = useState("90");
+  const [days, setDays] = useState(FOREVER);
   const [url, setUrl] = useState("");
+  const [now] = useState(Date.now);
   const party = statement.data?.party;
   const reachable = Boolean(settings.data?.public_url);
   const items = links.data?.items ?? [];
@@ -168,7 +173,10 @@ function LinkDialog({ partyId, onClose }: { partyId: string; onClose: () => void
           label={t("core.portal.valid_for")}
           value={days}
           onChange={setDays}
-          options={["30", "90", "365"].map((d) => ({ value: d, label: t("core.portal.days", { count: Number(d) }) }))}
+          options={[
+            { value: FOREVER, label: t("core.portal.permanent") },
+            ...["30", "90", "365"].map((d) => ({ value: d, label: t("core.portal.days", { count: Number(d) }) })),
+          ]}
         />
       )}
       {url ? <ShareText url={url} phone={party?.phone} text={t("core.portal.message", { name, url })} /> : null}
@@ -179,7 +187,9 @@ function LinkDialog({ partyId, onClose }: { partyId: string; onClose: () => void
             {items.map((l) => (
               <li key={l.id} className="flex items-center justify-between gap-2 py-1" data-testid="portal-link-row">
                 <span className="text-caption">
-                  {t("core.portal.until", { date: stamp(l.expires_at) })}
+                  {Date.parse(l.expires_at) - now > 2 * YEAR_MS
+                    ? t("core.portal.permanent")
+                    : t("core.portal.until", { date: stamp(l.expires_at) })}
                   {" · "}
                   {l.last_opened_at
                     ? t("core.portal.opened", { date: stamp(l.last_opened_at) })

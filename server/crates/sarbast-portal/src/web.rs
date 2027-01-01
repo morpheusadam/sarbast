@@ -398,11 +398,12 @@ async fn join_form(
         return busy(l);
     }
     match signup(&state, &address).await {
-        Ok((_, shop)) => {
+        Ok((ctx, shop)) => {
+            let login = sms_events::code_wanted(&ctx).await.unwrap_or(false);
             let base = format!("/c/join/{address}");
             html(
                 StatusCode::OK,
-                page::sign_up(l, &shop, &base, &SignUpForm::default(), None),
+                page::sign_up(l, &shop, &base, &SignUpForm::default(), login, None),
             )
         }
         Err(e) => failed(l, &e),
@@ -440,25 +441,32 @@ async fn join(
         mobile: text("mobile"),
         email: text("email"),
         address: text("address"),
+        login: !text("login").is_empty(),
     };
     let code = text("code");
     let again = !text("resend").is_empty();
     let base = format!("/c/join/{address}");
+    let wanted = match sms_events::code_wanted(&ctx).await {
+        Ok(w) => w,
+        Err(e) => return failed(l, &e),
+    };
     let refused = |why: &str| {
         html(
             StatusCode::UNPROCESSABLE_ENTITY,
-            page::sign_up(l, &shop, &base, &form, Some(why)),
+            page::sign_up(l, &shop, &base, &form, wanted, Some(why)),
         )
     };
     let mut proven = false;
-    match sms_events::code_wanted(&ctx).await {
+    match wanted {
         // without a code nothing but this slows a script down
-        Ok(false) => {
+        // and without a code nobody can prove a number
+        false if form.login => return gone(l),
+        false => {
             if !allow(format!("join-plain:{}", ip.as_deref().unwrap_or("?")), 5) {
                 return busy(l);
             }
         }
-        Ok(true) => {
+        true => {
             let number = match public::check(&ctx, &form).await {
                 Ok(Ok(number)) => number,
                 Ok(Err(why)) => return refused(why),
@@ -496,12 +504,20 @@ async fn join(
                 };
             }
             match otp::check(tenant, &number, &typed) {
+                Check::Right if form.login => {
+                    return match public::log_in(&ctx, &number).await {
+                        Ok(Some(path)) => {
+                            Redirect::to(&format!("{path}?l={}", l.0)).into_response()
+                        }
+                        Ok(None) => refused("err_unknown"),
+                        Err(e) => failed(l, &e),
+                    };
+                }
                 Check::Right => proven = true,
                 Check::Wrong => return ask(StatusCode::UNPROCESSABLE_ENTITY, Some("err_code")),
                 Check::Gone => return ask(StatusCode::UNPROCESSABLE_ENTITY, Some("err_code_old")),
             }
         }
-        Err(e) => return failed(l, &e),
     }
     match public::sign_up(&ctx, &form, proven).await {
         Ok(Ok(path)) => Redirect::to(&format!("{path}?l={}", l.0)).into_response(),

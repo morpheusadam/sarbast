@@ -24,6 +24,8 @@ const newer = async () => ({ version: "9.9.9", current: "0.4.0", notes: null });
 it("asks, installs on yes and says so when it fails", async () => {
   const invoke = show({ update_check: newer, update_install: () => Promise.reject(new Error("offline")) });
   fireEvent.click(await screen.findByTestId("desktop-update-install"));
+  expect(invoke).not.toHaveBeenCalledWith("update_install");
+  fireEvent.click(await screen.findByTestId("desktop-update-confirm"));
   expect(invoke).toHaveBeenCalledWith("update_install");
   // it can be tried again
   await waitFor(() => expect(screen.getByTestId("desktop-update-install")).toBeTruthy());

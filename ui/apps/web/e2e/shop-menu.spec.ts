@@ -6,7 +6,7 @@ test("the shop menu has the old program's rows, and invoices and banks have thei
 }, testInfo) => {
   await openApp(page, "fa", "/", "light", "inventory", "simple");
   const menu = page.getByTestId("profile-menu");
-  await expect(menu.locator("li a, li li button")).toHaveCount(25);
+  await expect(menu.locator("li a, li li button")).toHaveCount(29);
   await page.screenshot({ path: testInfo.outputPath("menu.png") });
 
   await menu.getByRole("link", { name: "فاکتورها" }).click();

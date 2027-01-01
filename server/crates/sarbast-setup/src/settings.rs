@@ -537,6 +537,11 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
     }
     fields.insert("setup_done".into(), Value::Bool(true));
     fields.insert("edition_profile".into(), json!(edition));
+    if edition == "inventory" {
+        // a shop starts with a copy of its books every day, thirty of them kept
+        fields.insert("backup_auto".into(), json!(true));
+        fields.insert("backup_keep_count".into(), json!(30));
+    }
     // what was filled in when the company was made is kept where the wizard leaves it empty
     fields.retain(|_, v| v.as_str() != Some(""));
     let known = util::company(ctx).await?;

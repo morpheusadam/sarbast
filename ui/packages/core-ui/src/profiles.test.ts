@@ -113,13 +113,25 @@ describe("inventory profile", () => {
           ? (commands.find((c) => c.id === t.id)?.path ?? "")
           : t.id;
     });
-  it("is the menu of the old shop program, row for row", () => {
+  it("is the menu of the old shop program, with four more settings rows", () => {
     expect(inventoryProfile.menu.map((s) => pathsOf([s]))).toEqual([
       ["/", "/settings/companies"],
       ["/items", "/warehouses", "/stock", "/movements"],
       ["/contacts", "/sales", "/money", "/expenses", "/banks", "/journal"],
       ["trial_balance", "/ledger", "daybook", "profit_loss", "account_balances", "/contacts/debts"],
-      ["/settings/rates", "/settings", "/settings/print", "/settings/sms", "/close", "update", "/settings/backup"],
+      [
+        "/settings/rates",
+        "/settings",
+        "/settings/users",
+        "/settings/account",
+        "/settings/numbering",
+        "/settings/print",
+        "/settings/sms",
+        "/settings/appearance",
+        "/close",
+        "update",
+        "/settings/backup",
+      ],
     ]);
   });
   it("keeps the other screens within reach of the search", () => {

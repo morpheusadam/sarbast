@@ -113,7 +113,8 @@ fn run<R: Runtime>(app: &AppHandle<R>, layout: Layout) {
             return;
         }
     };
-    let url = host.url();
+    // the window may still hold the last version's page under the plain address
+    let url = format!("{}/?v={}", host.url(), env!("CARGO_PKG_VERSION"));
     {
         let mut phase = local.phase();
         if matches!(*phase, Phase::Ended) {

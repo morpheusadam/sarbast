@@ -2,7 +2,7 @@ import type { Money } from "@sarbast/client-core";
 import { useFormat, useLocale, useT } from "@sarbast/i18n";
 import { Button, cn, useFormFactor } from "@sarbast/ui-kit";
 import { Link, type LinkProps, useNavigate } from "@tanstack/react-router";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { useMoney } from "../lib";
 
 export type Go = Pick<LinkProps, "to" | "params" | "search">;
@@ -55,11 +55,14 @@ export function ColumnChart({
   columns,
   shown,
   testId,
+  area = false,
 }: {
   series: Series[];
   columns: Column[];
   shown: Shown;
   testId: string;
+  /** Lines over a soft fill instead of columns: a run of days reads better as a shape. */
+  area?: boolean;
 }) {
   const t = useT();
   const navigate = useNavigate();
@@ -72,6 +75,7 @@ export function ColumnChart({
   const span = max - min || 1;
   const zero = (max / span) * 100;
   const current = columns.find((c) => c.key === active) ?? columns.at(-1);
+  const tall = area ? "h-56" : "h-40";
   const every =
     columns.length <= 6 ? (phone ? 2 : 1) : Math.ceil(columns.length / (phone || columns.length <= 14 ? 5 : 10));
 
@@ -147,15 +151,19 @@ export function ColumnChart({
           <div className="flex gap-2">
             <div
               aria-hidden
-              className="flex h-40 w-14 shrink-0 flex-col justify-between whitespace-nowrap text-end text-caption text-muted-foreground"
+              className={cn(
+                "flex min-w-14 shrink-0 flex-col justify-between whitespace-nowrap text-end text-caption text-muted-foreground",
+                tall,
+              )}
             >
               <span>{shown.short(max)}</span>
               <span>{shown.short(min)}</span>
             </div>
             <div className="min-w-0 flex-1">
-              <div className="relative flex h-40 items-stretch gap-px md:gap-0.5">
+              <div className={cn("relative flex items-stretch gap-px md:gap-0.5", tall)}>
                 <span aria-hidden className="absolute inset-x-0 top-0 border-t border-border/60" />
                 <span aria-hidden className="absolute inset-x-0 border-t" style={{ top: `${zero}%` }} />
+                {area ? <Areas series={series} columns={columns} max={max} span={span} zero={zero} /> : null}
                 {columns.map((c) => (
                   <button
                     key={c.key}
@@ -172,7 +180,7 @@ export function ColumnChart({
                     onClick={() => (phone ? setActive(c.key) : void navigate(c.go))}
                   >
                     <span className="absolute inset-0 flex justify-center gap-px px-px">
-                      {series.map((s, i) => {
+                      {(area ? [] : series).map((s, i) => {
                         const v = plot(c.values[i]);
                         const height = (Math.abs(v) / span) * 100;
                         return (
@@ -196,7 +204,13 @@ export function ColumnChart({
               </div>
               <div aria-hidden className="flex gap-px text-caption text-muted-foreground md:gap-0.5">
                 {columns.map((c, i) => (
-                  <span key={c.key} className="min-w-0 flex-1 overflow-visible whitespace-nowrap">
+                  <span
+                    key={c.key}
+                    className={cn(
+                      "flex min-w-0 flex-1 whitespace-nowrap",
+                      i === columns.length - 1 && columns.length > 6 ? "justify-end" : "justify-center",
+                    )}
+                  >
                     {(columns.length - 1 - i) % every === 0 ? c.tick : ""}
                   </span>
                 ))}
@@ -209,19 +223,157 @@ export function ColumnChart({
   );
 }
 
+/** The shapes of an area chart; a point sits in the middle of its column, and time runs with the reading direction. */
+function Areas({
+  series,
+  columns,
+  max,
+  span,
+  zero,
+}: {
+  series: Series[];
+  columns: Column[];
+  max: number;
+  span: number;
+  zero: number;
+}) {
+  const id = useId();
+  const x = (i: number) => ((i + 0.5) / columns.length) * 100;
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 100 100"
+      preserveAspectRatio="none"
+      className="pointer-events-none absolute inset-0 z-10 size-full overflow-visible rtl:-scale-x-100"
+    >
+      {series.map((s, n) => {
+        const line = columns.map((c, i) => `${x(i)},${((max - plot(c.values[n])) / span) * 100}`).join(" ");
+        return (
+          <g key={s.label}>
+            <linearGradient id={`${id}${n}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor={s.color} stopOpacity="0.28" />
+              <stop offset="1" stopColor={s.color} stopOpacity="0.02" />
+            </linearGradient>
+            <polygon points={`${x(0)},${zero} ${line} ${x(columns.length - 1)},${zero}`} fill={`url(#${id}${n})`} />
+            <polyline
+              points={line}
+              fill="none"
+              stroke={s.color}
+              strokeWidth="2"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+/** Parts of a whole as a ring with the total in the middle; the list beside it names, counts and opens each part. */
+export function Donut({
+  rows,
+  total,
+  caption,
+  testId,
+}: {
+  rows: (Bar & { color: string })[];
+  total: string;
+  caption: string;
+  testId: string;
+}) {
+  const sum = rows.reduce((n, r) => n + r.value, 0) || 1;
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-4" data-testid={testId}>
+      <div className="relative size-40 shrink-0">
+        <svg aria-hidden viewBox="0 0 42 42" className="size-full -rotate-90">
+          {rows.map((r, i) => {
+            const part = (r.value / sum) * 100;
+            const start = (rows.slice(0, i).reduce((n, x) => n + x.value, 0) / sum) * 100;
+            return (
+              <circle
+                key={r.key}
+                cx="21"
+                cy="21"
+                r="15.915"
+                fill="none"
+                stroke={r.color}
+                strokeWidth="5"
+                strokeDasharray={`${rows.length > 1 ? Math.max(0.5, part - 1) : part} 100`}
+                strokeDashoffset={-start}
+              />
+            );
+          })}
+        </svg>
+        <span className="absolute inset-0 flex flex-col items-center justify-center">
+          <span className="text-h1 font-bold tabular-nums">{total}</span>
+          <span className="text-caption text-muted-foreground">{caption}</span>
+        </span>
+      </div>
+      <ul className="flex min-w-40 flex-1 flex-col">
+        {rows.map((r) => (
+          <li key={r.key}>
+            <Link {...r.go} className="flex min-h-touch items-center gap-2 rounded-md px-2 text-small hover:bg-muted">
+              <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: r.color }} />
+              <span className="min-w-0 flex-1 truncate">{r.label}</span>
+              <span className="font-medium tabular-nums">{r.text}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** One percentage as a ring; it fills at 100 while the number keeps telling the truth. */
+export function Ring({
+  percent,
+  color,
+  text,
+  label,
+  hint,
+}: Record<"color" | "text" | "label" | "hint", string> & { percent: number }) {
+  const full = Math.min(100, Math.max(0, percent));
+  return (
+    <div className="flex min-w-0 flex-col items-center gap-1.5 text-center">
+      <div className="relative size-24">
+        <svg aria-hidden viewBox="0 0 42 42" className="size-full -rotate-90">
+          <circle cx="21" cy="21" r="15.915" fill="none" stroke="var(--muted)" strokeWidth="4" />
+          {full > 0 ? (
+            <circle
+              cx="21"
+              cy="21"
+              r="15.915"
+              fill="none"
+              stroke={color}
+              strokeWidth="4"
+              strokeLinecap="round"
+              strokeDasharray={`${full} 100`}
+            />
+          ) : null}
+        </svg>
+        <span className="absolute inset-0 grid place-items-center font-bold tabular-nums">{text}</span>
+      </div>
+      <span className="text-small font-medium">{label}</span>
+      <span className="text-caption text-muted-foreground">{hint}</span>
+    </div>
+  );
+}
+
 /** A small line under a headline figure; time runs with the reading direction. */
-export function Spark({ values }: { values: Money[] }) {
+export function Spark({ values, color }: { values: Money[]; color: string }) {
   const ys = values.map((v) => plot(v));
   const max = Math.max(...ys, 0);
   const min = Math.min(...ys, 0);
   const span = max - min || 1;
   const points = ys.map((y, i) => `${(i / Math.max(1, ys.length - 1)) * 100},${22 - ((y - min) / span) * 20}`);
   return (
-    <svg aria-hidden viewBox="0 0 100 24" preserveAspectRatio="none" className="h-6 w-full rtl:-scale-x-100">
+    <svg aria-hidden viewBox="0 0 100 24" preserveAspectRatio="none" className="h-9 w-full rtl:-scale-x-100">
+      <polygon points={`0,24 ${points.join(" ")} 100,24`} fill={color} opacity="0.14" />
       <polyline
         points={points.join(" ")}
         fill="none"
-        stroke="var(--chart-sales)"
+        stroke={color}
         strokeWidth="2"
         vectorEffect="non-scaling-stroke"
       />

@@ -65,7 +65,7 @@ import { ClassicPaymentEdit, ClassicPaymentNew } from "./classic/money-form";
 import { classic } from "./classic/pages";
 import { ClassicCompanyEdit, ClassicCompanyNew, ClassicCompanyView } from "./classic/office-companies";
 import { ClassicYears } from "./classic/office-data";
-import { ClassicHome, ShopHeader } from "./classic/office-home";
+import { ShopHeader } from "./classic/office-home";
 import { ClassicSettings } from "./classic/office-pages";
 import { ClassicLedger, classicReport } from "./classic/report-pages";
 import { ClassicDebts } from "./classic/people-debts";
@@ -218,7 +218,7 @@ const nav: NavItem[] = [
 ];
 
 const routes: ModuleRoute[] = [
-  { path: "/", component: classic(ClassicHome, HomeScreen), titleKey: "core.nav.home" },
+  { path: "/", component: HomeScreen, titleKey: "core.nav.home" },
   { path: "/dashboard", component: DashboardScreen, titleKey: "core.nav.dashboard" },
   { path: "/club", component: ClubScreen, titleKey: "core.club.title" },
   { path: "/pos", component: PosScreen, titleKey: "core.paylink.pos_title" },

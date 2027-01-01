@@ -5,6 +5,7 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
 import { badEmail, badWebsite } from "../papers/checks";
+import { isMonthDay } from "../screens/settings";
 import { DateBox, Panel, Screen, SelectField, TextField } from "../ui";
 import {
   ActiveChip,
@@ -395,11 +396,20 @@ function EditForm({
   });
   const [tried, setTried] = useState(false);
   const set = (patch: Partial<Values>) => setValues((v) => ({ ...v, ...patch }));
+  const badStart = !isMonthDay(values.fiscal_start);
   const submit = async () => {
     setTried(true);
-    if (!valid(values)) return;
+    if (!valid(values) || badStart) return;
     const { name, registration_no, tax_id, email, phone, address, website, currency } = values;
-    const typed = { tax_id, email, phone, address, website, registration_number: registration_no };
+    const typed = {
+      tax_id,
+      email,
+      phone,
+      address,
+      website,
+      registration_number: registration_no,
+      fiscal_year_start: values.fiscal_start,
+    };
     try {
       await save.mutateAsync({ section: "company", value: { ...company, ...typed, name: name.trim() } });
       if (currency !== profile.currency)
@@ -420,6 +430,13 @@ function EditForm({
       testId="classic-company-edit"
     >
       <Fields values={values} set={set} tried={tried} lockCurrency={profile.currency_locked} />
+      <TextField
+        label={t("core.settings.company.fiscal_year_start")}
+        value={values.fiscal_start}
+        onChange={(fiscal_start) => set({ fiscal_start })}
+        error={badStart ? t("core.settings.company.fiscal_year_bad") : undefined}
+        dir="ltr"
+      />
     </FormPage>
   );
 }

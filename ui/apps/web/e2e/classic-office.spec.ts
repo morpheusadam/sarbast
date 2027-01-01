@@ -6,8 +6,8 @@ const said = (page: Page, text: string) => expect(page.getByText(text).first()).
 
 test("the shop's first page, top bar and accounts", async ({ page }) => {
   await open(page, "/");
-  await expect(page.getByRole("heading", { name: /سلام،/ })).toBeVisible();
-  await said(page, "فروش کل");
+  await expect(page.getByTestId("tile-sales")).toBeVisible();
+  await expect(page.getByTestId("tile-expenses")).toBeVisible();
   await said(page, "آخرین فاکتورها");
   await expect(page.getByTestId("calculator-open")).toHaveCount(0);
   await expect(page.getByTestId("year-line")).toContainText("سال مالی فعال");
@@ -16,9 +16,9 @@ test("the shop's first page, top bar and accounts", async ({ page }) => {
   await page.getByRole("textbox", { name: /نرخ امروز دلار/ }).fill("1500");
   await page.getByTestId("classic-rate-save").click();
   await expect(page.getByTestId("classic-rate")).toContainText("۱");
-  await said(page, "معادل");
+  await expect(page.getByTestId("tile-sales")).toContainText("دلار");
 
-  await page.getByRole("button", { name: "تغییر حساب" }).click();
+  await page.getByRole("link", { name: "حساب‌ها", exact: true }).first().click();
   await page.getByRole("button", { name: "+ حساب جدید" }).click();
   await page.getByTestId("form-save").click();
   await said(page, "این فیلد الزامی است.");

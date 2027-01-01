@@ -6,7 +6,7 @@ import { docStatusTone, useCoreQuery } from "../lib";
 import { rowClass } from "../screens/desk-parts";
 import { warehouseName } from "../shop";
 import { Panel } from "../ui";
-import { BarList, type Column, ColumnChart, type Go, plot, type Shown } from "./charts";
+import { BarList, type Column, ColumnChart, Donut, type Go, plot, Ring, type Shown } from "./charts";
 import { Change } from "./tiles";
 
 type Data = { data: ShopDashboard; shown: Shown };
@@ -36,6 +36,7 @@ export function SalesTrend({ data, shown }: Data) {
     <Panel title={t("core.shophome.trend")} className="min-w-0 xl:col-span-2">
       <ColumnChart
         testId="chart-trend"
+        area
         shown={shown}
         columns={columns}
         series={[
@@ -192,6 +193,14 @@ export function StockValue({ data, shown }: Data) {
 }
 
 const STATUSES: readonly ShopStatus[] = ["paid", "partial", "unpaid", "overdue", "draft", "void"];
+const STATUS_COLOR: Record<ShopStatus, string> = {
+  paid: "var(--chart-profit)",
+  partial: "var(--chart-sales)",
+  unpaid: "var(--warning)",
+  overdue: "var(--loss)",
+  draft: "var(--muted-foreground)",
+  void: "var(--border)",
+};
 /** How the sales list is asked for the invoices behind each bar. */
 const STATUS_SEARCH: Record<ShopStatus, { view?: string; pay?: string }> = {
   paid: { pay: "paid" },
@@ -223,6 +232,41 @@ export function MoneyFlow({ data, shown }: Data) {
           { label: t("core.shophome.money_out"), color: "var(--chart-expense)" },
         ]}
       />
+    </Panel>
+  );
+}
+
+/** The health of the shop in the chosen period: a few shares, each from figures already on the page. */
+export function Pulse({ data, shown }: Data) {
+  const t = useT();
+  const fmt = useFormat();
+  const { sales, expenses, profit, statuses } = data;
+  const share = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : null);
+  const sold = plot(sales?.amount);
+  const live = statuses ? statuses.paid + statuses.partial + statuses.unpaid + statuses.overdue : 0;
+  const rings = (
+    [
+      ["settled", statuses ? share(statuses.paid, live) : null, "var(--chart-profit)"],
+      ["growth", sales ? share(sold, plot(sales.prev)) : null, "var(--chart-sales)"],
+      ["margin", profit ? share(plot(profit.amount), sold) : null, "var(--chart-profit)"],
+      ["costs", expenses ? share(plot(expenses.amount), sold) : null, "var(--chart-expense)"],
+    ] as const
+  ).filter(([, percent]) => percent !== null);
+  if (rings.length === 0) return null;
+  return (
+    <Panel title={t("core.shophome.pulse")} className="min-w-0">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4" data-testid="shop-pulse">
+        {rings.map(([key, percent, color]) => (
+          <Ring
+            key={key}
+            percent={shown.hidden ? 0 : (percent ?? 0)}
+            color={color}
+            text={shown.hidden ? "•••" : t("core.shophome.percent", { n: fmt.number(String(percent)) })}
+            label={t(`core.shophome.pulse_${key}`)}
+            hint={t(`core.shophome.pulse_${key}_hint`)}
+          />
+        ))}
+      </div>
     </Panel>
   );
 }
@@ -264,11 +308,13 @@ export function Statuses({ data, range }: Data & { range: { from: string; to: st
   if (!statuses) return null;
   return (
     <Panel title={t("core.shophome.statuses")} className="min-w-0">
-      <BarList
+      <Donut
         testId="chart-statuses"
-        color="var(--chart-sales)"
+        total={fmt.number(String(STATUSES.reduce((n, s) => n + statuses[s], 0)))}
+        caption={t("core.shophome.count.invoices")}
         rows={STATUSES.filter((s) => statuses[s] > 0).map((s) => ({
           key: s,
+          color: STATUS_COLOR[s],
           label: t(`core.shophome.status.${s}`),
           value: statuses[s],
           text: fmt.number(String(statuses[s])),
@@ -303,7 +349,7 @@ const COUNTS = [
   ["invoices", "/sales"],
   ["customers", "/contacts"],
   ["items", "/items"],
-  ["warehouses", "/warehouses"],
+  ["warehouses", "/stock/by-warehouse"],
   ["accounts", "/accounts"],
 ] as const;
 

@@ -115,7 +115,7 @@ export function Today({ data, drafts, shown }: { data: ShopDashboard; drafts: nu
   return (
     <Panel title={t("core.shophome.today_work")}>
       {busy === 0 ? <p className="text-muted-foreground">{t("core.shophome.nothing_due")}</p> : null}
-      <div className="grid gap-x-6 gap-y-3 md:grid-cols-2 xl:grid-cols-3">
+      <div className="gap-x-6 md:columns-2 xl:columns-3 [&>*]:mb-3 [&>*]:break-inside-avoid">
         {cheques ? (
           <>
             <Cheques

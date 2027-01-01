@@ -71,14 +71,14 @@ function NavLink({
     select: (l) => item.also?.some((p) => l.pathname === p || l.pathname.startsWith(`${p}/`)) ?? false,
   });
   const className = cn(
-    "relative flex h-9 items-center gap-3 rounded-md px-2.5 text-small text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+    "group/nav relative flex h-9 items-center gap-3 rounded-lg px-2.5 text-start text-small text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
     "focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-    "aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-foreground",
+    "aria-[current=page]:bg-primary aria-[current=page]:font-semibold aria-[current=page]:text-primary-foreground aria-[current=page]:shadow-sm",
     !expanded && "justify-center px-0",
   );
   const content = (
     <>
-      <DirectionalIcon icon={item.icon} mirror={item.mirrorInRtl} className="size-4" />
+      <DirectionalIcon icon={item.icon} mirror={item.mirrorInRtl} className="size-[1.125rem] shrink-0" />
       {expanded ? <span className="min-w-0 flex-1 truncate">{label}</span> : null}
       {badge > 0 ? (
         <span
@@ -147,7 +147,7 @@ function MenuTree({
   const closed = usePrefs((s) => s.closedGroups);
   const toggle = usePrefs((s) => s.toggleGroup);
   return (
-    <ul className={cn("flex flex-col gap-0.5", depth > 0 && expanded && "ms-3 border-s ps-1")}>
+    <ul className={cn("flex flex-col gap-0.5", depth > 1 && expanded && "ms-3 border-s ps-1")}>
       {entries.map((entry) => {
         if (entry.kind === "leaf") {
           const leaf: MenuLeaf = entry;
@@ -173,8 +173,8 @@ function MenuTree({
                   onClick={() => toggle(entry.id)}
                   aria-expanded={!shut}
                   className={cn(
-                    "flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1 text-start text-caption font-medium text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-                    depth === 0 && "mt-2",
+                    "flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-start text-caption font-semibold text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                    depth === 0 && "mt-3",
                   )}
                 >
                   <span className="truncate">{t(entry.labelKey as MessageKey)}</span>

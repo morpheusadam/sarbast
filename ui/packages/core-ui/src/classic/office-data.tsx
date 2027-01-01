@@ -7,6 +7,7 @@ import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
 import { type PickedBackup, RestoreDialog } from "../screens/restore-dialog";
 import { ApiKeys } from "../screens/api-keys";
 import { saveFile } from "../screens/settings";
+import { backupToSql } from "./sql-export";
 import { TotpSection } from "../screens/users";
 import { FormDialog, Panel, Screen, SelectField, TextField } from "../ui";
 import { useChooseYear, useFiscalYears, useYearName } from "../years";
@@ -111,6 +112,7 @@ export function ClassicBackup() {
   const errorText = useErrorText();
   const settings = useCoreQuery("core.settings.get", {}).data as Settings | undefined;
   const run = useCoreMutation("core.backup.run");
+  const save = useCoreMutation("core.settings.save");
   const get = useCoreMutation("core.backup.get");
   const check = useCoreMutation("core.backup.check");
   const restore = useCoreMutation("core.backup.restore");
@@ -158,25 +160,61 @@ export function ClassicBackup() {
       testId="classic-backup"
     >
       <p className="text-small text-muted-foreground">{t("core.classic.office.backup_note")}</p>
-      <Button
-        className="self-start"
-        disabled={run.isPending}
-        data-testid="backup-make"
-        onClick={() =>
-          run.mutate(
-            {},
-            {
-              onSuccess: (made) => {
-                saveFile(made.file_name, made.content);
-                toast.add({ title: t("core.classic.office.backup_made"), type: "success" });
+      <div className="flex flex-wrap gap-2">
+        <Button
+          disabled={run.isPending}
+          data-testid="backup-make"
+          onClick={() =>
+            run.mutate(
+              {},
+              {
+                onSuccess: (made) => {
+                  saveFile(made.file_name, made.content);
+                  toast.add({ title: t("core.classic.office.backup_made"), type: "success" });
+                },
+                onError: fail,
               },
-              onError: fail,
-            },
-          )
-        }
-      >
-        {t("core.classic.office.backup_make")}
-      </Button>
+            )
+          }
+        >
+          {t("core.classic.office.backup_make")}
+        </Button>
+        <Button
+          variant="outline"
+          disabled={run.isPending}
+          data-testid="backup-sql"
+          onClick={() =>
+            run.mutate(
+              {},
+              {
+                onSuccess: (made) => saveFile(made.file_name.replace(/\.ndjson$/, ".sql"), backupToSql(made.content)),
+                onError: fail,
+              },
+            )
+          }
+        >
+          {t("core.classic.office.backup_sql")}
+        </Button>
+      </div>
+      <p className="text-small text-muted-foreground">{t("core.classic.office.backup_sql_note")}</p>
+      {settings ? (
+        <div className="flex flex-col" data-testid="backup-auto">
+          <CheckField
+            label={t("core.settings.backup.auto")}
+            checked={settings.backup.auto}
+            onChange={(auto) =>
+              save.mutate(
+                { section: "backup", value: { ...settings.backup, auto } },
+                {
+                  onSuccess: () => toast.add({ title: t("core.settings.saved_toast"), type: "success" }),
+                  onError: fail,
+                },
+              )
+            }
+          />
+          <p className="text-small text-muted-foreground">{t("core.settings.backup.auto_hint")}</p>
+        </div>
+      ) : null}
       <Panel title={t("core.classic.office.backup_kept")}>
         <ListTable
           testId="backup-files"
