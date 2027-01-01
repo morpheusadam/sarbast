@@ -116,13 +116,14 @@ pub async fn page(ctx: &Ctx, input: &Value) -> Result<Value> {
                   coalesce(e.source_kind, '') as source_kind, coalesce(e.purpose, '') as purpose, \
                   e.reverses is not null as is_reversal, coalesce(l.memo, e.memo, '') as memo, \
                   l.base_debit_minor::text as dr, l.base_credit_minor::text as cr, \
+                  lu.code as own_unit, (l.debit_minor + l.credit_minor)::text as own, \
                   (sum(l.base_debit_minor - l.base_credit_minor) over ( \
                      order by e.\"date\", e.number nulls first, e.id, l.seq))::text as run, \
                   row_number() over (order by e.\"date\", e.number nulls first, e.id, l.seq) as pos, \
                   i.id as inv_id, i.kind::text as inv_kind, i.number as inv_no, \
                   p.id as pay_id, p.kind::text as pay_kind, p.number as pay_no, \
                   coalesce(pp.name, '') as party \
-           from {l} l join {e} e on e.id = l.entry \
+           from {l} l join {e} e on e.id = l.entry join {u} lu on lu.id = l.unit \
            left join {inv} i on i.journal_entry = e.id and i.archived_at is null \
            left join {pay} p on p.journal_entry = e.id and p.archived_at is null \
            left join {party} pp on pp.id = l.party \
@@ -201,6 +202,9 @@ pub async fn page(ctx: &Ctx, input: &Value) -> Result<Value> {
                 "memo": r.get::<String, _>("memo"),
                 "debit": util::money(&unit, number(r, "dr")),
                 "credit": util::money(&unit, number(r, "cr")),
+                // the amount as it was entered, for a line in another currency
+                "own": (r.get::<String, _>("own_unit") != unit)
+                    .then(|| util::money(&r.get::<String, _>("own_unit"), number(r, "own"))),
                 "balance": util::money(&unit, opening + sign * number(r, "run")),
             })
         })

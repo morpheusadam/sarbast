@@ -2,7 +2,7 @@
 
 ## Version 0.8.1
 
-Date 2026-12-31. A fuller home page for Sales and Inventory, and an update that finishes by itself.
+Date 2027-01-01. A fuller home page for Sales and Inventory, and an update that finishes by itself.
 
 - The home page shows sales, money received, cash, profit and debts with small trend lines, the sales and profit of the last days, invoices by status, a shop pulse, best sellers and the money expected in the next two weeks.
 - An update says first that the program will close and open again, and the new version always opens with its own pages.
@@ -11,6 +11,7 @@ Date 2026-12-31. A fuller home page for Sales and Inventory, and an update that 
 - A new shop makes a copy of its books every day and keeps thirty; the switch is on the backup page.
 - A customer link can be permanent, and a customer the shop knows can open their account with a code sent to their phone.
 - The first day of the fiscal year can be changed on the page of the company, and the warehouse card opens the goods of each warehouse.
+- A new record always shows in its list, also when the list was still loading; a dollar account shows its latest transactions in dollars; the sample shop is no longer half empty at the start of a year.
 
 ## Version 0.8.0
 
