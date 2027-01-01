@@ -70,7 +70,7 @@ pub fn datetime_cell(s: &str, jalali: bool) -> Cell {
     Cell::DateTime(y, m, d, hh, mi, ss)
 }
 
-/// ASCII slug of a company name for the folder (`Sarbast-Excel/<slug>/`).
+/// ASCII slug of a company name for the folder (`Zmeryar-Excel/<slug>/`).
 pub fn slug(name: &str) -> String {
     let mut out = String::new();
     let mut dash = false;

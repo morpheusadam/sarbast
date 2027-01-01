@@ -221,7 +221,7 @@ async fn openrouter_preset_tool_call_and_headers() {
     );
     let auth = header(&seen[0], "authorization").expect("auth header");
     assert_eq!(auth, format!("Bearer {KEY}"));
-    assert_eq!(header(&seen[0], "x-title"), Some("Sarbast"));
+    assert_eq!(header(&seen[0], "x-title"), Some("Zmeryar Desktop"));
     assert_eq!(seen[0].body["model"], "google/gemma-4-31b-it:free");
     assert!(!seen[0].body.to_string().contains(KEY));
 }

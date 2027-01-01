@@ -35,7 +35,7 @@ export function ExcelExportPanel() {
   const go = () => {
     void run.mutateAsync(exportRequest(locale)).then(
       (r) => {
-        if (r.zip_b64) saveZip(r.zip_name ?? "Sarbast-Excel.zip", b64ToBytes(r.zip_b64));
+        if (r.zip_b64) saveZip(r.zip_name ?? "Zmeryar-Excel.zip", b64ToBytes(r.zip_b64));
         toast.add({ title: t("core.settings.excel.done", { files: r.file_count, rows: r.rows }), type: "success" });
       },
       (e: unknown) => toast.add({ title: errorText(e), type: "error" }),

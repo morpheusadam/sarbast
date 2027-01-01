@@ -296,7 +296,7 @@ impl Shared {
                 )
                 .map_err(|e| odd(e.into()))?;
                 p.distinguished_name
-                    .push(rcgen::DnType::CommonName, "Sarbast");
+                    .push(rcgen::DnType::CommonName, "Zmeryar Desktop");
                 p.not_before = OffsetDateTime::now_utc() - time::Duration::days(1);
                 p.not_after = p.not_before + time::Duration::days(CERT_DAYS);
                 p.extended_key_usages = vec![rcgen::ExtendedKeyUsagePurpose::ServerAuth];
@@ -605,17 +605,17 @@ fn device(agent: &str) -> &'static str {
 }
 
 /// Shown before the app's own language is known, so in the three first languages.
-const NOT_PAIRED: &str = "<p>This phone is not connected to Sarbast. On the shop's computer open Settings, Devices, and scan a new code.</p>\
-<p dir=rtl lang=fa>این گوشی به سربست وصل نیست. در کامپیوتر مغازه «تنظیمات» و سپس «دستگاه‌ها» را باز کنید و کد تازه را اسکن کنید.</p>\
-<p dir=rtl lang=ckb>ئەم مۆبایلە بە سەربەستەوە نەبەستراوە. لە کۆمپیوتەری دوکانەکە «ڕێکخستنەکان» و پاشان «ئامێرەکان» بکەرەوە و کۆدێکی نوێ سکان بکە.</p>";
-const NO_ANSWER: &str = "<p>Sarbast does not answer. Try again in a moment.</p>\
-<p dir=rtl lang=fa>سربست پاسخ نمی‌دهد. کمی بعد دوباره امتحان کنید.</p>\
-<p dir=rtl lang=ckb>سەربەست وەڵام ناداتەوە. دوای کەمێک دووبارە هەوڵ بدەرەوە.</p>";
+const NOT_PAIRED: &str = "<p>This phone is not connected to Zmeryar Desktop. On the shop's computer open Settings, Devices, and scan a new code.</p>\
+<p dir=rtl lang=fa>این گوشی به ژمیریار دسکتاپ وصل نیست. در کامپیوتر مغازه «تنظیمات» و سپس «دستگاه‌ها» را باز کنید و کد تازه را اسکن کنید.</p>\
+<p dir=rtl lang=ckb>ئەم مۆبایلە بە ژمیریار دێسکتۆپەوە نەبەستراوە. لە کۆمپیوتەری دوکانەکە «ڕێکخستنەکان» و پاشان «ئامێرەکان» بکەرەوە و کۆدێکی نوێ سکان بکە.</p>";
+const NO_ANSWER: &str = "<p>Zmeryar Desktop does not answer. Try again in a moment.</p>\
+<p dir=rtl lang=fa>ژمیریار دسکتاپ پاسخ نمی‌دهد. کمی بعد دوباره امتحان کنید.</p>\
+<p dir=rtl lang=ckb>ژمیریار دێسکتۆپ وەڵام ناداتەوە. دوای کەمێک دووبارە هەوڵ بدەرەوە.</p>";
 
 fn page(status: StatusCode, text: &'static str) -> Response<Body> {
     let html = format!(
         "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\">\
-         <title>Sarbast</title><body style=\"font:1.1rem/1.7 system-ui;margin:2rem auto;max-width:30rem;padding:0 1rem\">{text}"
+         <title>Zmeryar Desktop</title><body style=\"font:1.1rem/1.7 system-ui;margin:2rem auto;max-width:30rem;padding:0 1rem\">{text}"
     );
     let mut r = Response::new(Either::Right(Full::new(Bytes::from(html))));
     *r.status_mut() = status;

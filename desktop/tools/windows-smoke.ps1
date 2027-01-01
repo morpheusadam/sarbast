@@ -1,7 +1,8 @@
 # Installs the built installer on this (throw-away) Windows, opens the app, checks the page and the
 # bridge, imports a made-up shop, closes it, installs over a running app, and uninstalls. The books
-# must survive all of it. Then the older version updates itself to this one from inside the program.
-param([Parameter(Mandatory)][string]$Setup, [Parameter(Mandatory)][string]$Older, [string]$Shots = "smoke",
+# must survive all of it. It starts from the last release called Sarbast, which must become Zmeryar Desktop in place. Then the older version updates itself to this one from inside the program.
+param([Parameter(Mandatory)][string]$Setup, [Parameter(Mandatory)][string]$Older,
+  [Parameter(Mandatory)][string]$Released, [string]$Shots = "smoke",
   [string]$Shop = "server/crates/sarbast-import/tests/data/shop-export.jsonl.gz")
 $ErrorActionPreference = "Stop"
 $books = "$env:LOCALAPPDATA\Sarbast Data"
@@ -13,7 +14,7 @@ $policy = "HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArgu
 New-Item -Force $policy | Out-Null
 Set-ItemProperty $policy -Name "sarbast-desktop.exe" -Value "--remote-debugging-port=9333"
 
-function Install([string]$File = $Setup) { $p = Start-Process $File "/S" -PassThru -Wait; if ($p.ExitCode) { throw "installer: $($p.ExitCode)" } }
+function Install([string]$File = $Setup, [string[]]$Flags = "/S") { $p = Start-Process $File $Flags -PassThru -Wait; if ($p.ExitCode) { throw "installer: $($p.ExitCode)" } }
 function Show-State {
   Get-Process sarbast*, postgres, msedgewebview2 -ErrorAction Ignore | Group-Object Name | ForEach-Object { "$($_.Count) x $($_.Name)" }
   Get-NetTCPConnection -State Listen -ErrorAction Ignore | Where-Object { $_.LocalPort -in 8700..8750 -or $_.LocalPort -eq 9333 } | ForEach-Object { "listening: $($_.LocalAddress):$($_.LocalPort)" }
@@ -47,9 +48,30 @@ function Wait-Gone {
   }
   throw "programs still running after the window closed"
 }
+function Uninstall {
+  Start-Process "$dir\uninstall.exe" "/S" -Wait
+  foreach ($i in 1..30) { if (-not (Test-Path "$dir\sarbast-desktop.exe")) { break }; Start-Sleep 1 }
+  if (Test-Path "$dir\sarbast-desktop.exe") { throw "not uninstalled" }
+}
+# What Windows shows of the program: its shortcuts and its line in "Installed apps".
+function Test-Name([string]$Want) {
+  $links = @("Desktop", "Programs" | ForEach-Object { Get-ChildItem ([Environment]::GetFolderPath($_)) -Filter *.lnk } |
+      Where-Object BaseName -in "Sarbast", "Zmeryar Desktop" | ForEach-Object BaseName) -join ", "
+  $apps = @(Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" |
+      Where-Object DisplayName -in "Sarbast", "Zmeryar Desktop" | ForEach-Object DisplayName) -join ", "
+  $both = if ($Want) { "$Want, $Want" } else { "" }
+  if ($links -ne $both -or $apps -ne $Want) { throw "expected the name '$Want'; shortcuts: '$links'; installed apps: '$apps'" }
+}
 function Backups { @(Get-ChildItem "$books\backups\*.dump").Count }
 
 Install
+Test-Name "Zmeryar Desktop"
+Uninstall
+Test-Name ""
+"fresh install: the new name, and nothing left after uninstalling"
+
+Install $Released
+Test-Name "Sarbast"
 $app = Open-App
 Test-Shop $Shop
 if (-not $app.CloseMainWindow()) { throw "no window to close" }
@@ -58,8 +80,9 @@ if ((Backups) -ne 1) { throw "closing made $(Backups) backups, expected 1" }
 "closed: one backup, nothing left running"
 
 $null = Open-App
-Install
+Install $Setup "/S", "/UPDATE"
 Wait-Gone
+Test-Name "Zmeryar Desktop"
 if ((Backups) -ne 2) { throw "updating over a running app made $(Backups) backups, expected 2" }
 $app = Open-App
 Test-Shop
@@ -94,8 +117,8 @@ if ($LASTEXITCODE) { Show-State | Out-Host; throw "the sign-up button did not op
 $null = $app.CloseMainWindow()
 Wait-Gone
 
-Start-Process "$dir\uninstall.exe" "/S" -Wait
-foreach ($i in 1..30) { if (-not (Test-Path "$dir\sarbast-desktop.exe")) { break }; Start-Sleep 1 }
-if (Test-Path "$dir\sarbast-desktop.exe") { throw "not uninstalled" }
+Test-Name "Zmeryar Desktop"
+Uninstall
+Test-Name ""
 if (-not (Test-Path "$books\pg\PG_VERSION")) { throw "uninstalling removed the books" }
 "uninstalled: books kept"

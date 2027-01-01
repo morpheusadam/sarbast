@@ -92,7 +92,7 @@ pub const PRESETS: &[Preset] = &[
         docs_url: "https://openrouter.ai/docs/api-reference/overview",
         key_url: "https://openrouter.ai/keys",
         env: "OPENROUTER",
-        extra_headers: &[("X-Title", "Sarbast")],
+        extra_headers: &[("X-Title", "Zmeryar Desktop")],
     },
     Preset {
         id: "groq",

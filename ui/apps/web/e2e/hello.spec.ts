@@ -62,7 +62,7 @@ test.describe("hello shell", () => {
 test("first-run feature check shows a clear Persian message (UXR-O5)", async ({ page }) => {
   await page.goto("/?feature-check=fail");
   const alert = page.getByRole("alert");
-  await expect(alert).toContainText("این مرورگر برای سربست قدیمی است");
+  await expect(alert).toContainText("این مرورگر برای ژمیریار دسکتاپ قدیمی است");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.locator("#root")).toHaveCount(0);
 });

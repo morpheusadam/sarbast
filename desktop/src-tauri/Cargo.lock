@@ -2859,7 +2859,7 @@ dependencies = [
 
 [[package]]
 name = "sarbast-desktop"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "dunce",
  "open",
@@ -2878,7 +2878,7 @@ dependencies = [
 
 [[package]]
 name = "sarbast-excel-watch"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "notify",
  "sarbast-xlsx",
@@ -2891,7 +2891,7 @@ dependencies = [
 
 [[package]]
 name = "sarbast-host"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "getrandom 0.3.4",
  "http-body-util",
@@ -2912,7 +2912,7 @@ dependencies = [
 
 [[package]]
 name = "sarbast-xlsx"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "calamine",
  "rust_xlsxwriter",

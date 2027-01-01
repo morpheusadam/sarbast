@@ -1767,8 +1767,8 @@ export function coreHandlers(store: Store): CoreHandlers {
     }),
     "core.system.update": () => ({
       available: false,
-      version: "0.8.1",
-      current: "0.8.1",
+      version: "0.8.2",
+      current: "0.8.2",
       notes: [],
     }),
     "core.setup.complete": ({ company, profile, gold, edition_profile, coa }) => {
@@ -3616,11 +3616,11 @@ export function coreHandlers(store: Store): CoreHandlers {
     ...portalHandlers(store, fail),
     "core.excel.export": ({ as }) => ({
       export_id: "mock-export",
-      folder: "Sarbast-Excel/mock",
+      folder: "Zmeryar-Excel/mock",
       files: [{ path: "02-Catalog/Gold-Items.xlsx", model: "gold.item", mode: "rw", rows: 0, bytes: 0, sha256: "" }],
       rows: 0,
       file_count: 1,
-      ...(as === "files" ? {} : { zip_name: "Sarbast-Excel.zip", zip_b64: "UEsFBgAAAAAAAAAAAAAAAAAAAAAAAA==" }),
+      ...(as === "files" ? {} : { zip_name: "Zmeryar-Excel.zip", zip_b64: "UEsFBgAAAAAAAAAAAAAAAAAAAAAAAA==" }),
     }),
     "core.backup.get": ({ name }) => ({ file_name: name, content: mockBackup(store.settings.company) }),
     "core.backup.check": ({ content, password }) => {

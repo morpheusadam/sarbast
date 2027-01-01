@@ -26,14 +26,14 @@ const LOCALES: [&str; 6] = ["fa", "en", "ar", "ckb", "tr", "fr"];
 
 fn banner(locale: &str) -> &'static str {
     match locale {
-        "fa" => "فقط خواندنی: این فایل سند ثبت‌شده است و تغییر آن در سربست اعمال نمی‌شود.",
+        "fa" => "فقط خواندنی: این فایل سند ثبت‌شده است و تغییر آن در ژمیریار دسکتاپ اعمال نمی‌شود.",
         "ar" => "للقراءة فقط: هذا الملف يخص مستندات مرحلة ولا تُطبَّق التعديلات.",
         "ckb" => "تەنها خوێندنەوە: ئەم فایلە بەڵگەی تۆمارکراوە و گۆڕانکاری جێبەجێ ناکرێت.",
-        "tr" => "Salt okunur: kayitli belgeler, degisiklikler Sarbast'a uygulanmaz.",
+        "tr" => "Salt okunur: kayitli belgeler, degisiklikler Zmeryar Desktop'a uygulanmaz.",
         "fr" => {
             "Lecture seule : documents comptabilises, les modifications ne sont pas appliquees."
         }
-        _ => "Read only: posted records. Changes made here are not applied in Sarbast.",
+        _ => "Read only: posted records. Changes made here are not applied in Zmeryar Desktop.",
     }
 }
 
@@ -359,7 +359,7 @@ pub async fn run(ctx: &Ctx, input: &Value) -> Result<Value> {
     let exported_at = time::OffsetDateTime::now_utc()
         .format(&time::format_description::well_known::Rfc3339)
         .unwrap_or_default();
-    let root = format!("Sarbast-Excel/{}", fmt::slug(company));
+    let root = format!("Zmeryar-Excel/{}", fmt::slug(company));
     let mut labels = Labels {
         cache: HashMap::new(),
     };
@@ -532,7 +532,7 @@ pub async fn run(ctx: &Ctx, input: &Value) -> Result<Value> {
     .await?;
 
     let readme = format!(
-        "Sarbast Excel folder\nExport: {export_key}\nExported at: {exported_at}\n\
+        "Zmeryar Desktop Excel folder\nExport: {export_key}\nExported at: {exported_at}\n\
          Edit the workbooks marked rw/ins; files marked ro are read-only copies.\n\
          Do not delete the hidden _id and _ver columns or the hidden _sb sheet.\n"
     );

@@ -9,5 +9,7 @@ export function backupToSql(backup: string): string {
     ([, table = "", row = ""]) =>
       `insert into "${table}" select * from jsonb_populate_record(null::"${table}", ${quote(row)});`,
   );
-  return ["-- Sarbast: all data of one company, for PostgreSQL", "begin;", ...inserts, "commit;", ""].join("\n");
+  return ["-- Zmeryar Desktop: all data of one company, for PostgreSQL", "begin;", ...inserts, "commit;", ""].join(
+    "\n",
+  );
 }

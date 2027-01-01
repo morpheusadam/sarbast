@@ -4,7 +4,7 @@ import { getMessageOverlay, isMessageKey, isolate, overlayKey, setMessageOverlay
 
 describe("translate", () => {
   it("returns Persian text for fa", () => {
-    expect(translate("shell.app.name", "fa")).toBe("سربست");
+    expect(translate("shell.app.name", "fa")).toBe("ژمیریار دسکتاپ");
   });
   it("wraps inserted values in first-strong isolates (UXR-R12)", () => {
     expect(translate("core.home.greeting", "en", { name: "ACME" })).toBe(`Hello, ${isolate("ACME")}`);
@@ -41,7 +41,7 @@ describe("message overlay (edition profiles)", () => {
   });
   it("leaves other keys alone and clears with null", () => {
     setMessageOverlay({ "core.home.title": "shell.app.name" });
-    expect(translate("shell.app.name", "fa")).toBe("سربست");
+    expect(translate("shell.app.name", "fa")).toBe("ژمیریار دسکتاپ");
     setMessageOverlay(null);
     expect(getMessageOverlay()).toEqual({});
     expect(translate("core.home.title", "en")).toBe("Home");
